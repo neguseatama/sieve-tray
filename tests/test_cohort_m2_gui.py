@@ -618,9 +618,10 @@ def test_gu_t16_twelve_pages_style_and_tail_visibility(tmp_path):
             win.resize(880, 560)
             win.show()
             sb = win.sidebar
-            # the 21 rows of 2.5.0 (16 pages + 5 headings; the §2-6
-            # key-based follow-up): the tails keep their i18n names
-            assert sb.count() == 21, (lang, sb.count())
+            # the 23 rows of 2.7.0 (17 pages + 6 headings; 2.5.0's 21
+            # rows grew by the Notes group after normalize): the tails
+            # keep their i18n names
+            assert sb.count() == 23, (lang, sb.count())
             # the Seal pages and the Canon pages keep their i18n names
             for key in SEAL_PAGE_TAIL + CANON_PAGE_TAIL:
                 item = sb.item(win._sidebar_row_of(key))

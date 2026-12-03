@@ -28,8 +28,9 @@ def test_three_pages_join_at_the_end(tmp_path):
     win = _make_window(tmp_path)
     try:
         # 2.5.0: 16 pages (start joins, §2-6: the count moves 15 -> 16
-        # pages / 21 sidebar rows)
-        assert len(win._page_keys) == 16, win._page_keys
+        # pages / 21 sidebar rows); 2.7.0: the Notes group joins after
+        # normalize (the count moves 16 -> 17 pages / 21 -> 23 rows)
+        assert len(win._page_keys) == 17, win._page_keys
         # the canon pages keep their registration order (rename ->
         # clean -> normalize; table_diff rides the compare group)
         assert win._page_keys.index("rename") \
@@ -91,8 +92,9 @@ def test_new_page_parts_carry_tooltips_and_placeholder(tmp_path):
 
 
 def test_sidebar_21_rows_last_reachable_by_selection(tmp_path):
-    """§3.7-3 as amended by 2.5.0: the sidebar grows to 21 rows (16
-    pages + 5 headings); the last page (マスキング履歴) enters the
+    """§3.7-3 as amended by 2.5.0, then by 2.7.0: the sidebar grows to
+    23 rows (17 pages + 6 headings; the Notes group rides after
+    normalize); the last page (マスキング履歴) enters the
     viewport when selected (the QListWidget scrolls to the
     selection)."""
     _require_qt()
@@ -103,7 +105,7 @@ def test_sidebar_21_rows_last_reachable_by_selection(tmp_path):
         win.show()
         QApplication.processEvents()
         sb = win.sidebar
-        assert sb.count() == 21
+        assert sb.count() == 23
         sb.setCurrentRow(win._sidebar_row_of("sanitize_history"))
         QApplication.processEvents()
         last = sb.count() - 1

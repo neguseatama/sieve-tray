@@ -76,8 +76,9 @@ def test_sanitize_history_tab_structure(window):
     # headings (16 pages + 5 headings; the §2-6 ruling's key-based
     # follow-up)
     # v0.8.0: +1 Audit, v1.0.0: +1 Crowd, v2.0.0: +1 Gate, v2.1.0: +1 Cohort,
-    # v2.2.0: +1 Manifest, +1 Rename, +1 Draw, 2.5.0: +1 Start +5 headings
-    assert window.sidebar.count() == 21
+    # v2.2.0: +1 Manifest, +1 Rename, +1 Draw, 2.5.0: +1 Start +5 headings,
+    # 2.7.0: +1 Notes heading +1 Notes page
+    assert window.sidebar.count() == 23
     label = window.sidebar.item(
         window._sidebar_row_of("sanitize_history")).text()
     assert label == tr("en", "sanitize_history_tab", n=0), \

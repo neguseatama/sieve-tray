@@ -24,7 +24,8 @@ The expectations carry the three corrections of the 2026-11-23 ruling:
 3.  The audit en name is Detect Universal Statements.
 
 Every pin addresses a page by KEY (never by row number, the §2-6
-ruling).  The expected sidebar is 21 rows: 5 headings + 16 pages.
+ruling).  The expected sidebar is 23 rows: 6 headings + 17 pages
+(2.5.0's 21 rows grew by the 2.7.0 Notes group after normalize).
 
 NV-T13 (2.5.1) lands red-first on the 2.5.0 tree (7321041): the 21 row
 names must be unique per language - the 2.5.0 grp_history heading rode
@@ -41,9 +42,10 @@ from test_v1_4_scan import _require_qt  # noqa: E402
 from test_seal_s8_gui import _make_window  # noqa: E402
 
 # ---------------------------------------------------------------------------
-# the sidebar definition of the 2.5.0 request (§3.2 of the clause table):
-# 21 rows = 5 headings + 16 pages, in order.  kind: "head" is the
-# non-selectable heading row, "page" the selectable page row.
+# the sidebar definition of the 2.5.0 request (§3.2 of the clause table),
+# grown by 2.7.0: 23 rows = 6 headings + 17 pages, in order.  kind:
+# "head" is the non-selectable heading row, "page" the selectable page
+# row.
 # ---------------------------------------------------------------------------
 
 SIDEBAR_ROWS = (
@@ -62,6 +64,8 @@ SIDEBAR_ROWS = (
     ("page", "rename", "rename_tab"),
     ("page", "clean", "clean_tab"),
     ("page", "normalize", "normalize_tab"),
+    ("head", "grp_notes", "grp_notes_tab"),
+    ("page", "notes", "notes_tab"),
     ("head", "grp_records", "grp_records_tab"),
     ("page", "manifest", "manifest_tab"),
     ("page", "draw", "draw_tab"),
@@ -70,7 +74,7 @@ SIDEBAR_ROWS = (
     ("page", "sanitize_history", "sanitize_history_tab"),
 )
 
-PAGE_KEYS_16 = tuple(k for kind, k, _n in SIDEBAR_ROWS if kind == "page")
+PAGE_KEYS_17 = tuple(k for kind, k, _n in SIDEBAR_ROWS if kind == "page")
 
 # the counted display (the (0) suffix) rides the six measured pages
 # only (the 2026-11-22 correction of the clause table §3.2).
@@ -215,7 +219,7 @@ def _strip_count_suffix(value):
 
 
 # ---------------------------------------------------------------------------
-# NV-T01 - the sidebar structure (§3.2): 21 rows, order, ja/en names,
+# NV-T01 - the sidebar structure (§3.2): 23 rows, order, ja/en names,
 # headings not selectable, the counted suffix on the six pages only.
 # ---------------------------------------------------------------------------
 
@@ -225,8 +229,9 @@ def test_nv_t01_sidebar_structure(tmp_path):
     from sieve_tray_i18n import tr
     win = _make_window(tmp_path)
     try:
-        # 21 rows = 5 headings + 16 pages (the §2-6 ruling's count)
-        assert win.sidebar.count() == 21, win.sidebar.count()
+        # 23 rows = 6 headings + 17 pages (the §2-6 ruling's count and
+        # the 2.7.0 Notes group)
+        assert win.sidebar.count() == 23, win.sidebar.count()
         for lang in ("en", "ja"):
             w = _make_window(tmp_path, lang=lang)
             try:
@@ -245,7 +250,7 @@ def test_nv_t01_sidebar_structure(tmp_path):
                     assert item.text() == expected, (lang, key, item.text())
                 # the page registry skips the headings and keeps the
                 # request's order; start is the first page
-                assert tuple(w._page_keys) == PAGE_KEYS_16, w._page_keys
+                assert tuple(w._page_keys) == PAGE_KEYS_17, w._page_keys
             finally:
                 if w is not win:
                     w.close()
@@ -522,7 +527,7 @@ def test_nv_t02_keyboard_skips_headings_and_ctrl_digits(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# NV-T04 (§3.3): the はじめに page - four cards, the card titles ride
+# NV-T04 (§3.3): the はじめに page - five cards, the card titles ride
 # the i18n card keys, the links move to their pages, the link text is
 # built from the registration table's names and tooltip sentences.
 # Retro-verified red on 2.4.0: the Start page does not exist there
@@ -543,7 +548,7 @@ def test_nv_t04_start_page_cards_built_from_defs(tmp_path):
         # the intro line
         intro = start.layout().itemAt(0).widget()
         assert intro.text() == tr(win.lang, "start_intro"), intro.text()
-        # four cards, in the START_CARDS order, no history card
+        # five cards, in the START_CARDS order, no history card
         cards = start.findChildren(QGroupBox)
         assert [c.title() for c in cards] == \
             [tr(win.lang, key) for key, _keys in gui.START_CARDS], \
@@ -705,8 +710,8 @@ def test_nv_t07_registered_types_reference_engine_constants():
 # four-page scoping was already complete on 2.4.0 (the v2.2.0 plan B),
 # and the Start page does not exist there, so the one new half - the
 # row stays hidden on start - cannot fail on that tree.  What this
-# test pins: the scoping carries over to the 2.5.0 page set unchanged
-# (16 pages, start included, hidden) while the pages grow around it.
+# test pins: the scoping carries over to the 2.7.0 page set unchanged
+# (17 pages, start included, hidden) while the pages grow around it.
 # ---------------------------------------------------------------------------
 
 def test_nv_t08_scan_row_rides_the_four_scan_pages_only(tmp_path):
@@ -731,7 +736,7 @@ def test_nv_t08_scan_row_rides_the_four_scan_pages_only(tmp_path):
 # ---------------------------------------------------------------------------
 # NV-T09 (§3.2 + §2-7): the three points of 「切れない」 at 880x560,
 # ja/en and light/dark - (1) every page body and the Start content
-# reach (scroll included), (2) all 21 sidebar rows are reachable by
+# reach (scroll included), (2) all 23 sidebar rows are reachable by
 # scroll, (3) the selected row enters the viewport (the last_page
 # restore and Ctrl/Cmd+digit alike).  The width stays 160..240px.
 # Retro-verified red on 2.4.0: the sidebar there counts 15 rows, not 21.
@@ -753,8 +758,8 @@ def test_nv_t09_min_size_renders_every_row_and_page(tmp_path):
         sb = win.sidebar
         # the width rule (§2-7: the clamp stays)
         assert 160 <= sb.width() <= 240, (label, sb.width())
-        # (2) all 21 rows are reachable by scroll
-        assert sb.count() == 21, (label, sb.count())
+        # (2) all 23 rows are reachable by scroll
+        assert sb.count() == 23, (label, sb.count())
         vh = sb.viewport().height()
         assert vh > 0, (label, vh)
         for row in range(sb.count()):
@@ -1197,8 +1202,9 @@ def test_nv_t12_release_pack_2_6_0(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# NV-T13 (2.5.1): the 21 sidebar row names are unique per language -
-# the counted suffix stripped, no heading lands on a page name.  Red on
+# NV-T13 (2.5.1): the sidebar row names are unique per language (23
+# rows as of 2.7.0) - the counted suffix stripped, no heading lands on a
+# page name.  Red on
 # the 2.5.0 tree (7321041): the grp_history heading (履歴 / History)
 # collides with the adjacent history page (履歴 (0) / History (0)) in
 # both languages - the user's Mac acceptance counted the 21 rows and

@@ -38,7 +38,7 @@ CANON_KEYS = ("clean", "normalize", "table_diff")
 NOTES_KEYS = ("notes",)
 ALL_KEYS = ("start", "gate", "crowd", "doc", "cohort", "text", "code",
             "audit", "table_diff", "rename", "clean", "normalize",
-            "manifest", "draw", "history", "sanitize_history", "notes")
+            "notes", "manifest", "draw", "history", "sanitize_history")
 assert sorted(ALL_KEYS) == sorted(EXISTING_KEYS + NEW_KEYS + CANON_KEYS
                                   + NOTES_KEYS + ("start",))
 # §3.7 plan B: the scan operation row lives on the scan pages only.
