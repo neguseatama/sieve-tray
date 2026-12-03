@@ -20,7 +20,7 @@
  "tests/test_canon_table_diff.py": 2,
  "tests/test_canon_verify.py": 1,
  "tests/test_cohort_m2_core.py": 27,
- "tests/test_cohort_m2_gui.py": 33,
+ "tests/test_cohort_m2_gui.py": 32,
  "tests/test_crowd_storage.py": 1,
  "tests/test_crowd_ui.py": 1,
  "tests/test_gate_m1_core.py": 9,

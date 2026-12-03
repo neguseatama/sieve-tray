@@ -178,6 +178,26 @@ class TestPublicTextWatch(unittest.TestCase):
             % (proc.returncode, proc.stdout[-3000:], proc.stderr[-3000:]))
         self.assertIn("recorded", proc.stdout)
 
+    @unittest.skipUnless(_TOOLS_PRESENT, "tools/ is not in the sdist")
+    def test_python_walk_skips_virtualenv_trees(self):
+        # the walker enters no virtualenv-style tree: a local wheel-
+        # smoke venv (.venv-dist and friends) carries hundreds of
+        # packaged .py files whose comment lines are not the repo's
+        # public surface - the baseline must not see them (the 2.7.0
+        # acceptance ran into exactly that with a .venv-dist/ work
+        # directory sitting next to the checkout).
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "keep.py").write_text("x = 1\n", encoding="utf-8")
+            for name in (".venv", ".venv-dist", "venv"):
+                junk = root / name / "junk.py"
+                junk.parent.mkdir()
+                junk.write_text("# a golden mention\nx = 1\n",
+                                encoding="utf-8")
+            got = [p.relative_to(root).as_posix()
+                   for p in cpt._iter_python_files(root)]
+            self.assertEqual(got, ["keep.py"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

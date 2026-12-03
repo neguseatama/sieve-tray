@@ -546,12 +546,17 @@ def test_no_t08_worker_runs_off_the_ui_thread(tmp_path, monkeypatch):
     from PySide6.QtCore import QThread
     links = _write_vault(tmp_path / "links", LINKS_FILES)
     seen = {}
+    # the real engine is captured BEFORE the patch: the worker reads
+    # the module attribute (sieve_notes.index_vault), so a fake that
+    # calls the attribute again would recurse into itself, die of
+    # RecursionError inside the worker and leave the totals empty
+    real_index = sieve_notes.index_vault
 
     def fake_index(path, **kwargs):
         seen["thread"] = QThread.currentThread()
         seen["path"] = path
         seen["kwargs"] = kwargs
-        return sieve_notes.index_vault(path, **kwargs)
+        return real_index(path, **kwargs)
 
     monkeypatch.setattr(sieve_notes, "index_vault", fake_index)
     page = gui.NotesPage("en")
@@ -662,11 +667,14 @@ def test_no_t10_drop_and_navigation(tmp_path):
         assert win._FOLDER_INPUT_FIELDS["notes"] == "notes_input_edit"
         win.open_drop_candidate("notes", "input", [links])
         assert win.pages.currentWidget() is win.notes_page
-        assert win.notes_input_edit.text() == links
+        # the input edits live on the PAGE widgets (the same resolution
+        # open_drop_candidate itself uses - see its NV-T06 comment),
+        # so the notes field is read through the registered page
+        assert win.notes_page.notes_input_edit.text() == links
         # the open mode only opens (nothing is filled)
-        win.notes_input_edit.setText("")
+        win.notes_page.notes_input_edit.setText("")
         win.open_drop_candidate("notes", "open", [links])
-        assert win.notes_input_edit.text() == ""
+        assert win.notes_page.notes_input_edit.text() == ""
         # the はじめに page: the notes card exists, its link targets
         # the page key (NV-T04's shape, five cards now)
         win._select_page("start")

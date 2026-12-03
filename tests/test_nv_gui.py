@@ -158,11 +158,14 @@ DROP_STRINGS = {
 
 # ---------------------------------------------------------------------------
 # NV-T05: the candidate match table (the 2026-11-23 ruling's rebuild,
-# the implementation contract of the clause table §3.3).  Each drop
-# shape expects the sidebar-ordered (key, mode, accepted) triples;
-# mode is "input" when the page can receive the input, "open" when the
-# page only opens; accepted is "all" when the page matches every
-# dropped path, "some" when it matches only part of the drop.
+# the implementation contract of the clause table §3.3; the 2.7.0
+# notes page joins the folder shapes - it takes a vault folder in its
+# input lane, so it rides the sidebar order right before manifest).
+# Each drop shape expects the sidebar-ordered (key, mode, accepted)
+# triples; mode is "input" when the page can receive the input,
+# "open" when the page only opens; accepted is "all" when the page
+# matches every dropped path, "some" when it matches only part of
+# the drop.
 # ---------------------------------------------------------------------------
 
 DROP_TABLE = {
@@ -178,7 +181,8 @@ DROP_TABLE = {
                ("cohort", "input", "all"), ("text", "open", "all"),
                ("code", "open", "all"), ("audit", "open", "all"),
                ("rename", "input", "all"), ("clean", "input", "all"),
-               ("normalize", "input", "all"), ("manifest", "input", "all")],
+               ("normalize", "input", "all"), ("notes", "input", "all"),
+               ("manifest", "input", "all")],
     # the display groups すべて / 一部; the function rides the sidebar
     # order and carries the group in the accepted flag.
     "pdf+py": [("gate", "open", "some"), ("doc", "open", "some"),
@@ -189,6 +193,7 @@ DROP_TABLE = {
                    ("code", "open", "some"), ("audit", "open", "some"),
                    ("rename", "input", "some"), ("clean", "input", "all"),
                    ("normalize", "input", "some"),
+                   ("notes", "input", "some"),
                    ("manifest", "input", "some")],
 }
 
@@ -375,7 +380,8 @@ def test_nv_t05_drop_candidates_never_read_contents(tmp_path, monkeypatch):
         ("cohort", "input", "all"), ("text", "open", "some"),
         ("code", "open", "some"), ("audit", "open", "some"),
         ("rename", "input", "some"), ("clean", "input", "some"),
-        ("normalize", "input", "some"), ("manifest", "input", "some"),
+        ("normalize", "input", "some"), ("notes", "input", "some"),
+        ("manifest", "input", "some"),
     ], got
 
 
