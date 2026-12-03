@@ -1134,12 +1134,12 @@ def test_nv_t12_release_pack_2_6_0(tmp_path):
     import hashlib
     import sieve_tray
     # the version
-    assert sieve_tray.__version__ == "2.6.0", sieve_tray.__version__
+    assert sieve_tray.__version__ == "2.7.0", sieve_tray.__version__
     # the READMEs: the title, the Start/drop sentence
     readme_ja = (REPO / "README.ja.md").read_text(encoding="utf-8")
     readme_en = (REPO / "README.md").read_text(encoding="utf-8")
     for text in (readme_ja, readme_en):
-        assert "# Sieve Tray v2.6.0" in text
+        assert "# Sieve Tray v2.7.0" in text
     assert "はじめに" in readme_ja and "ドロップすると" in readme_ja
     assert "**Start**" in readme_en \
         and "dropping a file or a folder on it lists the pages" in readme_en
@@ -1152,7 +1152,7 @@ def test_nv_t12_release_pack_2_6_0(tmp_path):
     assert "sieve_tray_gui.py" in registry_text
     # the CHANGELOG entry
     changelog = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert "## [2.6.0]" in changelog
+    assert "## [2.7.0]" in changelog
     assert "### Added" in changelog and "### Changed" in changelog
     for name in ("Check Documents", "Compare Texts", "Compare Code",
                  "Anonymize Tables", "Detect Universal Statements",

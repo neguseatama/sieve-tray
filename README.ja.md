@@ -1,6 +1,6 @@
 [English](README.md) | **日本語**
 
-# Sieve Tray v2.6.0
+# Sieve Tray v2.7.0
 
 **汎用観測ツール — Sieveシリーズのデスクトップフロントエンド**
 
@@ -23,7 +23,10 @@
 > 含む文を、一度にまとめて検出、報告します。さらに
 > Cohort（提出物の比較）タブが加わりました: フォルダ内の提出物を互いに比較し、
 > プライバシーを確認済みの書き出し記録（`handoff/`）を書き出します。
-> 報告一式は手元に残ります。
+> 報告一式は手元に残ります。そして加わった
+> **ノートを見る**ページは、[Sieve Notes](https://github.com/neguseatama/sieve-notes) の
+> vault を読み取り専用で観察します。概要・所見・リンク図・タグ・整理の計画 —
+> 画面に出る値は、すべてエンジンの戻り値の一部をそのまま載せたものです。
 
 [![Test](https://github.com/neguseatama/sieve-tray/actions/workflows/test.yml/badge.svg)](https://github.com/neguseatama/sieve-tray/actions/workflows/test.yml)
 [![Release](https://github.com/neguseatama/sieve-tray/actions/workflows/release.yml/badge.svg)](https://github.com/neguseatama/sieve-tray/actions/workflows/release.yml)
@@ -565,7 +568,7 @@ MIT License. 詳細は[LICENSE](LICENSE)を参照してください。
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.6.0
+    rev: v2.7.0
     hooks:
       - id: sieve-check
 ```
@@ -573,7 +576,7 @@ repos:
 ワークフローでは次のように呼びます。
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.6.0
+- uses: neguseatama/sieve-tray@v2.7.0
   with:
     paths: docs
 ```

@@ -26,17 +26,21 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # §3.7: the new pages join AFTER the existing order (no reordering).
 # 2.5.0 (§2-6): the sidebar re-reads the registration table - start
 # joins at the head and the order follows PAGE_DEFS; the pins below
-# address every page by key.
+# address every page by key.  2.7.0: the notes page joins after the
+# canon pages (the set pin grows with the page set; the addresses stay
+# by key).
 EXISTING_KEYS = ("doc", "code", "text", "audit", "history",
                  "sanitize_history", "crowd", "gate", "cohort")
 NEW_KEYS = ("manifest", "rename", "draw")
 # Canon 2.3 (request §3.7): the three canon pages
 CANON_KEYS = ("clean", "normalize", "table_diff")
+# 2.7.0 (request §3): the read-only notes observation
+NOTES_KEYS = ("notes",)
 ALL_KEYS = ("start", "gate", "crowd", "doc", "cohort", "text", "code",
             "audit", "table_diff", "rename", "clean", "normalize",
-            "manifest", "draw", "history", "sanitize_history")
+            "manifest", "draw", "history", "sanitize_history", "notes")
 assert sorted(ALL_KEYS) == sorted(EXISTING_KEYS + NEW_KEYS + CANON_KEYS
-                                  + ("start",))
+                                  + NOTES_KEYS + ("start",))
 # §3.7 plan B: the scan operation row lives on the scan pages only.
 SCAN_PAGE_KEYS = ("doc", "code", "text", "audit")
 

@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve Tray v2.6.0
+# Sieve Tray v2.7.0
 
 **A general-purpose observation tool — a desktop front-end for the Sieve series**
 
@@ -25,7 +25,10 @@
 > make ungrounded universal claims (hallucination candidates). The
 > **Cohort** tab compares the submissions of a folder against each
 > other and writes a privacy-checked sharing record (`handoff/`);
-> the full report stays on your machine.
+> the full report stays on your machine. And — new — the
+> **Notes** page observes a [Sieve Notes](https://github.com/neguseatama/sieve-notes)
+> vault read-only: overview, findings, link graph, tags and a tidy plan,
+> every value shown a verbatim piece of the engine's own return values.
 
 [![Test](https://github.com/neguseatama/sieve-tray/actions/workflows/test.yml/badge.svg)](https://github.com/neguseatama/sieve-tray/actions/workflows/test.yml)
 [![Release](https://github.com/neguseatama/sieve-tray/actions/workflows/release.yml/badge.svg)](https://github.com/neguseatama/sieve-tray/actions/workflows/release.yml)
@@ -613,7 +616,7 @@ The same check runs before every commit through the pre-commit hook:
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.6.0
+    rev: v2.7.0
     hooks:
       - id: sieve-check
 ```
@@ -621,7 +624,7 @@ repos:
 and inside a workflow:
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.6.0
+- uses: neguseatama/sieve-tray@v2.7.0
   with:
     paths: docs
 ```
