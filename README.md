@@ -231,7 +231,7 @@ The same check runs before every commit through the pre-commit hook:
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.6.0
+    rev: v2.7.0
     hooks:
       - id: sieve-check
 ```
@@ -239,7 +239,7 @@ repos:
 and inside a workflow:
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.6.0
+- uses: neguseatama/sieve-tray@v2.7.0
   with:
     paths: docs
 ```
