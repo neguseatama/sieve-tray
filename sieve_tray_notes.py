@@ -1,0 +1,188 @@
+"""
+sieve_tray_notes.py - the pure observation-model layer of the 2.7.0
+Notes page.
+
+The page shows a read-only observation of a Sieve Notes vault.  Every
+value it displays is a verbatim piece of a sieve_notes public return
+value: the functions below only reshape the returned dicts into table
+rows - they never compute a new value, never add a word to the engine's
+closed vocabularies and never fill a gap (the 2.7.0 request §0-3 / §8-1:
+if the API does not deliver a value the page reports that and stops;
+Tray does not make it up).
+
+The layer imports no Qt, so the row builders are testable without a
+QApplication.  The words themselves (the link states, the finding
+kinds, the skip reasons, the plan states and order keys) are read from
+the engine module at call time - Tray carries no copy of them (NO-T09).
+
+Display wording rides the i18n layer: each row carries the i18n key of
+its label, built from the engine word (``notes_link_state_`` + word
+and so on).  sieve_tray_i18n carries the per-word display strings for
+both languages; the closed vocabulary itself stays here.
+"""
+
+import sieve_notes
+
+
+def notes_overview_totals_rows(index_result):
+    """Rows for the 概要 totals table: ``(i18n key, verbatim value)``.
+
+    The order is the engine's own totals layout: the note count, the
+    link counts by type (the LINK_TYPES words), the link counts by
+    state (the LINK_STATES words), the orphan count, the excluded
+    folder count, then the skipped-file counts by reason (the
+    SKIP_REASONS words).  ``index_result`` is the return value of
+    sieve_notes.index_vault (explain=True's return has the same totals
+    - measured on the published 0.5.0 wheel - so one call can serve
+    the overview and the candidates join).
+    """
+    totals = index_result["totals"]
+    rows = [("notes_total", totals["notes"])]
+    for word in sieve_notes.LINK_TYPES:
+        rows.append(("notes_link_type_" + word, totals["links"][word]))
+    for word in sieve_notes.LINK_STATES:
+        rows.append(
+            ("notes_link_state_" + word, totals["link_states"][word]))
+    rows.append(("notes_orphan", totals["orphan_notes"]))
+    rows.append(("notes_excluded_dirs", totals["excluded_dirs"]))
+    for word in sieve_notes.SKIP_REASONS:
+        rows.append(("notes_skip_" + word, totals["skipped"][word]))
+    return rows
+
+
+def notes_overview_note_rows(index_result):
+    """Rows for the 概要 per-note table: one dict per engine ``notes[]``
+    row, every field verbatim (the path, the per-state link counts, the
+    per-type link counts, the backlinks, the collapsed blocks, the
+    comments and the math counts)."""
+    rows = []
+    for note in index_result["notes"]:
+        row = {"path": note["path"]}
+        for word in sieve_notes.LINK_STATES:
+            row["state_" + word] = note["links"][word]
+        for word in sieve_notes.LINK_TYPES:
+            row["type_" + word] = note["links_by_type"][word]
+        row["backlinks"] = note["backlinks"]
+        row["collapsed_blocks"] = note["collapsed_blocks"]
+        row["comments"] = note["comments"]
+        row["math_blocks"] = note["math_blocks"]
+        row["math_inline"] = note["math_inline"]
+        rows.append(row)
+    return rows
+
+
+def notes_findings_model(diagnose_result, index_explain_result=None):
+    """The 所見 model: the counts and the finding rows verbatim, plus a
+    candidates column joined from index_vault(explain=True).
+
+    The candidates are NOT a diagnose field (measured on 0.5.0: the
+    findings carry note / line / kind and, where they apply, name /
+    paths).  The join is the 2026-12-03 provisional ruling (the
+    pre-work report §1.3, option 1): for each finding row, the
+    broken-links row of the same (note, line) supplies its candidates
+    when that row's reason is a ``several_*`` word - both lists come
+    out of the engine return values unchanged.  A finding with no
+    matching row shows an empty candidates cell.
+    """
+    counts = dict(diagnose_result["counts"])
+    lookup = {}
+    if index_explain_result is not None:
+        for row in index_explain_result.get("broken_links", []):
+            lookup.setdefault((row.get("note"), row.get("line")), row)
+    rows = []
+    for finding in diagnose_result.get("findings", []):
+        row = {"note": finding.get("note"), "line": finding.get("line"),
+               "kind": finding.get("kind"), "name": finding.get("name"),
+               "paths": finding.get("paths"), "candidates": None}
+        hit = lookup.get((row["note"], row["line"]))
+        if hit is not None and \
+                str(hit.get("reason", "")).startswith("several"):
+            row["candidates"] = list(hit.get("candidates") or [])
+        rows.append(row)
+    return {"counts": counts, "rows": rows}
+
+
+def notes_tag_model(tags_result):
+    """The タグ model: the tag rows verbatim (name / notes /
+    occurrences / inline / frontmatter) and the totals rows in the
+    engine's own layout (the per-reason skipped counts ride the
+    SKIP_REASONS words)."""
+    rows = []
+    for tag in tags_result["tags"]:
+        rows.append({"name": tag["name"], "notes": tag["notes"],
+                     "occurrences": tag["occurrences"],
+                     "inline": tag["inline"],
+                     "frontmatter": tag["frontmatter"]})
+    totals = tags_result["totals"]
+    total_rows = [
+        ("notes_tags_total_notes", totals["notes"]),
+        ("notes_tags_with_notes", totals["notes_with_tags"]),
+        ("notes_tags_distinct", totals["tags_distinct"]),
+        ("notes_tags_occurrences", totals["tag_occurrences"]),
+        ("notes_tags_frontmatter_ignored", totals["frontmatter_ignored"]),
+        ("notes_tags_excluded_dirs", totals["excluded_dirs"]),
+    ]
+    for word in sieve_notes.SKIP_REASONS:
+        total_rows.append(("notes_skip_" + word, totals["skipped"][word]))
+    return {"rows": rows, "totals": total_rows}
+
+
+def notes_plan_model(plan_result):
+    """The 整理の計画 model.  The two engine modes return different
+    shapes (measured on the published 0.5.0 wheel) and the model keeps
+    them apart:
+
+    - an engine error dict (both modes given, or neither) comes back
+      verbatim under ``{"mode": "error", "error": {...}}``;
+    - ``mode == "order"`` (the 並べ方 ranking) carries ``key``,
+      ``unresolved_lines`` and one flat row per ranked note (folder /
+      rank / path / value - the order mode has no totals and no plans);
+    - ``mode == "rules"`` (the 規則 plan) carries the totals rows (the
+      PLAN_STATES words), the plan rows (path / state / destination /
+      rule), the transitions counts, the changed-link rows and the
+      before/after link-state counts - all verbatim.
+    """
+    if plan_result.get("error") is not None:
+        return {"mode": "error", "error": dict(plan_result)}
+    mode = plan_result.get("mode")
+    if mode == "order":
+        rows = []
+        for folder in plan_result.get("folders", []):
+            for note in folder.get("notes", []):
+                rows.append({"folder": folder.get("folder"),
+                             "rank": note.get("rank"),
+                             "path": note.get("path"),
+                             "value": note.get("value")})
+        return {"mode": "order", "key": plan_result.get("key"),
+                "rows": rows,
+                "unresolved_lines": plan_result.get("unresolved_lines")}
+    totals = plan_result["totals"]
+    total_rows = [("notes_plan_total_notes", totals["notes"])]
+    for word in sieve_notes.PLAN_STATES:
+        total_rows.append(("notes_plan_state_" + word, totals[word]))
+    rows = []
+    for plan in plan_result.get("plans", []):
+        rows.append({"path": plan["path"], "state": plan["state"],
+                     "destination": plan.get("destination"),
+                     "rule": plan.get("rule")})
+    changed = []
+    for link in plan_result.get("changed_links", []):
+        changed.append({"note": link["note"], "line": link["line"],
+                        "link_type": link["link_type"],
+                        "from": link.get("from"), "to": link.get("to")})
+    return {"mode": mode, "totals": total_rows, "rows": rows,
+            "transitions": dict(plan_result.get("transitions") or {}),
+            "changed_rows": changed,
+            "links_before": dict(plan_result.get("links_before") or {}),
+            "links_after": dict(plan_result.get("links_after") or {})}
+
+
+def notes_graph_output(graph_result):
+    """The リンク図 output: the engine's ``output_text`` string as-is
+    (the bytes the save writes), or the engine error dict verbatim
+    (``too_many_nodes`` when the vault exceeds the engine's default
+    node cap - Tray does not raise the cap, the request §3.2-3)."""
+    if graph_result.get("error") is not None:
+        return {"error": dict(graph_result)}
+    return {"view": graph_result.get("view"),
+            "output_text": graph_result.get("output_text")}

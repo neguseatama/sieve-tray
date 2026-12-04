@@ -11,6 +11,7 @@ offscreen render saved to $M2_RENDER_DIR when set.
 """
 
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -112,6 +113,17 @@ def test_gu_t02_startup_geometry(tmp_path):
         win.close()
 
 
+def _geometry_observation(window, saved, geo):
+    """One line with the values a failing geometry check needs."""
+    hint = window.minimumSizeHint()
+    avail = window.screen().availableGeometry()
+    return ("saved=%s restored=(%d, %d, %d, %d) "
+            "minimumSizeHint=(%d, %d) available=(%d, %d, %d, %d)"
+            % (saved, geo.x(), geo.y(), geo.width(), geo.height(),
+               hint.width(), hint.height(),
+               avail.x(), avail.y(), avail.width(), avail.height()))
+
+
 def test_gu_t03_geometry_save_and_restore(tmp_path):
     _require_qt()
     import sieve_tray_gui as gui
@@ -129,23 +141,72 @@ def test_gu_t03_geometry_save_and_restore(tmp_path):
         assert saved, "the geometry is saved into the settings table"
         # the saved value is the client geometry: the restore puts the
         # client back at the same client origin (positive coordinates
-        # are not clamped by the platform)
+        # are not clamped by the platform), and its width and height
+        # are the floor of the restored size below
+        m = re.match(r"^(\d+)x(\d+)([+-]\d+)([+-]\d+)", saved.strip())
+        assert m is not None, \
+            f"the saved geometry carries WxH+X+Y: saved={saved!r}"
+        saved_w = int(m.group(1))
+        saved_h = int(m.group(2))
+        saved_x = int(m.group(3))
+        saved_y = int(m.group(4))
         client_pos = win.geometry().topLeft()
         win2 = gui.MainWindow(storage=Storage(db))
         try:
             win2.show()
             geo = win2.geometry()
-            # the saved size is what the platform actually gave win1:
-            # Qt raised resize(960, 620) to the layout minimum on the
-            # windows runner (1092 - run #84), the restore re-applies
-            # the saved client size and the same clamp form keeps the
-            # POSIX values (960, 620) where the minimum is smaller.
-            hint = win2.minimumSizeHint()
-            assert (geo.width(), geo.height()) == (
-                max(960, hint.width()), max(620, hint.height()))
-            assert (geo.x(), geo.y()) == (client_pos.x(), client_pos.y())
+            obs = _geometry_observation(win2, saved, geo)
+            # the restore never comes back smaller than the size the
+            # close saved (the platform may raise the request around
+            # the show, so an equal size check would pin the platform
+            # behaviour, not the restore)
+            assert geo.width() >= saved_w, \
+                f"the restore keeps the saved width: {obs}"
+            assert geo.height() >= saved_h, \
+                f"the restore keeps the saved height: {obs}"
+            # the client origin is checked only where the saved window
+            # can be restored at all: a window that overlaps the screen
+            # by less than half is reset to the initial decision (the
+            # windows runner's layout minimum is wider than its 800px
+            # screen, so there the close saves a value the restore
+            # rightly declines)
+            avail = win2.screen().availableGeometry()
+            ox = max(0, min(saved_x + saved_w, avail.x() + avail.width())
+                     - max(saved_x, avail.x()))
+            oy = max(0, min(saved_y + saved_h, avail.y() + avail.height())
+                     - max(saved_y, avail.y()))
+            if ox * oy * 2 >= saved_w * saved_h:
+                assert (geo.x(), geo.y()) == (client_pos.x(),
+                                              client_pos.y()), \
+                    f"the restore keeps the saved client origin: {obs}"
         finally:
             win2.close()
+        # a saved value that fits the screen is restored on every
+        # platform: the size is not smaller than saved, and the client
+        # origin lands next to the saved one (a few pixels of frame
+        # difference are tolerated; the centered initial decision sits
+        # far away from it)
+        avail = win.screen().availableGeometry()
+        want_w = min(700, avail.width() - 100)
+        want_h = min(600, avail.height() - 100)
+        want_x = avail.x() + 50
+        want_y = avail.y() + 50
+        preset = "%dx%d%+d%+d" % (want_w, want_h, want_x, want_y)
+        store.set_setting("window_geometry", preset)
+        win4 = gui.MainWindow(storage=Storage(db))
+        try:
+            win4.show()
+            geo4 = win4.geometry()
+            obs4 = _geometry_observation(win4, preset, geo4)
+            assert geo4.width() >= want_w, \
+                f"the preset width is kept: {obs4}"
+            assert geo4.height() >= want_h, \
+                f"the preset height is kept: {obs4}"
+            assert abs(geo4.x() - want_x) <= 10 and \
+                abs(geo4.y() - want_y) <= 10, \
+                f"the preset client origin is restored: {obs4}"
+        finally:
+            win4.close()
         # a broken saved value (below half the minimum) is reset to the
         # initial decision, not restored
         store.set_setting("window_geometry", "300x200")
@@ -618,9 +679,10 @@ def test_gu_t16_twelve_pages_style_and_tail_visibility(tmp_path):
             win.resize(880, 560)
             win.show()
             sb = win.sidebar
-            # the 21 rows of 2.5.0 (16 pages + 5 headings; the §2-6
-            # key-based follow-up): the tails keep their i18n names
-            assert sb.count() == 21, (lang, sb.count())
+            # the 23 rows of 2.7.0 (17 pages + 6 headings; 2.5.0's 21
+            # rows grew by the Notes group after normalize): the tails
+            # keep their i18n names
+            assert sb.count() == 23, (lang, sb.count())
             # the Seal pages and the Canon pages keep their i18n names
             for key in SEAL_PAGE_TAIL + CANON_PAGE_TAIL:
                 item = sb.item(win._sidebar_row_of(key))

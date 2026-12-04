@@ -26,15 +26,16 @@ import os
 import secrets
 import tempfile
 
-from PySide6.QtCore import Qt, QThread, Signal, QObject
+from PySide6.QtCore import (Qt, QThread, Signal, QObject, QByteArray)
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QPushButton, QLabel, QLineEdit, QTableWidget, QTableWidgetItem,
     QTabWidget, QPlainTextEdit, QFileDialog, QMessageBox, QHeaderView,
     QDialog, QFormLayout, QGridLayout, QSpinBox, QDialogButtonBox, QCheckBox,
     QComboBox, QListWidget, QListWidgetItem, QScrollArea, QSizePolicy,
-    QStackedWidget, QProgressBar, QGroupBox, QAbstractItemView,
+    QStackedWidget, QProgressBar, QGroupBox, QAbstractItemView, QRadioButton,
 )
+from PySide6.QtSvgWidgets import QSvgWidget
 from PySide6.QtGui import (QColor, QIcon, QAction, QPainter, QPixmap,
                            QFontDatabase, QShortcut, QKeySequence, QPalette)
 
@@ -63,6 +64,20 @@ from sieve_tray import (
     COHORT_GENERIC_EXTENSIONS,
 )
 from sieve_canon import CN_CLEAN_EXTS, CN_TEXT_EXTS
+# v2.7.0 (the Notes page): the observation engine and the pure row
+# builders of its return values.  The closed vocabularies (the finding
+# kinds, the link reasons/states/types, the skip reasons, the plan
+# states/order keys, the graph views/formats) are read from the engine
+# module - Tray never carries a copy (NO-T09).
+import sieve_notes
+from sieve_tray_notes import (
+    notes_findings_model,
+    notes_graph_output,
+    notes_overview_note_rows,
+    notes_overview_totals_rows,
+    notes_plan_model,
+    notes_tag_model,
+)
 from sieve_tray_storage import Storage, RunSummary
 from sieve_tray_i18n import (
     tr, normalize_language, SUPPORTED_LANGUAGES, LANGUAGE_NAMES,
@@ -213,6 +228,18 @@ PAGE_DEFS = (
      "tip_key": "normalize_tip",
      "folder_input": True, "folder_delivers": True,
      "file_exts": CN_TEXT_EXTS, "file_delivers": False},
+    # v2.7.0 (the Notes page): the notes observation walks a vault
+    # folder, so the folder drop delivers (the gate / cohort shape).
+    # The file lane carries {".md"}: sieve_notes reads notes ending
+    # .md only and has no engine-side extension constant, so the
+    # registered type is the one the import actually accepts (the
+    # table_diff ruling) - a matched file only opens the page.
+    {"kind": "head", "key": "grp_notes", "name_key": "grp_notes_tab",
+     "tip_key": "grp_notes_tip"},
+    {"kind": "page", "key": "notes", "name_key": "notes_tab",
+     "tip_key": "notes_tip",
+     "folder_input": True, "folder_delivers": True,
+     "file_exts": frozenset({".md"}), "file_delivers": False},
     {"kind": "head", "key": "grp_records", "name_key": "grp_records_tab",
      "tip_key": "grp_records_tip"},
     {"kind": "page", "key": "manifest", "name_key": "manifest_tab",
@@ -241,6 +268,7 @@ START_CARDS = (
     ("start_card_compare",
      ("cohort", "text", "code", "audit", "table_diff")),
     ("start_card_tidy", ("rename", "clean", "normalize")),
+    ("start_card_notes", ("notes",)),
     ("start_card_records", ("manifest", "draw")),
 )
 
@@ -466,6 +494,82 @@ def image_output_paths(image_path, export_dir):
     src = Path(image_path)
     return (Path(export_dir) / (src.stem + "_regions.txt"),
             Path(export_dir) / (src.stem + "_sanitized.png"))
+
+
+class NotesWorker(QObject):
+    """Runs the sieve-notes observations on a background thread (the
+    same pattern as ScanWorker / SanitizeWorker / CrowdWorker /
+    CohortWorker; the same §3.9 reasoning the Cohort page carries:
+    the observations take up to seconds per call - 0.2-11 s measured
+    on a 2,000-note vault in the 2.7.0 pre-work report - so the notes
+    page never runs them on the UI thread).  The arguments are
+    captured at start - the worker reads none of the widgets and
+    writes nothing to disk (the page is read-only)."""
+
+    progress = Signal(str)
+    finished = Signal(object)   # (job, result dict)
+    failed = Signal(str)
+
+    def __init__(self, vault: Path, job: str, *, include_hidden_dirs=False,
+                 view="links", fmt="svg", rules_text=None, order=None):
+        super().__init__()
+        self.vault = vault
+        self.job = job                # "observe" | "graph" | "plan"
+        self.include_hidden_dirs = include_hidden_dirs
+        self.view = view
+        self.fmt = fmt
+        self.rules_text = rules_text
+        self.order = order
+
+    def run(self):
+        try:
+            if self.job == "observe":
+                # one explain=True call serves the overview and the
+                # candidates join: its totals/notes equal the plain
+                # call's (measured on the published 0.5.0 wheel) and
+                # the broken-links rows carry reason/candidates
+                index = sieve_notes.index_vault(
+                    self.vault, explain=True,
+                    include_hidden_dirs=self.include_hidden_dirs)
+                self.progress.emit("index")
+                diagnose = sieve_notes.diagnose_vault(
+                    self.vault,
+                    include_hidden_dirs=self.include_hidden_dirs)
+                self.progress.emit("diagnose")
+                tags = sieve_notes.tags_vault(
+                    self.vault,
+                    include_hidden_dirs=self.include_hidden_dirs)
+                self.progress.emit("tags")
+                self.finished.emit(("observe", {
+                    "index": index,
+                    "diagnose": diagnose,
+                    "tags": tags}))
+            elif self.job == "graph":
+                result = sieve_notes.graph_vault(
+                    self.vault, view=self.view, fmt=self.fmt,
+                    include_hidden_dirs=self.include_hidden_dirs)
+                self.finished.emit(("graph", result))
+            elif self.job == "plan":
+                if self.rules_text is not None and self.order is None:
+                    result = sieve_notes.plan_vault(
+                        self.vault, rules_text=self.rules_text,
+                        include_hidden_dirs=self.include_hidden_dirs)
+                elif self.order is not None and self.rules_text is None:
+                    result = sieve_notes.plan_vault(
+                        self.vault, order=self.order,
+                        include_hidden_dirs=self.include_hidden_dirs)
+                else:
+                    # neither (or both) - the engine answers
+                    # invalid_option itself; the page shows it as-is
+                    result = sieve_notes.plan_vault(
+                        self.vault, rules_text=self.rules_text,
+                        order=self.order,
+                        include_hidden_dirs=self.include_hidden_dirs)
+                self.finished.emit(("plan", result))
+            else:
+                raise ValueError(f"unknown notes job: {self.job}")
+        except Exception as e:
+            self.failed.emit(f"{type(e).__name__}: {e}")
 
 
 class ImageCanvas(QLabel):
@@ -2394,8 +2498,615 @@ class DrawPage(QScrollArea):
             str(self._out / "local")))
 
 
+class NotesPage(QScrollArea):
+    """The 2.7.0 Notes page (request §3): a read-only observation of a
+    Sieve Notes vault.  Five tabs - 概要, 所見, リンク図, タグ, 整理の
+    計画 - and every value shown is a verbatim piece of a sieve_notes
+    public return value: the page computes nothing, adds no word to the
+    engine's closed vocabularies and fills no gap (§0-3 / §8-1 - an
+    engine error dict, too_many_nodes or invalid_option, is displayed
+    as-is).  The observations leave the UI thread (the same pattern as
+    the Cohort page) and the observation writes nothing to disk; the
+    one save button writes the engine's own output string byte for
+    byte."""
+
+    def __init__(self, lang: str, parent=None):
+        super().__init__(parent)
+        self.lang = lang
+        self._ = lambda key, **kw: tr(lang, key, **kw)
+        # the same page shape as CohortPage (§3.1 ruling ③b): a scroll
+        # area with the Ignored policy so the layout's minimum height
+        # stays at/under 560 and the sidebar's width can be reclaimed.
+        self.setFrameShape(QScrollArea.Shape.NoFrame)
+        self.setWidgetResizable(True)
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
+        content = QWidget(self)
+        layout = QVBoxLayout(content)
+
+        # -- the vault input row (the Cohort page's shape: the drop
+        # delivery fills notes_input_edit through _FOLDER_INPUT_FIELDS)
+        grid = QGridLayout()
+        grid.addWidget(QLabel(self._("notes_input_label")), 0, 0)
+        self.notes_input_edit = QLineEdit()
+        self.notes_input_edit.setReadOnly(True)
+        self.notes_input_edit.setPlaceholderText(
+            self._("notes_input_placeholder"))
+        self.notes_input_edit.setToolTip(self._("notes_input_tooltip"))
+        notes_browse = QPushButton(self._("browse_folder"))
+        notes_browse.clicked.connect(self.choose_vault)
+        grid.addWidget(self.notes_input_edit, 0, 1)
+        grid.addWidget(notes_browse, 0, 2)
+        layout.addLayout(grid)
+
+        self.notes_hidden_cb = QCheckBox(self._("notes_hidden_cb"))
+        self.notes_hidden_cb.setToolTip(self._("notes_hidden_tooltip"))
+        layout.addWidget(self.notes_hidden_cb)
+
+        run_row = QHBoxLayout()
+        self.notes_run_button = QPushButton(self._("notes_run_button"))
+        self.notes_run_button.setToolTip(self._("notes_run_tooltip"))
+        self.notes_run_button.clicked.connect(self.run_observe)
+        self.notes_status_label = QLabel("")
+        run_row.addWidget(self.notes_run_button)
+        run_row.addWidget(self.notes_status_label, stretch=1)
+        layout.addLayout(run_row)
+
+        self.notes_progress = QProgressBar()
+        self.notes_progress.setRange(0, 0)  # busy: the engine gives no %
+        self.notes_progress.setVisible(False)
+        layout.addWidget(self.notes_progress)
+
+        # -- the five tabs
+        self.notes_tabs = QTabWidget()
+        layout.addWidget(self.notes_tabs, stretch=1)
+        self._build_overview_tab()
+        self._build_findings_tab()
+        self._build_graph_tab()
+        self._build_tags_tab()
+        self._build_plan_tab()
+
+        self._notes_thread: QThread | None = None
+        self._notes_worker: NotesWorker | None = None
+        self._notes_graph_output_text = None
+        self._notes_graph_error = None
+        self.setWidget(content)
+
+    # ------------------------------------------------------------------
+    # the tab builders
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _make_pairs_table() -> QTableWidget:
+        """The two-column (item / value) table the totals and the
+        counts ride.  Sorting stays off: the row order is the engine's
+        own layout."""
+        table = QTableWidget(0, 2)
+        table.setHorizontalHeaderLabels([])
+        table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        table.setEditTriggers(QTableWidget.NoEditTriggers)
+        table.setSelectionBehavior(QTableWidget.SelectRows)
+        table.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        return table
+
+    def _fill_pairs_table(self, table: QTableWidget, rows) -> None:
+        table.setRowCount(len(rows))
+        for r, (key, value) in enumerate(rows):
+            item_cell = QTableWidgetItem(self._(key))
+            value_cell = QTableWidgetItem(str(value))
+            item_cell.setFlags(item_cell.flags() & ~Qt.ItemFlag.ItemIsEditable)
+            value_cell.setFlags(value_cell.flags()
+                                & ~Qt.ItemFlag.ItemIsEditable)
+            table.setItem(r, 0, item_cell)
+            table.setItem(r, 1, value_cell)
+
+    def _build_overview_tab(self) -> None:
+        overview = QWidget()
+        overview_layout = QVBoxLayout(overview)
+        self.notes_totals_table = self._make_pairs_table()
+        overview_layout.addWidget(self.notes_totals_table)
+        headers = [self._("notes_col_path")] + \
+            [self._("notes_h_" + w) for w in sieve_notes.LINK_STATES] + \
+            [self._("notes_h_" + w) for w in sieve_notes.LINK_TYPES] + \
+            [self._("notes_col_backlinks"), self._("notes_col_collapsed"),
+             self._("notes_col_comments"), self._("notes_col_math_blocks"),
+             self._("notes_col_math_inline")]
+        self.notes_note_table = QTableWidget(0, len(headers))
+        self.notes_note_table.setHorizontalHeaderLabels(headers)
+        self.notes_note_table.horizontalHeader().setSectionResizeMode(
+            QHeaderView.ResizeToContents)
+        self.notes_note_table.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.notes_note_table.setSelectionBehavior(
+            QTableWidget.SelectRows)
+        self.notes_note_table.setSortingEnabled(True)
+        overview_layout.addWidget(self.notes_note_table, stretch=1)
+        self.notes_tabs.addTab(overview, self._("notes_overview_tab"))
+
+    def _build_findings_tab(self) -> None:
+        findings = QWidget()
+        findings_layout = QVBoxLayout(findings)
+        findings_layout.addWidget(
+            QLabel(self._("notes_findings_counts_title")))
+        self.notes_counts_table = self._make_pairs_table()
+        findings_layout.addWidget(self.notes_counts_table)
+        self.notes_findings_table = QTableWidget(0, 5)
+        self.notes_findings_table.setHorizontalHeaderLabels([
+            self._("notes_col_note"), self._("notes_col_line"),
+            self._("notes_col_kind"), self._("notes_col_name"),
+            self._("notes_col_candidates")])
+        self.notes_findings_table.horizontalHeader().setSectionResizeMode(
+            QHeaderView.Stretch)
+        self.notes_findings_table.setEditTriggers(
+            QTableWidget.NoEditTriggers)
+        self.notes_findings_table.setSelectionBehavior(
+            QTableWidget.SelectRows)
+        self.notes_findings_table.setSortingEnabled(True)
+        findings_layout.addWidget(self.notes_findings_table, stretch=1)
+        self.notes_tabs.addTab(findings, self._("notes_findings_tab"))
+
+    def _build_graph_tab(self) -> None:
+        graph = QWidget()
+        graph_layout = QVBoxLayout(graph)
+        graph_row = QHBoxLayout()
+        graph_row.addWidget(QLabel(self._("notes_graph_view_label")))
+        # the choices ride the engine's own constants - Tray adds no
+        # word and raises no cap (§3.2-3: max_nodes stays the default)
+        self.notes_view_combo = QComboBox()
+        self.notes_view_combo.addItems(list(sieve_notes.GRAPH_VIEWS))
+        graph_row.addWidget(self.notes_view_combo)
+        graph_row.addWidget(QLabel(self._("notes_graph_format_label")))
+        self.notes_fmt_combo = QComboBox()
+        self.notes_fmt_combo.addItems(list(sieve_notes.GRAPH_FORMATS))
+        self.notes_fmt_combo.currentTextChanged.connect(
+            self._on_graph_format_changed)
+        graph_row.addWidget(self.notes_fmt_combo)
+        self.notes_draw_button = QPushButton(self._("notes_graph_draw"))
+        self.notes_draw_button.setToolTip(self._("notes_graph_draw_tooltip"))
+        self.notes_draw_button.clicked.connect(self.run_graph)
+        graph_row.addWidget(self.notes_draw_button)
+        self.notes_graph_save_button = QPushButton(
+            self._("notes_graph_save"))
+        self.notes_graph_save_button.setToolTip(
+            self._("notes_graph_save_tooltip"))
+        self.notes_graph_save_button.setEnabled(False)
+        self.notes_graph_save_button.clicked.connect(self.save_graph)
+        graph_row.addWidget(self.notes_graph_save_button)
+        graph_row.addStretch(1)
+        graph_layout.addLayout(graph_row)
+
+        self.notes_graph_stack = QStackedWidget()
+        self.notes_svg_widget = QSvgWidget()
+        self.notes_graph_text = QPlainTextEdit()
+        self.notes_graph_text.setReadOnly(True)
+        self.notes_graph_text.setFont(
+            QFontDatabase.systemFont(QFontDatabase.FixedFont))
+        self.notes_graph_text.setPlaceholderText(
+            self._("notes_graph_placeholder"))
+        self.notes_graph_stack.addWidget(self.notes_svg_widget)
+        self.notes_graph_stack.addWidget(self.notes_graph_text)
+        self.notes_graph_stack.setCurrentWidget(self.notes_svg_widget)
+        graph_layout.addWidget(self.notes_graph_stack, stretch=1)
+        self.notes_tabs.addTab(graph, self._("notes_graph_tab"))
+
+    def _build_tags_tab(self) -> None:
+        tags = QWidget()
+        tags_layout = QVBoxLayout(tags)
+        self.notes_tags_table = QTableWidget(0, 5)
+        self.notes_tags_table.setHorizontalHeaderLabels([
+            self._("notes_tags_col_name"), self._("notes_tags_col_notes"),
+            self._("notes_tags_col_occurrences"),
+            self._("notes_tags_col_inline"),
+            self._("notes_tags_col_frontmatter")])
+        self.notes_tags_table.horizontalHeader().setSectionResizeMode(
+            QHeaderView.Stretch)
+        self.notes_tags_table.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.notes_tags_table.setSelectionBehavior(
+            QTableWidget.SelectRows)
+        self.notes_tags_table.setSortingEnabled(True)
+        tags_layout.addWidget(self.notes_tags_table, stretch=1)
+        self.notes_tag_totals_table = self._make_pairs_table()
+        tags_layout.addWidget(self.notes_tag_totals_table)
+        self.notes_tabs.addTab(tags, self._("notes_tags_tab"))
+
+    def _build_plan_tab(self) -> None:
+        plan = QWidget()
+        plan_layout = QVBoxLayout(plan)
+        mode_row = QHBoxLayout()
+        self.notes_rules_radio = QRadioButton(self._("notes_plan_mode_rules"))
+        self.notes_rules_radio.setChecked(True)
+        self.notes_order_radio = QRadioButton(self._("notes_plan_mode_order"))
+        mode_row.addWidget(self.notes_rules_radio)
+        mode_row.addWidget(self.notes_order_radio)
+        mode_row.addStretch(1)
+        plan_layout.addLayout(mode_row)
+
+        rules_row = QHBoxLayout()
+        rules_row.addWidget(QLabel(self._("notes_plan_rules_label")))
+        self.notes_rules_edit = QPlainTextEdit()
+        self.notes_rules_edit.setFont(
+            QFontDatabase.systemFont(QFontDatabase.FixedFont))
+        self.notes_rules_edit.setPlaceholderText(
+            self._("notes_plan_rules_placeholder"))
+        self.notes_rules_edit.setToolTip(self._("notes_plan_rules_tooltip"))
+        self.notes_rules_edit.setMaximumHeight(96)
+        rules_row.addWidget(self.notes_rules_edit, stretch=1)
+        plan_layout.addLayout(rules_row)
+
+        order_row = QHBoxLayout()
+        order_row.addWidget(QLabel(self._("notes_plan_order_label")))
+        self.notes_order_combo = QComboBox()
+        # the keys ride the engine's own constant (no copy, NO-T09)
+        self.notes_order_combo.addItems(list(sieve_notes.PLAN_ORDER_KEYS))
+        self.notes_order_combo.setToolTip(self._("notes_plan_order_tooltip"))
+        order_row.addWidget(self.notes_order_combo)
+        self.notes_plan_run_button = QPushButton(self._("notes_plan_run"))
+        self.notes_plan_run_button.setToolTip(self._("notes_plan_run_tooltip"))
+        self.notes_plan_run_button.clicked.connect(self.run_plan)
+        order_row.addWidget(self.notes_plan_run_button)
+        order_row.addStretch(1)
+        plan_layout.addLayout(order_row)
+
+        self.notes_plan_status = QLabel(self._("notes_plan_empty"))
+        self.notes_plan_status.setWordWrap(True)
+        self.notes_plan_status.setForegroundRole(
+            QPalette.ColorRole.PlaceholderText)
+        plan_layout.addWidget(self.notes_plan_status)
+
+        # the rules-mode results (visible after a rules run)
+        self.notes_plan_rules_results = QWidget()
+        rules_results_layout = QVBoxLayout(self.notes_plan_rules_results)
+        rules_results_layout.setContentsMargins(0, 0, 0, 0)
+        self.notes_plan_totals_table = self._make_pairs_table()
+        rules_results_layout.addWidget(self.notes_plan_totals_table)
+        self.notes_plan_table = QTableWidget(0, 4)
+        self.notes_plan_table.setHorizontalHeaderLabels([
+            self._("notes_plan_col_path"), self._("notes_plan_col_state"),
+            self._("notes_plan_col_destination"),
+            self._("notes_plan_col_rule")])
+        self.notes_plan_table.horizontalHeader().setSectionResizeMode(
+            QHeaderView.Stretch)
+        self.notes_plan_table.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.notes_plan_table.setSelectionBehavior(
+            QTableWidget.SelectRows)
+        self.notes_plan_table.setSortingEnabled(True)
+        rules_results_layout.addWidget(self.notes_plan_table, stretch=1)
+        self.notes_plan_transitions_title = QLabel(
+            self._("notes_plan_transitions"))
+        rules_results_layout.addWidget(self.notes_plan_transitions_title)
+        self.notes_plan_transitions_table = self._make_pairs_table()
+        rules_results_layout.addWidget(self.notes_plan_transitions_table)
+        rules_results_layout.addWidget(
+            QLabel(self._("notes_plan_changed_title")))
+        self.notes_plan_changed_table = QTableWidget(0, 5)
+        self.notes_plan_changed_table.setHorizontalHeaderLabels([
+            self._("notes_plan_col_changed_note"),
+            self._("notes_plan_col_changed_line"),
+            self._("notes_plan_col_changed_type"),
+            self._("notes_plan_col_changed_from"),
+            self._("notes_plan_col_changed_to")])
+        self.notes_plan_changed_table.horizontalHeader().setSectionResizeMode(
+            QHeaderView.Stretch)
+        self.notes_plan_changed_table.setEditTriggers(
+            QTableWidget.NoEditTriggers)
+        self.notes_plan_changed_table.setSelectionBehavior(
+            QTableWidget.SelectRows)
+        rules_results_layout.addWidget(self.notes_plan_changed_table)
+        links_row = QHBoxLayout()
+        links_row.addWidget(QLabel(self._("notes_plan_links_before")))
+        self.notes_plan_links_before_table = self._make_pairs_table()
+        links_row.addWidget(self.notes_plan_links_before_table)
+        links_row.addWidget(QLabel(self._("notes_plan_links_after")))
+        self.notes_plan_links_after_table = self._make_pairs_table()
+        links_row.addWidget(self.notes_plan_links_after_table)
+        rules_results_layout.addLayout(links_row)
+        plan_layout.addWidget(self.notes_plan_rules_results, stretch=1)
+
+        # the order-mode results (visible after an order run)
+        self.notes_plan_order_results = QWidget()
+        order_results_layout = QVBoxLayout(self.notes_plan_order_results)
+        order_results_layout.setContentsMargins(0, 0, 0, 0)
+        self.notes_plan_order_table = QTableWidget(0, 4)
+        self.notes_plan_order_table.setHorizontalHeaderLabels([
+            self._("notes_plan_order_col_folder"),
+            self._("notes_plan_order_col_rank"),
+            self._("notes_col_path"),
+            self._("notes_plan_order_col_value")])
+        self.notes_plan_order_table.horizontalHeader().setSectionResizeMode(
+            QHeaderView.Stretch)
+        self.notes_plan_order_table.setEditTriggers(
+            QTableWidget.NoEditTriggers)
+        self.notes_plan_order_table.setSelectionBehavior(
+            QTableWidget.SelectRows)
+        self.notes_plan_order_table.setSortingEnabled(True)
+        order_results_layout.addWidget(self.notes_plan_order_table, stretch=1)
+        self.notes_plan_unresolved_label = QLabel("")
+        order_results_layout.addWidget(self.notes_plan_unresolved_label)
+        plan_layout.addWidget(self.notes_plan_order_results, stretch=1)
+
+        # the verbatim display of an engine error dict (invalid_option)
+        self.notes_plan_raw = QPlainTextEdit()
+        self.notes_plan_raw.setReadOnly(True)
+        self.notes_plan_raw.setFont(
+            QFontDatabase.systemFont(QFontDatabase.FixedFont))
+        plan_layout.addWidget(self.notes_plan_raw, stretch=1)
+        self.notes_plan_raw.setVisible(False)
+
+        self.notes_plan_rules_results.setVisible(True)
+        self.notes_plan_order_results.setVisible(False)
+        self.notes_tabs.addTab(plan, self._("notes_plan_tab"))
+
+    # ------------------------------------------------------------------
+    # the folder picker + the runs (outside the UI thread, the Cohort
+    # page's pattern)
+    # ------------------------------------------------------------------
+
+    def choose_vault(self):
+        d = QFileDialog.getExistingDirectory(
+            self, self._("notes_input_label"))
+        if d:
+            self.notes_input_edit.setText(d)
+
+    def _start_notes_worker(self, worker: NotesWorker):
+        """The common thread wiring (the Cohort page's run_cohort
+        shape): one observation at a time, the page never blocks."""
+        if self._notes_thread is not None and \
+                self._notes_thread.isRunning():
+            return
+        self._set_running(True)
+        self._notes_thread = QThread(self)
+        self._notes_worker = worker
+        worker.moveToThread(self._notes_thread)
+        self._notes_thread.started.connect(worker.run)
+        worker.progress.connect(self._on_notes_progress)
+        worker.finished.connect(self._on_notes_finished)
+        worker.failed.connect(self._on_notes_failed)
+        worker.finished.connect(self._notes_thread.quit)
+        worker.failed.connect(self._notes_thread.quit)
+        self._notes_thread.finished.connect(self._notes_thread.deleteLater)
+        self._notes_thread.start()
+
+    def _set_running(self, running: bool):
+        self.notes_run_button.setEnabled(not running)
+        self.notes_draw_button.setEnabled(not running)
+        self.notes_plan_run_button.setEnabled(not running)
+        self.notes_progress.setVisible(running)
+
+    def run_observe(self):
+        vault = self.notes_input_edit.text()
+        if not vault:
+            return
+        self._start_notes_worker(NotesWorker(
+            Path(vault), "observe",
+            include_hidden_dirs=self.notes_hidden_cb.isChecked()))
+
+    def run_graph(self):
+        vault = self.notes_input_edit.text()
+        if not vault:
+            return
+        self.notes_graph_save_button.setEnabled(False)
+        self._start_notes_worker(NotesWorker(
+            Path(vault), "graph",
+            include_hidden_dirs=self.notes_hidden_cb.isChecked(),
+            view=self.notes_view_combo.currentText(),
+            fmt=self.notes_fmt_combo.currentText()))
+
+    def run_plan(self):
+        vault = self.notes_input_edit.text()
+        if not vault:
+            return
+        if self.notes_order_radio.isChecked():
+            rules_text = None
+            order = self.notes_order_combo.currentText()
+        else:
+            # the rules text goes to the engine as it is typed - an
+            # empty editor is the engine's verdict (invalid_option),
+            # not a page decision
+            rules_text = self.notes_rules_edit.toPlainText()
+            order = None
+        self._start_notes_worker(NotesWorker(
+            Path(vault), "plan",
+            include_hidden_dirs=self.notes_hidden_cb.isChecked(),
+            rules_text=rules_text, order=order))
+
+    def _on_notes_progress(self, step: str):
+        # the engine's own command words, as-is
+        self.notes_status_label.setText(step)
+
+    def _on_notes_failed(self, message: str):
+        self._set_running(False)
+        self.notes_status_label.setText(message)
+
+    def _on_notes_finished(self, payload):
+        job, result = payload
+        self._set_running(False)
+        self.notes_status_label.setText("")
+        if job == "observe":
+            self._fill_observe(result)
+        elif job == "graph":
+            self._fill_graph(result)
+        elif job == "plan":
+            self._fill_plan(result)
+
+    # ------------------------------------------------------------------
+    # the fills (every value a verbatim piece of the engine's return)
+    # ------------------------------------------------------------------
+
+    def _fill_observe(self, result: dict):
+        index = result["index"]
+        self._fill_pairs_table(
+            self.notes_totals_table,
+            notes_overview_totals_rows(index))
+        rows = notes_overview_note_rows(index)
+        self.notes_note_table.setSortingEnabled(False)
+        self.notes_note_table.setRowCount(len(rows))
+        keys = ["path"] + ["state_" + w for w in sieve_notes.LINK_STATES] + \
+            ["type_" + w for w in sieve_notes.LINK_TYPES] + \
+            ["backlinks", "collapsed_blocks", "comments",
+             "math_blocks", "math_inline"]
+        for r, row in enumerate(rows):
+            for c, key in enumerate(keys):
+                cell = QTableWidgetItem(str(row[key]))
+                cell.setFlags(cell.flags() & ~Qt.ItemFlag.ItemIsEditable)
+                self.notes_note_table.setItem(r, c, cell)
+        self.notes_note_table.setSortingEnabled(True)
+
+        findings = notes_findings_model(
+            result["diagnose"], index)
+        counts = findings["counts"]
+        self._fill_pairs_table(
+            self.notes_counts_table,
+            [(("notes_kind_" + w) if w in counts else w, counts[w])
+             for w in sieve_notes.FINDING_KINDS])
+        frows = findings["rows"]
+        self.notes_findings_table.setSortingEnabled(False)
+        self.notes_findings_table.setRowCount(len(frows))
+        for r, row in enumerate(frows):
+            values = [row["note"], str(row["line"] if row["line"]
+                                       is not None else ""),
+                      row["kind"], row["name"] or "",
+                      ", ".join(row["candidates"])
+                      if row["candidates"] else ""]
+            for c, value in enumerate(values):
+                cell = QTableWidgetItem("" if value is None else str(value))
+                cell.setFlags(cell.flags() & ~Qt.ItemFlag.ItemIsEditable)
+                self.notes_findings_table.setItem(r, c, cell)
+        self.notes_findings_table.setSortingEnabled(True)
+
+        tags = notes_tag_model(result["tags"])
+        trows = tags["rows"]
+        self.notes_tags_table.setSortingEnabled(False)
+        self.notes_tags_table.setRowCount(len(trows))
+        tkeys = ["name", "notes", "occurrences", "inline", "frontmatter"]
+        for r, row in enumerate(trows):
+            for c, key in enumerate(tkeys):
+                cell = QTableWidgetItem(str(row[key]))
+                cell.setFlags(cell.flags() & ~Qt.ItemFlag.ItemIsEditable)
+                self.notes_tags_table.setItem(r, c, cell)
+        self.notes_tags_table.setSortingEnabled(True)
+        self._fill_pairs_table(self.notes_tag_totals_table, tags["totals"])
+
+    def _on_graph_format_changed(self, fmt: str):
+        # svg renders in the svg widget; the text formats (json / dot /
+        # mermaid) show the output string as-is
+        self.notes_graph_stack.setCurrentWidget(
+            self.notes_svg_widget if fmt == "svg"
+            else self.notes_graph_text)
+
+    def _fill_graph(self, result: dict):
+        out = notes_graph_output(result)
+        self._notes_graph_output_text = None
+        self._notes_graph_error = None
+        if "error" in out:
+            # the engine error dict (too_many_nodes), as-is
+            self._notes_graph_error = out["error"]
+            self.notes_graph_stack.setCurrentWidget(self.notes_graph_text)
+            self.notes_graph_text.setPlainText(
+                json.dumps(out["error"], ensure_ascii=False, indent=2))
+            return
+        text = out["output_text"] or ""
+        self._notes_graph_output_text = text
+        if self.notes_fmt_combo.currentText() == "svg":
+            self.notes_graph_stack.setCurrentWidget(self.notes_svg_widget)
+            self.notes_svg_widget.load(QByteArray(text.encode("utf-8")))
+        else:
+            self.notes_graph_stack.setCurrentWidget(self.notes_graph_text)
+            self.notes_graph_text.setPlainText(text)
+        self.notes_graph_save_button.setEnabled(True)
+
+    def save_graph(self):
+        if self._notes_graph_output_text is None:
+            return
+        path, _ = QFileDialog.getSaveFileName(
+            self, self._("notes_graph_save"))
+        if not path:
+            return
+        # the engine's output string, byte for byte
+        Path(path).write_bytes(
+            self._notes_graph_output_text.encode("utf-8"))
+
+    def _fill_plan(self, result: dict):
+        model = notes_plan_model(result)
+        self.notes_plan_raw.setVisible(False)
+        self.notes_plan_status.setVisible(True)
+        self.notes_plan_rules_results.setVisible(False)
+        self.notes_plan_order_results.setVisible(False)
+        if model["mode"] == "error":
+            self.notes_plan_status.setText(self._("notes_verbatim_label"))
+            self.notes_plan_raw.setPlainText(
+                json.dumps(model["error"], ensure_ascii=False, indent=2))
+            self.notes_plan_raw.setVisible(True)
+            return
+        if model["mode"] == "order":
+            self.notes_plan_status.setVisible(False)
+            self.notes_plan_order_results.setVisible(True)
+            rows = model["rows"]
+            self.notes_plan_order_table.setSortingEnabled(False)
+            self.notes_plan_order_table.setRowCount(len(rows))
+            for r, row in enumerate(rows):
+                values = [row["folder"], str(row["rank"]), row["path"],
+                          str(row["value"])]
+                for c, value in enumerate(values):
+                    cell = QTableWidgetItem(str(value))
+                    cell.setFlags(cell.flags()
+                                  & ~Qt.ItemFlag.ItemIsEditable)
+                    self.notes_plan_order_table.setItem(r, c, cell)
+            self.notes_plan_order_table.setSortingEnabled(True)
+            self.notes_plan_unresolved_label.setText(
+                self._("notes_plan_unresolved")
+                + f": {model['unresolved_lines']}")
+            return
+        # rules mode
+        self.notes_plan_status.setVisible(False)
+        self.notes_plan_rules_results.setVisible(True)
+        self._fill_pairs_table(self.notes_plan_totals_table,
+                               model["totals"])
+        rows = model["rows"]
+        self.notes_plan_table.setSortingEnabled(False)
+        self.notes_plan_table.setRowCount(len(rows))
+        for r, row in enumerate(rows):
+            values = [row["path"], row["state"], row["destination"] or "",
+                      row["rule"] or ""]
+            for c, value in enumerate(values):
+                cell = QTableWidgetItem("" if value is None else str(value))
+                cell.setFlags(cell.flags() & ~Qt.ItemFlag.ItemIsEditable)
+                self.notes_plan_table.setItem(r, c, cell)
+        self.notes_plan_table.setSortingEnabled(True)
+        transitions = model["transitions"]
+        self._fill_pairs_table(
+            self.notes_plan_transitions_table,
+            [(word, transitions[word]) for word in transitions])
+        changed = model["changed_rows"]
+        self.notes_plan_changed_table.setRowCount(len(changed))
+        for r, row in enumerate(changed):
+            values = [row["note"], str(row["line"]), row["link_type"],
+                      row["from"] or "", row["to"] or ""]
+            for c, value in enumerate(values):
+                cell = QTableWidgetItem("" if value is None else str(value))
+                cell.setFlags(cell.flags() & ~Qt.ItemFlag.ItemIsEditable)
+                self.notes_plan_changed_table.setItem(r, c, cell)
+        # the before/after link-state counts ride the engine's
+        # LINK_STATES words
+        for table, key in ((self.notes_plan_links_before_table,
+                            "links_before"),
+                           (self.notes_plan_links_after_table,
+                            "links_after")):
+            counts = model[key]
+            self._fill_pairs_table(
+                table,
+                [(("notes_link_state_" + w) if w in counts else w,
+                  counts[w]) for w in sieve_notes.LINK_STATES])
+
+    def shutdown_thread(self):
+        """closeEvent help: wind the background observation down before
+        the window tears the thread reference apart (the same pattern
+        as the scan / sanitize / crowd / cohort threads)."""
+        if self._notes_thread is not None and \
+                self._notes_thread.isRunning():
+            self._notes_thread.quit()
+            self._notes_thread.wait(5000)
+
+
 class StartPage(QWidget):
-    """The はじめに page (2.5.0 §3.3): the four cards built from the
+    """The はじめに page (2.5.0 §3.3): the five cards built from the
     registration table (the title rides the card key, each link is a
     page of the card and its description is the page's tooltip
     sentence), plus the drop area whose candidates come from the pure
@@ -2999,9 +3710,18 @@ class MainWindow(QMainWindow):
         self.table_diff_page = TableDiffPage(self.lang)
         self._register_page("table_diff", self.table_diff_page)
 
+        # v2.7.0 (request §3): the Notes page - a read-only observation
+        # of a Sieve Notes vault (the five tabs 概要 / 所見 / リンク図 /
+        # タグ / 整理の計画).  Every value is a verbatim piece of a
+        # sieve_notes public return value; the observations leave the
+        # UI thread (the same pattern as the Cohort page) and the
+        # observation writes nothing to disk.
+        self.notes_page = NotesPage(self.lang)
+        self._register_page("notes", self.notes_page)
+
         # --- the sidebar rows (2.5.0 §3.1): the ONE registration table
-        # builds them in its own order - start, the five headings, the
-        # sixteen pages.  No per-screen table exists anywhere else.
+        # builds them in its own order - start, the six headings, the
+        # seventeen pages.  No per-screen table exists anywhere else.
         self.start_page = StartPage(self.lang)
         self.start_page.set_window(self)
         self._register_page("start", self.start_page)
@@ -3200,7 +3920,7 @@ class MainWindow(QMainWindow):
         """2.5.0 (§2-7, the third point of 切れない): the selected row
         enters the viewport - on the last_page restore and on the
         Ctrl/Cmd+digit moves alike.  The explicit scrollToItem also
-        refreshes the scroll range the 21-row list can carry stale
+        refreshes the scroll range the 23-row list can carry stale
         after construction."""
         item = self.sidebar.item(row)
         if item is not None:
@@ -3249,6 +3969,7 @@ class MainWindow(QMainWindow):
         "normalize": "normalize_input_edit",
         "manifest": "manifest_input_edit",
         "clean": "clean_input_edit",
+        "notes": "notes_input_edit",
     }
 
     def open_drop_candidate(self, key: str, mode: str, paths) -> None:
@@ -3369,6 +4090,9 @@ class MainWindow(QMainWindow):
         # the other background threads.
         if getattr(self, "cohort_page", None) is not None:
             self.cohort_page.shutdown_thread()
+        # v2.7.0: the notes observation winds down the same way.
+        if getattr(self, "notes_page", None) is not None:
+            self.notes_page.shutdown_thread()
         super().closeEvent(event)
 
     @staticmethod

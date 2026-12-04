@@ -1,5 +1,27 @@
 # Changelog
 
+## [2.7.0] - 2026-12-03
+
+### Added
+- **The Notes page** (ノートを見る): a read-only observation of a
+  [Sieve Notes](https://github.com/neguseatama/sieve-notes) vault, in
+  five tabs — Overview (totals and the per-note table), Findings (the
+  counts by kind and the finding list, with the ambiguous-link
+  candidates joined from `index --explain`), Link Graph (the engine's
+  SVG rendered with QtSvg, every text format shown as-is, a byte-for-
+  byte save), Tags, and Tidy Plan (the rules plan and the order
+  ranking, the two exclusive engine modes).  Every value the page
+  shows is a verbatim piece of a `sieve_notes` public return value;
+  the page computes nothing, adds no word to the engine's closed
+  vocabularies and never fills a gap — an engine error dict
+  (`too_many_nodes`, `invalid_option`) is displayed as-is.  The
+  observations run outside the UI thread (the same pattern as the
+  Cohort page) and write nothing to disk.
+- The engine floor moves to `sieve-notes>=0.5.0` (published on PyPI;
+  the wheel's module is byte-identical to the release-0.5.0 tree the
+  pre-work measurements ran on).  The sidebar grows to 23 rows
+  (17 pages + 6 headings) and the はじめに page to five cards.
+
 ## [2.6.0] - 2026-11-26
 
 ### Added

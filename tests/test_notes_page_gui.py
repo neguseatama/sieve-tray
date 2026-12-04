@@ -1,0 +1,715 @@
+"""NO-T01..T11 (Tray 2.7.0 Notes page, request §3 + §5).
+
+The read-only Sieve Notes observation page: the registration-table
+growth (NO-T01), the i18n wording and the closed vocabularies
+(NO-T02), the screen models against the same engine return values
+(NO-T03..T07), the worker thread (NO-T08), the no-copy structure
+(NO-T09), the drop/navigation integration (NO-T10) and the release
+pack (NO-T11).
+
+Two halves, the established split of this suite:
+
+- the model-layer tests (NO-T02, NO-T03, NO-T04, the graph/plan model
+  halves of NO-T05/T07, NO-T09, NO-T11) import only sieve_tray_notes
+  and sieve_notes - they run everywhere, without PySide6, against the
+  installed engine (the 0.5.0 floor);
+- the window/page tests (NO-T01, the SVG half of NO-T05, NO-T08,
+  NO-T10) call ``_require_qt`` like every GUI module and skip where a
+  usable Qt is missing (headless Linux has no libEGL); the Mac / CI
+  acceptance runs exercise them.
+
+The fixtures are tray-local vaults written byte for byte at runtime
+(``\\n`` only, so ``plan --order`` style size values and the note
+bytes are identical on every OS); the pinned numbers were measured
+against the published sieve-notes 0.5.0 wheel.  The vaults are built
+in tmp_path and never ship.
+"""
+
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+import sieve_notes
+import sieve_tray_notes
+from sieve_tray_storage import Storage
+from test_v1_4_scan import _require_qt
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+def _pump(ready, limit=2000):
+    """Pump the queued signal deliveries until ``ready()`` holds - a
+    bounded pump with no clock reads (the CK-T11 rule)."""
+    from PySide6.QtWidgets import QApplication
+    app = QApplication.instance()
+    assert app is not None
+    for _ in range(limit):
+        if ready():
+            return True
+        app.processEvents()
+    return ready()
+
+
+# ---------------------------------------------------------------------------
+# the tray-local fixtures (byte-for-byte, \n only, tmp_path only)
+# ---------------------------------------------------------------------------
+
+LINKS_FILES = {
+    "index.md": b"---\ntags: [plan, hub]\n---\n# Index\n\n"
+                b"To [[alpha]] and [[beta]] and [[missing-one]].\n\n"
+                b"A markdown link: [alpha](alpha.md).\n",
+    "alpha.md": b"# Alpha\n\nPoint to [[beta]] and back to [[index]].\n\n"
+                b"Inline tag #a-tag here.\n",
+    "beta.md": b"# Beta\n\nBack to [[index]].\n\nInline tag #b-tag.\n",
+    "gama.md": b"# Gama\n\nAmbiguous: [[a]].\n\nTag #gama.\n",
+    "dup/a.md": b"# A one\n",
+    "dup/b.md": b"# B two\n",
+}
+HEALTH_FILES = {
+    "d.md": b"# D\n\nAmbiguous [[x]].\n",
+    "dup1/x.md": b"# X one\n",
+    "dup2/x.md": b"# X two\n",
+    "frag.md": b"# Frag\n\nMissing fragment [[d.md#nope]].\n",
+    "empty.md": b"",
+    "zeta.md": b"# Zeta\n\n[[alpha]] nowhere.\n",
+    "lone.md": b"# Lone\n",
+}
+MOVE_FILES = {
+    "index.md": b"# Index\n\nSee [[sub/plan]].\n",
+    "sub/plan.md": b"# Plan\n",
+}
+
+
+def _write_vault(root: Path, files: dict) -> str:
+    root.mkdir(parents=True, exist_ok=True)
+    for rel, data in files.items():
+        p = root / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(data)
+    return str(root)
+
+
+# the pins (measured on the published sieve-notes 0.5.0 wheel)
+LINKS_TOTALS = {
+    "notes": 6,
+    "links": {"wikilink": 7, "embed": 0, "markdown_link": 1,
+              "block_ref": 0},
+    "link_states": {"resolved": 7, "broken": 1, "ambiguous": 0,
+                    "fragment_missing": 0},
+    "orphan_notes": 2,
+}
+HEALTH_TOTALS = {
+    "notes": 7,
+    "links": {"wikilink": 3, "embed": 0, "markdown_link": 0,
+              "block_ref": 0},
+    "link_states": {"resolved": 0, "broken": 1, "ambiguous": 1,
+                    "fragment_missing": 1},
+    "orphan_notes": 7,
+}
+HEALTH_COUNTS = {
+    "broken_link": 1, "ambiguous_link": 1, "fragment_missing": 1,
+    "orphan_note": 7, "duplicate_name": 1, "empty_note": 1,
+    "skipped_file": 0}
+HEALTH_CANDIDATES = ["dup1/x.md", "dup2/x.md"]
+LINKS_TAGS_TOTALS = {"notes": 6, "notes_with_tags": 4, "tags_distinct": 5,
+                     "tag_occurrences": 5}
+LINKS_TAGS_ROWS = [
+    {"name": "a-tag", "notes": 1, "occurrences": 1, "inline": 1,
+     "frontmatter": 0},
+    {"name": "b-tag", "notes": 1, "occurrences": 1, "inline": 1,
+     "frontmatter": 0},
+    {"name": "gama", "notes": 1, "occurrences": 1, "inline": 1,
+     "frontmatter": 0},
+    {"name": "hub", "notes": 1, "occurrences": 1, "inline": 0,
+     "frontmatter": 1},
+    {"name": "plan", "notes": 1, "occurrences": 1, "inline": 0,
+     "frontmatter": 1},
+]
+LINKS_PLAN_TOTALS = {"notes": 6, "move": 3, "stay": 0, "unmatched": 3,
+                     "blocked_collision": 0}
+LINKS_PLAN_ROWS = [
+    {"path": "dup/b.md", "state": "move", "destination": "lonely",
+     "rule": 2},
+    {"path": "gama.md", "state": "move", "destination": "lonely",
+     "rule": 2},
+    {"path": "index.md", "state": "move", "destination": "tagged",
+     "rule": 1},
+]
+LINKS_ORDER_ROWS = [
+    {"folder": ".", "rank": 1, "path": "alpha.md", "value": "alpha"},
+    {"folder": ".", "rank": 2, "path": "beta.md", "value": "beta"},
+    {"folder": ".", "rank": 3, "path": "gama.md", "value": "gama"},
+    {"folder": ".", "rank": 4, "path": "index.md", "value": "index"},
+    {"folder": "dup", "rank": 1, "path": "dup/a.md", "value": "a"},
+    {"folder": "dup", "rank": 2, "path": "dup/b.md", "value": "b"},
+]
+MOVE_TRANSITIONS = {"resolved\u2192broken": 1}
+MOVE_CHANGED = [{"note": "index.md", "line": 3, "link_type": "wikilink",
+                 "from": "sub/plan.md", "to": None}]
+TOO_MANY_NODES = {"notes_version": 1, "command": "graph",
+                  "error": "too_many_nodes", "exit_code": 2}
+INVALID_OPTION = {"notes_version": 1, "command": "plan",
+                  "error": "invalid_option", "exit_code": 2}
+
+
+# ---------------------------------------------------------------------------
+# NO-T01: the registration table grows by one heading and one page
+# (23 rows = 17 pages + 6 headings); the notes page rides the gate /
+# cohort lane shape (folder drop delivers); the addresses stay by key
+# (NV-T13's method).
+# ---------------------------------------------------------------------------
+
+def test_no_t01_sidebar_structure(tmp_path):
+    _require_qt()
+    import sieve_tray_gui as gui
+    from sieve_tray_i18n import tr
+    # the counts
+    assert len(gui.PAGE_DEFS) == 23
+    assert sum(1 for d in gui.PAGE_DEFS if d["kind"] == "page") == 17
+    assert sum(1 for d in gui.PAGE_DEFS if d["kind"] == "head") == 6
+    keys = [d["key"] for d in gui.PAGE_DEFS]
+    # the position: its own heading after the canon pages, before the
+    # records heading - addressed by neighbour keys, not by row number
+    assert keys.index("grp_notes") == keys.index("normalize") + 1
+    assert keys[keys.index("grp_notes") + 1] == "notes"
+    assert keys[keys.index("notes") + 1] == "grp_records"
+    # the notes def: the gate / cohort lane shape, the .md lane is the
+    # type the engine import actually accepts (no engine constant)
+    defs = {d["key"]: d for d in gui.PAGE_DEFS}
+    notes = defs["notes"]
+    assert notes["name_key"] == "notes_tab"
+    assert notes["tip_key"] == "notes_tip"
+    assert notes["folder_input"] is True
+    assert notes["folder_delivers"] is True
+    assert notes["file_exts"] == frozenset({".md"})
+    assert notes["file_delivers"] is False
+    assert defs["grp_notes"]["kind"] == "head"
+    # the widget is registered under the key and is a NotesPage
+    win = gui.MainWindow(storage=Storage(str(tmp_path / "history.db")))
+    try:
+        page = win._page_widgets["notes"]
+        assert page is win.notes_page
+        assert isinstance(page, gui.NotesPage)
+        assert "notes" in win._page_keys
+        # the five tabs, by key-suffixed i18n titles (no row numbers)
+        tabs = page.notes_tabs
+        assert tabs.count() == 5
+        titles = [tabs.tabText(i) for i in range(tabs.count())]
+        assert titles == [tr(win.lang, k) for k in
+                          ("notes_overview_tab", "notes_findings_tab",
+                           "notes_graph_tab", "notes_tags_tab",
+                           "notes_plan_tab")]
+        # the new rows' names are unique per language (the NV-T13
+        # lesson, focused on the two new rows)
+        for lang in ("en", "ja"):
+            names = [tr(lang, d["name_key"]) for d in gui.PAGE_DEFS]
+            assert len(names) == len(set(names)), (lang, names)
+    finally:
+        win.close()
+
+
+# ---------------------------------------------------------------------------
+# NO-T02: the i18n wording - every notes key in BOTH languages, and the
+# display keys cover exactly the engine's closed vocabularies.
+# ---------------------------------------------------------------------------
+
+def test_no_t02_i18n_parity_and_closed_words():
+    from sieve_tray_i18n import STRINGS
+    en = STRINGS["en"]
+    ja = STRINGS["ja"]
+    # key parity (the whole dicts - the flat-dict layer's invariant)
+    assert set(en) == set(ja)
+    # the new keys exist in both languages and differ between them
+    new_keys = [k for k in en if k.startswith("notes_")
+                or k.startswith("grp_notes")]
+    assert len(new_keys) >= 60
+    for k in new_keys:
+        assert en[k] and ja[k], k
+        assert en[k] != ja[k] or re.search(r"[A-Za-z]", ja[k]), k
+    # the closed vocabularies: a display key per word, exactly
+    vocab = (
+        ("notes_kind_", sieve_notes.FINDING_KINDS),
+        ("notes_link_state_", sieve_notes.LINK_STATES),
+        ("notes_link_type_", sieve_notes.LINK_TYPES),
+        ("notes_skip_", sieve_notes.SKIP_REASONS),
+        ("notes_plan_state_", sieve_notes.PLAN_STATES),
+    )
+    for prefix, words in vocab:
+        expected = {prefix + w for w in words}
+        present = {k for k in en if k.startswith(prefix)}
+        assert present == expected, (prefix, present ^ expected)
+        for k in expected:
+            # the display carries the original word (the 元の語 rule)
+            assert "(%s)" % k[len(prefix):] in en[k], k
+            assert "(%s)" % k[len(prefix):] in ja[k], k
+    # the link states double as the plan's before/after row labels
+    for w in sieve_notes.LINK_STATES:
+        assert "notes_link_state_" + w in en
+
+
+# ---------------------------------------------------------------------------
+# NO-T03: the 概要 model - the totals rows and the per-note rows are
+# the index return values, verbatim; explain=True's totals/notes equal
+# the plain call's (the page reads one call).
+# ---------------------------------------------------------------------------
+
+def test_no_t03_overview_model(tmp_path):
+    links = _write_vault(tmp_path / "links", LINKS_FILES)
+    idx = sieve_notes.index_vault(links)
+    idx_x = sieve_notes.index_vault(links, explain=True)
+    # one explain call serves the overview: same totals, same notes
+    assert idx_x["totals"] == idx["totals"] == {
+        **LINKS_TOTALS,
+        "excluded_dirs": 0,
+        "skipped": {"symlink_skipped": 0, "too_large": 0, "unreadable": 0,
+                    "unsupported_encoding": 0, "file_limit": 0},
+        "math_blocks": 0, "math_inline": 0}
+    assert idx_x["notes"] == idx["notes"]
+    # the totals rows: the engine's own layout, the words from the
+    # engine constants
+    rows = sieve_tray_notes.notes_overview_totals_rows(idx)
+    assert rows == [
+        ("notes_total", 6),
+        ("notes_link_type_wikilink", 7),
+        ("notes_link_type_embed", 0),
+        ("notes_link_type_markdown_link", 1),
+        ("notes_link_type_block_ref", 0),
+        ("notes_link_state_resolved", 7),
+        ("notes_link_state_broken", 1),
+        ("notes_link_state_ambiguous", 0),
+        ("notes_link_state_fragment_missing", 0),
+        ("notes_orphan", 2),
+        ("notes_excluded_dirs", 0),
+        ("notes_skip_symlink_skipped", 0),
+        ("notes_skip_too_large", 0),
+        ("notes_skip_unreadable", 0),
+        ("notes_skip_unsupported_encoding", 0),
+        ("notes_skip_file_limit", 0),
+    ]
+    # the per-note rows: verbatim pieces, alpha.md's row pinned
+    note_rows = sieve_tray_notes.notes_overview_note_rows(idx)
+    assert len(note_rows) == 6
+    alpha = [r for r in note_rows if r["path"] == "alpha.md"][0]
+    assert alpha == {
+        "path": "alpha.md",
+        "state_resolved": 2, "state_broken": 0, "state_ambiguous": 0,
+        "state_fragment_missing": 0,
+        "type_wikilink": 2, "type_embed": 0, "type_markdown_link": 0,
+        "type_block_ref": 0,
+        "backlinks": 2, "collapsed_blocks": 0, "comments": 0,
+        "math_blocks": 0, "math_inline": 0}
+    # the health vault's totals (the 4-state shape)
+    health = _write_vault(tmp_path / "health", HEALTH_FILES)
+    hidx = sieve_notes.index_vault(health)
+    assert hidx["totals"]["notes"] == HEALTH_TOTALS["notes"]
+    assert hidx["totals"]["link_states"] == HEALTH_TOTALS["link_states"]
+    assert hidx["totals"]["orphan_notes"] == HEALTH_TOTALS["orphan_notes"]
+    hrows = sieve_tray_notes.notes_overview_totals_rows(hidx)
+    assert ("notes_link_state_resolved", 0) in hrows
+    assert ("notes_link_state_broken", 1) in hrows
+    assert ("notes_link_state_ambiguous", 1) in hrows
+    assert ("notes_link_state_fragment_missing", 1) in hrows
+
+
+# ---------------------------------------------------------------------------
+# NO-T04: the 所見 model - counts and rows verbatim from diagnose; the
+# candidates column joined from index --explain on (note, line) with a
+# several_* reason (the 2026-12-03 provisional ruling, report §1.3
+# option 1); a finding without a matching row shows no candidates.
+# ---------------------------------------------------------------------------
+
+def test_no_t04_findings_model(tmp_path):
+    health = _write_vault(tmp_path / "health", HEALTH_FILES)
+    d = sieve_notes.diagnose_vault(health)
+    idx_x = sieve_notes.index_vault(health, explain=True)
+    model = sieve_tray_notes.notes_findings_model(d, idx_x)
+    # the counts are diagnose's own dict, verbatim (0s included)
+    assert model["counts"] == d["counts"] == HEALTH_COUNTS
+    # the rows are diagnose's findings, verbatim, in order
+    assert len(model["rows"]) == len(d["findings"]) == 12
+    for row, finding in zip(model["rows"], d["findings"]):
+        assert row["note"] == finding.get("note")
+        assert row["line"] == finding.get("line")
+        assert row["kind"] == finding.get("kind")
+        assert row["name"] == finding.get("name")
+        assert row["paths"] == finding.get("paths")
+    # the candidates join: the ambiguous finding (d.md line 3, x)
+    amb = [r for r in model["rows"] if r["kind"] == "ambiguous_link"]
+    assert (amb[0]["note"], amb[0]["line"], amb[0]["name"]) == \
+        ("d.md", 3, "x")
+    assert amb[0]["candidates"] == HEALTH_CANDIDATES
+    # a duplicate-name finding carries the engine's own paths, and no
+    # candidates (its reason join is not a several_* link row)
+    dup = [r for r in model["rows"] if r["kind"] == "duplicate_name"]
+    assert dup[0]["paths"] == ["dup1/x.md", "dup2/x.md"]
+    assert dup[0]["candidates"] is None
+    # without the explain result the candidates column stays empty -
+    # nothing is invented
+    bare = sieve_tray_notes.notes_findings_model(d)
+    assert all(r["candidates"] is None for r in bare["rows"])
+    assert bare["counts"] == HEALTH_COUNTS
+
+
+# ---------------------------------------------------------------------------
+# NO-T05 (the model half): the graph output passes through verbatim -
+# the output_text string, and the engine error dict as-is; the save
+# writes the same bytes.
+# ---------------------------------------------------------------------------
+
+def test_no_t05_graph_model_passthrough(tmp_path):
+    links = _write_vault(tmp_path / "links", LINKS_FILES)
+    g = sieve_notes.graph_vault(links, view="links", fmt="json")
+    out = sieve_tray_notes.notes_graph_output(g)
+    assert out["view"] == "links"
+    assert out["output_text"] == g["output_text"]
+    # the json output_text carries the graph totals (nodes 6, edges 6,
+    # components 3, cycles 1, isolated 1 - the §4-style pin, measured)
+    payload = json.loads(g["output_text"])
+    assert payload["totals"]["nodes"] == 6
+    assert payload["totals"]["edges"] == 6
+    assert payload["totals"]["components"] == 3
+    assert payload["totals"]["cycles"] == 1
+    assert payload["totals"]["isolated"] == 1
+    # the byte-for-byte save
+    target = tmp_path / "graph.json"
+    target.write_bytes(out["output_text"].encode("utf-8"))
+    assert target.read_bytes() == g["output_text"].encode("utf-8")
+    # a vault over the engine's default cap answers too_many_nodes -
+    # Tray does not raise the cap (§3.2-3)
+    big = tmp_path / "big"
+    big.mkdir()
+    for i in range(201):
+        (big / ("n%03d.md" % i)).write_bytes(b"# N\n")
+    gb = sieve_notes.graph_vault(str(big), view="links", fmt="json")
+    outb = sieve_tray_notes.notes_graph_output(gb)
+    assert outb["error"] == TOO_MANY_NODES
+    # the svg output passes through the same way
+    gs = sieve_notes.graph_vault(links, view="links", fmt="svg")
+    outs = sieve_tray_notes.notes_graph_output(gs)
+    assert outs["output_text"] == gs["output_text"]
+    assert outs["output_text"].startswith("<?xml")
+
+
+def test_no_t05_svg_renders_with_qtsvg(tmp_path, monkeypatch):
+    """The SVG half: the engine's svg output is a valid QSvgRenderer
+    payload (the renderer-structure pin of the pre-work report §2), the
+    page loads it into a QSvgWidget, and the save button writes the
+    same bytes the engine produced."""
+    _require_qt()
+    import sieve_tray_gui as gui
+    from PySide6.QtCore import QByteArray
+    from PySide6.QtSvg import QSvgRenderer
+    links = _write_vault(tmp_path / "links", LINKS_FILES)
+    g = sieve_notes.graph_vault(links, view="links", fmt="svg")
+    text = g["output_text"]
+    renderer = QSvgRenderer(QByteArray(text.encode("utf-8")))
+    assert renderer.isValid()
+    page = gui.NotesPage("en")
+    try:
+        page.notes_input_edit.setText(links)
+        page.notes_fmt_combo.setCurrentText("svg")
+        page.run_graph()
+        page._notes_thread.wait(15000)
+        assert _pump(lambda: page.notes_run_button.isEnabled())
+        # the page holds the output string and the save writes it
+        # verbatim
+        assert page._notes_graph_output_text == text
+        out_file = tmp_path / "saved.svg"
+        monkeypatch.setattr(
+            gui.QFileDialog, "getSaveFileName",
+            staticmethod(lambda *a, **k: (str(out_file), "")))
+        page.save_graph()
+        assert out_file.read_bytes() == text.encode("utf-8")
+        # the too_many_nodes error surfaces verbatim in the text area,
+        # and nothing becomes saveable
+        big = tmp_path / "big"
+        big.mkdir()
+        for i in range(201):
+            (big / ("n%03d.md" % i)).write_bytes(b"# N\n")
+        page.notes_input_edit.setText(str(big))
+        page.notes_fmt_combo.setCurrentText("json")
+        page.run_graph()
+        page._notes_thread.wait(15000)
+        assert _pump(lambda: page.notes_run_button.isEnabled())
+        shown = page.notes_graph_text.toPlainText()
+        assert json.loads(shown) == TOO_MANY_NODES
+        assert page._notes_graph_error == TOO_MANY_NODES
+        assert not page.notes_graph_save_button.isEnabled()
+    finally:
+        page.shutdown_thread()
+
+
+# ---------------------------------------------------------------------------
+# NO-T06: the タグ model - the tag rows and the totals verbatim.
+# ---------------------------------------------------------------------------
+
+def test_no_t06_tags_model(tmp_path):
+    links = _write_vault(tmp_path / "links", LINKS_FILES)
+    t = sieve_notes.tags_vault(links)
+    model = sieve_tray_notes.notes_tag_model(t)
+    assert model["rows"] == LINKS_TAGS_ROWS
+    assert t["tags"] == LINKS_TAGS_ROWS
+    # the totals rows: the engine's layout + the per-reason skips
+    keys = [k for k, _v in model["totals"]]
+    values = [v for _k, v in model["totals"]]
+    assert keys == (
+        ["notes_tags_total_notes", "notes_tags_with_notes",
+         "notes_tags_distinct", "notes_tags_occurrences",
+         "notes_tags_frontmatter_ignored", "notes_tags_excluded_dirs"]
+        + ["notes_skip_" + w for w in sieve_notes.SKIP_REASONS])
+    assert values[0:4] == [LINKS_TAGS_TOTALS["notes"],
+                           LINKS_TAGS_TOTALS["notes_with_tags"],
+                           LINKS_TAGS_TOTALS["tags_distinct"],
+                           LINKS_TAGS_TOTALS["tag_occurrences"]]
+    assert values[4] == 0  # frontmatter_ignored
+    assert values[5] == 0  # excluded_dirs
+    assert values[6:] == [0] * len(sieve_notes.SKIP_REASONS)
+    # the model echoes the engine's totals verbatim
+    assert model["totals"][0] == ("notes_tags_total_notes",
+                                  t["totals"]["notes"])
+    assert model["totals"][2] == ("notes_tags_distinct",
+                                  t["totals"]["tags_distinct"])
+    assert model["totals"][3] == ("notes_tags_occurrences",
+                                  t["totals"]["tag_occurrences"])
+
+
+# ---------------------------------------------------------------------------
+# NO-T07: the 計画 model - the two engine modes keep their shapes; the
+# error dict comes back verbatim.
+# ---------------------------------------------------------------------------
+
+def test_no_t07_plan_model(tmp_path):
+    links = _write_vault(tmp_path / "links", LINKS_FILES)
+    rules = "tag:plan => tagged\norphan => lonely\n"
+    p = sieve_notes.plan_vault(links, rules_text=rules)
+    model = sieve_tray_notes.notes_plan_model(p)
+    assert model["mode"] == "rules"
+    assert model["totals"] == [
+        ("notes_plan_total_notes", 6),
+        ("notes_plan_state_move", 3),
+        ("notes_plan_state_stay", 0),
+        ("notes_plan_state_unmatched", 3),
+        ("notes_plan_state_blocked_collision", 0),
+    ]
+    assert p["totals"] == LINKS_PLAN_TOTALS
+    assert model["rows"] == LINKS_PLAN_ROWS
+    assert model["transitions"] == {}
+    assert model["links_before"]["resolved"] == 7
+    assert model["links_before"]["broken"] == 1
+    assert model["links_after"] == model["links_before"]
+    # the transitions case: moving a folder-suffix-linked note really
+    # moves a link from resolved to broken (measured)
+    move = _write_vault(tmp_path / "move", MOVE_FILES)
+    pm = sieve_notes.plan_vault(move, rules_text="name:plan => lonely\n")
+    mm = sieve_tray_notes.notes_plan_model(pm)
+    assert mm["mode"] == "rules"
+    assert mm["totals"] == [
+        ("notes_plan_total_notes", 2),
+        ("notes_plan_state_move", 1),
+        ("notes_plan_state_stay", 0),
+        ("notes_plan_state_unmatched", 1),
+        ("notes_plan_state_blocked_collision", 0),
+    ]
+    assert mm["rows"] == [{"path": "sub/plan.md", "state": "move",
+                           "destination": "lonely", "rule": 1}]
+    assert mm["transitions"] == MOVE_TRANSITIONS
+    assert mm["changed_rows"] == MOVE_CHANGED
+    assert mm["links_before"] == {"resolved": 1, "broken": 0,
+                                  "ambiguous": 0, "fragment_missing": 0}
+    assert mm["links_after"] == {"resolved": 0, "broken": 1,
+                                 "ambiguous": 0, "fragment_missing": 0}
+    # the order mode: a different shape - flat ranked rows, no totals
+    po = sieve_notes.plan_vault(links, order="name")
+    mo = sieve_tray_notes.notes_plan_model(po)
+    assert mo["mode"] == "order"
+    assert mo["key"] == "name"
+    assert "totals" not in mo and "rows" in mo
+    assert mo["rows"] == LINKS_ORDER_ROWS
+    assert mo["unresolved_lines"] == 0
+    # neither mode given: the engine's invalid_option, verbatim
+    pn = sieve_notes.plan_vault(links)
+    mn = sieve_tray_notes.notes_plan_model(pn)
+    assert mn == {"mode": "error", "error": INVALID_OPTION}
+    assert dict(pn) == INVALID_OPTION
+
+
+# ---------------------------------------------------------------------------
+# NO-T08: the observations leave the UI thread (the §3.9 pattern) - the
+# worker captures its arguments at start and the page never blocks.
+# ---------------------------------------------------------------------------
+
+def test_no_t08_worker_runs_off_the_ui_thread(tmp_path, monkeypatch):
+    _require_qt()
+    import sieve_tray_gui as gui
+    from PySide6.QtCore import QThread
+    links = _write_vault(tmp_path / "links", LINKS_FILES)
+    seen = {}
+    # the real engine is captured BEFORE the patch: the worker reads
+    # the module attribute (sieve_notes.index_vault), so a fake that
+    # calls the attribute again would recurse into itself, die of
+    # RecursionError inside the worker and leave the totals empty
+    real_index = sieve_notes.index_vault
+
+    def fake_index(path, **kwargs):
+        seen["thread"] = QThread.currentThread()
+        seen["path"] = path
+        seen["kwargs"] = kwargs
+        return real_index(path, **kwargs)
+
+    monkeypatch.setattr(sieve_notes, "index_vault", fake_index)
+    page = gui.NotesPage("en")
+    try:
+        page.notes_input_edit.setText(links)
+        main_thread = QThread.currentThread()
+        page.run_observe()
+        # the run button disabled while the observation runs
+        assert not page.notes_run_button.isEnabled()
+        assert page._notes_thread is not None
+        assert page._notes_thread.isRunning()
+        # wait for the worker thread to finish, then pump the queued
+        # delivery (no clock reads - the bounded pump helper)
+        page._notes_thread.wait(15000)
+        assert _pump(lambda: seen.get("thread") is not None and
+                     page.notes_run_button.isEnabled())
+        # the engine ran on another thread, with the captured arguments
+        assert seen["thread"] is not main_thread
+        assert seen["path"] == Path(links)
+        assert seen["kwargs"].get("explain") is True
+        assert seen["kwargs"].get("include_hidden_dirs") is False
+        # the totals table filled with the engine's own layout (16 rows)
+        assert page.notes_totals_table.rowCount() == 16
+        assert page.notes_totals_table.item(0, 0).text() == "Notes"
+        assert page.notes_totals_table.item(0, 1).text() == "6"
+        # the findings table carries the links vault's findings: the
+        # two orphans and the one broken link
+        assert page.notes_findings_table.rowCount() == 3
+        broken = [(page.notes_findings_table.item(r, 0).text(),
+                   page.notes_findings_table.item(r, 2).text(),
+                   page.notes_findings_table.item(r, 3).text())
+                  for r in range(page.notes_findings_table.rowCount())]
+        assert ("index.md", "broken_link", "missing-one") in broken
+        # the tags table: the five tags of the links vault
+        assert page.notes_tags_table.rowCount() == 5
+        assert page.notes_run_button.isEnabled()
+    finally:
+        page.shutdown_thread()
+
+
+# ---------------------------------------------------------------------------
+# NO-T09: the structure - the closed vocabularies are read from the
+# engine module, never copied; the gui module imports the engine and
+# the model layer; the .md lane is registered once.
+# ---------------------------------------------------------------------------
+
+def test_no_t09_no_copied_vocabularies():
+    gui_text = (REPO_ROOT / "sieve_tray_gui.py").read_text(encoding="utf-8")
+    model_text = (REPO_ROOT / "sieve_tray_notes.py").read_text(
+        encoding="utf-8")
+    i18n_text = (REPO_ROOT / "sieve_tray_i18n.py").read_text(
+        encoding="utf-8")
+    # the engine import chain
+    assert "import sieve_notes" in gui_text
+    assert "from sieve_tray_notes import" in gui_text
+    assert "import sieve_notes" in model_text
+    # the engine constants are referenced, not re-typed: every closed
+    # word appears in the gui/module sources only through the engine
+    # attribute - the word SETS never appear as data
+    for word in (sieve_notes.FINDING_KINDS
+                 + sieve_notes.LINK_STATES
+                 + sieve_notes.LINK_TYPES
+                 + sieve_notes.SKIP_REASONS
+                 + sieve_notes.PLAN_STATES):
+        assert '"%s"' % word not in gui_text, word
+        assert '"%s"' % word not in model_text, word
+    # the model layer reads the words from the engine module
+    for attr in ("LINK_TYPES", "LINK_STATES", "SKIP_REASONS",
+                 "PLAN_STATES"):
+        assert "sieve_notes.%s" % attr in model_text, attr
+    # the gui reads the finding kinds and the choices from the engine
+    for attr in ("FINDING_KINDS", "GRAPH_VIEWS", "GRAPH_FORMATS",
+                 "PLAN_ORDER_KEYS"):
+        assert "sieve_notes.%s" % attr in gui_text, attr
+    # the .md lane: registered once, in the notes def (no engine-side
+    # constant exists - the table_diff ruling's shape)
+    assert gui_text.count('frozenset({".md"})') == 1
+    # the i18n display strings are wording, not vocabulary data: the
+    # words ride inside display keys (covered by NO-T02) and never as
+    # a bare tuple literal
+    for pair in ('"broken_link", "ambiguous_link"',
+                 '"resolved", "broken"'):
+        assert pair not in i18n_text
+
+
+# ---------------------------------------------------------------------------
+# NO-T10: the drop/navigation integration - a vault folder classifies
+# to the notes page's input lane, the delivery fills the input, the
+# はじめに card lists the page.
+# ---------------------------------------------------------------------------
+
+def test_no_t10_drop_and_navigation(tmp_path):
+    _require_qt()
+    import sieve_tray_gui as gui
+    from sieve_tray_i18n import tr
+    from PySide6.QtWidgets import QGroupBox
+    links = _write_vault(tmp_path / "links", LINKS_FILES)
+    # the folder drop classifies to (notes, input, all)
+    cands = [c for c in gui.drop_candidates([links]) if c[0] == "notes"]
+    assert cands == [("notes", "input", "all")]
+    # a .md file only opens the page (no delivery)
+    cands_file = [c for c in gui.drop_candidates([Path(links) / "index.md"])
+                  if c[0] == "notes"]
+    assert cands_file == [("notes", "open", "all")]
+    # the window delivers the folder into the page's input
+    win = gui.MainWindow(storage=Storage(str(tmp_path / "history.db")))
+    try:
+        assert win._FOLDER_INPUT_FIELDS["notes"] == "notes_input_edit"
+        win.open_drop_candidate("notes", "input", [links])
+        assert win.pages.currentWidget() is win.notes_page
+        # the input edits live on the PAGE widgets (the same resolution
+        # open_drop_candidate itself uses - see its NV-T06 comment),
+        # so the notes field is read through the registered page
+        assert win.notes_page.notes_input_edit.text() == links
+        # the open mode only opens (nothing is filled)
+        win.notes_page.notes_input_edit.setText("")
+        win.open_drop_candidate("notes", "open", [links])
+        assert win.notes_page.notes_input_edit.text() == ""
+        # the はじめに page: the notes card exists, its link targets
+        # the page key (NV-T04's shape, five cards now)
+        win._select_page("start")
+        start = win.start_page
+        cards = start.findChildren(QGroupBox)
+        assert [c.title() for c in cards] == \
+            [tr(win.lang, key) for key, _keys in gui.START_CARDS]
+        notes_card = None
+        for card, (title_key, keys_) in zip(cards, gui.START_CARDS):
+            if title_key == "start_card_notes":
+                notes_card = card
+                assert keys_ == ("notes",)
+        assert notes_card is not None
+        from PySide6.QtWidgets import QLabel
+        texts = [r.text() for r in notes_card.findChildren(QLabel)]
+        assert any('<a href="notes">' in t for t in texts), texts
+    finally:
+        win.close()
+
+
+# ---------------------------------------------------------------------------
+# NO-T11: the release pack - the floor line, the module list, the
+# registry wording, the version surfaces.
+# ---------------------------------------------------------------------------
+
+def test_no_t11_release_pack():
+    pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    assert '"sieve-notes>=0.5.0"' in pyproject
+    assert '"sieve_tray_notes"' in pyproject
+    registry = (REPO_ROOT / "docs" / "page-registry.md").read_text(
+        encoding="utf-8")
+    assert "Sieve Tray 2.7.0" in registry
+    assert "23 行（ページ 17 + 見出し 6）" in registry
+    changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert "## [2.7.0]" in changelog
+    for name in ("README.md", "README.ja.md"):
+        assert "# Sieve Tray v2.7.0" in \
+            (REPO_ROOT / name).read_text(encoding="utf-8")

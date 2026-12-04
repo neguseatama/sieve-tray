@@ -1,6 +1,6 @@
 [English](README.md) | **日本語**
 
-# Sieve Tray v2.6.0
+# Sieve Tray v2.7.0
 
 **汎用観測ツール — Sieveシリーズのデスクトップフロントエンド**
 
@@ -23,7 +23,10 @@
 > 含む文を、一度にまとめて検出、報告します。さらに
 > Cohort（提出物の比較）タブが加わりました: フォルダ内の提出物を互いに比較し、
 > プライバシーを確認済みの書き出し記録（`handoff/`）を書き出します。
-> 報告一式は手元に残ります。
+> 報告一式は手元に残ります。そして加わった
+> **ノートを見る**ページは、[Sieve Notes](https://github.com/neguseatama/sieve-notes) の
+> vault を読み取り専用で観察します。概要・所見・リンク図・タグ・整理の計画 —
+> 画面に出る値は、すべてエンジンの戻り値の一部をそのまま載せたものです。
 
 [![Test](https://github.com/neguseatama/sieve-tray/actions/workflows/test.yml/badge.svg)](https://github.com/neguseatama/sieve-tray/actions/workflows/test.yml)
 [![Release](https://github.com/neguseatama/sieve-tray/actions/workflows/release.yml/badge.svg)](https://github.com/neguseatama/sieve-tray/actions/workflows/release.yml)
@@ -220,7 +223,7 @@ python3 sieve_tray.py table-diff <A.csv> <B.csv> --key id -o <出力先>
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.6.0
+    rev: v2.7.0
     hooks:
       - id: sieve-check
 ```
@@ -228,7 +231,7 @@ repos:
 ワークフローでは次のように呼びます。
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.6.0
+- uses: neguseatama/sieve-tray@v2.7.0
   with:
     paths: docs
 ```
@@ -583,3 +586,36 @@ MIT License. 詳細は[LICENSE](LICENSE)を参照してください。
 ## 👤 作者
 
 * **Kai IWASAKI**
+
+## 文書とフォルダの点検
+
+`sieve-tray check PATH...` は、Gate と同じ観測をファイルとフォルダに
+行い、隠れたテキスト（種類の語とページ番号つき）と見えない文字を
+ファイルごとに報告します。何も書き出さず、終了符号は
+0（見つからない）/ 1（見つかった）/ 2（実行できない）です。
+`--format text|json|github` で出力の形を選べ、`--exclude`・
+`--only-hidden`・`--strict` で実行を調整できます。フォルダを対象に
+したときは、既定で `.obsidian/` と `.trash/` を読み飛ばします
+（`--include-hidden-dirs` で含めます）。
+
+同じ点検は、pre-commit フックでコミットの前に走ります。
+
+```yaml
+repos:
+  - repo: https://github.com/neguseatama/sieve-tray
+    rev: v2.7.0
+    hooks:
+      - id: sieve-check
+```
+
+ワークフローでは次のように呼びます。
+
+```yaml
+- uses: neguseatama/sieve-tray@v2.7.0
+  with:
+    paths: docs
+```
+
+Gate の書き出しは、同じ値を同じ記号で伏せ字にできます
+（「同じ値には同じ記号」。既定はオフ。出現順に番号をつける今までの
+形は変わりません）。

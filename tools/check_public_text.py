@@ -65,6 +65,14 @@ _BASELINE = _ROOT / "tests" / "public_text_baseline.json"
 _SKIP_DIRS = {".git", "dist", "build", "__pycache__", ".venv", "venv"}
 
 
+def _skipped_dir(name):
+    """A directory the scan never enters: the skip names above plus
+    any virtualenv-style ``.venv*`` tree - the local wheel-smoke venvs
+    (``.venv-dist`` and friends) are environment, not the repository's
+    public surface."""
+    return name in _SKIP_DIRS or name.startswith(".venv")
+
+
 def scan_text(text, *, test_numbers=False, dates=False,
               allow_date_lines=False):
     """[(line number, item)] for one text body.  ``test_numbers``
@@ -138,7 +146,7 @@ def _latest_changelog_section(text):
 
 def _iter_python_files(root):
     for path in sorted(root.rglob("*.py")):
-        if any(part in _SKIP_DIRS for part in path.parts):
+        if any(_skipped_dir(part) for part in path.parts):
             continue
         if "egg-info" in path.name:
             continue

@@ -48,7 +48,16 @@ requires-python = ">=3.10"
 # label strings, and its white-text background judgment keeps
 # white-on-painted visible.  pypdf still rides through the pdf extra
 # and is not declared separately.
-dependencies = ["sieve-lens[pdf,html-css-full]>=0.24.0", "sieve-scope>=1.5.0", "sieve-referee>=1.6.0"]
+# v2.7.0 (the Notes page): sieve-notes>=0.5.0 joins the dependencies -
+# the read-only notes observation is a hard dependency of the new
+# page, not a gui-extra item (the CLI does not use it, the gui page
+# does, and the gui extra is optional).  The floor is the published
+# 0.5.0: measured in a fresh venv, the PyPI wheel installs, its
+# sieve_notes.py is byte-identical to the release-0.5.0 tree the
+# pre-work measurements ran on, and every value the page shows was
+# re-pinned against the installed wheel (scripts/tray_floor_050_check.py,
+# all match) - the two plan modes' different return shapes included.
+dependencies = ["sieve-lens[pdf,html-css-full]>=0.24.0", "sieve-scope>=1.5.0", "sieve-referee>=1.6.0", "sieve-notes>=0.5.0"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -82,7 +91,7 @@ sieve-tray-gui = "sieve_tray_gui:main"
 # must stay byte-identical to the generator's output), the files ride
 # as package-data.
 packages = ["sieve_crowd", "sieve_order", "samples"]
-py-modules = ["sieve_tray", "sieve_tray_gui", "sieve_tray_storage", "sieve_tray_i18n", "sieve_redact", "sieve_canon"]
+py-modules = ["sieve_tray", "sieve_tray_gui", "sieve_tray_storage", "sieve_tray_i18n", "sieve_tray_notes", "sieve_redact", "sieve_canon"]
 # v1.1.0: the vendored sieve_crowd may carry data files
 # (.json etc.) in a future vendor update (v1.2.0). Declaring the patterns
 # now keeps such files from silently dropping out of wheels/sdists; with

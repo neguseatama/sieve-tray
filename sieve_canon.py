@@ -1895,10 +1895,19 @@ def _cn_pdf_clean(reader):
         acro = root["/AcroForm"].get_object()
         if "/Metadata" in acro:
             del acro["/Metadata"]
-    # the /ID: decided by the content alone
+    # the /ID: decided by the content alone.  pypdf 7 renamed the
+    # writer's trailer /ID carrier from ``_ID`` to ``_file_identifiers``
+    # (and the clone_from construction carries the SOURCE's /ID through
+    # that slot, which the clean must never keep), so the content-
+    # derived array is stored in both slots: the current wheels write
+    # ``_file_identifiers`` into the trailer, the older wheels read
+    # ``_ID`` - one of the two is always the honored carrier and the
+    # other is an inert attribute.
     digest = _cn_pdf_content_sha(reader)
-    writer._ID = ArrayObject([
+    identifiers = ArrayObject([
         ByteStringObject(digest[:16]), ByteStringObject(digest[16:])])
+    writer._file_identifiers = identifiers
+    writer._ID = identifiers
     # the deletions above leave orphaned objects (the old XMP streams,
     # thumbnails, piece info, Info) in the object table - drop them so
     # the removed values cannot survive in the output bytes
