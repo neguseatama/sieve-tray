@@ -11,6 +11,7 @@ offscreen render saved to $M2_RENDER_DIR when set.
 """
 
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -129,20 +130,27 @@ def test_gu_t03_geometry_save_and_restore(tmp_path):
         assert saved, "the geometry is saved into the settings table"
         # the saved value is the client geometry: the restore puts the
         # client back at the same client origin (positive coordinates
-        # are not clamped by the platform)
+        # are not clamped by the platform), and the width and the
+        # height it carries are the round-trip expectation below
+        m = re.match(r"^(\d+)x(\d+)", saved.strip())
+        assert m is not None, "the saved geometry carries WxH"
+        saved_size = (int(m.group(1)), int(m.group(2)))
         client_pos = win.geometry().topLeft()
         win2 = gui.MainWindow(storage=Storage(db))
         try:
             win2.show()
             geo = win2.geometry()
-            # the saved size is what the platform actually gave win1:
-            # Qt raised resize(960, 620) to the layout minimum on the
-            # windows runner (1092 - run #84), the restore re-applies
-            # the saved client size and the same clamp form keeps the
-            # POSIX values (960, 620) where the minimum is smaller.
-            hint = win2.minimumSizeHint()
-            assert (geo.width(), geo.height()) == (
-                max(960, hint.width()), max(620, hint.height()))
+            # the restored size is the saved size: the close wrote
+            # what the platform actually gave win1 (the platform may
+            # raise the request - the windows runner restored
+            # (1708, 800)) and the start re-applies exactly that
+            # value.  The expectation used to model the platform floor
+            # as the request raised to minimumSizeHint and the same
+            # runner measured (1708, 800) against a (1708, 620) model,
+            # so the hint does not carry the floor on every platform:
+            # the saved value itself is the expectation (the round
+            # trip is the contract).
+            assert (geo.width(), geo.height()) == saved_size
             assert (geo.x(), geo.y()) == (client_pos.x(), client_pos.y())
         finally:
             win2.close()
