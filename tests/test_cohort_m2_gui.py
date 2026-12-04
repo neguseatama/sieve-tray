@@ -113,6 +113,17 @@ def test_gu_t02_startup_geometry(tmp_path):
         win.close()
 
 
+def _geometry_observation(window, saved, geo):
+    """One line with the values a failing geometry check needs."""
+    hint = window.minimumSizeHint()
+    avail = window.screen().availableGeometry()
+    return ("saved=%s restored=(%d, %d, %d, %d) "
+            "minimumSizeHint=(%d, %d) available=(%d, %d, %d, %d)"
+            % (saved, geo.x(), geo.y(), geo.width(), geo.height(),
+               hint.width(), hint.height(),
+               avail.x(), avail.y(), avail.width(), avail.height()))
+
+
 def test_gu_t03_geometry_save_and_restore(tmp_path):
     _require_qt()
     import sieve_tray_gui as gui
@@ -132,42 +143,70 @@ def test_gu_t03_geometry_save_and_restore(tmp_path):
         # client back at the same client origin (positive coordinates
         # are not clamped by the platform), and its width and height
         # are the floor of the restored size below
-        m = re.match(r"^(\d+)x(\d+)", saved.strip())
+        m = re.match(r"^(\d+)x(\d+)([+-]\d+)([+-]\d+)", saved.strip())
         assert m is not None, \
-            f"the saved geometry carries WxH: saved={saved!r}"
+            f"the saved geometry carries WxH+X+Y: saved={saved!r}"
         saved_w = int(m.group(1))
         saved_h = int(m.group(2))
+        saved_x = int(m.group(3))
+        saved_y = int(m.group(4))
         client_pos = win.geometry().topLeft()
         win2 = gui.MainWindow(storage=Storage(db))
         try:
             win2.show()
             geo = win2.geometry()
-            hint = win2.minimumSizeHint()
-            avail = win2.screen().availableGeometry()
-            obs = ("saved=%s restored=(%d, %d, %d, %d) "
-                   "minimumSizeHint=(%d, %d) "
-                   "available=(%d, %d, %d, %d)"
-                   % (saved, geo.x(), geo.y(),
-                      geo.width(), geo.height(),
-                      hint.width(), hint.height(),
-                      avail.x(), avail.y(),
-                      avail.width(), avail.height()))
-            # the contract: the restore never comes back smaller than
-            # the size the close saved.  The platform may raise the
-            # request around the show (the windows runner measured
-            # (1708, 800) against a saved (1708, 620)), so an equal
-            # size check would pin the platform behaviour, not the
-            # restore.  The client origin stays an equal check: it is
-            # what separates the restore from the centered fallback.
+            obs = _geometry_observation(win2, saved, geo)
+            # the restore never comes back smaller than the size the
+            # close saved (the platform may raise the request around
+            # the show, so an equal size check would pin the platform
+            # behaviour, not the restore)
             assert geo.width() >= saved_w, \
                 f"the restore keeps the saved width: {obs}"
             assert geo.height() >= saved_h, \
                 f"the restore keeps the saved height: {obs}"
-            assert (geo.x(), geo.y()) == (client_pos.x(),
-                                          client_pos.y()), \
-                f"the restore keeps the saved client origin: {obs}"
+            # the client origin is checked only where the saved window
+            # can be restored at all: a window that overlaps the screen
+            # by less than half is reset to the initial decision (the
+            # windows runner's layout minimum is wider than its 800px
+            # screen, so there the close saves a value the restore
+            # rightly declines)
+            avail = win2.screen().availableGeometry()
+            ox = max(0, min(saved_x + saved_w, avail.x() + avail.width())
+                     - max(saved_x, avail.x()))
+            oy = max(0, min(saved_y + saved_h, avail.y() + avail.height())
+                     - max(saved_y, avail.y()))
+            if ox * oy * 2 >= saved_w * saved_h:
+                assert (geo.x(), geo.y()) == (client_pos.x(),
+                                              client_pos.y()), \
+                    f"the restore keeps the saved client origin: {obs}"
         finally:
             win2.close()
+        # a saved value that fits the screen is restored on every
+        # platform: the size is not smaller than saved, and the client
+        # origin lands next to the saved one (a few pixels of frame
+        # difference are tolerated; the centered initial decision sits
+        # far away from it)
+        avail = win.screen().availableGeometry()
+        want_w = min(700, avail.width() - 100)
+        want_h = min(600, avail.height() - 100)
+        want_x = avail.x() + 50
+        want_y = avail.y() + 50
+        preset = "%dx%d%+d%+d" % (want_w, want_h, want_x, want_y)
+        store.set_setting("window_geometry", preset)
+        win4 = gui.MainWindow(storage=Storage(db))
+        try:
+            win4.show()
+            geo4 = win4.geometry()
+            obs4 = _geometry_observation(win4, preset, geo4)
+            assert geo4.width() >= want_w, \
+                f"the preset width is kept: {obs4}"
+            assert geo4.height() >= want_h, \
+                f"the preset height is kept: {obs4}"
+            assert abs(geo4.x() - want_x) <= 10 and \
+                abs(geo4.y() - want_y) <= 10, \
+                f"the preset client origin is restored: {obs4}"
+        finally:
+            win4.close()
         # a broken saved value (below half the minimum) is reset to the
         # initial decision, not restored
         store.set_setting("window_geometry", "300x200")
