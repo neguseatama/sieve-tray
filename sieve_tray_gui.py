@@ -2877,10 +2877,23 @@ class NotesPage(QScrollArea):
 
     def _start_notes_worker(self, worker: NotesWorker):
         """The common thread wiring (the Cohort page's run_cohort
-        shape): one observation at a time, the page never blocks."""
-        if self._notes_thread is not None and \
-                self._notes_thread.isRunning():
-            return
+        shape): one observation at a time, the page never blocks.  The
+        run buttons come back while the previous thread is still
+        winding down (the quit delivery is queued behind the fill), so
+        a run that starts inside that window stops the leaving thread
+        and waits for it instead of silently dropping the run."""
+        try:
+            running = self._notes_thread is not None and \
+                self._notes_thread.isRunning()
+        except RuntimeError:
+            running = False  # the wrapper's object is already gone
+        if running:
+            # the buttons are disabled while a run is in flight, so
+            # from the page this window is the ms-scale teardown only;
+            # the cap is a safety net for a worker stuck mid-engine
+            self._notes_thread.quit()
+            if not self._notes_thread.wait(5000):
+                return
         self._set_running(True)
         self._notes_thread = QThread(self)
         self._notes_worker = worker
@@ -3129,8 +3142,12 @@ class NotesPage(QScrollArea):
         """closeEvent help: wind the background observation down before
         the window tears the thread reference apart (the same pattern
         as the scan / sanitize / crowd / cohort threads)."""
-        if self._notes_thread is not None and \
-                self._notes_thread.isRunning():
+        try:
+            running = self._notes_thread is not None and \
+                self._notes_thread.isRunning()
+        except RuntimeError:
+            return  # the wrapper's object is already gone
+        if running:
             self._notes_thread.quit()
             self._notes_thread.wait(5000)
 

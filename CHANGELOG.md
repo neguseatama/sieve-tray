@@ -16,6 +16,13 @@
   its tab closed.  The page now appends `.md` to a name that carries no
   extension (the dialog says so in one line; a name that ends with a
   dot stays as it is and the engine's verdict stands).
+- **A second notes run started while the previous thread was still
+  winding down** could be silently dropped: the run buttons come back
+  before the leaving thread has fully stopped (the quit delivery is
+  queued behind the fill), and the start guard used to just return, so
+  the tables kept the previous run's values (the full-suite pin run
+  failed with a stale zero-row plan table).  The page now stops the
+  leaving thread and waits for it, so every run reaches the engine.
 
 ## [2.8.0] - 2026-12-06
 
