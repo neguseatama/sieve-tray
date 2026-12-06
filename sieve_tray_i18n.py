@@ -503,6 +503,10 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "start_card_compare": "Compare or inspect files",
         "start_card_tidy": "Tidy files",
         "start_card_records": "Keep and verify records",
+        # 2.8.0: the notes card carries the editor page and the browse
+        # page (the editor joins the notes group ahead of the browse
+        # page); the title is a want, not an internal word.
+        "start_card_notes": "I want to write or browse notes",
         "start_drop_all_label": "Pages that accept everything you dropped",
         "start_drop_some_label": "Pages that accept only some of it",
         "start_drop_none": "No page accepts this kind of file.",
@@ -558,10 +562,12 @@ STRINGS: Dict[str, Dict[str, str]] = {
         # never copied here as data - they are read from the sieve_notes
         # module at call time (NO-T09).
         # -----------------------------------------------------------------
-        "grp_notes_tab": "Sieve Notes",
+        "grp_notes_tab": "Notes",
         "grp_notes_tip": "Observes a notes vault, read-only.",
-        "notes_tab": "Notes",
-        "notes_tip": "Observes a notes vault read-only: overview, "
+        "notes_tab": "Browse notes",
+        # 2.8.0 (the editor page): the card description loses
+        # the internal word - the notes folder is what the user holds.
+        "notes_tip": "Observes a notes folder read-only: overview, "
                      "findings, link graph, tags and a tidy plan.",
         "notes_input_label": "Vault folder",
         "notes_input_placeholder": "Select a notes vault folder",
@@ -689,6 +695,184 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "notes_plan_order_col_rank": "Rank",
         "notes_plan_order_col_value": "Value",
         "notes_plan_unresolved": "Unresolved lines",
+        # -------------------------------------------------------------
+        # 2.8.0 (the editor page): writing notes through the sieve_notes
+        # save core.  The screen keeps the popular words (note, save,
+        # undo); the internal words (vault, the block tree, the receipt,
+        # the index) stay out.  The closed word sets ride the display
+        # strings exactly like the 2.7.0 notes page does - the sets
+        # themselves are read from the engine module at call time.
+        # -------------------------------------------------------------
+        "editor_tab": "Write notes",
+        "editor_tip": "Writes a note in a notes folder you choose. "
+                      "Nothing on disk changes until you save.",
+        "editor_first_hint": "Choose the folder that keeps your notes, "
+                             "or open the bundled sample.",
+        "editor_first_vault_button": "Choose notes folder",
+        "editor_first_sample_button": "Open the sample",
+        "editor_preparing": "Preparing...",
+        "editor_vault_dialog_title": "Choose the notes folder",
+        "editor_vault_label": "Notes folder",
+        "editor_vault_missing": "The notes folder is gone. Choose it again.",
+        "editor_sample_missing": "The bundled sample is missing.",
+        "editor_index_error": "The index could not be built ({error}).",
+        "editor_search_placeholder": "Find notes",
+        "editor_new_note_button": "New note",
+        "editor_tree_empty": "No notes yet.",
+        "editor_attachment_tip": "Attachments cannot open here.",
+        "editor_read_only_band": "This note is read-only.",
+        "editor_read_only_reason_symlink": "This note is a symbolic link.",
+        "editor_read_only_reason_outside_vault": "This path is outside the notes folder.",
+        "editor_read_only_reason_too_large": "This note is too large to open for writing.",
+        "editor_read_only_reason_unsupported_encoding": "This file's character encoding cannot be read as text.",
+        "editor_read_only_reason_mixed_newline": "This file mixes several line endings.",
+        "editor_read_only_reason_unreadable": "This file cannot be read.",
+        "editor_status_metrics": "{n} chars ｜ {lines} lines ｜ {size} ｜ "
+                                 "≈{tokens} tokens (est.)",
+        "editor_status_selection_prefix": "[selection] ",
+        "editor_status_unencodable_size": "has characters that cannot be saved",
+        "editor_token_tooltip": "The real token count varies with the AI "
+                                "model and its tokenizer.",
+        "editor_enc_utf_8": "UTF-8",
+        "editor_enc_cp932": "CP932",
+        "editor_enc_bom_suffix": " (BOM)",
+        "editor_newline_lf": "LF",
+        "editor_newline_crlf": "CRLF",
+        "editor_newline_none": "No line endings",
+        "editor_newline_mixed": "Mixed (mixed)",
+        "editor_menu_file": "File",
+        "editor_menu_edit": "Edit",
+        "editor_menu_view": "View",
+        "editor_menu_new_note": "New Note",
+        "editor_menu_open_folder": "Open Notes Folder...",
+        "editor_menu_save": "Save",
+        "editor_menu_save_as": "Save As...",
+        "editor_menu_close_tab": "Close Tab",
+        "editor_menu_undo": "Undo",
+        "editor_menu_redo": "Redo",
+        "editor_menu_find": "Find...",
+        "editor_menu_replace": "Replace...",
+        "editor_menu_side_panel": "Side Panel",
+        "editor_menu_wrap": "Word Wrap",
+        "editor_menu_font_bigger": "Bigger Text",
+        "editor_menu_font_smaller": "Smaller Text",
+        "editor_menu_font_reset": "Default Text Size",
+        "editor_menu_line_numbers": "Line Numbers",
+        "editor_tab_modified_marker": "●",
+        "editor_close_title": "Unsaved changes",
+        "editor_close_text": "This note has unsaved changes. "
+                             "What do you want to do?",
+        "editor_close_save": "Save",
+        "editor_close_discard": "Discard",
+        "editor_close_cancel": "Cancel",
+        "editor_save_status": "Saved.",
+        "editor_save_as_title": "Save As",
+        "editor_save_as_name_label": "Note name (folders allowed)",
+        "editor_save_as_exists": "There is already a note with this name.",
+        "editor_external_title": "The file changed on disk",
+        "editor_external_text": "The file on disk has changed since you "
+                                "opened it. What do you want to do?",
+        "editor_external_reload": "Reload from disk",
+        "editor_external_reload_confirm": "Discard your changes and load "
+                                          "the file on disk?",
+        "editor_external_save_as": "Save As...",
+        "editor_external_overwrite": "Overwrite anyway",
+        "editor_external_overwrite_confirm": "Overwrite the file on disk "
+                                             "with your version?",
+        "editor_unencodable_title": "Cannot save",
+        "editor_unencodable_status": "Line {line}, column {column}: the "
+                                     "character cannot be saved in "
+                                     "{encoding}.",
+        "editor_write_failed_title": "Save failed",
+        "editor_write_failed_permission": "The file cannot be written "
+                                          "(permission). Close it "
+                                          "elsewhere, then save again.",
+        "editor_write_failed_locked": "A sync tool may be using the file. "
+                                      "Wait a moment and save again.",
+        "editor_write_failed_no_space": "The disk has no room left. Free "
+                                        "some space and save again.",
+        "editor_write_failed_other": "The file could not be written "
+                                     "(other). The note stays unsaved.",
+        "editor_save_read_only_result": "This note is read-only; saving "
+                                        "is not possible.",
+        "editor_new_note_title": "New Note",
+        "editor_new_note_name_label": "Note name (folders allowed)",
+        "editor_new_note_template_label": "Note template",
+        "editor_new_note_create": "Create",
+        "editor_template_empty": "Empty",
+        "editor_template_dev_doc": "Dev document / design memo",
+        "editor_template_personal": "Personal memo",
+        "editor_template_release": "Release notes / change log",
+        "editor_template_writing": "Writing / explainer draft",
+        "editor_template_rules": "Rules / checklist / procedure",
+        "editor_name_error_empty": "Enter a note name.",
+        "editor_name_error_reserved_char": "The name has a character that "
+                                           "cannot be used.",
+        "editor_name_error_reserved_name": "This name is reserved and "
+                                           "cannot be used.",
+        "editor_name_error_trailing_dot_or_space": "The name cannot end "
+                                                   "with a dot or a space.",
+        "editor_name_error_too_long": "The name is too long.",
+        "editor_new_note_exists": "There is already a note with this name.",
+        "editor_ask_title": "Note template question",
+        "editor_ask_label": "{prompt}",
+        "editor_ask_hint": "Leave it empty to create the note.",
+        "editor_recovery_title": "Unsaved drafts are left",
+        "editor_recovery_text": "These notes carry drafts saved before "
+                                "their last save. Restore them or throw "
+                                "them away.",
+        "editor_recovery_base_changed": "The file on disk has changed.",
+        "editor_recovery_restore": "Restore",
+        "editor_recovery_discard": "Discard",
+        "editor_recovery_restored": "Restored as unsaved. Saving goes "
+                                    "through the usual save steps.",
+        "editor_recovery_disabled": "Recovery is off: the save place is "
+                                    "inside the notes folder.",
+        "editor_find_placeholder": "Find",
+        "editor_find_replace_placeholder": "Replace with",
+        "editor_find_case": "Match case",
+        "editor_find_regex": "Regular expression",
+        "editor_find_next": "Next",
+        "editor_find_prev": "Previous",
+        "editor_find_replace_one": "Replace",
+        "editor_find_replace_all": "Replace All",
+        "editor_find_no_match": "No match.",
+        "editor_find_count": "{n} matches",
+        "editor_replace_done": "Replaced {n}.",
+        "editor_regex_error": "Invalid regular expression.",
+        "editor_highlight_off": "Highlighting is off for this large note.",
+        "editor_open_error": "Cannot open ({error}).",
+        "editor_headings_title": "Headings",
+        "editor_outlinks_title": "Outgoing links",
+        "editor_backlinks_title": "Backlinks",
+        "editor_side_panel_title": "Details",
+        "editor_refresh_button": "Refresh",
+        "editor_headings_none": "No headings.",
+        "editor_outlinks_none": "No outgoing links.",
+        "editor_backlinks_count": "{n} backlinks",
+        "editor_backlinks_none": "No backlinks.",
+        "editor_outlink_candidates": "candidates: {cands}",
+        "editor_link_state_resolved": "Resolved (resolved)",
+        "editor_link_state_broken": "Broken (broken)",
+        "editor_link_state_ambiguous": "Ambiguous (ambiguous)",
+        "editor_link_state_fragment_missing": "Missing fragment "
+                                              "(fragment_missing)",
+        "editor_reason_no_such_note": "No such note (no_such_note)",
+        "editor_reason_no_such_attachment": "No such attachment "
+                                            "(no_such_attachment)",
+        "editor_reason_empty_target": "Empty target (empty_target)",
+        "editor_reason_no_such_block_id": "No such block id "
+                                          "(no_such_block_id)",
+        "editor_reason_heading_missing": "Heading missing "
+                                         "(heading_missing)",
+        "editor_reason_block_id_missing": "Block id missing "
+                                          "(block_id_missing)",
+        "editor_reason_several_notes": "Several notes match "
+                                       "(several_notes)",
+        "editor_reason_several_attachments": "Several attachments match "
+                                             "(several_attachments)",
+        "editor_reason_several_block_owners": "Several block owners "
+                                              "(several_block_owners)",
     },
     "ja": {
         "window_title": "Sieve Tray",
@@ -1157,6 +1341,9 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "start_card_compare": "ファイルを比べたい・調べたい",
         "start_card_tidy": "ファイルを整えたい",
         "start_card_records": "記録を残したい・確かめたい",
+        # 2.8.0: the notes card carries the editor page and the browse
+        # page; the title is a want, not an internal word.
+        "start_card_notes": "ノートを書きたい・見たい",
         "start_drop_all_label": "ドロップしたすべてを受け付ける画面",
         "start_drop_some_label": "一部だけを受け付ける画面",
         "start_drop_none": "この種類のファイルを受け付ける画面はありません。",
@@ -1209,7 +1396,9 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "grp_notes_tab": "ノート",
         "grp_notes_tip": "ノートの vault を読み取り専用で観察します。",
         "notes_tab": "ノートを見る",
-        "notes_tip": "ノートの vault を読み取り専用で観察します。概要・所見・"
+        # 2.8.0（エディタ画面）: カードの説明から内部の語を
+        # なくす。利用者が持っているのはノートのフォルダ。
+        "notes_tip": "ノートのフォルダを読み取り専用で観察します。概要・所見・"
                      "リンク図・タグ・整理の計画。",
         "notes_input_label": "vault のフォルダ",
         "notes_input_placeholder": "ノートの vault フォルダを選んでください",
@@ -1330,6 +1519,170 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "notes_plan_order_col_rank": "順位",
         "notes_plan_order_col_value": "値",
         "notes_plan_unresolved": "未解決の行",
+        # -----------------------------------------------------------------
+        # 2.8.0（エディタ画面）: sieve_notes の保存の芯を通してノートを
+        # 書く。画面は一般の言葉（ノート、保存、元に戻す）を保ち、内部の
+        # 語（vault、ブロック構造、受領書、インデックス）を出さない。
+        # 閉じた語の集合は表示文字列に載せる（2.7.0 の notes 画面と同じ
+        # 形）- 集合そのものは呼び出し時に sieve_notes から読む。
+        # -----------------------------------------------------------------
+        "editor_tab": "ノートを書く",
+        "editor_tip": "選んだノートのフォルダにノートを書きます。保存するまで"
+                      "元のファイルは変わりません。",
+        "editor_first_hint": "ノートのあるフォルダを選ぶか、同梱のサンプルを"
+                             "開いてください。",
+        "editor_first_vault_button": "ノートのフォルダを選ぶ",
+        "editor_first_sample_button": "サンプルを開く",
+        "editor_preparing": "準備中...",
+        "editor_vault_dialog_title": "ノートのフォルダを選択する",
+        "editor_vault_label": "ノートのフォルダ",
+        "editor_vault_missing": "ノートのフォルダが見つかりません。もう一度"
+                                "選んでください。",
+        "editor_sample_missing": "同梱のサンプルが見つかりません。",
+        "editor_index_error": "索引を作れませんでした（{error}）。",
+        "editor_search_placeholder": "ノートを探す",
+        "editor_new_note_button": "新規ノート",
+        "editor_tree_empty": "まだノートがありません。",
+        "editor_attachment_tip": "添付はここでは開けません。",
+        "editor_read_only_band": "このノートは読み取り専用です。",
+        "editor_read_only_reason_symlink": "シンボリックリンクのため編集できません。",
+        "editor_read_only_reason_outside_vault": "ノートのフォルダの外のため編集できません。",
+        "editor_read_only_reason_too_large": "大きすぎるため編集できません。",
+        "editor_read_only_reason_unsupported_encoding": "対応していない文字コードのため編集できません。",
+        "editor_read_only_reason_mixed_newline": "改行が混在しているため編集できません。",
+        "editor_read_only_reason_unreadable": "読み取れないため編集できません。",
+        "editor_status_metrics": "{n}文字 ｜ {lines}行 ｜ {size} ｜ 約{tokens}トークン（目安）",
+        "editor_status_selection_prefix": "[選択中] ",
+        "editor_status_unencodable_size": "保存できない文字があります",
+        "editor_token_tooltip": "※実際の消費トークン数は、使用するAIモデルや"
+                                "言語処理の仕様により前後します。",
+        "editor_enc_utf_8": "UTF-8",
+        "editor_enc_cp932": "CP932",
+        "editor_enc_bom_suffix": "（BOM）",
+        "editor_newline_lf": "LF",
+        "editor_newline_crlf": "CRLF",
+        "editor_newline_none": "改行なし",
+        "editor_newline_mixed": "混在 (mixed)",
+        "editor_menu_file": "ファイル",
+        "editor_menu_edit": "編集",
+        "editor_menu_view": "表示",
+        "editor_menu_new_note": "新規ノート",
+        "editor_menu_open_folder": "ノートのフォルダを開く...",
+        "editor_menu_save": "保存",
+        "editor_menu_save_as": "別名で保存...",
+        "editor_menu_close_tab": "タブを閉じる",
+        "editor_menu_undo": "元に戻す",
+        "editor_menu_redo": "やり直し",
+        "editor_menu_find": "検索...",
+        "editor_menu_replace": "置換...",
+        "editor_menu_side_panel": "右側の表示",
+        "editor_menu_wrap": "折り返し",
+        "editor_menu_font_bigger": "文字を大きく",
+        "editor_menu_font_smaller": "文字を小さく",
+        "editor_menu_font_reset": "既定のサイズ",
+        "editor_menu_line_numbers": "行番号",
+        "editor_tab_modified_marker": "●",
+        "editor_close_title": "未保存の変更",
+        "editor_close_text": "未保存の変更があります。どうしますか？",
+        "editor_close_save": "保存",
+        "editor_close_discard": "破棄",
+        "editor_close_cancel": "取り消し",
+        "editor_save_status": "保存しました。",
+        "editor_save_as_title": "別名で保存",
+        "editor_save_as_name_label": "ノートの名前（フォルダ付きも可）",
+        "editor_save_as_exists": "同じ名前のノートがすでにあります。",
+        "editor_external_title": "ディスクのファイルが変わっています",
+        "editor_external_text": "開いたあとに、ディスク上のファイルが別の内容に"
+                                "変わっています。どうしますか？",
+        "editor_external_reload": "ディスクの内容を読み込み直す",
+        "editor_external_reload_confirm": "編集内容を捨てて、ディスクの内容を"
+                                          "読み込み直しますか？",
+        "editor_external_save_as": "別名で保存...",
+        "editor_external_overwrite": "それでも上書き",
+        "editor_external_overwrite_confirm": "ディスクのファイルを、この内容で"
+                                             "上書きしますか？",
+        "editor_unencodable_title": "保存できません",
+        "editor_unencodable_status": "{line}行{column}桁の文字は、このファイルの"
+                                     "文字コード（{encoding}）で保存できません。",
+        "editor_write_failed_title": "保存できませんでした",
+        "editor_write_failed_permission": "保存できませんでした（permission："
+                                          "書き込みの許可がない）。ほかで"
+                                          "開いている場合は閉じてから、もう一度"
+                                          "保存してください。",
+        "editor_write_failed_locked": "同期ソフトなどが使っている可能性があります。"
+                                      "少し待ってもう一度保存してください。",
+        "editor_write_failed_no_space": "ディスクの空きが足りません。空きを"
+                                        "増やしてから、もう一度保存してください。",
+        "editor_write_failed_other": "保存できませんでした（other）。ノートは"
+                                     "未保存のままです。",
+        "editor_save_read_only_result": "読み取り専用のため保存できません。",
+        "editor_new_note_title": "新規ノート",
+        "editor_new_note_name_label": "ノートの名前（フォルダ付きも可）",
+        "editor_new_note_template_label": "ノートの雛形",
+        "editor_new_note_create": "作成",
+        "editor_template_empty": "空",
+        "editor_template_dev_doc": "開発ドキュメント・設計メモ",
+        "editor_template_personal": "個人メモ",
+        "editor_template_release": "リリースノート・変更履歴",
+        "editor_template_writing": "執筆・解説原稿",
+        "editor_template_rules": "ルール・チェックリスト・運用手順",
+        "editor_name_error_empty": "ノートの名前を入力してください。",
+        "editor_name_error_reserved_char": "使えない文字が含まれています",
+        "editor_name_error_reserved_name": "この名前は予約されていて使えません",
+        "editor_name_error_trailing_dot_or_space": "名前の末尾をピリオドや空白には"
+                                                   "できません",
+        "editor_name_error_too_long": "名前が長すぎます",
+        "editor_new_note_exists": "同じ名前のノートがあります",
+        "editor_ask_title": "雛形の入力",
+        "editor_ask_label": "{prompt}",
+        "editor_ask_hint": "空のままで作成もできます。",
+        "editor_recovery_title": "保存前の内容が残っています",
+        "editor_recovery_text": "次のノートに、保存前の内容が残っています。"
+                                "復元するか、捨ててください。",
+        "editor_recovery_base_changed": "元のファイルが変わっています",
+        "editor_recovery_restore": "復元する",
+        "editor_recovery_discard": "捨てる",
+        "editor_recovery_restored": "復元しました（未保存）。保存すると、通常の"
+                                    "保存の手順を通ります。",
+        "editor_recovery_disabled": "復旧を無効にしました（保存先がノートの"
+                                    "フォルダの中のため）。",
+        "editor_find_placeholder": "検索",
+        "editor_find_replace_placeholder": "置換後",
+        "editor_find_case": "大文字小文字を区別",
+        "editor_find_regex": "正規表現",
+        "editor_find_next": "次へ",
+        "editor_find_prev": "前へ",
+        "editor_find_replace_one": "置換",
+        "editor_find_replace_all": "全置換",
+        "editor_find_no_match": "見つかりません。",
+        "editor_find_count": "{n} 件ヒット",
+        "editor_replace_done": "{n} 件置換しました。",
+        "editor_regex_error": "正しくない正規表現です。",
+        "editor_highlight_off": "大きいノートのため色分けを切っています",
+        "editor_open_error": "開けませんでした（{error}）。",
+        "editor_headings_title": "見出し",
+        "editor_outlinks_title": "出リンク",
+        "editor_backlinks_title": "被リンク",
+        "editor_side_panel_title": "詳細",
+        "editor_refresh_button": "更新",
+        "editor_headings_none": "見出しはありません。",
+        "editor_outlinks_none": "出リンクはありません。",
+        "editor_backlinks_count": "被リンク {n} 件",
+        "editor_backlinks_none": "被リンクはありません。",
+        "editor_outlink_candidates": "候補: {cands}",
+        "editor_link_state_resolved": "解決 (resolved)",
+        "editor_link_state_broken": "切れ (broken)",
+        "editor_link_state_ambiguous": "曖昧 (ambiguous)",
+        "editor_link_state_fragment_missing": "見出しなし (fragment_missing)",
+        "editor_reason_no_such_note": "そのノートはない (no_such_note)",
+        "editor_reason_no_such_attachment": "その添付はない (no_such_attachment)",
+        "editor_reason_empty_target": "宛先が空 (empty_target)",
+        "editor_reason_no_such_block_id": "そのブロックIDはない (no_such_block_id)",
+        "editor_reason_heading_missing": "見出しがない (heading_missing)",
+        "editor_reason_block_id_missing": "ブロックIDがない (block_id_missing)",
+        "editor_reason_several_notes": "候補が複数ある (several_notes)",
+        "editor_reason_several_attachments": "添付の候補が複数ある (several_attachments)",
+        "editor_reason_several_block_owners": "ブロックの所有が複数ある (several_block_owners)",
     },
 }
 

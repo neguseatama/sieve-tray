@@ -1,6 +1,6 @@
 [English](README.md) | **日本語**
 
-# Sieve Tray v2.7.0
+# Sieve Tray v2.8.0
 
 **汎用観測ツール — Sieveシリーズのデスクトップフロントエンド**
 
@@ -27,6 +27,8 @@
 > **ノートを見る**ページは、[Sieve Notes](https://github.com/neguseatama/sieve-notes) の
 > vault を読み取り専用で観察します。概要・所見・リンク図・タグ・整理の計画 —
 > 画面に出る値は、すべてエンジンの戻り値の一部をそのまま載せたものです。
+> そして — この版で新たに — **ノートを書く**ページが加わりました。
+> ノートを開いて書き、保存しても本文以外のバイトが変わりません。
 
 [![Test](https://github.com/neguseatama/sieve-tray/actions/workflows/test.yml/badge.svg)](https://github.com/neguseatama/sieve-tray/actions/workflows/test.yml)
 [![Release](https://github.com/neguseatama/sieve-tray/actions/workflows/release.yml/badge.svg)](https://github.com/neguseatama/sieve-tray/actions/workflows/release.yml)
@@ -223,7 +225,7 @@ python3 sieve_tray.py table-diff <A.csv> <B.csv> --key id -o <出力先>
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.7.0
+    rev: v2.8.0
     hooks:
       - id: sieve-check
 ```
@@ -231,7 +233,7 @@ repos:
 ワークフローでは次のように呼びます。
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.7.0
+- uses: neguseatama/sieve-tray@v2.8.0
   with:
     paths: docs
 ```
@@ -603,7 +605,7 @@ MIT License. 詳細は[LICENSE](LICENSE)を参照してください。
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.7.0
+    rev: v2.8.0
     hooks:
       - id: sieve-check
 ```
@@ -611,7 +613,7 @@ repos:
 ワークフローでは次のように呼びます。
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.7.0
+- uses: neguseatama/sieve-tray@v2.8.0
   with:
     paths: docs
 ```

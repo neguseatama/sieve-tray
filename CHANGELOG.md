@@ -1,5 +1,42 @@
 # Changelog
 
+## [2.8.0] - 2026-12-06
+
+### Added
+- **The editor page** (ノートを書く): write a note in a notes folder
+  you choose.  The folder tree lists the notes (the attachments stay
+  gray and cannot open), the tabbed editors keep one tab per note and
+  mark the unsaved ones with a ●, and the side panel shows the
+  headings, the outgoing links of the buffer (the state counts and the
+  unresolved rows the engine's `resolve_note` returns, with the
+  candidates) and the backlinks count.  The status line shows the
+  engine's own `text_metrics` values — the characters, the lines, the
+  byte count under the note's own encoding (the selection wins, and a
+  note whose encoding cannot save a character reports it instead of a
+  size) — plus the encoding and the newline as `open_note` names them.
+  Saving goes through the engine's save core only: `saved` clears the
+  marker and updates the index, `external_change` offers reload /
+  save-as / overwrite with a confirmation for each, `unencodable`
+  names the line and the column and moves the cursor there, and
+  `write_failed` explains itself by cause without ever swallowing the
+  failure.  The new-note dialog carries the bundled templates (six
+  kinds; the `{{title}}` / `{{date}}` / `{{ask:...}}` holes are filled
+  in one pass and never re-expanded), the recovery drafts ride
+  `write_recovery` in the settings folder, outside the vault, and the
+  page offers them back on the next open (restore or throw away).
+  The bundled sample (four notes) seeds a writable copy under the
+  settings folder.
+- The engine floor moves to `sieve-notes>=0.7.1` (published on PyPI).
+  The sidebar grows to 24 rows (18 pages + 6 headings).
+- `docs/editor-page.md`: the screen layout, the save flow with the
+  three-choice dialog, the recovery and the settings keys.
+
+### Fixed
+- The はじめに card of the notes group shows its title again
+  (ノートを書きたい・見たい / I want to write or browse notes) instead
+  of a bare key, the card's description says notes folder instead of
+  the internal word, and the group heading reads Notes / ノート.
+
 ## [2.7.0] - 2026-12-03
 
 ### Added

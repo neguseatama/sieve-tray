@@ -57,7 +57,16 @@ requires-python = ">=3.10"
 # pre-work measurements ran on, and every value the page shows was
 # re-pinned against the installed wheel (scripts/tray_floor_050_check.py,
 # all match) - the two plan modes' different return shapes included.
-dependencies = ["sieve-lens[pdf,html-css-full]>=0.24.0", "sieve-scope>=1.5.0", "sieve-referee>=1.6.0", "sieve-notes>=0.5.0"]
+# v2.8.0 (the editor page): the floor moves to the published 0.7.1 -
+# the writing screen is a hard user of the save core that release
+# carries (open_note, save_note, save_note_as, create_note with the
+# case-fold exists verdict and the name-rule order, write_recovery,
+# should_write_recovery, text_metrics and the ascending
+# note_paths / attachment_paths of VaultIndex).  Measured in a fresh
+# venv: the PyPI wheel installs (sieve_notes.py byte-equal to the
+# v0.7.1 tag) and exposes every API the page pins
+# (scripts/tray_floor_071_check.py, all match).
+dependencies = ["sieve-lens[pdf,html-css-full]>=0.24.0", "sieve-scope>=1.5.0", "sieve-referee>=1.6.0", "sieve-notes>=0.7.1"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -91,7 +100,7 @@ sieve-tray-gui = "sieve_tray_gui:main"
 # must stay byte-identical to the generator's output), the files ride
 # as package-data.
 packages = ["sieve_crowd", "sieve_order", "samples"]
-py-modules = ["sieve_tray", "sieve_tray_gui", "sieve_tray_storage", "sieve_tray_i18n", "sieve_tray_notes", "sieve_redact", "sieve_canon"]
+py-modules = ["sieve_tray", "sieve_tray_gui", "sieve_tray_storage", "sieve_tray_i18n", "sieve_tray_notes", "sieve_tray_editor", "sieve_redact", "sieve_canon"]
 # v1.1.0: the vendored sieve_crowd may carry data files
 # (.json etc.) in a future vendor update (v1.2.0). Declaring the patterns
 # now keeps such files from silently dropping out of wheels/sdists; with
@@ -104,7 +113,11 @@ py-modules = ["sieve_tray", "sieve_tray_gui", "sieve_tray_storage", "sieve_tray_
 
 [tool.setuptools.package-data]
 sieve_crowd = ["*.json", "*.txt", "*.csv"]
-"samples" = ["gate/*", "cohort/*"]
+# 2.8.0: the sample notes (one nested folder) and the six note
+# templates ride in the wheel too - the editor seeds the sample
+# copy and reads the templates from the bundled files.
+"samples" = ["gate/*", "cohort/*", "notes_sample/*",
+             "notes_sample/日記/*", "note_templates/*"]
 
 [tool.setuptools.dynamic]
 version = { attr = "sieve_tray.__version__" }

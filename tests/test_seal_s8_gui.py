@@ -35,12 +35,16 @@ NEW_KEYS = ("manifest", "rename", "draw")
 # Canon 2.3 (request §3.7): the three canon pages
 CANON_KEYS = ("clean", "normalize", "table_diff")
 # 2.7.0 (request §3): the read-only notes observation
+# 2.8.0: the editor page joins ahead of the browse page
+EDITOR_KEYS = ("editor",)
 NOTES_KEYS = ("notes",)
 ALL_KEYS = ("start", "gate", "crowd", "doc", "cohort", "text", "code",
             "audit", "table_diff", "rename", "clean", "normalize",
-            "notes", "manifest", "draw", "history", "sanitize_history")
+            "editor", "notes", "manifest", "draw", "history",
+            "sanitize_history")
 assert sorted(ALL_KEYS) == sorted(EXISTING_KEYS + NEW_KEYS + CANON_KEYS
-                                  + NOTES_KEYS + ("start",))
+                                  + EDITOR_KEYS + NOTES_KEYS
+                                  + ("start",))
 # §3.7 plan B: the scan operation row lives on the scan pages only.
 SCAN_PAGE_KEYS = ("doc", "code", "text", "audit")
 
