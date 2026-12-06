@@ -1,6 +1,6 @@
 # ページの登録（PAGE_DEFS）
 
-Sieve Tray 2.7.0。サイドバーの 23 行（ページ 17 + 見出し 6）は、
+Sieve Tray 2.8.0。サイドバーの 24 行（ページ 18 + 見出し 6）は、
 `sieve_tray_gui.py` のモジュール層にある **1 か所の登録表 `PAGE_DEFS`** だけで定義される。
 サイドバーの行・「はじめに」のカード・`Ctrl/Cmd+1〜9`・`last_page` の復元・
 ドロップの候補（純関数 `drop_candidates`）は、すべてこの表から作られる。
@@ -16,6 +16,12 @@ Sieve Tray 2.7.0。サイドバーの 23 行（ページ 17 + 見出し 6）は�
 | `folder_input` / `folder_delivers` | フォルダのドロップに一致するか / そのとき入力欄に入るか（スキャン系 4 ページは `delivers` が偽＝開くだけ） |
 | `file_exts` | ファイルのドロップに一致する拡張子。**エンジン側の定数の参照**（複製しない）。`None` は拡張子で内容を選ばないページ（rename・manifest）＝ファイルのドロップの候補から外れる。table_diff の `{".csv"}` は、エンジンの取り込み（`sieve_canon.run_table_diff`）が拡張子の定数を持たずカンマ区切り CSV を読むことの実物の写し。notes の `{".md"}` は同じ発想：`sieve_notes` は `.md` で終わるノートだけを読み、拡張子の定数を持たない（一致したファイルはページを開くだけ） |
 | `file_delivers` | 一致したファイルが入力欄に入るか（crowd・clean だけ真） |
+
+2.8.0（ノートを書く画面）：`editor` は `grp_notes` の見出しの下、`notes` の前に
+1 行足る（行 24・ページ 18）。`folder_input` と `folder_delivers` は真（フォルダを
+落とすと、そのフォルダを開く）。`file_exts` は `{".md"}` — `notes` と同じ発想：
+`sieve_notes` は `.md` で終わるノートだけを読み、拡張子の定数を持たない。
+「はじめに」のカード `start_card_notes` は `editor` を `notes` の前に載せる。
 
 `start`・`draw`（名簿は補助欄）・`history`・`sanitize_history` はドロップの欄を持たず、
 候補には現れない。

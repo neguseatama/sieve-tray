@@ -19,6 +19,7 @@ dialog with version info and links to the other Sieve engines.
 
 import re
 import sys
+import time
 from pathlib import Path
 from multiprocessing import freeze_support
 import json
@@ -26,7 +27,8 @@ import os
 import secrets
 import tempfile
 
-from PySide6.QtCore import (Qt, QThread, Signal, QObject, QByteArray)
+from PySide6.QtCore import (Qt, QThread, Signal, QObject, QByteArray,
+                            QTimer, QRegularExpression)
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QPushButton, QLabel, QLineEdit, QTableWidget, QTableWidgetItem,
@@ -34,10 +36,13 @@ from PySide6.QtWidgets import (
     QDialog, QFormLayout, QGridLayout, QSpinBox, QDialogButtonBox, QCheckBox,
     QComboBox, QListWidget, QListWidgetItem, QScrollArea, QSizePolicy,
     QStackedWidget, QProgressBar, QGroupBox, QAbstractItemView, QRadioButton,
+    QTreeWidget, QTreeWidgetItem, QSplitter, QMenuBar, QFrame,
 )
 from PySide6.QtSvgWidgets import QSvgWidget
 from PySide6.QtGui import (QColor, QIcon, QAction, QPainter, QPixmap,
-                           QFontDatabase, QShortcut, QKeySequence, QPalette)
+                           QFontDatabase, QShortcut, QKeySequence, QPalette,
+                           QFont, QTextCursor, QTextDocument, QTextCharFormat,
+                           QSyntaxHighlighter)
 
 from PySide6 import QtCore
 
@@ -77,6 +82,19 @@ from sieve_tray_notes import (
     notes_overview_totals_rows,
     notes_plan_model,
     notes_tag_model,
+)
+# 2.8.0 (the editor page): the pure decision layer of the writing
+# screen.  The writes go through the sieve_notes save core only
+# (save_note / save_note_as / create_note) and the recovery drafts
+# through write_recovery, outside the vault; the tray never opens a
+# file for writing itself.  The page decides nothing about
+# encodings, newlines, external changes or recovery timing on its own:
+# every verdict is the engine's return value, and the recovery timing
+# is the engine's pure function handed the tray's counters.
+import sieve_tray_editor as editor
+from sieve_tray_editor import (
+    EDITOR_HIGHLIGHT_LIMIT,
+    STATUS_DEBOUNCE_MS,
 )
 from sieve_tray_storage import Storage, RunSummary
 from sieve_tray_i18n import (
@@ -236,6 +254,16 @@ PAGE_DEFS = (
     # table_diff ruling) - a matched file only opens the page.
     {"kind": "head", "key": "grp_notes", "name_key": "grp_notes_tab",
      "tip_key": "grp_notes_tip"},
+    # 2.8.0 (the editor page): the writing screen joins ahead of the
+    # read-only browse page - 24 rows, 18 pages.
+    # The folder drop opens that folder (folder_delivers is true, the
+    # gate / cohort / notes shape); the file lane carries {".md"} like
+    # notes - a matched file only opens the page, it never lands in a
+    # text field (the 2.7.0 notes ruling).
+    {"kind": "page", "key": "editor", "name_key": "editor_tab",
+     "tip_key": "editor_tip",
+     "folder_input": True, "folder_delivers": True,
+     "file_exts": frozenset({".md"}), "file_delivers": False},
     {"kind": "page", "key": "notes", "name_key": "notes_tab",
      "tip_key": "notes_tip",
      "folder_input": True, "folder_delivers": True,
@@ -268,7 +296,9 @@ START_CARDS = (
     ("start_card_compare",
      ("cohort", "text", "code", "audit", "table_diff")),
     ("start_card_tidy", ("rename", "clean", "normalize")),
-    ("start_card_notes", ("notes",)),
+    # 2.8.0: the notes card carries the editor page ahead of the
+    # browse page.
+    ("start_card_notes", ("editor", "notes")),
     ("start_card_records", ("manifest", "draw")),
 )
 
@@ -3105,6 +3135,1608 @@ class NotesPage(QScrollArea):
             self._notes_thread.wait(5000)
 
 
+# ===========================================================================
+# 2.8.0 (the editor page): write a note, save it, never lose it.
+# The writes ride the sieve_notes save core only; the recovery drafts
+# ride write_recovery outside the vault; the tray never opens a file
+# for writing itself.  The undo history, the IME and the find
+# ride the Qt standard features - nothing is rebuilt
+# here, and no WYSIWYG view exists.
+# ===========================================================================
+
+
+class EditorIndexWorker(QObject):
+    """build_vault_index / rebuild on a worker thread (the request
+    ): the screen shows 準備中 and stays responsive while
+    the index is prepared or rebuilt.  The worker reads no widget and
+    writes nothing to disk."""
+
+    progress = Signal(str)
+    finished = Signal(object)   # (job, VaultIndex)
+    failed = Signal(str)
+
+    def __init__(self, vault, job="build", index=None):
+        super().__init__()
+        self.vault = vault
+        self.job = job            # "build" | "rebuild"
+        self.index = index
+
+    def run(self):
+        try:
+            self.progress.emit(self.job)
+            if self.job == "build":
+                index = sieve_notes.build_vault_index(self.vault)
+            elif self.job == "rebuild":
+                self.index.rebuild()
+                index = self.index
+            else:
+                raise ValueError(f"unknown editor job: {self.job}")
+            self.finished.emit((self.job, index))
+        except Exception as e:
+            self.failed.emit(f"{type(e).__name__}: {e}")
+
+
+class _NoteEditor(QPlainTextEdit):
+    """One tab's editor: the standard QPlainTextEdit (undo, redo, IME,
+    find all ride the Qt standard features) plus the optional
+    line-number area and the per-tab bookkeeping the page needs (the
+    opened dict verbatim, the sha256 the saves compare against, the
+    change counter the recovery decision hands to the engine)."""
+
+    def __init__(self, relpath, opened, parent=None):
+        super().__init__(parent)
+        self.relpath = relpath
+        self.opened = opened          # the open_note return, verbatim
+        self.sha256 = opened.get("sha256")
+        self.change_count = 0         # since the last recovery write
+        self.last_change_monotonic = 0.0
+        self.line_numbers_on = False
+        self._ln_area = QWidget(self)
+        self.blockCountChanged.connect(self._update_ln_width)
+        self.updateRequest.connect(self._update_ln_area)
+        self._update_ln_width(0)
+
+    # -- the line-number area (the Qt standard recipe) ------------------
+
+    def _ln_area_width(self):
+        digits = max(2, len(str(max(1, self.blockCount()))))
+        return 8 + self.fontMetrics().horizontalAdvance("9") * digits
+
+    def _update_ln_width(self, _count):
+        if self.line_numbers_on:
+            self.setViewportMargins(self._ln_area_width(), 0, 0, 0)
+
+    def _update_ln_area(self, rect, dy):
+        if self.line_numbers_on:
+            if dy:
+                self._ln_area.scroll(0, dy)
+            else:
+                self._ln_area.update(0, rect.y(), self._ln_area.width(),
+                                     rect.height())
+            if rect.contains(self.viewport().rect()):
+                self._update_ln_width(0)
+
+    def resizeEvent(self, event):  # noqa: N802 - Qt naming
+        super().resizeEvent(event)
+        cr = self.contentsRect()
+        self._ln_area.setGeometry(
+            cr.left(), cr.top(), self._ln_area_width(), cr.height())
+
+    def paint_ln_area(self, event):
+        painter = QPainter(self._ln_area)
+        painter.fillRect(event.rect(), QColor("#f5f6f8"))
+        block = self.firstVisibleBlock()
+        no = block.blockNumber()
+        top = round(self.blockBoundingGeometry(block)
+                    .translated(self.contentOffset()).top())
+        bottom = top + round(self.blockBoundingRect(block).height())
+        while block.isValid() and top <= event.rect().bottom():
+            if block.isVisible() and bottom >= event.rect().top():
+                painter.drawText(0, top, self._ln_area.width() - 4,
+                                 self.fontMetrics().height(),
+                                 Qt.AlignmentFlag.AlignRight,
+                                 str(no + 1))
+            block = block.next()
+            top = bottom
+            bottom = top + round(self.blockBoundingRect(block).height())
+            no += 1
+
+    @property
+    def read_only_note(self):
+        return self.opened.get("mode") == "read_only"
+
+
+class _EditorHighlighter(QSyntaxHighlighter):
+    """The five-kind color coding from the engine's block tree
+: the coloring of one line is a pure function of the kind
+    the engine gave that line - the same body colors the same way,
+    with no clock and no randomness."""
+
+    KIND_STYLES = {
+        # kind -> (foreground, bold, italic, background)
+        "heading": (None, True, False, None),
+        "code": ("#44506a", False, False, "#f3f4f6"),
+        "quote": ("#5c6673", False, True, None),
+        "list_item": ("#33517a", False, False, None),
+        "frontmatter": ("#8a9099", False, False, None),
+    }
+
+    def __init__(self, document):
+        super().__init__(document)
+        self._spans = []          # [(start, end, kind)] 1-based inclusive
+        self._formats = {}
+        for kind, (fg, bold, italic, bg) in self.KIND_STYLES.items():
+            fmt = QTextCharFormat()
+            if fg:
+                fmt.setForeground(QColor(fg))
+            if bg:
+                fmt.setBackground(QColor(bg))
+            if bold:
+                fmt.setFontWeight(QFont.Weight.Bold)
+            if italic:
+                fmt.setFontItalic(True)
+            self._formats[kind] = fmt
+
+    def set_spans(self, spans):
+        self._spans = list(spans)
+        self.rehighlight()
+
+    def kind_of_line(self, line_no):
+        for start, end, kind in self._spans:
+            if start <= line_no <= end:
+                return kind
+        return None
+
+    def highlightBlock(self, text):  # noqa: N802 - Qt naming
+        no = self.currentBlock().blockNumber() + 1
+        kind = self.kind_of_line(no)
+        if kind:
+            self.setFormat(0, len(text), self._formats[kind])
+
+
+class _RecoveryDialog(QDialog):
+    """The page-open recovery dialog: the leftover
+    drafts, each with its note name and the base_unchanged mark; the
+    choices are 復元する and 捨てる (the checked rows).  Closing the
+    dialog keeps the drafts for the next open."""
+
+    def __init__(self, rows, tr_fn, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(tr_fn("editor_recovery_title"))
+        layout = QVBoxLayout(self)
+        text = QLabel(tr_fn("editor_recovery_text"))
+        text.setWordWrap(True)
+        layout.addWidget(text)
+        self._checks = []
+        for row in rows:
+            box = QCheckBox(row["relpath"])
+            box.setChecked(True)
+            if not row.get("base_unchanged", False):
+                box.setText(box.text() + " - "
+                            + tr_fn("editor_recovery_base_changed"))
+            layout.addWidget(box)
+            self._checks.append((box, row))
+        buttons = QHBoxLayout()
+        restore_btn = QPushButton(tr_fn("editor_recovery_restore"))
+        restore_btn.clicked.connect(self.accept)
+        discard_btn = QPushButton(tr_fn("editor_recovery_discard"))
+        discard_btn.clicked.connect(self._discard)
+        buttons.addStretch(1)
+        buttons.addWidget(restore_btn)
+        buttons.addWidget(discard_btn)
+        layout.addLayout(buttons)
+        self.chosen_rows = []
+
+    def accept(self):  # noqa: N802 - Qt naming
+        if getattr(self, "_mode", None) is None:
+            self._mode = "restore"
+        self.chosen_rows = [row for box, row in self._checks
+                            if box.isChecked()]
+        super().accept()
+
+    def _discard(self):
+        self._mode = "discard"
+        self.chosen_rows = [row for box, row in self._checks
+                            if box.isChecked()]
+        super().accept()
+
+    @property
+    def mode(self):
+        return getattr(self, "_mode", "restore")
+
+
+class _NewNoteDialog(QDialog):
+    """The 新規ノート dialog: the note name (a
+    folder-prefixed path is fine), the bundled template choice and the
+    template's own ask fields.  The verdict words come back from
+    create_note; the dialog displays the matching line and keeps the
+    entry open."""
+
+    def __init__(self, template_specs, tr_fn, parent=None):
+        super().__init__(parent)
+        self._tr = tr_fn
+        self.setWindowTitle(tr_fn("editor_new_note_title"))
+        self.result_row = None
+        form = QFormLayout(self)
+        self.name_edit = QLineEdit()
+        form.addRow(tr_fn("editor_new_note_name_label"), self.name_edit)
+        self.template_combo = QComboBox()
+        for filename, title_key in template_specs:
+            self.template_combo.addItem(tr_fn(title_key), filename)
+        form.addRow(tr_fn("editor_new_note_template_label"),
+                    self.template_combo)
+        # the ask fields of the chosen template (shown/hidden on change)
+        self._ask_holder = QWidget()
+        self._ask_layout = QFormLayout(self._ask_holder)
+        self._ask_layout.setContentsMargins(0, 0, 0, 0)
+        self._ask_edits = {}
+        form.addRow(self._ask_holder)
+        self.message_label = QLabel("")
+        self.message_label.setWordWrap(True)
+        form.addRow(self.message_label)
+        buttons = QDialogButtonBox()
+        create_btn = buttons.addButton(
+            tr_fn("editor_new_note_create"), QDialogButtonBox.AcceptRole)
+        buttons.addButton(QDialogButtonBox.Cancel)
+        create_btn.setDefault(True)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        form.addRow(buttons)
+        self.template_combo.currentIndexChanged.connect(
+            self._sync_ask_fields)
+        self._sync_ask_fields()
+
+    def _sync_ask_fields(self, _index=0):
+        while self._ask_layout.count():
+            item = self._ask_layout.takeAt(0)
+            w = item.widget()
+            if w is not None:
+                w.deleteLater()
+        self._ask_edits = {}
+        filename = self.template_combo.currentData()
+        if not filename:
+            return
+        template = self._templates.get(filename) \
+            if hasattr(self, "_templates") else None
+        if template is None:
+            return
+        for inner, _placeholder in editor.template_asks(template):
+            label = QLabel(self._tr("editor_ask_label", prompt=inner))
+            edit = QLineEdit()
+            hint = QLabel(self._tr("editor_ask_hint"))
+            hint.setStyleSheet("color: #6b7480;")
+            self._ask_layout.addRow(label, edit)
+            self._ask_layout.addRow(hint)
+            self._ask_edits[inner] = edit
+
+    def attach_templates(self, templates: dict):
+        """The bundled template texts by filename (read once by the
+        page; the dialog never touches the disk)."""
+        self._templates = templates
+        self._sync_ask_fields()
+
+    def name_text(self):
+        return self.name_edit.text().strip()
+
+    def template_filename(self):
+        return self.template_combo.currentData()
+
+    def ask_answers(self):
+        return {inner: edit.text() for inner, edit in
+                self._ask_edits.items()}
+
+
+class EditorPage(QScrollArea):
+    """The 2.8.0 editor page: a notes folder, the
+    note tree on the left, the tabbed editors in the middle, the
+    detail panel on the right and the status line at the bottom.
+
+    The page never re-decides an engine verdict:
+    the encoding, the newline, the BOM, the external-change verdict,
+    the unencodable position, the write failure causes and the
+    read-only reasons are all shown exactly as the sieve_notes return
+    values name them.  A save happens on the user's explicit command
+    only - the note itself has no autosave."""
+
+    def __init__(self, lang, storage, parent=None):
+        super().__init__(parent)
+        self.lang = lang
+        self.storage = storage
+        self._ = lambda key, **kw: tr(lang, key, **kw)
+        self._vault = None
+        self._index = None
+        self._thread = None
+        self._worker = None
+        self._recovery_enabled = True
+        self._recovery_disabled_shown = False
+        self._status_timer = QTimer(self)
+        self._status_timer.setSingleShot(True)
+        self._status_timer.timeout.connect(self._on_status_timeout)
+        self._last_text_ms = 0
+        self._recovery_timer = QTimer(self)
+        self._recovery_timer.timeout.connect(self._on_recovery_tick)
+        self._recovery_timer.start(1000)
+        self._settings_dir = self._settings_store_dir()
+
+        self.setFrameShape(QScrollArea.Shape.NoFrame)
+        self.setWidgetResizable(True)
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
+        outer = QWidget(self)
+        page_layout = QVBoxLayout(outer)
+
+        # -- the in-page menu bar: the window's own
+        # menu bar stays untouched; the shortcuts ride the OS standard
+        # key sequences and are active while this page is on screen
+        # only (WidgetWithChildren).
+        menu_bar = QMenuBar(outer)
+        menu_bar.setNativeMenuBar(False)
+        self._build_menus(menu_bar)
+        page_layout.addWidget(menu_bar)
+
+        # -- the read-only band (one line, the reason's display name)
+        self.read_only_band = QLabel("")
+        self.read_only_band.setObjectName("editor_read_only_band")
+        self.read_only_band.setStyleSheet(
+            "QLabel#editor_read_only_band { background: #fdf3d7;"
+            " color: #7a5c00; padding: 4px 8px; }")
+        self.read_only_band.setWordWrap(False)
+        self.read_only_band.setVisible(False)
+        page_layout.addWidget(self.read_only_band)
+
+        # -- the body: left tree, center tabs, right side panel
+        self.body_split = QSplitter(Qt.Orientation.Horizontal, outer)
+
+        left = QWidget()
+        left_layout = QVBoxLayout(left)
+        left_layout.setContentsMargins(0, 0, 0, 0)
+        self.search_edit = QLineEdit()
+        self.search_edit.setPlaceholderText(self._("editor_search_placeholder"))
+        self.search_edit.setClearButtonEnabled(True)
+        self.search_edit.textChanged.connect(lambda _t: self._fill_tree())
+        left_layout.addWidget(self.search_edit)
+        self.tree = QTreeWidget()
+        self.tree.setHeaderHidden(True)
+        self.tree.itemDoubleClicked.connect(self._on_tree_open)
+        left_layout.addWidget(self.tree, stretch=1)
+        self.new_note_button = QPushButton(self._("editor_new_note_button"))
+        self.new_note_button.clicked.connect(self.new_note)
+        left_layout.addWidget(self.new_note_button)
+        self.body_split.addWidget(left)
+
+        # -- the first-run pane: two choices, no internal words
+        self.first_run_pane = QWidget()
+        first_layout = QVBoxLayout(self.first_run_pane)
+        hint = QLabel(self._("editor_first_hint"))
+        hint.setWordWrap(True)
+        first_layout.addStretch(1)
+        first_layout.addWidget(hint)
+        self.first_vault_button = QPushButton(
+            self._("editor_first_vault_button"))
+        self.first_vault_button.clicked.connect(self.choose_vault)
+        first_layout.addWidget(self.first_vault_button)
+        self.first_sample_button = QPushButton(
+            self._("editor_first_sample_button"))
+        self.first_sample_button.clicked.connect(self.open_sample)
+        first_layout.addWidget(self.first_sample_button)
+        first_layout.addStretch(1)
+
+        # -- the tabs (the modified tab carries the
+        # ● marker; the same note never opens twice)
+        self.tabs = QTabWidget()
+        self.tabs.setTabsClosable(True)
+        self.tabs.tabCloseRequested.connect(self._on_close_tab)
+        self.tabs.currentChanged.connect(lambda _i: self._on_tab_changed())
+        self.editor_stack = QStackedWidget()
+        self.editor_stack.addWidget(self.first_run_pane)
+        self.editor_stack.addWidget(self.tabs)
+        self.body_split.addWidget(self.editor_stack)
+        self.editor_stack.setCurrentWidget(self.first_run_pane)
+
+        # -- the right side panel: the headings, the
+        # outgoing links of the buffer, the backlinks count; shown and
+        # hidden from the view menu.
+        self.side_panel = QWidget()
+        side_layout = QVBoxLayout(self.side_panel)
+        side_layout.setContentsMargins(0, 0, 0, 0)
+        side_top = QHBoxLayout()
+        side_title = QLabel(self._("editor_side_panel_title"))
+        side_top.addWidget(side_title)
+        self.highlight_notice = QLabel("")
+        self.highlight_notice.setStyleSheet("color: #7a5c00;")
+        side_top.addWidget(self.highlight_notice, stretch=1)
+        self.refresh_button = QPushButton(self._("editor_refresh_button"))
+        self.refresh_button.clicked.connect(self.rebuild_index)
+        side_top.addWidget(self.refresh_button)
+        side_layout.addLayout(side_top)
+        side_layout.addWidget(QLabel(self._("editor_headings_title")))
+        self.headings_list = QListWidget()
+        self.headings_list.itemDoubleClicked.connect(
+            self._on_heading_clicked)
+        side_layout.addWidget(self.headings_list, stretch=1)
+        side_layout.addWidget(QLabel(self._("editor_outlinks_title")))
+        self.outlinks_list = QListWidget()
+        self.outlinks_list.itemDoubleClicked.connect(
+            self._on_outlink_clicked)
+        side_layout.addWidget(self.outlinks_list, stretch=1)
+        side_layout.addWidget(QLabel(self._("editor_backlinks_title")))
+        self.backlinks_label = QLabel("")
+        side_layout.addWidget(self.backlinks_label)
+        self.body_split.addWidget(self.side_panel)
+
+        self.body_split.setStretchFactor(0, 1)
+        self.body_split.setStretchFactor(1, 3)
+        self.body_split.setStretchFactor(2, 1)
+        page_layout.addWidget(self.body_split, stretch=1)
+
+        # -- the in-page find bar (below the body, above the status)
+        self._build_find_bar(page_layout)
+
+        # -- the status line: the engine's own
+        # numbers, the selection ahead of the whole buffer, then the
+        # encoding and the newline as the open_note values name them.
+        self.status_label = QLabel("")
+        self.status_label.setToolTip(self._("editor_token_tooltip"))
+        page_layout.addWidget(self.status_label)
+
+        self.setWidget(outer)
+        self._load_settings()
+        vault = self.storage.get_setting("editor_vault") \
+            if self.storage is not None else None
+        if vault:
+            self._set_vault(Path(vault), from_settings=True)
+
+    # ------------------------------------------------------------------
+    # the settings keys (the editor_vault, the font,
+    # the wrap, the side panel; the tabs are never restored)
+    # ------------------------------------------------------------------
+
+    def _settings_store_dir(self):
+        try:
+            db_path = getattr(self.storage, "db_path", None)
+        except Exception:
+            db_path = None
+        if db_path is not None:
+            return Path(db_path).resolve().parent
+        return Path.home() / ".sieve_tray"
+
+    def _load_settings(self):
+        family = self.storage.get_setting("editor_font_family") \
+            if self.storage is not None else None
+        size = self.storage.get_setting("editor_font_size") \
+            if self.storage is not None else None
+        wrap = self.storage.get_setting("editor_wrap") \
+            if self.storage is not None else None
+        side = self.storage.get_setting("editor_side_panel") \
+            if self.storage is not None else None
+        self._font_family = family or None
+        try:
+            self._font_size = int(size) if size else None
+        except (TypeError, ValueError):
+            self._font_size = None
+        self._wrap_on = wrap != "0" if wrap else True
+        self._side_panel_on = side != "0" if side else True
+        self._line_numbers_on = False
+        self.side_panel.setVisible(self._side_panel_on)
+        if self._act_wrap is not None:
+            self._act_wrap.setChecked(self._wrap_on)
+        if self._act_side is not None:
+            self._act_side.setChecked(self._side_panel_on)
+        if self._act_numbers is not None:
+            self._act_numbers.setChecked(self._line_numbers_on)
+
+    # ------------------------------------------------------------------
+    # the in-page menus and the OS-standard shortcuts
+    # ------------------------------------------------------------------
+
+    def _build_menus(self, menu_bar):
+        def add_action(menu, key, shortcut=None, checkable=False,
+                       handler=None):
+            act = QAction(self._(key), self)
+            if shortcut is not None:
+                act.setShortcut(shortcut)
+            act.setShortcutContext(
+                Qt.ShortcutContext.WidgetWithChildrenShortcut)
+            if checkable:
+                act.setCheckable(True)
+            if handler is not None:
+                act.triggered.connect(handler)
+            menu.addAction(act)
+            return act
+
+        file_menu = menu_bar.addMenu(self._("editor_menu_file"))
+        self._act_new = add_action(file_menu, "editor_menu_new_note",
+                                   QKeySequence.New, handler=self.new_note)
+        self._act_open_folder = add_action(
+            file_menu, "editor_menu_open_folder",
+            handler=self.choose_vault)
+        self._act_save = add_action(file_menu, "editor_menu_save",
+                                    QKeySequence.Save, handler=self.save_current)
+        self._act_save_as = add_action(file_menu, "editor_menu_save_as",
+                                       QKeySequence.SaveAs,
+                                       handler=self.save_as_current)
+        self._act_close_tab = add_action(file_menu, "editor_menu_close_tab",
+                                         QKeySequence.Close,
+                                         handler=self._close_current_tab)
+
+        edit_menu = menu_bar.addMenu(self._("editor_menu_edit"))
+        self._act_undo = add_action(edit_menu, "editor_menu_undo",
+                                    QKeySequence.Undo, handler=self.undo_current)
+        self._act_redo = add_action(edit_menu, "editor_menu_redo",
+                                    QKeySequence.Redo, handler=self.redo_current)
+        self._act_find = add_action(edit_menu, "editor_menu_find",
+                                    QKeySequence.Find,
+                                    handler=self.show_find_bar)
+        self._act_replace = add_action(edit_menu, "editor_menu_replace",
+                                       QKeySequence.Replace,
+                                       handler=self.show_find_bar)
+
+        view_menu = menu_bar.addMenu(self._("editor_menu_view"))
+        self._act_side = add_action(view_menu, "editor_menu_side_panel",
+                                    checkable=True,
+                                    handler=self._toggle_side_panel)
+        self._act_side.setChecked(self._side_panel_on
+                                  if hasattr(self, "_side_panel_on")
+                                  else True)
+        self._act_wrap = add_action(view_menu, "editor_menu_wrap",
+                                    checkable=True, handler=self._toggle_wrap)
+        self._act_wrap.setChecked(True)
+        self._act_font_bigger = add_action(
+            view_menu, "editor_menu_font_bigger",
+            handler=lambda: self._font_step(1))
+        self._act_font_smaller = add_action(
+            view_menu, "editor_menu_font_smaller",
+            handler=lambda: self._font_step(-1))
+        self._act_font_reset = add_action(
+            view_menu, "editor_menu_font_reset",
+            handler=lambda: self._font_step(0))
+        self._act_numbers = add_action(view_menu, "editor_menu_line_numbers",
+                                       checkable=True,
+                                       handler=self._toggle_line_numbers)
+        self._act_numbers.setChecked(False)
+
+    # ------------------------------------------------------------------
+    # the vault (choose / sample / worker index)
+    # ------------------------------------------------------------------
+
+    def choose_vault(self):
+        start = str(self._vault) if self._vault else ""
+        path = QFileDialog.getExistingDirectory(
+            self, self._("editor_vault_dialog_title"), start)
+        if path:
+            self._set_vault(Path(path))
+
+    def open_sample(self):
+        """Copy the bundled sample into a writable place under the
+        settings store (never editing the bundled files), then open the
+        copy.  The seed copy rides the engine's own
+        file writer - the tray never writes a file directly."""
+        src = resource_path("samples/notes_sample")
+        if not src.exists():
+            self._set_status(self._("editor_sample_missing"))
+            return
+        target = self._settings_dir / "notes_sample"
+        if not target.exists():
+            files = {}
+            for p in sorted(src.rglob("*")):
+                if p.is_file():
+                    rel = p.relative_to(src).as_posix()
+                    files[rel] = p.read_text(encoding="utf-8")
+            sieve_notes.write_vault_files(target, files)
+        self._set_vault(target)
+
+    def _set_vault(self, path, from_settings=False):
+        if not path.is_dir():
+            self._set_status(self._("editor_vault_missing"))
+            if not from_settings:
+                self.storage.set_setting("editor_vault", "") \
+                    if self.storage is not None else None
+            return
+        self._vault = path
+        if self.storage is not None:
+            self.storage.set_setting("editor_vault", str(path))
+        self._recovery_dir = editor.recovery_dir_for(self._settings_dir)
+        self._check_recovery_dir()
+        self._start_index_worker(EditorIndexWorker(path, "build"))
+        self._check_recovery_on_open()
+
+    def _check_recovery_dir(self):
+        """The recovery place must stay outside the vault
+        ): recovery_inside_vault is the engine's word - the tray
+        then turns recovery off and says so in one line."""
+        if self._vault is None:
+            self._recovery_enabled = True
+            return
+        probe = editor.write_recovery(
+            self._recovery_dir, self._vault, "__probe__.md", "",
+            base_sha256=None)
+        if probe.get("error") == "recovery_inside_vault":
+            self._recovery_enabled = False
+            if not self._recovery_disabled_shown:
+                self._set_status(self._("editor_recovery_disabled"))
+                self._recovery_disabled_shown = True
+            return
+        self._recovery_enabled = True
+        # drop the probe draft at once (it was a real write)
+        if probe.get("result") == "saved":
+            editor.discard_recovery(self._recovery_dir, self._vault,
+                                    "__probe__.md")
+
+    def _start_index_worker(self, worker):
+        if self._thread is not None and self._thread.isRunning():
+            return
+        self._set_status(self._("editor_preparing"))
+        self._thread = QThread(self)
+        self._worker = worker
+        worker.moveToThread(self._thread)
+        self._thread.started.connect(worker.run)
+        worker.progress.connect(self._on_worker_progress)
+        worker.finished.connect(self._on_worker_finished)
+        worker.failed.connect(self._on_worker_failed)
+        worker.finished.connect(self._thread.quit)
+        worker.failed.connect(self._thread.quit)
+        self._thread.finished.connect(self._thread.deleteLater)
+        self._thread.start()
+
+    def _on_worker_progress(self, step):
+        self._set_status(self._("editor_preparing"))
+
+    def _on_worker_failed(self, message):
+        self._set_status(self._("editor_index_error", error=message))
+
+    def _on_worker_finished(self, payload):
+        job, index = payload
+        self._index = index
+        self._set_status("")
+        self._fill_tree()
+        if self.editor_stack.currentWidget() is not self.tabs:
+            self.editor_stack.setCurrentWidget(self.tabs)
+
+    def rebuild_index(self):
+        if self._index is not None:
+            self._start_index_worker(
+                EditorIndexWorker(self._vault, "rebuild", index=self._index))
+
+    def shutdown_thread(self):
+        if self._thread is not None and self._thread.isRunning():
+            self._thread.quit()
+            self._thread.wait(5000)
+
+    # ------------------------------------------------------------------
+    # the tree (the notes only, the attachments gray
+    # and unable to open, the filter narrows the view only)
+    # ------------------------------------------------------------------
+
+    def _fill_tree(self):
+        self.tree.clear()
+        if self._index is None:
+            empty = QTreeWidgetItem([self._("editor_tree_empty")])
+            empty.setFlags(empty.flags() & ~Qt.ItemFlag.ItemIsEnabled)
+            self.tree.addTopLevelItem(empty)
+            return
+        notes = self._index.note_paths()
+        attachments = self._index.attachment_paths()
+        needle = self.search_edit.text().lower()
+        folder_items = {}
+
+        # build the folder chain without reusing a stale parent: the
+        # folder map keeps the full path -> item, so a/b and a/c share a
+        for path, is_note in ([(p, True) for p in notes]
+                              + [(p, False) for p in attachments]):
+            if needle and needle not in path.lower():
+                continue  # the filter narrows the view only
+            parent = None
+            parts = path.split("/")
+            key = ""
+            for part in parts[:-1]:
+                key = (key + "/" + part) if key else part
+                if key not in folder_items:
+                    holder = QTreeWidgetItem([part])
+                    holder.setFlags(holder.flags()
+                                    & ~Qt.ItemFlag.ItemIsSelectable)
+                    if parent is None:
+                        self.tree.addTopLevelItem(holder)
+                    else:
+                        parent.addChild(holder)
+                    folder_items[key] = holder
+                parent = folder_items[key]
+            name = parts[-1]
+            item = QTreeWidgetItem([name])
+            item.setData(0, Qt.ItemDataRole.UserRole, path)
+            if is_note:
+                if parent is None:
+                    self.tree.addTopLevelItem(item)
+                else:
+                    parent.addChild(item)
+            else:
+                # the attachments stay gray and never open
+                item.setDisabled(True)
+                item.setToolTip(0, self._("editor_attachment_tip"))
+                fg = item.foreground(0)
+                item.setForeground(0, QColor("#82898f"))
+                if parent is None:
+                    self.tree.addTopLevelItem(item)
+                else:
+                    parent.addChild(item)
+
+    def _on_tree_open(self, item, _column):
+        path = item.data(0, Qt.ItemDataRole.UserRole)
+        if path:
+            self.open_note_relpath(path)
+
+    # ------------------------------------------------------------------
+    # opening notes (never twice, the read-only band)
+    # ------------------------------------------------------------------
+
+    def open_note_relpath(self, relpath):
+        for i in range(self.tabs.count()):
+            editor_widget = self.tabs.widget(i)
+            if editor_widget.relpath == relpath:
+                self.tabs.setCurrentIndex(i)
+                return
+        opened = sieve_notes.open_note(self._vault, relpath)
+        if opened.get("error") is not None:
+            self._set_status(
+                self._("editor_open_error", error=opened["error"]))
+            return
+        widget = _NoteEditor(relpath, opened)
+        widget.setFont(self._editor_font())
+        if opened.get("mode") == "read_only":
+            widget.setPlainText("")
+            widget.setReadOnly(True)
+        else:
+            widget.setPlainText(opened.get("text") or "")
+            widget.document().setModified(False)
+        self._attach_highlighter(widget)
+        self._wire_editor(widget)
+        index = self.tabs.addTab(widget, self._tab_title(widget))
+        self.tabs.setCurrentIndex(index)
+
+    def _attach_highlighter(self, widget):
+        highlighter = _EditorHighlighter(widget.document())
+        widget.highlighter = highlighter
+        widget.highlight_notice = self.highlight_notice
+        self._refresh_highlight(widget)
+
+    def _refresh_highlight(self, widget):
+        """The color coding rides the engine's block tree and turns
+        itself off above the editor limit."""
+        notice = ""
+        text = widget.toPlainText()
+        if len(text) > EDITOR_HIGHLIGHT_LIMIT:
+            widget.highlighter.set_spans([])
+            notice = self._("editor_highlight_off")
+        else:
+            widget.highlighter.set_spans(editor.highlight_spans(text))
+        widget.highlight_notice.setText(notice)
+
+    def _wire_editor(self, widget):
+        widget.textChanged.connect(
+            lambda w=widget: self._on_editor_text_changed(w))
+        widget.selectionChanged.connect(
+            lambda w=widget: self._on_selection_changed(w))
+        widget.cursorPositionChanged.connect(
+            lambda w=widget: self._on_selection_changed(w))
+
+    def _tab_title(self, widget):
+        title = widget.relpath
+        if widget.document().isModified():
+            title += self._("editor_tab_modified_marker")
+        return title
+
+    def _current_editor(self):
+        return self.tabs.currentWidget() \
+            if isinstance(self.tabs.currentWidget(), _NoteEditor) else None
+
+    def _editor_font(self):
+        font = QFont()
+        if self._font_family:
+            font.setFamily(self._font_family)
+        if self._font_size:
+            font.setPointSize(self._font_size)
+        return font
+
+    # ------------------------------------------------------------------
+    # the per-keystroke reactions: the ● marker, the recovery counter,
+    # the debounced status and side panel
+    # ------------------------------------------------------------------
+
+    def _on_editor_text_changed(self, widget):
+        now_ms = int(time.monotonic() * 1000)
+        self._last_text_ms = now_ms
+        widget.last_change_monotonic = time.monotonic()
+        widget.change_count += 1
+        index = self.tabs.indexOf(widget)
+        if index >= 0:
+            self.tabs.setTabText(index, self._tab_title(widget))
+        self._maybe_write_recovery(widget)
+        self._status_timer.start(STATUS_DEBOUNCE_MS)
+
+    def _on_selection_changed(self, _widget=None):
+        self._status_timer.start(STATUS_DEBOUNCE_MS)
+
+    def _on_tab_changed(self):
+        widget = self._current_editor()
+        if widget is None:
+            self.read_only_band.setVisible(False)
+            self._fill_side_panel(None)
+            return
+        if widget.read_only_note:
+            reason = widget.opened.get("reason")
+            self.read_only_band.setText(
+                self._("editor_read_only_band") + " "
+                + self._(editor.read_only_reason_key(reason)))
+            self.read_only_band.setVisible(True)
+        else:
+            self.read_only_band.setVisible(False)
+        self._refresh_status()
+        self._fill_side_panel(widget)
+
+    def _on_status_timeout(self):
+        """The debounced refresh: the pure function
+        makes the call, the timer only carries the clock."""
+        now_ms = int(time.monotonic() * 1000)
+        if editor.debounce_due(now_ms, self._last_text_ms,
+                               STATUS_DEBOUNCE_MS):
+            self._refresh_status()
+            widget = self._current_editor()
+            if widget is not None:
+                self._refresh_highlight(widget)
+            self._fill_side_panel(widget)
+        else:
+            self._status_timer.start(STATUS_DEBOUNCE_MS)
+
+    def _refresh_status(self):
+        widget = self._current_editor()
+        if widget is None or widget.read_only_note:
+            self.status_label.setText("")
+            return
+        cursor = widget.textCursor()
+        selected = cursor.selectedText().replace("\u2029", "\n")
+        if selected:
+            parts = editor.selection_parts(selected,
+                                           widget.opened.get("encoding"))
+            prefix = self._("editor_status_selection_prefix")
+        else:
+            parts = editor.status_parts(
+                widget.toPlainText(), widget.opened.get("encoding"),
+                widget.opened.get("bom"), widget.opened.get("newline"))
+            prefix = ""
+        if parts.get("bytes") is None:
+            size = self._("editor_status_unencodable_size")
+        else:
+            size = editor.size_label(parts.get("bytes") or 0)
+        line = self._("editor_status_metrics",
+                      n=editor.thousands(parts.get("chars") or 0),
+                      lines=editor.thousands(parts.get("lines") or 0),
+                      size=size,
+                      tokens=editor.thousands(parts.get("tokens") or 0))
+        encoding = widget.opened.get("encoding")
+        newline = widget.opened.get("newline")
+        enc_label = self._(editor.encoding_key(encoding)) \
+            if encoding else "—"
+        if encoding and widget.opened.get("bom"):
+            enc_label += self._("editor_enc_bom_suffix")
+        nl_label = self._(editor.newline_key(newline)) \
+            if newline else "—"
+        self.status_label.setText(
+            prefix + line + " ｜ " + enc_label + " ｜ " + nl_label)
+
+    # ------------------------------------------------------------------
+    # the side panel (headings / outgoing links / backlinks)
+    # ------------------------------------------------------------------
+
+    def _fill_side_panel(self, widget):
+        self.headings_list.clear()
+        self.outlinks_list.clear()
+        if widget is None or widget.read_only_note or self._index is None:
+            self.backlinks_label.setText("")
+            return
+        text = widget.toPlainText()
+        for line_no, display in editor.heading_rows(text):
+            item = QListWidgetItem(f"{line_no}: {display}")
+            item.setData(Qt.ItemDataRole.UserRole, line_no)
+            self.headings_list.addItem(item)
+        model = editor.outlink_model(text, self._index, widget.relpath)
+        counts = model["counts"]
+        summary = " ・ ".join(
+            f"{self._(editor.outlink_state_key(word))} {counts.get(word, 0)}"
+            for word in sieve_notes.LINK_STATES)
+        summary_item = QListWidgetItem(summary)
+        summary_item.setFlags(summary_item.flags()
+                              & ~Qt.ItemFlag.ItemIsEnabled)
+        self.outlinks_list.addItem(summary_item)
+        for row in model["rows"]:
+            label = (f"{row.get('line')}: "
+                     f"{self._(editor.outlink_state_key(row['state']))} "
+                     f"{row.get('name', '')} - "
+                     f"{self._(editor.outlink_reason_key(row.get('reason', '')))}")
+            cands = row.get("candidates") or []
+            if cands:
+                label += (" (" + self._(
+                    "editor_outlink_candidates",
+                    cands=", ".join(cands)) + ")")
+            item = QListWidgetItem(label)
+            item.setData(Qt.ItemDataRole.UserRole, row.get("line"))
+            self.outlinks_list.addItem(item)
+        if not model["rows"]:
+            none_item = QListWidgetItem(self._("editor_outlinks_none"))
+            none_item.setFlags(none_item.flags()
+                               & ~Qt.ItemFlag.ItemIsEnabled)
+            self.outlinks_list.addItem(none_item)
+        if not editor.heading_rows(text):
+            none_head = QListWidgetItem(self._("editor_headings_none"))
+            none_head.setFlags(none_head.flags()
+                               & ~Qt.ItemFlag.ItemIsEnabled)
+            self.headings_list.addItem(none_head)
+        count = editor.backlink_count(self._index, widget.relpath)
+        if isinstance(count, int):
+            self.backlinks_label.setText(
+                self._("editor_backlinks_count", n=count) if count
+                else self._("editor_backlinks_none"))
+        else:
+            self.backlinks_label.setText("")
+
+    def _on_heading_clicked(self, item):
+        line_no = item.data(Qt.ItemDataRole.UserRole)
+        widget = self._current_editor()
+        if line_no and widget is not None:
+            self._move_to_line(widget, line_no)
+
+    def _on_outlink_clicked(self, item):
+        line_no = item.data(Qt.ItemDataRole.UserRole)
+        widget = self._current_editor()
+        if line_no and widget is not None:
+            self._move_to_line(widget, line_no)
+
+    def _move_to_line(self, widget, line_no):
+        block = widget.document().findBlockByNumber(int(line_no) - 1)
+        cursor = QTextCursor(block)
+        widget.setTextCursor(cursor)
+        widget.centerCursor()
+        widget.setFocus()
+
+    # ------------------------------------------------------------------
+    # saving (every verdict is the engine's word)
+    # ------------------------------------------------------------------
+
+    def save_current(self):
+        widget = self._current_editor()
+        if widget is None:
+            return
+        if widget.read_only_note:
+            self._set_status(self._("editor_save_read_only_result"))
+            return
+        self._save_widget(widget)
+
+    def save_as_current(self):
+        widget = self._current_editor()
+        if widget is None:
+            return
+        if widget.read_only_note:
+            self._set_status(self._("editor_save_read_only_result"))
+            return
+        self._save_widget(widget, save_as=True)
+
+    def _save_widget(self, widget, save_as=False, overwrite=False):
+        """One explicit save.  Every verdict comes back from the
+        engine; the page never re-decides."""
+        text = widget.toPlainText()
+        if save_as:
+            relpath = self._ask_save_as_name()
+            if relpath is None:
+                return
+            res = sieve_notes.save_note_as(
+                self._vault, relpath, text,
+                encoding=widget.opened.get("encoding"),
+                bom=widget.opened.get("bom"),
+                newline=widget.opened.get("newline"))
+        else:
+            res = sieve_notes.save_note(
+                self._vault, widget.relpath, text,
+                expected_sha256=widget.sha256,
+                encoding=widget.opened.get("encoding"),
+                bom=widget.opened.get("bom"),
+                newline=widget.opened.get("newline"),
+                overwrite=overwrite)
+        self._handle_save_result(widget, res, save_as=save_as)
+
+    def _handle_save_result(self, widget, res, save_as=False):
+        if res.get("error") is not None:
+            self._set_status(
+                self._("editor_open_error", error=res["error"]))
+            return
+        result = res.get("result")
+        if result == "saved":
+            if save_as:
+                widget.relpath = res["path"]
+            widget.sha256 = res.get("sha256")
+            widget.opened = dict(widget.opened, sha256=widget.sha256)
+            widget.document().setModified(False)
+            index = self.tabs.indexOf(widget)
+            if index >= 0:
+                self.tabs.setTabText(index, self._tab_title(widget))
+            if self._index is not None:
+                self._index.update_note(widget.relpath,
+                                        widget.toPlainText())
+            if self._recovery_enabled:
+                editor.discard_recovery(self._recovery_dir, self._vault,
+                                        widget.relpath)
+            self._set_status(self._("editor_save_status"))
+            self._fill_side_panel(widget)
+        elif result == "exists":
+            self._set_status(self._("editor_save_as_exists"))
+        elif result == "external_change":
+            self._handle_external_change(widget)
+        elif result == "unencodable":
+            line = res.get("line")
+            column = res.get("column")
+            encoding = widget.opened.get("encoding")
+            self._set_status(self._(
+                "editor_unencodable_status", line=line, column=column,
+                encoding=self._(editor.encoding_key(encoding))
+                if encoding else encoding))
+            # the engine's own line/column pair drives the cursor
+            block = widget.document().findBlockByNumber(int(line) - 1)
+            cursor = QTextCursor(block)
+            cursor.movePosition(QTextCursor.MoveOperation.Right,
+                                QTextCursor.MoveMode.MoveAnchor,
+                                max(0, int(column) - 1))
+            widget.setTextCursor(cursor)
+            widget.centerCursor()
+        elif result == "write_failed":
+            cause = res.get("cause")
+            self._show_write_failed(cause)
+        elif result == "read_only":
+            self._set_status(self._("editor_save_read_only_result"))
+        else:
+            # an unknown verdict rides the raw word (the engine's own)
+            self._set_status(f"{result}")
+
+    def _handle_external_change(self, widget):
+        """The 3-choice dialog - the file is never
+        silently overwritten."""
+        action = self._external_change_dialog()
+        if action == "reload":
+            if self._confirm(self._("editor_external_reload_confirm")):
+                opened = sieve_notes.open_note(self._vault, widget.relpath)
+                if opened.get("mode") == "editable":
+                    widget.setPlainText(opened.get("text") or "")
+                    widget.opened = opened
+                    widget.sha256 = opened.get("sha256")
+                    widget.document().setModified(False)
+                    widget.change_count = 0
+                    index = self.tabs.indexOf(widget)
+                    if index >= 0:
+                        self.tabs.setTabText(index,
+                                             self._tab_title(widget))
+                    self._refresh_highlight(widget)
+                    self._refresh_status()
+        elif action == "save_as":
+            self._save_widget(widget, save_as=True)
+        elif action == "overwrite":
+            if self._confirm(self._("editor_external_overwrite_confirm")):
+                self._save_widget(widget, overwrite=True)
+
+    def _external_change_dialog(self):
+        """The three choices; the tests replace this one method."""
+        box = QMessageBox(self)
+        box.setWindowTitle(self._("editor_external_title"))
+        box.setText(self._("editor_external_text"))
+        reload_btn = box.addButton(
+            self._("editor_external_reload"),
+            QMessageBox.ButtonRole.ActionRole)
+        save_as_btn = box.addButton(
+            self._("editor_external_save_as"),
+            QMessageBox.ButtonRole.ActionRole)
+        overwrite_btn = box.addButton(
+            self._("editor_external_overwrite"),
+            QMessageBox.ButtonRole.ActionRole)
+        cancel_btn = box.addButton(QMessageBox.StandardButton.Cancel)
+        box.exec()
+        clicked = box.clickedButton()
+        if clicked is reload_btn:
+            return "reload"
+        if clicked is save_as_btn:
+            return "save_as"
+        if clicked is overwrite_btn:
+            return "overwrite"
+        if clicked is cancel_btn:
+            return "cancel"
+        return "cancel"
+
+    def _write_failed_text(self, cause):
+        """The per-cause guidance line (the engine's cause word drives
+        the key; an unknown cause falls back to the engine's other)."""
+        key = "editor_write_failed_" + str(cause)
+        return self._(key) if self._has_key(key) \
+            else self._("editor_write_failed_other")
+
+    def _show_write_failed(self, cause):
+        """The per-cause one-to-two-line guidance:
+        never swallowed; the tab stays unsaved."""
+        box = QMessageBox(self)
+        box.setWindowTitle(self._("editor_write_failed_title"))
+        box.setText(self._write_failed_text(cause))
+        box.exec()
+
+    def _confirm(self, text):
+        box = QMessageBox(self)
+        box.setWindowTitle(self._("editor_close_title"))
+        box.setText(text)
+        box.setStandardButtons(QMessageBox.StandardButton.Ok
+                               | QMessageBox.StandardButton.Cancel)
+        box.exec()
+        return box.result() == QMessageBox.StandardButton.Ok
+
+    def _has_key(self, key):
+        """Whether the display string table carries one key (the
+        unknown verdicts fall back to the raw engine word)."""
+        from sieve_tray_i18n import STRINGS
+        return key in STRINGS[self.lang]
+
+    def _ask_save_as_name(self):
+        """The save-as name prompt (the existing file
+        is never written; the engine answers exists)."""
+        from PySide6.QtWidgets import QInputDialog
+        text, ok = QInputDialog.getText(
+            self, self._("editor_save_as_title"),
+            self._("editor_save_as_name_label"))
+        if not ok or not text.strip():
+            return None
+        return text.strip()
+
+    # ------------------------------------------------------------------
+    # the recovery
+    # ------------------------------------------------------------------
+
+    def _maybe_write_recovery(self, widget):
+        if not self._recovery_enabled or widget.read_only_note:
+            return
+        if widget.sha256 is None:
+            return
+        idle = max(0.0, time.monotonic() - widget.last_change_monotonic)
+        if editor.recovery_due(widget.change_count, idle):
+            editor.write_recovery(self._recovery_dir, self._vault,
+                                  widget.relpath, widget.toPlainText(),
+                                  base_sha256=widget.sha256)
+            widget.change_count = 0
+
+    def _on_recovery_tick(self):
+        if not self._recovery_enabled:
+            return
+        for i in range(self.tabs.count()):
+            widget = self.tabs.widget(i)
+            if not isinstance(widget, _NoteEditor) or widget.read_only_note:
+                continue
+            if not widget.document().isModified():
+                continue
+            idle = max(0.0, time.monotonic() - widget.last_change_monotonic)
+            if widget.change_count and editor.recovery_due(
+                    widget.change_count, idle):
+                editor.write_recovery(self._recovery_dir, self._vault,
+                                      widget.relpath, widget.toPlainText(),
+                                      base_sha256=widget.sha256)
+                widget.change_count = 0
+
+    def _check_recovery_on_open(self):
+        """The page-open listing: the leftover
+        drafts, restore or throw away."""
+        if not self._recovery_enabled or self._vault is None:
+            return
+        listing = editor.list_recovery(self._recovery_dir, self._vault)
+        rows = listing.get("recovery") or []
+        if not rows:
+            return
+        dialog = _RecoveryDialog(rows, self._, self)
+        dialog.exec()
+        chosen = dialog.chosen_rows
+        if dialog.mode == "discard":
+            for row in chosen:
+                editor.discard_recovery(self._recovery_dir, self._vault,
+                                        row["relpath"])
+            return
+        for row in chosen:
+            relpath = row["relpath"]
+            for i in range(self.tabs.count()):
+                if self.tabs.widget(i).relpath == relpath:
+                    self.tabs.setCurrentIndex(i)
+                    break
+            else:
+                self.open_note_relpath(relpath)
+            widget = None
+            for i in range(self.tabs.count()):
+                if self.tabs.widget(i).relpath == relpath:
+                    widget = self.tabs.widget(i)
+                    break
+            if widget is None or widget.read_only_note:
+                continue
+            widget.setPlainText(row.get("text") or "")
+            widget.document().setModified(True)
+            widget.change_count = 0
+            index = self.tabs.indexOf(widget)
+            if index >= 0:
+                self.tabs.setTabText(index, self._tab_title(widget))
+            self._refresh_highlight(widget)
+        if chosen:
+            self._set_status(self._("editor_recovery_restored"))
+
+    # ------------------------------------------------------------------
+    # new note + the bundled templates
+    # ------------------------------------------------------------------
+
+    TEMPLATE_SPECS = (
+        ("empty.md", "editor_template_empty"),
+        ("dev_doc.md", "editor_template_dev_doc"),
+        ("personal_memo.md", "editor_template_personal"),
+        ("release_notes.md", "editor_template_release"),
+        ("writing_draft.md", "editor_template_writing"),
+        ("rules_checklist.md", "editor_template_rules"),
+    )
+
+    def _load_templates(self):
+        templates = {}
+        for filename, _key in self.TEMPLATE_SPECS:
+            path = resource_path("samples/note_templates") / filename
+            if path.exists():
+                templates[filename] = path.read_text(encoding="utf-8")
+        return templates
+
+    def _prompt_new_note(self):
+        """The dialog; the tests replace this one method (no modal
+        exec inside the tested flow)."""
+        dialog = _NewNoteDialog(self.TEMPLATE_SPECS, self._, self)
+        dialog.attach_templates(self._load_templates())
+        dialog.exec()
+        if dialog.result() != QDialog.DialogCode.Accepted:
+            return None
+        return {"name": dialog.name_text(),
+                "template_filename": dialog.template_filename(),
+                "asks": dialog.ask_answers()}
+
+    def new_note(self):
+        if self._vault is None:
+            self._set_status(self._("editor_vault_missing"))
+            return
+        prompt = self._prompt_new_note()
+        if prompt is None:
+            return
+        relpath = prompt["name"]
+        if not relpath:
+            self._set_status(self._("editor_name_error_empty"))
+            return
+        filename = prompt["template_filename"]
+        template = self._load_templates().get(filename, "")
+        import datetime as _dt
+        title = Path(relpath).stem
+        filled = editor.fill_template(
+            template, title=title,
+            date=_dt.date.today().isoformat(),
+            ask=prompt["asks"])
+        res = sieve_notes.create_note(self._vault, relpath, filled)
+        if res.get("error") is not None:
+            self._set_status(
+                self._("editor_open_error", error=res["error"]))
+            return
+        result = res.get("result")
+        if result == "saved":
+            # the tree joins through the full rebuild (the request
+            # ruling), the new note opens in its tab
+            self.rebuild_index()
+            self.open_note_relpath(res.get("path") or relpath)
+        elif result == "exists":
+            self._set_status(self._("editor_new_note_exists"))
+        elif result == "invalid_name":
+            reason = res.get("reason")
+            key = "editor_name_error_" + str(reason)
+            self._set_status(
+                self._(key) if self._has_key(key)
+                else f"invalid_name: {reason}")
+        elif result == "read_only":
+            reason = res.get("reason")
+            self._set_status(self._(editor.read_only_reason_key(reason))
+                             if reason else
+                             self._("editor_save_read_only_result"))
+
+    # ------------------------------------------------------------------
+    # the tab closing (save / discard / cancel)
+    # ------------------------------------------------------------------
+
+    def _on_close_tab(self, index):
+        widget = self.tabs.widget(index)
+        if not isinstance(widget, _NoteEditor):
+            return
+        if widget.document().isModified() and not widget.read_only_note:
+            choice = self._close_confirm()
+            if choice == "cancel":
+                return
+            if choice == "save":
+                before = self.tabs.count()
+                self.tabs.setCurrentIndex(index)
+                self.save_current()
+                # an aborted save (a dialog the user cancelled) keeps
+                # the tab open
+                if self.tabs.count() == before and \
+                        widget.document().isModified():
+                    return
+        if self._recovery_enabled:
+            editor.discard_recovery(self._recovery_dir, self._vault,
+                                    widget.relpath)
+        self.tabs.removeTab(index)
+
+    def _close_current_tab(self):
+        index = self.tabs.currentIndex()
+        if index >= 0:
+            self._on_close_tab(index)
+
+    def _close_confirm(self):
+        box = QMessageBox(self)
+        box.setWindowTitle(self._("editor_close_title"))
+        box.setText(self._("editor_close_text"))
+        save_btn = box.addButton(self._("editor_close_save"),
+                                 QMessageBox.ButtonRole.ActionRole)
+        discard_btn = box.addButton(self._("editor_close_discard"),
+                                    QMessageBox.ButtonRole.ActionRole)
+        cancel_btn = box.addButton(self._("editor_close_cancel"),
+                                   QMessageBox.ButtonRole.ActionRole)
+        box.setDefaultButton(cancel_btn)
+        box.exec()
+        clicked = box.clickedButton()
+        if clicked is save_btn:
+            return "save"
+        if clicked is discard_btn:
+            return "discard"
+        return "cancel"
+
+    # ------------------------------------------------------------------
+    # undo / redo / find / view toggles
+    # ------------------------------------------------------------------
+
+    def undo_current(self):
+        widget = self._current_editor()
+        if widget is not None and not widget.read_only_note:
+            widget.undo()
+
+    def redo_current(self):
+        widget = self._current_editor()
+        if widget is not None and not widget.read_only_note:
+            widget.redo()
+
+    def show_find_bar(self):
+        widget = self._current_editor()
+        if widget is not None and not widget.read_only_note:
+            widget.show_find_bar()
+
+    def _toggle_side_panel(self, checked):
+        self.side_panel.setVisible(checked)
+        if self.storage is not None:
+            self.storage.set_setting("editor_side_panel",
+                                     "1" if checked else "0")
+
+    def _toggle_wrap(self, checked):
+        for i in range(self.tabs.count()):
+            widget = self.tabs.widget(i)
+            if isinstance(widget, _NoteEditor):
+                widget.setLineWrapMode(
+                    QPlainTextEdit.LineWrapMode.WidgetWidth if checked
+                    else QPlainTextEdit.LineWrapMode.NoWrap)
+        if self.storage is not None:
+            self.storage.set_setting("editor_wrap",
+                                     "1" if checked else "0")
+        self._wrap_on = checked
+
+    def _toggle_line_numbers(self, checked):
+        for i in range(self.tabs.count()):
+            widget = self.tabs.widget(i)
+            if isinstance(widget, _NoteEditor):
+                widget.line_numbers_on = checked
+                widget._update_ln_width(0)
+                widget._ln_area.update()
+
+    def _font_step(self, direction):
+        if direction == 0:
+            self._font_size = None
+            self._font_family = None
+        else:
+            base = self._font_size or (self._current_editor().font()
+                                       .pointSize()
+                                       if self._current_editor() else 10)
+            self._font_size = max(6, min(40, base + direction))
+        if self.storage is not None:
+            self.storage.set_setting(
+                "editor_font_family", self._font_family or "")
+            self.storage.set_setting(
+                "editor_font_size", str(self._font_size or ""))
+        for i in range(self.tabs.count()):
+            self.tabs.widget(i).setFont(self._editor_font())
+
+    def _set_status(self, text):
+        self.status_label.setText(text)
+
+    # ------------------------------------------------------------------
+    # the in-page find bar: case sensitivity, the
+    # regular expression, next / previous, replace and replace-all with
+    # the count; a broken pattern reports one line and never raises.
+    # ------------------------------------------------------------------
+
+    def _build_find_bar(self, page_layout):
+        bar = QFrame(page_layout.parentWidget())
+        row = QHBoxLayout(bar)
+        self.find_edit = QLineEdit()
+        self.find_edit.setPlaceholderText(self._("editor_find_placeholder"))
+        self.replace_edit = QLineEdit()
+        self.replace_edit.setPlaceholderText(
+            self._("editor_find_replace_placeholder"))
+        self.find_case_cb = QCheckBox(self._("editor_find_case"))
+        self.find_regex_cb = QCheckBox(self._("editor_find_regex"))
+        self.find_prev_button = QPushButton(self._("editor_find_prev"))
+        self.find_next_button = QPushButton(self._("editor_find_next"))
+        self.find_replace_button = QPushButton(
+            self._("editor_find_replace_one"))
+        self.find_replace_all_button = QPushButton(
+            self._("editor_find_replace_all"))
+        self.find_status = QLabel("")
+        for w in (self.find_edit, self.replace_edit, self.find_case_cb,
+                  self.find_regex_cb, self.find_prev_button,
+                  self.find_next_button, self.find_replace_button,
+                  self.find_replace_all_button, self.find_status):
+            row.addWidget(w)
+        row.addStretch(1)
+        self.find_next_button.clicked.connect(
+            lambda: self._find_in_editor(backward=False))
+        self.find_prev_button.clicked.connect(
+            lambda: self._find_in_editor(backward=True))
+        self.find_replace_button.clicked.connect(self._replace_one_in_editor)
+        self.find_replace_all_button.clicked.connect(
+            self._replace_all_in_editor)
+        bar.setVisible(False)
+        page_layout.addWidget(bar)
+        self.find_bar = bar
+
+    def show_find_bar(self):
+        if self._current_editor() is None:
+            return
+        self.find_bar.setVisible(not self.find_bar.isVisible())
+        if self.find_bar.isVisible():
+            self.find_edit.setFocus()
+
+    def _compile_pattern(self, needle):
+        """(pattern, error) - the broken regex returns the engine-free
+        one-line error and never raises."""
+        if self.find_regex_cb.isChecked():
+            rx = QRegularExpression(needle)
+            if not rx.isValid():
+                return None, rx.errorString()
+            return rx, None
+        return needle, None
+
+    def _find_in_editor(self, backward=False):
+        widget = self._current_editor()
+        needle = self.find_edit.text()
+        if widget is None or not needle:
+            return
+        pattern, error = self._compile_pattern(needle)
+        if error is not None:
+            self.find_status.setText(self._("editor_regex_error"))
+            return
+        found = False
+        if self.find_regex_cb.isChecked():
+            # the regex lane: walk the buffer with globalMatch and
+            # land the cursor on the first match after it
+            text = widget.toPlainText()
+            pos = widget.textCursor().position()
+            match = pattern.match(text, pos)
+            if not match.hasMatch():
+                match = pattern.match(text, 0)
+            if match.hasMatch():
+                cursor = widget.textCursor()
+                cursor.setPosition(match.capturedStart())
+                cursor.setPosition(match.capturedEnd(),
+                                   cursor.MoveMode.KeepAnchor)
+                widget.setTextCursor(cursor)
+                found = True
+        else:
+            found = widget.find(pattern, _find_flags(
+                self.find_case_cb.isChecked(), backward))
+        self.find_status.setText("" if found
+                                 else self._("editor_find_no_match"))
+
+    def _replace_one_in_editor(self):
+        widget = self._current_editor()
+        if widget is None:
+            return
+        cursor = widget.textCursor()
+        if cursor.hasSelection():
+            cursor.insertText(self.replace_edit.text())
+        self._find_in_editor(backward=False)
+
+    def replace_all_in_note(self, needle, replacement, *,
+                            case_sensitive=False, regex=False):
+        """Replace every match inside one undo block; returns
+        ``(count, error)`` - the count rides the one-line notice, the
+        undo history keeps the whole pass as one step
+        (beginEditBlock / endEditBlock)."""
+        widget = self._current_editor()
+        if widget is None or not needle:
+            return 0, None
+        pattern, error = (None, None)
+        if regex:
+            rx = QRegularExpression(needle)
+            if not rx.isValid():
+                return 0, rx.errorString()
+            pattern = rx
+        cursor = QTextCursor(widget.document())
+        cursor.beginEditBlock()
+        count = 0
+        try:
+            if regex:
+                # the regex lane walks the buffer itself (the
+                # QRegularExpression overload of find does not
+                # resolve in PySide6); the back-references ride the
+                # capture groups
+                text = widget.toPlainText()
+                matches = []
+                pos = 0
+                while True:
+                    match = pattern.match(text, pos)
+                    if not match.hasMatch():
+                        break
+                    matches.append(match)
+                    pos = match.capturedEnd()
+                for match in reversed(matches):
+                    cursor.setPosition(match.capturedStart())
+                    cursor.setPosition(match.capturedEnd(),
+                                       cursor.MoveMode.KeepAnchor)
+                    filled = replacement
+                    for g in range(0, 10):
+                        cap = match.captured(g)
+                        if cap is not None:
+                            filled = filled.replace("\\" + str(g), cap)
+                    cursor.insertText(filled)
+                count = len(matches)
+            else:
+                document = widget.document()
+                find_flags = _find_flags(case_sensitive, False)
+                from_pos = 0
+                while True:
+                    found = document.find(needle, from_pos, find_flags)
+                    if found.isNull():
+                        break
+                    found.insertText(replacement)
+                    count += 1
+                    from_pos = found.selectionEnd()
+                    if from_pos >= document.characterCount():
+                        break
+        finally:
+            cursor.endEditBlock()
+        return count, None
+
+    def _replace_all_in_editor(self):
+        widget = self._current_editor()
+        needle = self.find_edit.text()
+        if widget is None:
+            return
+        count, error = self.replace_all_in_note(
+            needle, self.replace_edit.text(),
+            case_sensitive=self.find_case_cb.isChecked(),
+            regex=self.find_regex_cb.isChecked())
+        if error is not None:
+            self.find_status.setText(self._("editor_regex_error"))
+            return
+        self.find_status.setText(self._("editor_replace_done", n=count))
+        self._refresh_status()
+
+
+def _find_flags(case_sensitive, backward):
+    """Qt6: the regex search rides the overload that takes a
+    QRegularExpression - there is no FindRegularExpression flag."""
+    flags = QTextDocument.FindFlag(0)
+    if case_sensitive:
+        flags |= QTextDocument.FindFlag.FindCaseSensitively
+    if backward:
+        flags |= QTextDocument.FindFlag.FindBackward
+    return flags
+
+
 class StartPage(QWidget):
     """The はじめに page (2.5.0 §3.3): the five cards built from the
     registration table (the title rides the card key, each link is a
@@ -3719,6 +5351,15 @@ class MainWindow(QMainWindow):
         self.notes_page = NotesPage(self.lang)
         self._register_page("notes", self.notes_page)
 
+        # 2.8.0 (the editor page): the writing screen - a notes folder,
+        # the tree, the tabbed editors, the detail panel and the status
+        # line.  Every write rides the sieve_notes save core and the
+        # recovery drafts ride write_recovery outside the vault; the
+        # page never opens a file for writing itself.  The
+        # index and the rebuild run on a worker thread.
+        self.editor_page = EditorPage(self.lang, self.storage)
+        self._register_page("editor", self.editor_page)
+
         # --- the sidebar rows (2.5.0 §3.1): the ONE registration table
         # builds them in its own order - start, the six headings, the
         # seventeen pages.  No per-screen table exists anywhere else.
@@ -3972,10 +5613,22 @@ class MainWindow(QMainWindow):
         "notes": "notes_input_edit",
     }
 
+    # the folder drop opens the folder on the editor page (the request
+    # (フォルダを落とすと、そのフォルダを開く) - the editor has no
+    # read-only input field to fill
+    _EDITOR_DROP_KEYS = frozenset({"editor"})
+
     def open_drop_candidate(self, key: str, mode: str, paths) -> None:
         """One candidate row of the はじめに drop area was chosen."""
         self._select_page(key)
         if mode != "input":
+            return
+        if key in self._EDITOR_DROP_KEYS:
+            # the editor opens the dropped folder itself
+            for p in (Path(p) for p in paths):
+                if p.is_dir():
+                    self.editor_page._set_vault(p)
+                    return
             return
         if key == "crowd":
             # the single-file page takes the first dropped file the
@@ -4093,6 +5746,9 @@ class MainWindow(QMainWindow):
         # v2.7.0: the notes observation winds down the same way.
         if getattr(self, "notes_page", None) is not None:
             self.notes_page.shutdown_thread()
+        # 2.8.0: the editor's index worker winds down the same way.
+        if getattr(self, "editor_page", None) is not None:
+            self.editor_page.shutdown_thread()
         super().closeEvent(event)
 
     @staticmethod
