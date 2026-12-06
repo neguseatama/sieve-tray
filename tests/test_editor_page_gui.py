@@ -2,11 +2,13 @@
 
 The page never re-decides an engine verdict, so the tests feed the
 engine's own return shapes back and check the screen shows them
-verbatim.  The index is injected directly (built synchronously) so no
-test waits on the worker; the worker's thread structure is pinned by
-ED-T13.  No test reads a clock: the recovery decisions ride the
-engine's pure function with synthetic values, and the debounced
-refresh is driven by the pure `debounce_due` judgment.
+verbatim.  Most tests inject the index directly (built synchronously)
+so they never wait on the worker; ED-T16 and ED-T17 ride the real
+worker (the same QThread wiring the app runs) and wait on the pump,
+and the worker's thread structure is pinned by ED-T13.  No test reads
+a clock: the recovery decisions ride the engine's pure function with
+synthetic values, and the debounced refresh is driven by the pure
+`debounce_due` judgment.
 """
 
 import hashlib
@@ -30,7 +32,15 @@ def QApplication_sendEvent(widget, event):
 
 
 def _pump(ready, limit=2000):
-    """Pump the queued signal deliveries until ``ready()`` holds."""
+    """Pump the queued signal deliveries until ``ready()`` holds - a
+    bounded pump with no clock reads.  Each waiting iteration yields
+    10 ms after the processEvents call: what the call itself does on
+    an empty queue is the dispatcher's business (the windows
+    dispatcher returns at once, so a worker that stalls for a few
+    seconds on the loaded runner burns the whole 2000-call budget in
+    milliseconds), so the pump carries its own breath.  2000 x 10 ms
+    is a ~20 s ceiling; a satisfied pump pays nothing."""
+    from PySide6.QtCore import QThread
     from PySide6.QtWidgets import QApplication
     app = QApplication.instance()
     assert app is not None
@@ -38,6 +48,7 @@ def _pump(ready, limit=2000):
         if ready():
             return True
         app.processEvents()
+        QThread.msleep(10)
     return ready()
 
 
@@ -514,6 +525,11 @@ def test_ed_t06_new_note(tmp_path, monkeypatch):
         tr("ja", "editor_new_note_template_missing")
     assert page.tabs.count() == tabs_before
     assert not (vault / "のこされ.md").exists()
+    # the rebuilds the creations started must be fully gone before the
+    # teardown reclaims the page: the deleted shell proves every queued
+    # quit has landed (the old guard used to drop them, so this flow
+    # never reaped more than one live thread)
+    assert _pump(lambda: _shell_gone(page))
 
 
 # ===========================================================================
@@ -1009,3 +1025,113 @@ def test_ed_t15_release_surface():
         [sys.executable, str(REPO_ROOT / "tools" / "check_public_text.py")],
         capture_output=True, text=True, cwd=str(REPO_ROOT))
     assert proc.returncode == 0, proc.stdout + proc.stderr
+
+
+# ===========================================================================
+# ED-T16 - the new-note flow rides the real worker: after the real build
+# has come and gone (the thread's shell deleted), the creation still
+# opens its tab, joins the tree and leaves the file on disk, twice in a
+# row.  This is the v2.8.1 device report: the file was written, nothing
+# else happened, no line was shown.
+# ===========================================================================
+
+def _tree_texts(page):
+    """The visible texts of the whole tree, folders included."""
+    out, stack = [], [page.tree.topLevelItem(i)
+                      for i in range(page.tree.topLevelItemCount())]
+    while stack:
+        it = stack.pop(0)
+        out.append(it.text(0))
+        stack.extend(it.child(i) for i in range(it.childCount()))
+    return out
+
+
+def _shell_gone(page):
+    """True once the current thread reference is a deleted shell (the
+    deleteLater has landed): touching it raises RuntimeError."""
+    t = page._thread
+    if t is None:
+        return False
+    try:
+        t.isRunning()
+        return False
+    except RuntimeError:
+        return True
+
+
+def test_ed_t16_new_note_opens_after_the_real_build(tmp_path):
+    _require_qt()
+    from PySide6.QtWidgets import QApplication
+    from sieve_tray_gui import EditorPage
+    app = QApplication.instance() or QApplication([])
+    vault = _fixture_vault(tmp_path)
+    page = EditorPage("ja", Storage(str(tmp_path / "history.db")))
+    page._recovery_timer.stop()
+    page._set_vault(vault)          # the real build worker starts here
+    assert _pump(lambda: page._index is not None
+                 and page.tree.topLevelItemCount() > 0)
+    # the real app's loop has processed the delete long before the user
+    # acts; the creation's guard reads exactly this state
+    assert _pump(lambda: _shell_gone(page))
+    page._prompt_new_note = lambda: {"name": "追加上",
+                                     "template_filename": "empty.md",
+                                     "asks": {}}
+    page.new_note()
+    editor_widget = page._current_editor()
+    assert editor_widget is not None
+    assert editor_widget.relpath == "追加上.md"
+    assert (vault / "追加上.md").is_file()
+    # the tree joins through the rebuild the creation started
+    assert _pump(lambda: "追加上.md" in _tree_texts(page))
+    assert _pump(lambda: _shell_gone(page))
+    # the second creation reads the second deleted shell
+    page._prompt_new_note = lambda: {"name": "追加上2",
+                                     "template_filename": "empty.md",
+                                     "asks": {}}
+    page.new_note()
+    editor_widget = page._current_editor()
+    assert editor_widget is not None
+    assert editor_widget.relpath == "追加上2.md"
+    assert (vault / "追加上2.md").is_file()
+    assert _pump(lambda: "追加上2.md" in _tree_texts(page))
+    # the created notes are real notes in the index, not attachments
+    assert "追加上.md" in page._index.note_paths()
+    assert "追加上2.md" in page._index.note_paths()
+    # the last rebuild's thread must be a deleted shell before the
+    # teardown reclaims the page (the same reap the notes tests do)
+    assert _pump(lambda: _shell_gone(page))
+
+
+# ===========================================================================
+# ED-T17 - the shutdown and the direct rebuild survive the deleted
+# shell: after the real build has come and gone, the window-close path
+# and a rebuild start raise nothing.
+# ===========================================================================
+
+def test_ed_t17_shutdown_and_rebuild_after_the_deleted_shell(tmp_path):
+    _require_qt()
+    from PySide6.QtWidgets import QApplication
+    from sieve_tray_gui import EditorPage
+    app = QApplication.instance() or QApplication([])
+    vault = _fixture_vault(tmp_path)
+    page = EditorPage("ja", Storage(str(tmp_path / "history.db")))
+    page._recovery_timer.stop()
+    page._set_vault(vault)
+    assert _pump(lambda: page._index is not None
+                 and page.tree.topLevelItemCount() > 0)
+    assert _pump(lambda: _shell_gone(page))
+    page.shutdown_thread()          # the window-close path; must not raise
+    page.rebuild_index()            # a start on the deleted shell
+    def settled():
+        t = page._thread
+        try:
+            return t is None or not t.isRunning()
+        except RuntimeError:
+            return True
+    assert _pump(settled)
+    assert page.tree.topLevelItemCount() > 0
+    assert page._index is not None
+    assert len(page._index.note_paths()) == 9
+    # the rebuild's thread must be a deleted shell before the teardown
+    # reclaims the page
+    assert _pump(lambda: _shell_gone(page))
