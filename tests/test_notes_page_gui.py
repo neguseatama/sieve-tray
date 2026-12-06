@@ -48,7 +48,16 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 def _pump(ready, limit=2000):
     """Pump the queued signal deliveries until ``ready()`` holds - a
-    bounded pump with no clock reads (the CK-T11 rule)."""
+    bounded pump with no clock reads (the CK-T11 rule).  Each waiting
+    iteration yields 10 ms after the processEvents call: what the call
+    itself does on an empty queue is the dispatcher's business (the
+    windows dispatcher returns at once, so a worker that stalls for a
+    few seconds on the loaded runner burns the whole 2000-call budget
+    in milliseconds - the windows CI job lost exactly that race at the
+    first pump of the page-run test), so the pump carries its own
+    breath.  2000 x 10 ms is a ~20 s ceiling, above the 15 s the
+    waits before fix2 spent; a satisfied pump pays nothing."""
+    from PySide6.QtCore import QThread
     from PySide6.QtWidgets import QApplication
     app = QApplication.instance()
     assert app is not None
@@ -56,6 +65,7 @@ def _pump(ready, limit=2000):
         if ready():
             return True
         app.processEvents()
+        QThread.msleep(10)
     return ready()
 
 
