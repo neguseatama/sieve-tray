@@ -3783,8 +3783,22 @@ class EditorPage(QScrollArea):
                                     "__probe__.md")
 
     def _start_index_worker(self, worker):
-        if self._thread is not None and self._thread.isRunning():
-            return
+        """One index job at a time, the notes-page guard (2.8.1): the
+        build thread's shell is gone by the time the next start comes
+        (finished -> deleteLater), and touching it raises RuntimeError,
+        so the deleted shell counts as not running.  A thread that is
+        still winding down (the quit delivery is queued behind the
+        fill) is stopped and waited for instead of dropping the new
+        job silently; the cap is a safety net for a worker stuck
+        mid-engine."""
+        try:
+            running = self._thread is not None and self._thread.isRunning()
+        except RuntimeError:
+            running = False  # the wrapper's object is already gone
+        if running:
+            self._thread.quit()
+            if not self._thread.wait(5000):
+                return
         self._set_status(self._("editor_preparing"))
         self._thread = QThread(self)
         self._worker = worker
@@ -3818,7 +3832,11 @@ class EditorPage(QScrollArea):
                 EditorIndexWorker(self._vault, "rebuild", index=self._index))
 
     def shutdown_thread(self):
-        if self._thread is not None and self._thread.isRunning():
+        try:
+            running = self._thread is not None and self._thread.isRunning()
+        except RuntimeError:
+            running = False  # the wrapper's object is already gone
+        if running:
             self._thread.quit()
             self._thread.wait(5000)
 
