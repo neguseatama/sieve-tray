@@ -463,6 +463,57 @@ def test_ed_t06_new_note(tmp_path, monkeypatch):
     page.new_note()
     assert page.status_label.text() == \
         tr("ja", "editor_new_note_exists")
+    # -- the suffix completion (a pure function; the 2.8.1 fix)
+    assert editor.complete_note_suffix("メモ") == "メモ.md"
+    assert editor.complete_note_suffix("日記/メモ") == "日記/メモ.md"
+    assert editor.complete_note_suffix("ノートB.md") == "ノートB.md"
+    assert editor.complete_note_suffix("メモ.txt") == "メモ.txt"
+    assert editor.complete_note_suffix("x.") == "x."  # the engine's word
+    assert editor.complete_note_suffix(".hidden") == ".hidden.md"
+    assert editor.complete_note_suffix("a.b/メモ") == "a.b/メモ.md"
+    # -- a suffix-less name joins the tree as a note (a gray attachment
+    # can never open; the 2.8.0 device report)
+    page._prompt_new_note = lambda: {"name": "メモ",
+                                     "template_filename": "empty.md",
+                                     "asks": {}}
+    page.new_note()
+    widget = page._current_editor()
+    assert widget.relpath == "メモ.md"
+    assert (vault / "メモ.md").exists()
+    page._index = sieve_notes.build_vault_index(vault)
+    page._fill_tree()
+    assert "メモ.md" in page._index.note_paths()
+    row = None
+    stack = [page.tree.topLevelItem(i)
+             for i in range(page.tree.topLevelItemCount())]
+    while stack and row is None:
+        it = stack.pop()
+        if it is None:
+            continue
+        if it.data(0, 256) == "メモ.md":  # 256 = Qt.ItemDataRole.UserRole
+            row = it
+        stack.extend([it.child(j) for j in range(it.childCount())])
+    assert row is not None and not row.isDisabled(), "メモ.md is a note"
+    # -- a folder-prefixed suffix-less name gets .md after the last part
+    page._prompt_new_note = lambda: {"name": "日記/こまめ",
+                                     "template_filename": "empty.md",
+                                     "asks": {}}
+    page.new_note()
+    assert (vault / "日記" / "こまめ.md").exists()
+    # -- a bundle without the templates refuses to create (no silent
+    # empty note; the 2.8.0 device report)
+    page._prompt_new_note = lambda: {"name": "のこされ.md",
+                                     "template_filename": "empty.md",
+                                     "asks": {}}
+    saved_loader = page._load_templates
+    page._load_templates = lambda: {}
+    tabs_before = page.tabs.count()
+    page.new_note()
+    page._load_templates = saved_loader
+    assert page.status_label.text() == \
+        tr("ja", "editor_new_note_template_missing")
+    assert page.tabs.count() == tabs_before
+    assert not (vault / "のこされ.md").exists()
 
 
 # ===========================================================================
@@ -915,7 +966,7 @@ def test_ed_t14_writes_through_the_engine(tmp_path):
 def test_ed_t15_release_surface():
     import sieve_tray
     # -- the version reads from the module (single-sourced)
-    assert sieve_tray.__version__ == "2.8.0"
+    assert sieve_tray.__version__ == "2.8.1"
     pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert '"sieve-notes>=0.7.1"' in pyproject
     assert 'version = { attr = "sieve_tray.__version__" }' in pyproject
@@ -933,10 +984,10 @@ def test_ed_t15_release_surface():
         assert hasattr(sieve_notes.VaultIndex, name), name
     # -- the CHANGELOG and the registry
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert changelog.startswith("# Changelog\n\n## [2.8.0] - 2026-12-06")
+    assert changelog.startswith("# Changelog\n\n## [2.8.1] - 2026-12-06")
     registry = (REPO_ROOT / "docs" / "page-registry.md").read_text(
         encoding="utf-8")
-    assert "Sieve Tray 2.8.0" in registry
+    assert "Sieve Tray 2.8.1" in registry
     assert "24 行（ページ 18 + 見出し 6）" in registry
     assert (REPO_ROOT / "docs" / "editor-page.md").is_file()
     # -- the bundled sample and the templates travel with the tree
@@ -944,6 +995,13 @@ def test_ed_t15_release_surface():
         assert (REPO_ROOT / "samples" / "notes_sample" / name).is_file()
     assert len(list((REPO_ROOT / "samples" / "note_templates")
                     .glob("*.md"))) == 6
+    # -- the release build bundles both folders (Windows and macOS
+    # alike; the 2.8.0 device report had them missing)
+    release = (REPO_ROOT / ".github" / "workflows" / "release.yml").read_text(
+        encoding="utf-8")
+    for sep in (";", ":"):
+        for name in ("samples/note_templates", "samples/notes_sample"):
+            assert f'--add-data "{name}{sep}{name}"' in release, (name, sep)
     # -- the public-text watch passes on the whole tree
     import subprocess
     import sys

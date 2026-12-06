@@ -2877,10 +2877,23 @@ class NotesPage(QScrollArea):
 
     def _start_notes_worker(self, worker: NotesWorker):
         """The common thread wiring (the Cohort page's run_cohort
-        shape): one observation at a time, the page never blocks."""
-        if self._notes_thread is not None and \
-                self._notes_thread.isRunning():
-            return
+        shape): one observation at a time, the page never blocks.  The
+        run buttons come back while the previous thread is still
+        winding down (the quit delivery is queued behind the fill), so
+        a run that starts inside that window stops the leaving thread
+        and waits for it instead of silently dropping the run."""
+        try:
+            running = self._notes_thread is not None and \
+                self._notes_thread.isRunning()
+        except RuntimeError:
+            running = False  # the wrapper's object is already gone
+        if running:
+            # the buttons are disabled while a run is in flight, so
+            # from the page this window is the ms-scale teardown only;
+            # the cap is a safety net for a worker stuck mid-engine
+            self._notes_thread.quit()
+            if not self._notes_thread.wait(5000):
+                return
         self._set_running(True)
         self._notes_thread = QThread(self)
         self._notes_worker = worker
@@ -3129,8 +3142,12 @@ class NotesPage(QScrollArea):
         """closeEvent help: wind the background observation down before
         the window tears the thread reference apart (the same pattern
         as the scan / sanitize / crowd / cohort threads)."""
-        if self._notes_thread is not None and \
-                self._notes_thread.isRunning():
+        try:
+            running = self._notes_thread is not None and \
+                self._notes_thread.isRunning()
+        except RuntimeError:
+            return  # the wrapper's object is already gone
+        if running:
             self._notes_thread.quit()
             self._notes_thread.wait(5000)
 
@@ -3360,6 +3377,10 @@ class _NewNoteDialog(QDialog):
         form = QFormLayout(self)
         self.name_edit = QLineEdit()
         form.addRow(tr_fn("editor_new_note_name_label"), self.name_edit)
+        name_hint = QLabel(tr_fn("editor_new_note_name_hint"))
+        name_hint.setWordWrap(True)
+        name_hint.setStyleSheet("color: #6b7480;")
+        form.addRow(name_hint)
         self.template_combo = QComboBox()
         for filename, title_key in template_specs:
             self.template_combo.addItem(tr_fn(title_key), filename)
@@ -3427,7 +3448,7 @@ class _NewNoteDialog(QDialog):
 
 
 class EditorPage(QScrollArea):
-    """The 2.8.0 editor page: a notes folder, the
+    """The 2.8.1 editor page: a notes folder, the
     note tree on the left, the tabbed editors in the middle, the
     detail panel on the right and the status line at the bottom.
 
@@ -4404,8 +4425,18 @@ class EditorPage(QScrollArea):
         if not relpath:
             self._set_status(self._("editor_name_error_empty"))
             return
+        # a suffix-less name would join the tree as an attachment
+        # (gray, unable to open); the page appends .md so the new
+        # note opens like every note
+        relpath = editor.complete_note_suffix(relpath)
         filename = prompt["template_filename"]
-        template = self._load_templates().get(filename, "")
+        templates = self._load_templates()
+        template = templates.get(filename)
+        if template is None:
+            # a bundle without the templates must not silently create
+            # an empty note; refuse and say so in one line
+            self._set_status(self._("editor_new_note_template_missing"))
+            return
         import datetime as _dt
         title = Path(relpath).stem
         filled = editor.fill_template(

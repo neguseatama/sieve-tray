@@ -666,12 +666,12 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "notes_plan_order_label": "Order",
         "notes_plan_order_tooltip": "The order key goes to the engine as "
                                     "chosen.",
-        "notes_plan_run": "Run",
+        "notes_plan_run": "Show plan",
         "notes_plan_run_tooltip": "Runs the plan observation outside the "
                                   "window. Rules and order are exclusive "
                                   "in the engine - the page sends one of "
                                   "them.",
-        "notes_plan_empty": "Choose rules or an order and run.",
+        "notes_plan_empty": "Choose rules or an order and show the plan.",
         "notes_plan_state_move": "Move (move)",
         "notes_plan_state_stay": "Stay (stay)",
         "notes_plan_state_unmatched": "Unmatched (unmatched)",
@@ -797,6 +797,8 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                         "is not possible.",
         "editor_new_note_title": "New Note",
         "editor_new_note_name_label": "Note name (folders allowed)",
+        "editor_new_note_name_hint": "Folders are fine. Without an "
+                                     "extension the name gets \".md\".",
         "editor_new_note_template_label": "Note template",
         "editor_new_note_create": "Create",
         "editor_template_empty": "Empty",
@@ -814,6 +816,9 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                                    "with a dot or a space.",
         "editor_name_error_too_long": "The name is too long.",
         "editor_new_note_exists": "There is already a note with this name.",
+        "editor_new_note_template_missing": "The bundled note templates are "
+                                            "missing in this installation; "
+                                            "the note was not created.",
         "editor_ask_title": "Note template question",
         "editor_ask_label": "{prompt}",
         "editor_ask_hint": "Leave it empty to create the note.",
@@ -1492,11 +1497,11 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "notes_plan_order_label": "並べ方",
         "notes_plan_order_tooltip": "選んだ並べ方をそのままエンジンに"
                                     "渡します。",
-        "notes_plan_run": "実行",
+        "notes_plan_run": "計画を見る",
         "notes_plan_run_tooltip": "計画の観察を窓の外で走らせます。規則と並べ方"
                                   "はエンジンで排他です - ページはどちらか "
                                   "一方を渡します。",
-        "notes_plan_empty": "規則か並べ方を選んで実行すると、ここに入ります。",
+        "notes_plan_empty": "規則か並べ方を選んで計画を見ると、ここに入ります。",
         "notes_plan_state_move": "移動 (move)",
         "notes_plan_state_stay": "そのまま (stay)",
         "notes_plan_state_unmatched": "規則なし (unmatched)",
@@ -1618,6 +1623,7 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "editor_save_read_only_result": "読み取り専用のため保存できません。",
         "editor_new_note_title": "新規ノート",
         "editor_new_note_name_label": "ノートの名前（フォルダ付きも可）",
+        "editor_new_note_name_hint": "フォルダ付きも書けます。拡張子がなければ「.md」を付けます。",
         "editor_new_note_template_label": "ノートの雛形",
         "editor_new_note_create": "作成",
         "editor_template_empty": "空",
@@ -1633,6 +1639,7 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                                    "できません",
         "editor_name_error_too_long": "名前が長すぎます",
         "editor_new_note_exists": "同じ名前のノートがあります",
+        "editor_new_note_template_missing": "この配布物にノートの雛形が入っていないため、作成しませんでした。",
         "editor_ask_title": "雛形の入力",
         "editor_ask_label": "{prompt}",
         "editor_ask_hint": "空のままで作成もできます。",
