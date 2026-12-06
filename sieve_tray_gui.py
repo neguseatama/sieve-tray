@@ -3360,6 +3360,10 @@ class _NewNoteDialog(QDialog):
         form = QFormLayout(self)
         self.name_edit = QLineEdit()
         form.addRow(tr_fn("editor_new_note_name_label"), self.name_edit)
+        name_hint = QLabel(tr_fn("editor_new_note_name_hint"))
+        name_hint.setWordWrap(True)
+        name_hint.setStyleSheet("color: #6b7480;")
+        form.addRow(name_hint)
         self.template_combo = QComboBox()
         for filename, title_key in template_specs:
             self.template_combo.addItem(tr_fn(title_key), filename)
@@ -3427,7 +3431,7 @@ class _NewNoteDialog(QDialog):
 
 
 class EditorPage(QScrollArea):
-    """The 2.8.0 editor page: a notes folder, the
+    """The 2.8.1 editor page: a notes folder, the
     note tree on the left, the tabbed editors in the middle, the
     detail panel on the right and the status line at the bottom.
 
@@ -4404,8 +4408,18 @@ class EditorPage(QScrollArea):
         if not relpath:
             self._set_status(self._("editor_name_error_empty"))
             return
+        # a suffix-less name would join the tree as an attachment
+        # (gray, unable to open); the page appends .md so the new
+        # note opens like every note
+        relpath = editor.complete_note_suffix(relpath)
         filename = prompt["template_filename"]
-        template = self._load_templates().get(filename, "")
+        templates = self._load_templates()
+        template = templates.get(filename)
+        if template is None:
+            # a bundle without the templates must not silently create
+            # an empty note; refuse and say so in one line
+            self._set_status(self._("editor_new_note_template_missing"))
+            return
         import datetime as _dt
         title = Path(relpath).stem
         filled = editor.fill_template(

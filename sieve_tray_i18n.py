@@ -797,6 +797,8 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                         "is not possible.",
         "editor_new_note_title": "New Note",
         "editor_new_note_name_label": "Note name (folders allowed)",
+        "editor_new_note_name_hint": "Folders are fine. Without an "
+                                     "extension the name gets \".md\".",
         "editor_new_note_template_label": "Note template",
         "editor_new_note_create": "Create",
         "editor_template_empty": "Empty",
@@ -814,6 +816,9 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                                    "with a dot or a space.",
         "editor_name_error_too_long": "The name is too long.",
         "editor_new_note_exists": "There is already a note with this name.",
+        "editor_new_note_template_missing": "The bundled note templates are "
+                                            "missing in this installation; "
+                                            "the note was not created.",
         "editor_ask_title": "Note template question",
         "editor_ask_label": "{prompt}",
         "editor_ask_hint": "Leave it empty to create the note.",
@@ -1618,6 +1623,7 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "editor_save_read_only_result": "読み取り専用のため保存できません。",
         "editor_new_note_title": "新規ノート",
         "editor_new_note_name_label": "ノートの名前（フォルダ付きも可）",
+        "editor_new_note_name_hint": "フォルダ付きも書けます。拡張子がなければ「.md」を付けます。",
         "editor_new_note_template_label": "ノートの雛形",
         "editor_new_note_create": "作成",
         "editor_template_empty": "空",
@@ -1633,6 +1639,7 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                                    "できません",
         "editor_name_error_too_long": "名前が長すぎます",
         "editor_new_note_exists": "同じ名前のノートがあります",
+        "editor_new_note_template_missing": "この配布物にノートの雛形が入っていないため、作成しませんでした。",
         "editor_ask_title": "雛形の入力",
         "editor_ask_label": "{prompt}",
         "editor_ask_hint": "空のままで作成もできます。",

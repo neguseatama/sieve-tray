@@ -202,6 +202,23 @@ def template_asks(text):
     return asks
 
 
+def complete_note_suffix(name):
+    """Append ``.md`` to a note name that carries no extension, so the
+    new note joins the tree as a note: a suffix-less file is indexed as
+    an attachment, and the tree never opens an attachment.  A name that
+    already ends with a dot stays as it is - the engine names that
+    verdict (`invalid_name` / `trailing_dot_or_space`) and the page
+    never re-decides it.  A folder-prefixed name is judged by its last
+    segment only."""
+    base = name.rpartition("/")[2]
+    if base.endswith("."):
+        return name
+    stem, dot, suffix = base.rpartition(".")
+    if dot and stem and suffix:
+        return name
+    return name + ".md"
+
+
 def fill_template(text, *, title, date, ask=None):
     """One pass of plain string replacement: ``{{title}}`` gets the
     note title, ``{{date}}`` gets today's YYYY-MM-DD (handed in by the

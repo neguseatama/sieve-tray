@@ -55,6 +55,8 @@ jobs:
           --add-data "assets/icon.png;assets"
           --add-data "samples/gate;samples/gate"
           --add-data "samples/cohort;samples/cohort"
+          --add-data "samples/note_templates;samples/note_templates"
+          --add-data "samples/notes_sample;samples/notes_sample"
           sieve_tray_gui.py
 
       - name: Build with PyInstaller (macOS)
@@ -66,6 +68,8 @@ jobs:
           --add-data "assets/icon.png:assets"
           --add-data "samples/gate:samples/gate"
           --add-data "samples/cohort:samples/cohort"
+          --add-data "samples/note_templates:samples/note_templates"
+          --add-data "samples/notes_sample:samples/notes_sample"
           sieve_tray_gui.py
 
       - name: Self-check the frozen artifact (Windows)

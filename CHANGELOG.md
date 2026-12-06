@@ -1,5 +1,22 @@
 # Changelog
 
+## [2.8.1] - 2026-12-06
+
+### Fixed
+- **The new-note flow on the packaged app** (2.8.0 の実機確認で見つかった):
+  the PyInstaller build shipped no `samples/note_templates` and no
+  `samples/notes_sample`, so the new-note dialog filled the note from an
+  empty template and every new note came out blank (and "open the
+  sample" could only report the missing folder).  The release build now
+  bundles both folders again (Windows and macOS alike), and the page
+  refuses to create a note when the chosen template is not in the
+  bundle instead of writing an empty one.
+- **A suffix-less new-note name** joined the tree as an attachment
+  (gray, unable to open), so the note could not be handled again once
+  its tab closed.  The page now appends `.md` to a name that carries no
+  extension (the dialog says so in one line; a name that ends with a
+  dot stays as it is and the engine's verdict stands).
+
 ## [2.8.0] - 2026-12-06
 
 ### Added
