@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.8.2] - 2026-12-06
+
+### Fixed
+- **Editor index rebuild on a deleted build thread**: guard against accessing a `QThread` after Qt has scheduled/deleted it (`finished -> deleteLater`), stop and wait (up to 5000 ms) for any still-winding-down build thread, and apply the same hardening to `shutdown_thread`.
+- **Editor GUI test synchronization**: add worker wait helpers, deleted-shell pins, and multi-run new-note coverage in `tests/test_editor_page_gui.py`.
+
 ## [2.8.1] - 2026-12-06
 
 ### Fixed
