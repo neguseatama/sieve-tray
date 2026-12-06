@@ -166,14 +166,14 @@ def test_no_t01_sidebar_structure(tmp_path):
     import sieve_tray_gui as gui
     from sieve_tray_i18n import tr
     # the counts
-    assert len(gui.PAGE_DEFS) == 23
-    assert sum(1 for d in gui.PAGE_DEFS if d["kind"] == "page") == 17
+    assert len(gui.PAGE_DEFS) == 24
+    assert sum(1 for d in gui.PAGE_DEFS if d["kind"] == "page") == 18
     assert sum(1 for d in gui.PAGE_DEFS if d["kind"] == "head") == 6
     keys = [d["key"] for d in gui.PAGE_DEFS]
     # the position: its own heading after the canon pages, before the
     # records heading - addressed by neighbour keys, not by row number
     assert keys.index("grp_notes") == keys.index("normalize") + 1
-    assert keys[keys.index("grp_notes") + 1] == "notes"
+    assert keys[keys.index("grp_notes") + 1] == "editor"
     assert keys[keys.index("notes") + 1] == "grp_records"
     # the notes def: the gate / cohort lane shape, the .md lane is the
     # type the engine import actually accepts (no engine constant)
@@ -633,7 +633,9 @@ def test_no_t09_no_copied_vocabularies():
         assert "sieve_notes.%s" % attr in gui_text, attr
     # the .md lane: registered once, in the notes def (no engine-side
     # constant exists - the table_diff ruling's shape)
-    assert gui_text.count('frozenset({".md"})') == 1
+    # 2.8.0: the editor page carries the same literal lane (the
+    # engine has no extension constant; two occurrences total)
+    assert gui_text.count('frozenset({".md"})') == 2
     # the i18n display strings are wording, not vocabulary data: the
     # words ride inside display keys (covered by NO-T02) and never as
     # a bare tuple literal
@@ -686,7 +688,7 @@ def test_no_t10_drop_and_navigation(tmp_path):
         for card, (title_key, keys_) in zip(cards, gui.START_CARDS):
             if title_key == "start_card_notes":
                 notes_card = card
-                assert keys_ == ("notes",)
+                assert keys_ == ("editor", "notes")
         assert notes_card is not None
         from PySide6.QtWidgets import QLabel
         texts = [r.text() for r in notes_card.findChildren(QLabel)]
@@ -702,14 +704,15 @@ def test_no_t10_drop_and_navigation(tmp_path):
 
 def test_no_t11_release_pack():
     pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert '"sieve-notes>=0.5.0"' in pyproject
+    assert '"sieve-notes>=0.7.1"' in pyproject
     assert '"sieve_tray_notes"' in pyproject
+    assert '"sieve_tray_editor"' in pyproject
     registry = (REPO_ROOT / "docs" / "page-registry.md").read_text(
         encoding="utf-8")
-    assert "Sieve Tray 2.7.0" in registry
-    assert "23 行（ページ 17 + 見出し 6）" in registry
+    assert "Sieve Tray 2.8.0" in registry
+    assert "24 行（ページ 18 + 見出し 6）" in registry
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert "## [2.7.0]" in changelog
+    assert "## [2.8.0]" in changelog
     for name in ("README.md", "README.ja.md"):
-        assert "# Sieve Tray v2.7.0" in \
+        assert "# Sieve Tray v2.8.0" in \
             (REPO_ROOT / name).read_text(encoding="utf-8")
