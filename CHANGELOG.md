@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.8.2] - 2026-12-06
+
+### Fixed
+- **The first new-note creation on the editor page wrote the file but
+  never opened it**: the rebuild guard
+  touched the previous build thread after Qt had already deleted it
+  (`finished -> deleteLater`), and the RuntimeError killed the rest of
+  the flow silently (the packaged app has no stderr), so the `.md`
+  file landed on disk while no tab opened, the tree never showed the
+  new note and no error line appeared.  The editor now reads its
+  previous thread the notes-page way: the deleted shell counts as not
+  running, a still-winding-down thread is stopped and waited for
+  (cap 5000 ms), and `shutdown_thread` (the window-close path) got
+  the same robustness, so closing the window after visiting the
+  editor no longer raises inside closeEvent either.
+
 ## [2.8.1] - 2026-12-06
 
 ### Fixed
@@ -23,18 +39,6 @@
   the tables kept the previous run's values (the full-suite pin run
   failed with a stale zero-row plan table).  The page now stops the
   leaving thread and waits for it, so every run reaches the engine.
-- **The first new-note creation on the editor page wrote the file but
-  never opened it** (v2.8.1 の実機確認で見つかった): the rebuild guard
-  touched the previous build thread after Qt had already deleted it
-  (`finished -> deleteLater`), and the RuntimeError killed the rest of
-  the flow silently (the packaged app has no stderr), so the `.md`
-  file landed on disk while no tab opened, the tree never showed the
-  new note and no error line appeared.  The editor now reads its
-  previous thread the notes-page way: the deleted shell counts as not
-  running, a still-winding-down thread is stopped and waited for
-  (cap 5000 ms), and `shutdown_thread` (the window-close path) got
-  the same robustness, so closing the window after visiting the
-  editor no longer raises inside closeEvent either.
 
 ## [2.8.0] - 2026-12-06
 

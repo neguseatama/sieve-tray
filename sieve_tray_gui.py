@@ -3448,7 +3448,7 @@ class _NewNoteDialog(QDialog):
 
 
 class EditorPage(QScrollArea):
-    """The 2.8.1 editor page: a notes folder, the
+    """The 2.8.2 editor page: a notes folder, the
     note tree on the left, the tabbed editors in the middle, the
     detail panel on the right and the status line at the bottom.
 
@@ -3783,7 +3783,7 @@ class EditorPage(QScrollArea):
                                     "__probe__.md")
 
     def _start_index_worker(self, worker):
-        """One index job at a time, the notes-page guard (2.8.1): the
+        """One index job at a time, the notes-page guard (2.8.2): the
         build thread's shell is gone by the time the next start comes
         (finished -> deleteLater), and touching it raises RuntimeError,
         so the deleted shell counts as not running.  A thread that is

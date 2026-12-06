@@ -1,6 +1,6 @@
 # ノートを書く画面（editor）
 
-Sieve Tray 2.8.1。ノートを開いて・書いて・保存して・失わないための画面。
+Sieve Tray 2.8.2。ノートを開いて・書いて・保存して・失わないための画面。
 ノートのファイルへの書き込みは、Sieve Notes の公開 API（`save_note` /
 `save_note_as` / `create_note`）だけを通る。復旧用の保存は
 `write_recovery`（設定の保存先の下・ノートのフォルダの外）だけを通る。
