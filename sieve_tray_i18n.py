@@ -666,12 +666,12 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "notes_plan_order_label": "Order",
         "notes_plan_order_tooltip": "The order key goes to the engine as "
                                     "chosen.",
-        "notes_plan_run": "Run",
+        "notes_plan_run": "Show plan",
         "notes_plan_run_tooltip": "Runs the plan observation outside the "
                                   "window. Rules and order are exclusive "
                                   "in the engine - the page sends one of "
                                   "them.",
-        "notes_plan_empty": "Choose rules or an order and run.",
+        "notes_plan_empty": "Choose rules or an order and show the plan.",
         "notes_plan_state_move": "Move (move)",
         "notes_plan_state_stay": "Stay (stay)",
         "notes_plan_state_unmatched": "Unmatched (unmatched)",
@@ -1497,11 +1497,11 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "notes_plan_order_label": "並べ方",
         "notes_plan_order_tooltip": "選んだ並べ方をそのままエンジンに"
                                     "渡します。",
-        "notes_plan_run": "実行",
+        "notes_plan_run": "計画を見る",
         "notes_plan_run_tooltip": "計画の観察を窓の外で走らせます。規則と並べ方"
                                   "はエンジンで排他です - ページはどちらか "
                                   "一方を渡します。",
-        "notes_plan_empty": "規則か並べ方を選んで実行すると、ここに入ります。",
+        "notes_plan_empty": "規則か並べ方を選んで計画を見ると、ここに入ります。",
         "notes_plan_state_move": "移動 (move)",
         "notes_plan_state_stay": "そのまま (stay)",
         "notes_plan_state_unmatched": "規則なし (unmatched)",

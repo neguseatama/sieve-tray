@@ -1,22 +1,28 @@
-"""NO-T01..T11 (Tray 2.7.0 Notes page, request §3 + §5).
+"""NO-T01..T12 (Tray 2.7.0 Notes page, request §3 + §5).
 
 The read-only Sieve Notes observation page: the registration-table
 growth (NO-T01), the i18n wording and the closed vocabularies
 (NO-T02), the screen models against the same engine return values
 (NO-T03..T07), the worker thread (NO-T08), the no-copy structure
-(NO-T09), the drop/navigation integration (NO-T10) and the release
-pack (NO-T11).
+(NO-T09), the drop/navigation integration (NO-T10), the release
+pack (NO-T11) and the two request items the 2026-12-03 correction
+added as NO-T12 - the vault-immutability test (every file's hash is
+the same before and after the whole observation pipeline) and the
+structural confirmation that the plan tab carries no execution
+operation (no button, no menu, no engine call beyond the five
+observation functions).
 
 Two halves, the established split of this suite:
 
 - the model-layer tests (NO-T02, NO-T03, NO-T04, the graph/plan model
-  halves of NO-T05/T07, NO-T09, NO-T11) import only sieve_tray_notes
-  and sieve_notes - they run everywhere, without PySide6, against the
-  installed engine (the 0.5.0 floor);
+  halves of NO-T05/T07, NO-T09, NO-T11, NO-T12's hash and structure
+  tests) import only sieve_tray_notes and sieve_notes - they run
+  everywhere, without PySide6, against the installed engine (the
+  0.5.0 floor);
 - the window/page tests (NO-T01, the SVG half of NO-T05, NO-T08,
-  NO-T10) call ``_require_qt`` like every GUI module and skip where a
-  usable Qt is missing (headless Linux has no libEGL); the Mac / CI
-  acceptance runs exercise them.
+  NO-T10, NO-T12's page-run half) call ``_require_qt`` like every GUI
+  module and skip where a usable Qt is missing (headless Linux has no
+  libEGL); the Mac / CI acceptance runs exercise them.
 
 The fixtures are tray-local vaults written byte for byte at runtime
 (``\\n`` only, so ``plan --order`` style size values and the note
@@ -25,6 +31,7 @@ against the published sieve-notes 0.5.0 wheel.  The vaults are built
 in tmp_path and never ship.
 """
 
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -716,3 +723,241 @@ def test_no_t11_release_pack():
     for name in ("README.md", "README.ja.md"):
         assert "# Sieve Tray v2.8.1" in \
             (REPO_ROOT / name).read_text(encoding="utf-8")
+
+
+# ---------------------------------------------------------------------------
+# NO-T12: the request's T10 + T11, added by the 2026-12-03 correction
+# after the first delivery missed them (the report's NO-T10/T11 carry
+# other assignments and keep them): (a) the vault-immutability test -
+# the whole observation pipeline leaves every vault file's hash
+# unchanged; (b) the structural confirmation - the plan tab carries
+# no execution operation: no menu anywhere on the page, exactly one
+# button on the plan tab with the plan-view wording, and an engine
+# surface of exactly the five observation functions, the editor's six
+# (the 2.8.0 editor page) and the eight closed-constants (so no
+# apply/execute call exists to reach).
+# ---------------------------------------------------------------------------
+
+PLAN_METHODS = ("_build_plan_tab", "run_plan", "_fill_plan")
+ENGINE_CALLS = {"index_vault", "diagnose_vault", "graph_vault",
+                "tags_vault", "plan_vault",
+                # 2.8.0: the editor page touches the engine's own
+                # editor surface from the same module (the pin missed
+                # it; the 2.8.1 fix refreshes the set)
+                "open_note", "save_note", "save_note_as",
+                "create_note", "build_vault_index", "write_vault_files"}
+ENGINE_CONSTANTS = {"FINDING_KINDS", "LINK_STATES", "LINK_TYPES",
+                    "SKIP_REASONS", "PLAN_STATES", "PLAN_ORDER_KEYS",
+                    "GRAPH_VIEWS", "GRAPH_FORMATS"}
+MUTATORS = {"open", "remove", "unlink", "mkdir", "makedirs", "rmdir",
+            "rmtree", "rename", "replace", "move", "copy", "copytree",
+            "touch", "write_bytes", "write_text"}
+MENU_NAMES = {"QMenu", "QMenuBar", "QAction", "QToolBar"}
+
+
+def _vault_hashes(root: Path) -> dict:
+    """The vault's fingerprint: sha256 per file, keyed by the
+    vault-relative POSIX path."""
+    out = {}
+    for p in sorted(root.rglob("*")):
+        if p.is_file():
+            out[p.relative_to(root).as_posix()] = \
+                hashlib.sha256(p.read_bytes()).hexdigest()
+    return out
+
+
+def _run_all_observations(vault: str) -> None:
+    """The whole observation pipeline the page can run, against one
+    vault: the worker's three jobs - observe (index + diagnose +
+    tags), graph (every view x every format), plan (rules, order, and
+    the engine's two error verdicts) - each with the hidden flag off
+    and on, plus the explain join and the model-layer reshaping of
+    every return value (the page's own steps).  Returns nothing: the
+    caller compares the vault's hashes around this."""
+    rules = "tag:plan => tagged\norphan => lonely\n"
+    for flag in (False, True):
+        index = sieve_notes.index_vault(vault, include_hidden_dirs=flag)
+        diagnose = sieve_notes.diagnose_vault(vault,
+                                              include_hidden_dirs=flag)
+        tags = sieve_notes.tags_vault(vault, include_hidden_dirs=flag)
+        explain = sieve_notes.index_vault(vault, explain=True,
+                                          include_hidden_dirs=flag)
+        sieve_tray_notes.notes_overview_totals_rows(index)
+        sieve_tray_notes.notes_overview_note_rows(index)
+        sieve_tray_notes.notes_findings_model(diagnose, explain)
+        sieve_tray_notes.notes_tag_model(tags)
+        for view in sieve_notes.GRAPH_VIEWS:
+            for fmt in sieve_notes.GRAPH_FORMATS:
+                graph = sieve_notes.graph_vault(vault, view=view,
+                                                fmt=fmt,
+                                                include_hidden_dirs=flag)
+                sieve_tray_notes.notes_graph_output(graph)
+        sieve_tray_notes.notes_plan_model(sieve_notes.plan_vault(
+            vault, rules_text=rules, include_hidden_dirs=flag))
+        sieve_tray_notes.notes_plan_model(sieve_notes.plan_vault(
+            vault, order="name", include_hidden_dirs=flag))
+        # both modes and neither mode: the engine's invalid_option,
+        # reshaped by the model exactly as the page shows it
+        sieve_tray_notes.notes_plan_model(sieve_notes.plan_vault(
+            vault, rules_text=rules, order="name",
+            include_hidden_dirs=flag))
+        sieve_tray_notes.notes_plan_model(sieve_notes.plan_vault(
+            vault, include_hidden_dirs=flag))
+
+
+def test_no_t12_vault_hash_immutable_through_all_observations(tmp_path):
+    """(a) the vault-immutability test: the hash of every file in the
+    vault is the same before and after the whole observation pipeline,
+    on both tray-local vaults; the graph save (the page's one disk
+    write) writes outside the vault only."""
+    for name, files in (("links", LINKS_FILES),
+                        ("health", HEALTH_FILES)):
+        root = tmp_path / name
+        vault = _write_vault(root, files)
+        before = _vault_hashes(root)
+        assert len(before) == len(files), name
+        _run_all_observations(vault)
+        assert _vault_hashes(root) == before, name
+        # the save writes the engine's output_text outside the vault
+        graph = sieve_notes.graph_vault(vault, view="links", fmt="svg")
+        out = sieve_tray_notes.notes_graph_output(graph)
+        target = tmp_path / (name + ".svg")
+        target.write_bytes(out["output_text"].encode("utf-8"))
+        assert target.exists()
+        assert _vault_hashes(root) == before, name
+
+
+def test_no_t12_page_runs_leave_the_vault_unchanged(tmp_path, monkeypatch):
+    """The same immutability through the real page: the observe, graph
+    (+ the byte-for-byte save) and plan runs in both modes leave every
+    vault byte identical."""
+    _require_qt()
+    import sieve_tray_gui as gui
+    root = tmp_path / "links"
+    links = _write_vault(root, LINKS_FILES)
+    before = _vault_hashes(root)
+    page = gui.NotesPage("en")
+    try:
+        page.notes_input_edit.setText(links)
+        page.run_observe()
+        page._notes_thread.wait(15000)
+        assert _pump(lambda: page.notes_run_button.isEnabled())
+        page.notes_view_combo.setCurrentText("links")
+        page.notes_fmt_combo.setCurrentText("svg")
+        page.run_graph()
+        page._notes_thread.wait(15000)
+        assert _pump(lambda: page.notes_run_button.isEnabled())
+        assert page._notes_graph_output_text is not None
+        out_file = tmp_path / "saved.svg"
+        monkeypatch.setattr(
+            gui.QFileDialog, "getSaveFileName",
+            staticmethod(lambda *a, **k: (str(out_file), "")))
+        page.save_graph()
+        assert out_file.read_bytes() == \
+            page._notes_graph_output_text.encode("utf-8")
+        assert _vault_hashes(root) == before
+        # the plan tab: an empty rules editor still goes to the engine
+        # (its own verdict: a zero-rule plan, every note unmatched)
+        page.notes_rules_edit.setPlainText("")
+        page.run_plan()
+        page._notes_thread.wait(15000)
+        assert _pump(lambda: page.notes_run_button.isEnabled())
+        assert page.notes_plan_totals_table.rowCount() == 5
+        assert page.notes_plan_table.rowCount() == 0
+        # the rules mode fills the four-state totals and the rows
+        page.notes_rules_edit.setPlainText("tag:plan => tagged\n")
+        page.run_plan()
+        page._notes_thread.wait(15000)
+        assert _pump(lambda: page.notes_run_button.isEnabled())
+        assert page.notes_plan_totals_table.rowCount() == 5
+        assert page.notes_plan_table.rowCount() == 3
+        # the order mode fills the ranked rows
+        page.notes_order_radio.setChecked(True)
+        page.run_plan()
+        page._notes_thread.wait(15000)
+        assert _pump(lambda: page.notes_run_button.isEnabled())
+        assert page.notes_plan_order_table.rowCount() == 6
+        # and the vault's hashes never moved
+        assert _vault_hashes(root) == before
+    finally:
+        page.shutdown_thread()
+
+
+def test_no_t12_plan_tab_has_no_execution_operations():
+    """(b) the structural confirmation: the plan tab carries no
+    execution operation.  No menu, action or toolbar anywhere on the
+    Notes page; exactly one button on the plan tab, wired to the plan
+    run, with the plan-view wording (no execution word); no
+    filesystem-mutating call in the plan tab's methods; and the
+    engine surface the tray touches is exactly the five observation
+    functions plus the editor's six (the 2.8.0 editor page) and the
+    eight closed-constants - there is no other engine call the page
+    could reach (the hash test proves plan_vault itself writes
+    nothing)."""
+    import ast
+    from sieve_tray_i18n import STRINGS
+    gui_text = (REPO_ROOT / "sieve_tray_gui.py").read_text(encoding="utf-8")
+    gui_tree = ast.parse(gui_text)
+    model_tree = ast.parse((REPO_ROOT / "sieve_tray_notes.py")
+                           .read_text(encoding="utf-8"))
+
+    def sieve_refs(tree):
+        calls, attrs = set(), set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Attribute) and \
+                    isinstance(node.value, ast.Name) and \
+                    node.value.id == "sieve_notes":
+                attrs.add(node.attr)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and \
+                    isinstance(node.func, ast.Attribute) and \
+                    isinstance(node.func.value, ast.Name) and \
+                    node.func.value.id == "sieve_notes":
+                calls.add(node.func.attr)
+        return calls, attrs
+
+    gui_calls, gui_attrs = sieve_refs(gui_tree)
+    model_calls, model_attrs = sieve_refs(model_tree)
+    # the engine calls: exactly the five observation functions
+    assert gui_calls | model_calls == ENGINE_CALLS
+    # everything the tray names on the engine module is one of those
+    # five calls or the eight closed-constants - nothing else
+    assert gui_attrs | model_attrs == ENGINE_CALLS | ENGINE_CONSTANTS
+
+    # the NotesPage class: no menu, action or toolbar anywhere
+    page_cls = next(n for n in gui_tree.body
+                    if isinstance(n, ast.ClassDef)
+                    and n.name == "NotesPage")
+    names = {n.id for n in ast.walk(page_cls) if isinstance(n, ast.Name)}
+    names |= {n.attr for n in ast.walk(page_cls)
+              if isinstance(n, ast.Attribute)}
+    assert not names & MENU_NAMES, names & MENU_NAMES
+
+    # the plan tab's methods: no filesystem-mutating call at all
+    methods = {n.name: n for n in page_cls.body
+               if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+    for name in PLAN_METHODS:
+        called = set()
+        for node in ast.walk(methods[name]):
+            if isinstance(node, ast.Call):
+                if isinstance(node.func, ast.Attribute):
+                    called.add(node.func.attr)
+                elif isinstance(node.func, ast.Name):
+                    called.add(node.func.id)
+        assert not called & MUTATORS, (name, called & MUTATORS)
+
+    # the plan tab's button inventory: exactly one button, wired to
+    # the plan run, labelled with the plan-view wording (ja carries
+    # no execution word; en is not Run/Execute)
+    build_src = ast.get_source_segment(gui_text,
+                                       methods["_build_plan_tab"])
+    assert build_src.count("QPushButton(") == 1
+    assert "self.notes_plan_run_button.clicked.connect(self.run_plan)" \
+        in build_src
+    ja = STRINGS["ja"]["notes_plan_run"]
+    en = STRINGS["en"]["notes_plan_run"]
+    assert ja == "計画を見る" and "実行" not in ja
+    assert en == "Show plan" and en not in ("Run", "Execute")
+    # the tab's placeholder carries no execution word either
+    assert "実行" not in STRINGS["ja"]["notes_plan_empty"]
+    assert "run" not in STRINGS["en"]["notes_plan_empty"].lower()
