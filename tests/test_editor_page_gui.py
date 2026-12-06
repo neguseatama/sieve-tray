@@ -474,7 +474,7 @@ def test_ed_t06_new_note(tmp_path, monkeypatch):
     page.new_note()
     assert page.status_label.text() == \
         tr("ja", "editor_new_note_exists")
-    # -- the suffix completion (a pure function; the 2.8.1 fix)
+    # -- the suffix completion (a pure function; the 2.8.2 fix)
     assert editor.complete_note_suffix("メモ") == "メモ.md"
     assert editor.complete_note_suffix("日記/メモ") == "日記/メモ.md"
     assert editor.complete_note_suffix("ノートB.md") == "ノートB.md"
@@ -982,7 +982,7 @@ def test_ed_t14_writes_through_the_engine(tmp_path):
 def test_ed_t15_release_surface():
     import sieve_tray
     # -- the version reads from the module (single-sourced)
-    assert sieve_tray.__version__ == "2.8.1"
+    assert sieve_tray.__version__ == "2.8.2"
     pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert '"sieve-notes>=0.7.1"' in pyproject
     assert 'version = { attr = "sieve_tray.__version__" }' in pyproject
@@ -1000,10 +1000,10 @@ def test_ed_t15_release_surface():
         assert hasattr(sieve_notes.VaultIndex, name), name
     # -- the CHANGELOG and the registry
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert changelog.startswith("# Changelog\n\n## [2.8.1] - 2026-12-06")
+    assert changelog.startswith("# Changelog\n\n## [2.8.2] - 2026-12-06")
     registry = (REPO_ROOT / "docs" / "page-registry.md").read_text(
         encoding="utf-8")
-    assert "Sieve Tray 2.8.1" in registry
+    assert "Sieve Tray 2.8.2" in registry
     assert "24 行（ページ 18 + 見出し 6）" in registry
     assert (REPO_ROOT / "docs" / "editor-page.md").is_file()
     # -- the bundled sample and the templates travel with the tree
@@ -1031,7 +1031,7 @@ def test_ed_t15_release_surface():
 # ED-T16 - the new-note flow rides the real worker: after the real build
 # has come and gone (the thread's shell deleted), the creation still
 # opens its tab, joins the tree and leaves the file on disk, twice in a
-# row.  This is the v2.8.1 device report: the file was written, nothing
+# row.  This is the v2.8.2 device report: the file was written, nothing
 # else happened, no line was shown.
 # ===========================================================================
 
