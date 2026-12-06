@@ -840,12 +840,13 @@ def test_no_t12_page_runs_leave_the_vault_unchanged(tmp_path, monkeypatch):
     try:
         page.notes_input_edit.setText(links)
         page.run_observe()
-        page._notes_thread.wait(15000)
+        # the pump is the one synchronization point (waiting on the
+        # thread here would block the main loop and starve the queued
+        # quit delivery, burning the whole timeout every run)
         assert _pump(lambda: page.notes_run_button.isEnabled())
         page.notes_view_combo.setCurrentText("links")
         page.notes_fmt_combo.setCurrentText("svg")
         page.run_graph()
-        page._notes_thread.wait(15000)
         assert _pump(lambda: page.notes_run_button.isEnabled())
         assert page._notes_graph_output_text is not None
         out_file = tmp_path / "saved.svg"
@@ -860,21 +861,21 @@ def test_no_t12_page_runs_leave_the_vault_unchanged(tmp_path, monkeypatch):
         # (its own verdict: a zero-rule plan, every note unmatched)
         page.notes_rules_edit.setPlainText("")
         page.run_plan()
-        page._notes_thread.wait(15000)
         assert _pump(lambda: page.notes_run_button.isEnabled())
         assert page.notes_plan_totals_table.rowCount() == 5
         assert page.notes_plan_table.rowCount() == 0
         # the rules mode fills the four-state totals and the rows
         page.notes_rules_edit.setPlainText("tag:plan => tagged\n")
         page.run_plan()
-        page._notes_thread.wait(15000)
         assert _pump(lambda: page.notes_run_button.isEnabled())
         assert page.notes_plan_totals_table.rowCount() == 5
-        assert page.notes_plan_table.rowCount() == 3
+        # one rule: only index.md carries the plan tag, so the engine's
+        # plan is one row (the three rows belong to the two-rule helper
+        # above, which adds orphan => lonely)
+        assert page.notes_plan_table.rowCount() == 1
         # the order mode fills the ranked rows
         page.notes_order_radio.setChecked(True)
         page.run_plan()
-        page._notes_thread.wait(15000)
         assert _pump(lambda: page.notes_run_button.isEnabled())
         assert page.notes_plan_order_table.rowCount() == 6
         # and the vault's hashes never moved
