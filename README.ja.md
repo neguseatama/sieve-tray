@@ -1,6 +1,6 @@
 [English](README.md) | **日本語**
 
-# Sieve Tray v2.8.1
+# Sieve Tray v2.8.2
 
 **汎用観測ツール — Sieveシリーズのデスクトップフロントエンド**
 
@@ -225,7 +225,7 @@ python3 sieve_tray.py table-diff <A.csv> <B.csv> --key id -o <出力先>
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.8.1
+    rev: v2.8.2
     hooks:
       - id: sieve-check
 ```
@@ -233,7 +233,7 @@ repos:
 ワークフローでは次のように呼びます。
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.8.1
+- uses: neguseatama/sieve-tray@v2.8.2
   with:
     paths: docs
 ```
@@ -605,7 +605,7 @@ MIT License. 詳細は[LICENSE](LICENSE)を参照してください。
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.8.1
+    rev: v2.8.2
     hooks:
       - id: sieve-check
 ```
@@ -613,7 +613,7 @@ repos:
 ワークフローでは次のように呼びます。
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.8.1
+- uses: neguseatama/sieve-tray@v2.8.2
   with:
     paths: docs
 ```
