@@ -15,7 +15,9 @@ reported as an engine gap, never filled here).
 """
 
 from pathlib import Path
+import html
 import os
+import re
 
 import sieve_notes
 
@@ -40,6 +42,16 @@ RECOVERY_IDLE_LIMIT = 5
 # the status-bar refresh pauses this long after the last keystroke
 # (200-300 ms after the typing stops)
 STATUS_DEBOUNCE_MS = 250
+
+# the preview refresh pauses this long after the last keystroke (a
+# longer breath than the status line: the rendered pane is heavier)
+PREVIEW_DEBOUNCE_MS = 400
+
+# above this many characters the preview stops updating itself: the
+# pane keeps the last rendering, a one-line notice names the reason
+# (文書が大きいため、手動で更新します) and the pane's update button
+# drives every further rendering.
+PREVIEW_AUTO_LIMIT_CHARS = 100_000
 
 # the recovery folder lives under the settings store directory,
 # outside any vault
@@ -368,3 +380,539 @@ class NoteWindowRegistry:
         for key in freed:
             del self._holders[key]
         return freed
+
+
+# ---------------------------------------------------------------------------
+# 2.10.0: write-while-linking.  The completion candidates, the confirm
+# text, the mechanical mapping from a link target back to a note file,
+# and the read-only preview renderer.  All Qt-free and deterministic:
+# the same arguments always produce the same bytes.  The preview keeps
+# the note's text untouched - it never calls a write function, the
+# saved bytes cannot move.
+# ---------------------------------------------------------------------------
+
+_WIKILINK = re.compile(r"\[\[([^\[\]]+)\]\]")
+_EMBED = re.compile(r"!\[\[([^\[\]]+)\]\]")
+_MD_IMAGE = re.compile(r"!\[([^\]]*)\]\(([^)\s]*)\)")
+_MD_LINK = re.compile(r"\[([^\]]+)\]\(([^)\s]*)\)")
+_MATH = re.compile(r"\$\$([^$]+)\$\$|\$([^$\n]+)\$")
+
+# the block kinds whose lines never carry a rendered link (the
+# engine's own BLOCK_TYPES words): the front matter stays verbatim,
+# code / math / raw html / comments render escaped, links inside them
+# stay text.
+PREVIEW_UNLINKED_BLOCKS = ("frontmatter", "properties", "code", "math",
+                           "comment", "html")
+
+
+def _note_name(path):
+    """The note name of one vault path: the last segment without its
+    extension (``日記/2026-12-05.md`` -> ``2026-12-05``).  A final
+    segment that ends with a dot keeps its text - the engine names
+    that verdict and nothing here re-decides it."""
+    base = str(path).rpartition("/")[2]
+    stem, dot, suffix = base.rpartition(".")
+    if dot and stem and suffix:
+        return stem
+    return base
+
+
+def _without_ext(path):
+    """The vault path without the final segment's extension."""
+    parts = str(path).split("/")
+    parts[-1] = _note_name(parts[-1]) if "." in parts[-1] else parts[-1]
+    return "/".join(parts)
+
+
+def link_candidates(query, note_paths):
+    """The completion candidates for ``query``: the vault paths whose
+    note name starts with ``query`` first, then the ones whose name
+    contains it, then the ones whose folder part contains it; every
+    path joins the first group it matches, so no path shows twice.
+    Within a group the order is the note name, then the path
+    (code-point ascending).  The extension never joins the match, and
+    an empty ``query`` lists every note in the first group."""
+    groups = ([], [], [])
+    query = "" if query is None else str(query)
+    for path in note_paths:
+        name = _note_name(path)
+        folder = str(path).rpartition("/")[0]
+        if not query or name.startswith(query):
+            groups[0].append((name, path))
+        elif query in name:
+            groups[1].append((name, path))
+        elif query in folder:
+            groups[2].append((name, path))
+    out = []
+    for group in groups:
+        for _name, path in sorted(group):
+            out.append(path)
+    return out
+
+
+def link_text_for(path, note_paths):
+    """The link text that lands in the buffer when a candidate is
+    confirmed: the note name alone when it picks exactly one note
+    among ``note_paths``, otherwise the shortest path prefix (without
+    the extension) that does.  A name two notes share stays out - the
+    text the buffer receives always resolves to one note."""
+    path = str(path)
+    parts = path.split("/")
+    for take in range(1, len(parts) + 1):
+        text = "/".join(parts[-take:])
+        text = _note_name(text) if take == 1 else text
+        hits = [p for p in note_paths
+                if _note_name(p) == text or _without_ext(p) == text]
+        if len(hits) == 1:
+            return text
+    return _without_ext(path)
+
+
+def resolve_link_target(target, note_paths):
+    """The mechanical mapping from a link target back to a note file:
+    ``(path, ambiguous_paths)``.  The fragment after ``#`` drops and
+    the leading ``../`` / ``./`` segments shave off; a path-shaped
+    target (it holds a ``/``) matches the vault paths, a bare name
+    matches the note names - one name picks the note, several names
+    return the candidate paths for the picker, none returns
+    ``(None, [])``."""
+    text = str(target).partition("#")[0].strip()
+    while text.startswith("../") or text.startswith("./"):
+        text = text[3:]
+    if not text:
+        return (None, [])
+    if "/" in text:
+        for candidate in (text, text + ".md"):
+            for path in note_paths:
+                if _without_ext(path) == _without_ext(candidate):
+                    return (path, [])
+        return (None, [])
+    hits = [p for p in note_paths if _note_name(p) == text]
+    if len(hits) == 1:
+        return (hits[0], [])
+    if len(hits) > 1:
+        return (None, sorted(hits))
+    return (None, [])
+
+
+def _inline_tokens(line):
+    """The inline tokens of one line, left to right:
+    ``[(kind, text, start, end)]`` with the raw span (the delimiters
+    included) as ``start`` / ``end``.  Kinds: text, code (backticks),
+    math ($...$ and $$...$$), wikilink ([[target]]), embed (![[...]]),
+    mdimage (![alt](target)), mdlink ([text](target)).  An unclosed
+    opener stays plain text - the buffer's own characters never move."""
+    tokens = []
+    buf = []
+    i = 0
+    n = len(line)
+
+    def flush():
+        if buf:
+            tokens.append(("text", "".join(buf), i - len(buf), i))
+
+    def scan_pattern(pattern, kind, i):
+        match = pattern.match(line, i)
+        if match:
+            flush()
+            tokens.append((kind, match.group(0), match.start(),
+                           match.end()))
+        return match.end() if match else i + 1
+
+    while i < n:
+        ch = line[i]
+        if ch == "`":
+            j = line.find("`", i + 1)
+            if j > i:
+                flush()
+                tokens.append(("code", line[i:j + 1], i, j + 1))
+                i = j + 1
+                buf = []
+                continue
+            buf.append(ch)
+            i += 1
+            continue
+        if ch == "!":
+            if _EMBED.match(line, i):
+                i = scan_pattern(_EMBED, "embed", i)
+                buf = []
+                continue
+            if _MD_IMAGE.match(line, i):
+                i = scan_pattern(_MD_IMAGE, "mdimage", i)
+                buf = []
+                continue
+            buf.append(ch)
+            i += 1
+            continue
+        if line.startswith("[[", i) and _WIKILINK.match(line, i):
+            i = scan_pattern(_WIKILINK, "wikilink", i)
+            buf = []
+            continue
+        if ch == "$":
+            match = _MATH.match(line, i)
+            if match:
+                flush()
+                tokens.append(("math", match.group(0), match.start(),
+                               match.end()))
+                i = match.end()
+                buf = []
+                continue
+            buf.append(ch)
+            i += 1
+            continue
+        if ch == "[":
+            match = _MD_LINK.match(line, i)
+            if match:
+                flush()
+                tokens.append(("mdlink", match.group(0), match.start(),
+                               match.end()))
+                i = match.end()
+                buf = []
+                continue
+            buf.append(ch)
+            i += 1
+            continue
+        buf.append(ch)
+        i += 1
+    flush()
+    return tokens
+
+
+def line_wikilinks(line_text):
+    """The ``[[target]]`` occurrences of one line, outside inline code
+    and without the embeds: ``[(start, end, target)]`` with the raw
+    span in line coordinates (the click mapping uses the columns)."""
+    out = []
+    for kind, raw, start, end in _inline_tokens(str(line_text)):
+        if kind != "wikilink":
+            continue
+        out.append((start, end, _WIKILINK.match(raw).group(1).strip()))
+    return out
+
+
+def _wikilink_rows(resolve_result):
+    """The wikilink rows of one resolve_note result, verbatim, in the
+    engine's own order."""
+    rows = []
+    for row in (resolve_result or {}).get("broken_links", []):
+        if row.get("link_type") == "wikilink":
+            rows.append(row)
+    return rows
+
+
+# the four link states ride the engine's own words (the tray carries
+# no copy of the closed set - the unpack names the shape loudly if the
+# engine ever changes it)
+(STATE_RESOLVED, STATE_BROKEN, STATE_AMBIGUOUS,
+ STATE_FRAGMENT_MISSING) = sieve_notes.LINK_STATES
+
+
+def _pending_by_line(rows):
+    """``{line: [row, ...]}`` - the rows of one line keep the engine's
+    order, so two equal targets on one line consume in turn."""
+    pending = {}
+    for row in rows:
+        pending.setdefault(int(row.get("line") or 0), []).append(row)
+    return pending
+
+
+def _take_state(pending, line_no, target):
+    """``(state, candidates)`` for one occurrence: the first
+    unconsumed row of that line and target names the state, a link no
+    row claims is resolved (the resolve_note result lists only the
+    links that did not resolve)."""
+    queue = pending.get(line_no)
+    if queue:
+        for index, row in enumerate(queue):
+            if row.get("name") == target:
+                del queue[index]
+                return (row.get("state", STATE_RESOLVED),
+                        row.get("candidates"))
+    return (STATE_RESOLVED, None)
+
+
+def line_link_states(link_states, line_no):
+    """``{target: [(state, candidates), ...]}`` for one line, in the
+    engine's own order - the editor's click mapping consumes one entry
+    per occurrence, left to right."""
+    pending = _pending_by_line(_wikilink_rows(link_states))
+    out = {}
+    for row in pending.get(int(line_no), []):
+        out.setdefault(row.get("name"), []).append(
+            (row.get("state", STATE_RESOLVED), row.get("candidates")))
+    return out
+
+
+def preview_links(text, link_states):
+    """The preview's link list: one entry per ``[[target]]`` the body
+    renders, in document order - ``{"line", "kind", "target", "state",
+    "start", "end"}`` (the kind is the engine's link type word, the
+    state one of the engine's four link states, the columns are line
+    coordinates).  The front matter, code fences, math, raw html and
+    comments render as text, so their ``[[...]]`` stays out; embeds
+    are shown as the file name and stay out too."""
+    rows = _wikilink_rows(link_states)
+    pending = _pending_by_line(rows)
+    tree = sieve_notes.block_tree(text)
+    lines = text.split("\n")
+    skip = set()
+    for block in tree.get("blocks", []):
+        if block.get("type") in PREVIEW_UNLINKED_BLOCKS:
+            start, end = block.get("lines") or (0, 0)
+            skip.update(range(start, end + 1))
+    links = []
+    for line_no, line in enumerate(lines, start=1):
+        if line_no in skip:
+            continue
+        for kind, raw, start, end in _inline_tokens(line):
+            if kind != "wikilink":
+                continue
+            target = _WIKILINK.match(raw).group(1).strip()
+            state, candidates = _take_state(pending, line_no, target)
+            entry = {"line": line_no, "kind": "wikilink",
+                     "target": target, "state": state,
+                     "start": start, "end": end}
+            if candidates is not None:
+                entry["candidates"] = list(candidates)
+            links.append(entry)
+    return links
+
+
+# the preview's own stylesheet - a fixed light palette, the same
+# arguments always produce the same bytes.
+PREVIEW_CSS = (
+    "body { color: #22262b; margin: 12px 16px; }"
+    "h1, h2, h3, h4, h5, h6 { margin: 0.8em 0 0.35em; }"
+    "p { margin: 0.35em 0; }"
+    "pre.preview-frontmatter { background-color: #f0f1f3;"
+    " color: #5c6673; padding: 6px 10px; }"
+    "pre.preview-code { background-color: #f3f4f6; color: #44506a;"
+    " padding: 6px 10px; }"
+    "pre.preview-math { background-color: #f7f7f9; color: #44506a;"
+    " padding: 6px 10px; }"
+    "code { background-color: #f3f4f6; color: #44506a; }"
+    "code.preview-math-inline { background-color: #f7f7f9; }"
+    "blockquote { color: #5c6673; margin: 0.4em 0; padding-left: 10px; }"
+    ".preview-callout { background-color: #f6f8fa; padding: 6px 10px;"
+    " margin: 0.5em 0; }"
+    ".preview-callout-label { color: #33517a; }"
+    "table { border-collapse: collapse; }"
+    "th, td { border: 1px solid #c9ced6; padding: 2px 8px; }"
+    "a.link-resolved { color: #2b5a8c; }"
+    ".link-broken { color: #a13c3c; }"
+    ".link-ambiguous { color: #7a5c00; }"
+    ".link-fragment_missing { color: #7a5c00; }"
+    ".preview-embed, .preview-url { color: #82898f; }"
+    ".preview-comment { color: #82898f; font-size: small; }"
+    ".preview-raw { color: #5c6673; }"
+)
+
+# the state words ride the engine's own LINK_STATES (derived above,
+# no re-typed set): the css classes and the symbols are the pane's own
+# display wording, keyed by the class the renderer emits
+PREVIEW_STATE_CLASSES = {word: "link-" + word
+                         for word in sieve_notes.LINK_STATES}
+PREVIEW_STATE_SYMBOLS = {"link-broken": "×", "link-ambiguous": "？"}
+
+
+def _state_style(state):
+    """``(class, symbol)`` for one link state: the class derives from
+    the engine's word, the symbol rides the class (the state never
+    rides the color alone - the broken and the ambiguous carry one)."""
+    cls = PREVIEW_STATE_CLASSES.get(state,
+                                    PREVIEW_STATE_CLASSES[STATE_RESOLVED])
+    return (cls, PREVIEW_STATE_SYMBOLS.get(cls, ""))
+
+
+def _escaped(value):
+    return html.escape(value, quote=False)
+
+
+def _attr(value):
+    return html.escape(value, quote=True)
+
+
+def _render_inline(line, line_no, pending, links_out):
+    """One pass over the line's tokens: the wikilink states are
+    consumed in occurrence order, every rendered link appends its
+    entry (line, kind, target, state and the line columns) to
+    ``links_out`` - the anchors and the link list always agree."""
+    parts = []
+    for kind, raw, start, end in _inline_tokens(line):
+        if kind == "text":
+            parts.append(_escaped(raw))
+        elif kind == "code":
+            parts.append("<code>%s</code>" % _escaped(raw))
+        elif kind == "math":
+            parts.append('<code class="preview-math-inline">%s</code>'
+                         % _escaped(raw))
+        elif kind == "wikilink":
+            target = _WIKILINK.match(raw).group(1).strip()
+            state, candidates = _take_state(pending, line_no, target)
+            entry = {"line": line_no, "kind": "wikilink",
+                     "target": target, "state": state,
+                     "start": start, "end": end}
+            if candidates is not None:
+                entry["candidates"] = list(candidates)
+            links_out.append(entry)
+            cls, symbol = _state_style(state)
+            if state == STATE_RESOLVED:
+                parts.append('<a class="%s" href="%s">%s</a>'
+                             % (cls, _attr(target), _escaped(target)))
+            else:
+                parts.append('<span class="%s">%s%s</span>'
+                             % (cls, _escaped(symbol),
+                                _escaped(target)))
+        elif kind == "embed":
+            name = _EMBED.match(raw).group(1).strip()
+            parts.append('<span class="preview-embed">%s</span>'
+                         % _escaped(name))
+        elif kind == "mdimage":
+            name = _MD_IMAGE.match(raw).group(2).strip()
+            parts.append('<span class="preview-embed">%s</span>'
+                         % _escaped(name))
+        elif kind == "mdlink":
+            label = _MD_LINK.match(raw).group(1)
+            target = _MD_LINK.match(raw).group(2).strip()
+            parts.append('%s <span class="preview-url">(%s)</span>'
+                         % (_escaped(label), _escaped(target)))
+    return "".join(parts)
+
+
+_LIST_MARK = re.compile(r"^\s*(?:[-*+]|\d+\.)\s+")
+
+
+def render_preview(text, link_states):
+    """The read-only preview of one buffer: ``{"html", "links",
+    "headings"}``.  ``html`` is a full document built from the
+    engine's block tree (headings, paragraphs, lists, code, quotes,
+    callouts, tables, rules; the front matter stays verbatim in a grey
+    box, LaTeX stays verbatim in monospace, every text is escaped so
+    nothing in the body acts as a tag).  ``links`` carries the rendered
+    ``[[target]]`` occurrences with line, kind, target and state;
+    ``headings`` is ``[(level, text)]`` in document order.  The same
+    arguments always produce the same bytes; nothing here writes."""
+    text = str(text)
+    rows = _wikilink_rows(link_states)
+    pending = _pending_by_line(rows)
+    tree = sieve_notes.block_tree(text)
+    lines = text.split("\n")
+    links = []
+    headings = []
+    body = []
+
+    def inline(line, line_no):
+        """The rendered line; its link entries land in ``links``."""
+        return _render_inline(line, line_no, pending, links)
+
+    blocks = tree.get("blocks", [])
+    index = 0
+    while index < len(blocks):
+        block = blocks[index]
+        btype = block.get("type")
+        start, end = block.get("lines") or (0, 0)
+        chunk = lines[start - 1:end]
+        if btype in ("frontmatter", "properties"):
+            body.append('<pre class="preview-frontmatter">%s</pre>'
+                        % _escaped("\n".join(chunk)))
+        elif btype == "heading":
+            no = start
+            level = min(6, int(block.get("depth") or 0) + 1)
+            raw = chunk[0] if chunk else ""
+            title = raw.lstrip("#").strip()
+            headings.append((level, title))
+            body.append("<h%d>%s</h%d>" % (level, inline(title, no),
+                                           level))
+        elif btype == "paragraph":
+            rendered = "<br>".join(inline(line, start + offset)
+                                   for offset, line in enumerate(chunk))
+            body.append("<p>%s</p>" % rendered)
+        elif btype == "list_item":
+            items = []
+            ordered = None
+            while index < len(blocks) \
+                    and blocks[index].get("type") == "list_item":
+                s2, _e2 = blocks[index].get("lines") or (0, 0)
+                line = lines[s2 - 1] if 0 < s2 <= len(lines) else ""
+                if ordered is None:
+                    ordered = line.lstrip()[:1].isdigit()
+                match = _LIST_MARK.match(line)
+                item = line[match.end():] if match else line
+                items.append(inline(item, s2))
+                index += 1
+            tag = "ol" if ordered else "ul"
+            body.append("<%s>%s</%s>" % (tag, "".join(
+                "<li>%s</li>" % item for item in items), tag))
+            continue
+        elif btype == "quote":
+            shaved = []
+            for offset, line in enumerate(chunk):
+                text_line = line.lstrip()
+                if text_line.startswith(">"):
+                    text_line = text_line[1:].lstrip()
+                shaved.append(inline(text_line, start + offset))
+            body.append("<blockquote><p>%s</p></blockquote>"
+                        % "<br>".join(shaved))
+        elif btype == "callout":
+            first = chunk[0].lstrip() if chunk else ""
+            label = ""
+            if first.startswith(">"):
+                first = first[1:].lstrip()
+            if first.startswith("[!"):
+                close = first.find("]")
+                if close >= 0:
+                    label = first[2:close].strip()
+                    first = first[close + 1:].strip()
+            rest = []
+            for offset, line in enumerate(chunk[1:], start=1):
+                text_line = line.lstrip()
+                if text_line.startswith(">"):
+                    text_line = text_line[1:].lstrip()
+                rest.append(inline(text_line, start + offset))
+            head = "<p><span class=\"preview-callout-label\">%s</span>%s</p>" \
+                % (_escaped(label),
+                   (" " + inline(first, start)) if first else "")
+            body.append('<div class="preview-callout">%s</div>'
+                        % (head + ("<p>%s</p>" % "<br>".join(rest)
+                                   if rest else "")))
+        elif btype == "code":
+            fence = chunk[0] if chunk else ""
+            inner = chunk[1:]
+            if inner and (inner[-1].strip().startswith("```")):
+                inner = inner[:-1]
+            body.append('<pre class="preview-code">%s</pre>'
+                        % _escaped("\n".join(inner)))
+        elif btype == "math":
+            body.append('<pre class="preview-math">%s</pre>'
+                        % _escaped("\n".join(chunk)))
+        elif btype == "comment":
+            body.append('<div class="preview-comment">%s</div>'
+                        % _escaped("\n".join(chunk)))
+        elif btype == "html":
+            rendered = "<br>".join(inline(line, start + offset)
+                                   for offset, line in enumerate(chunk))
+            body.append('<p class="preview-raw">%s</p>' % rendered)
+        elif btype == "table":
+            rows_html = []
+            header_done = False
+            for offset, line in enumerate(chunk):
+                cells = [c.strip() for c in line.strip().strip("|")
+                         .split("|")]
+                if cells and all(re.fullmatch(r":?-{3,}:?", c)
+                                 for c in cells if c != ""):
+                    continue  # the separator row
+                tag = "th" if not header_done else "td"
+                header_done = True
+                rendered = "".join("<%s>%s</%s>" % (
+                    tag, inline(c, start + offset), tag)
+                    for c in cells)
+                rows_html.append("<tr>%s</tr>" % rendered)
+            body.append("<table>%s</table>" % "".join(rows_html))
+        elif btype == "rule":
+            body.append("<hr>")
+        index += 1
+
+    doc = ('<!doctype html><html><head><meta charset="utf-8">'
+           "<style>%s</style></head><body>%s</body></html>"
+           % (PREVIEW_CSS, "".join(body)))
+    return {"html": doc, "links": links, "headings": headings}

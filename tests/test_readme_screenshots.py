@@ -2,10 +2,12 @@
 
 Guards the docs/screenshots directory against stale references: the set
 of png references in README.md and README.ja.md must equal the expected
-twenty-screenshot set (the 2.2.0 screens re-shot offscreen, the three
-Canon pages, and the 2.9.0 screens - write notes / browse notes /
-masking - one set per README language; 2.9.0 re-shoots the whole set
-from tools/make_screenshots.py), and the files present under
+twenty-two-screenshot set (the 2.2.0 screens re-shot offscreen, the
+three Canon pages, the 2.9.0 screens - write notes / browse notes /
+masking - one set per README language, and the 2.10.0 preview pair;
+2.9.0 re-shoots the whole set from tools/make_screenshots.py, and
+2.10.0 adds the write-notes page with the preview beside it), and the
+files present under
 docs/screenshots must contain no unreferenced (stale) images.
 """
 import re
@@ -21,7 +23,9 @@ EXPECTED = {SHOTS + f"{key}-{lang}.png"
                         "clean-page", "normalize-page",
                         "table-diff-page",
                         # 2.9.0: write notes / browse notes / masking
-                        "editor-page", "notes-page", "mask-page")
+                        "editor-page", "notes-page", "mask-page",
+                        # 2.10.0: the write-notes page with the preview
+                        "editor-preview")
             for lang in ("ja", "en")}
 
 

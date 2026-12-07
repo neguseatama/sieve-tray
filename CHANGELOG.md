@@ -1,5 +1,32 @@
 # Changelog
 
+## [2.10.0] - 2026-12-07
+
+### Added
+- **The write page completes the links as you type**: `[[` opens the
+  note-name candidates at the caret (the input narrows them, Up / Down
+  choose, Enter fills the text through the closing `]]`, Esc closes,
+  an IME conversion keeps them closed), and `[[name#` offers the target
+  note's headings in document order.
+- **The links open while you write**: Ctrl/Cmd+click or the context
+  menu's "Go to Link Target" opens the linked note in its tab (a note
+  another window holds comes forward there), a link to a missing note
+  offers "Create as New Note" through the engine's create core, and a
+  name several notes share asks with the candidate paths.
+- **The preview shows the note rendered, read-only**: the View menu's
+  Preview runs Off / Side by Side / Switch and the choice is
+  remembered; the pane renders the headings, paragraphs, lists, code,
+  quotes, callouts, tables and rules, colors the links by the states
+  the engine named (a resolved link opens its note from the pane), and
+  shows the embeds, the images and the outside addresses as text that
+  is never loaded or opened.
+- **The preview stays a reader**: the body is escaped so nothing in it
+  acts as a tag, the front matter and the LaTeX stay verbatim, the
+  refresh rides the pause after the typing (the pure judgment), a note
+  over 100,000 characters updates by hand with a one-line reason, the
+  rendering runs on its own thread, and the preview has no save path -
+  the saved bytes never move.
+
 ## [2.9.1] - 2026-12-07
 
 ### Fixed
