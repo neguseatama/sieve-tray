@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.9.1] - 2026-12-07
+
+### Fixed
+- **The "Open File..." lanes ignored the click**: the button, the
+  File-menu action and its OS-standard shortcut handed Qt's checked
+  flag (False) into the slot's optional path parameter, so the slot
+  skipped the dialog and died on `Path(False)` - the packaged app has
+  no stderr, the surface was a dead button.  The write page's lanes
+  (button / menu / shortcut) and the masking page's PNG button now
+  tell the checked flag from a real path and open their dialogs; a
+  real path keeps skipping them (the direct-call lane).  The tests
+  ride the real clicked / triggered emissions with the dialogs
+  stubbed (they fail on the 2.9.0 tree).
+
 ## [2.9.0] - 2026-12-07
 
 ### Added
