@@ -19,6 +19,7 @@ dialog with version info and links to the other Sieve engines.
 
 import re
 import sys
+import threading
 import time
 from pathlib import Path
 from multiprocessing import freeze_support
@@ -28,7 +29,7 @@ import secrets
 import tempfile
 
 from PySide6.QtCore import (Qt, QThread, Signal, QObject, QByteArray,
-                            QTimer, QRegularExpression)
+                            QTimer, QRegularExpression, QRect)
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QPushButton, QLabel, QLineEdit, QTableWidget, QTableWidgetItem,
@@ -37,12 +38,13 @@ from PySide6.QtWidgets import (
     QComboBox, QListWidget, QListWidgetItem, QScrollArea, QSizePolicy,
     QStackedWidget, QProgressBar, QGroupBox, QAbstractItemView, QRadioButton,
     QTreeWidget, QTreeWidgetItem, QSplitter, QMenuBar, QFrame,
+    QTextBrowser,
 )
 from PySide6.QtSvgWidgets import QSvgWidget
-from PySide6.QtGui import (QColor, QIcon, QAction, QPainter, QPixmap,
-                           QFontDatabase, QShortcut, QKeySequence, QPalette,
-                           QFont, QTextCursor, QTextDocument, QTextCharFormat,
-                           QSyntaxHighlighter)
+from PySide6.QtGui import (QColor, QIcon, QAction, QActionGroup, QPainter,
+                           QPixmap, QFontDatabase, QShortcut, QKeySequence,
+                           QPalette, QFont, QTextCursor, QTextDocument,
+                           QTextCharFormat, QSyntaxHighlighter)
 
 from PySide6 import QtCore
 
@@ -95,6 +97,11 @@ import sieve_tray_editor as editor
 from sieve_tray_editor import (
     EDITOR_HIGHLIGHT_LIMIT,
     STATUS_DEBOUNCE_MS,
+    PREVIEW_AUTO_LIMIT_CHARS,
+    PREVIEW_DEBOUNCE_MS,
+    STATE_RESOLVED,
+    STATE_BROKEN,
+    STATE_AMBIGUOUS,
 )
 from sieve_tray_storage import Storage, RunSummary
 from sieve_tray_i18n import (
@@ -3283,6 +3290,34 @@ class EditorIndexWorker(QObject):
             self.failed.emit(f"{type(e).__name__}: {e}")
 
 
+class PreviewWorker(QObject):
+    """render_preview on a worker thread (2.10.0): the screen never
+    waits on the rendering, the pane keeps its last document until the
+    new one lands.  The worker touches no widget and writes nothing to
+    disk - the render is the pure function, the link states arrive
+    already resolved, and the payload carries the thread it ran in so
+    the structure stays checkable."""
+
+    progress = Signal(str)
+    finished = Signal(object)   # (relpath, text, result, thread ident)
+    failed = Signal(str)
+
+    def __init__(self, relpath, text, link_states):
+        super().__init__()
+        self.relpath = relpath
+        self.text = text
+        self.link_states = link_states
+
+    def run(self):
+        try:
+            self.progress.emit("preview")
+            out = editor.render_preview(self.text, self.link_states)
+            self.finished.emit((self.relpath, self.text, out,
+                                threading.get_ident()))
+        except Exception as e:
+            self.failed.emit(f"{type(e).__name__}: {e}")
+
+
 class _NoteEditor(QPlainTextEdit):
     """One tab's editor: the standard QPlainTextEdit (undo, redo, IME,
     find all ride the Qt standard features) plus the optional
@@ -3298,6 +3333,13 @@ class _NoteEditor(QPlainTextEdit):
         self.change_count = 0         # since the last recovery write
         self.last_change_monotonic = 0.0
         self.line_numbers_on = False
+        # 2.10.0: the page wires its completion controller and itself
+        # in (the keys, the Ctrl+click and the context menu ride them);
+        # the link states cache the page refreshes on every change
+        self.page = None
+        self.page_completion = None
+        self.composing = False        # an IME conversion is in flight
+        self.link_states = None       # the resolve_note result, verbatim
         self._ln_area = QWidget(self)
         self.blockCountChanged.connect(self._update_ln_width)
         self.updateRequest.connect(self._update_ln_area)
@@ -3351,6 +3393,102 @@ class _NoteEditor(QPlainTextEdit):
     @property
     def read_only_note(self):
         return self.opened.get("mode") == "read_only"
+
+    # ------------------------------------------------------------------
+    # 2.10.0: the completion context, the IME gate, the link clicks and
+    # the link actions of the context menu.  The keys, the mouse and the
+    # menu keep the Qt standard behavior whenever no link work applies.
+    # ------------------------------------------------------------------
+
+    def inputMethodEvent(self, event):  # noqa: N802 - Qt naming
+        """The IME gate: the completion stays closed while a conversion
+        is in flight and reopens after the commit - the preedit string
+        tells the two states apart, and the popup closes the moment
+        the conversion starts."""
+        self.composing = bool(event.preeditString())
+        if self.composing and self.page_completion is not None:
+            self.page_completion.hide(self)
+        super().inputMethodEvent(event)
+
+    def link_context(self):
+        """The completion context at the caret: ``None`` when the caret
+        is not inside an unclosed ``[[`` (or sits in inline code or in
+        an unclosed code fence), else ``{"bracket_pos", "note_query",
+        "heading_query"}`` - ``heading_query`` is ``None`` in the note
+        mode, the text after ``#`` in the heading mode.  Line-scoped:
+        the walk never crosses a line break."""
+        cursor = self.textCursor()
+        block_text = cursor.block().text()
+        if block_text.lstrip().startswith("```"):
+            return None
+        # an unclosed fence above the caret keeps the completion off
+        fences = 0
+        walk = self.document().firstBlock()
+        while walk.isValid() and walk.blockNumber() < cursor.blockNumber():
+            if walk.text().lstrip().startswith("```"):
+                fences += 1
+            walk = walk.next()
+        if fences % 2 == 1:
+            return None
+        col = cursor.columnNumber()
+        prefix = block_text[:col]
+        if prefix.count("`") % 2 == 1:
+            return None  # inside an open inline code span
+        idx = prefix.rfind("[[")
+        while idx >= 0:
+            if "]]" not in prefix[idx + 2:]:
+                break
+            idx = prefix.rfind("[[", 0, idx)
+        if idx < 0:
+            return None
+        if prefix[idx:].count("`") % 2 == 1:
+            return None
+        query = prefix[idx + 2:]
+        note_query, _sep, heading_query = query.partition("#")
+        return {"bracket_pos": cursor.position() - len(query),
+                "note_query": note_query,
+                "heading_query": heading_query if _sep else None}
+
+    def completion_rect(self):
+        """The caret's bottom-left corner in the editor's own
+        coordinates (the popup anchors there)."""
+        rect = self.cursorRect()
+        return self.viewport().mapToParent(rect.bottomLeft())
+
+    def keyPressEvent(self, event):  # noqa: N802 - Qt naming
+        if self.page_completion is not None \
+                and self.page_completion.handle_key(self, event):
+            return
+        super().keyPressEvent(event)
+
+    def mousePressEvent(self, ev):  # noqa: N802 - Qt naming
+        # the Ctrl/Cmd+click on a link moves to its note; every other
+        # click keeps the standard behavior
+        if ev.button() == Qt.MouseButton.LeftButton \
+                and ev.modifiers() & Qt.KeyboardModifier.ControlModifier \
+                and self.page is not None:
+            position = (ev.position().toPoint()
+                        if hasattr(ev, "position") else ev.pos())
+            if self.page.open_link_at(
+                    self, self.cursorForPosition(position)):
+                return
+        super().mousePressEvent(ev)
+
+    def contextMenuEvent(self, event):  # noqa: N802 - Qt naming
+        """The standard context menu, with the link actions on top when
+        the cursor sits on a ``[[link]]`` (the standard entries and the
+        wording stay exactly as they were)."""
+        menu = self.createStandardContextMenu(event.globalPos())
+        if self.page is not None:
+            cursor = self.cursorForPosition(event.pos())
+            first = menu.actions()[0] if menu.actions() else None
+            for action in reversed(self.page.link_menu_actions(self,
+                                                              cursor)):
+                if first is None:
+                    menu.addAction(action)
+                else:
+                    menu.insertAction(first, action)
+        menu.exec(event.globalPos())
 
 
 class _EditorHighlighter(QSyntaxHighlighter):
@@ -3537,6 +3675,219 @@ class _NewNoteDialog(QDialog):
                 self._ask_edits.items()}
 
 
+class _CompletionPopup(QWidget):
+    """The completion candidate list: a frameless child of the editor
+    that never takes the focus, so the keys keep flowing into the
+    buffer and the controller routes the selection (Up / Down choose,
+    Enter confirms, Esc closes).  The mouse chooses too, without
+    moving the caret."""
+
+    def __init__(self, editor_widget):
+        super().__init__(editor_widget)
+        self._editor = editor_widget
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(1, 1, 1, 1)
+        self.list = QListWidget(self)
+        self.list.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        layout.addWidget(self.list)
+        self.hide()
+
+    def show_candidates(self, rows, top_left):
+        """The rows (``[(display, payload)]``, already ordered) at the
+        caret's corner; hidden again when nothing matches."""
+        self.list.clear()
+        for display, payload in rows:
+            item = QListWidgetItem(display)
+            item.setData(Qt.ItemDataRole.UserRole, payload)
+            item.setToolTip(display)
+            self.list.addItem(item)
+        if self.list.count():
+            self.list.setCurrentRow(0)
+            row_height = max(1, self.list.sizeHintForRow(0))
+            height = min(self.list.count() * row_height + 12, 220)
+            self.setGeometry(top_left.x(), top_left.y() + 2,
+                             max(220, min(420, self._editor.width() // 2)),
+                             height)
+            self.show()
+            self.raise_()
+        else:
+            self.hide()
+
+
+class _LinkCompletion:
+    """The ``[[`` completion controller (2.10.0): the state rides the
+    caret - the note-name candidates before ``#``, the target note's
+    headings after it.  The popup opens on the buffer's text changes,
+    stays closed while an IME conversion is in flight, and the confirm
+    replaces the typed query with the link text through the buffer's
+    own cursor (an ordinary edit, nothing written to disk)."""
+
+    def __init__(self, page):
+        self._page = page
+        self._popups = {}
+
+    def popup_for(self, editor_widget):
+        popup = self._popups.get(editor_widget)
+        if popup is None:
+            popup = _CompletionPopup(editor_widget)
+            popup.list.itemClicked.connect(
+                lambda _item, w=editor_widget: self.confirm(w))
+            self._popups[editor_widget] = popup
+        return popup
+
+    def hide(self, editor_widget=None):
+        if editor_widget is not None:
+            popup = self._popups.get(editor_widget)
+            if popup is not None:
+                popup.hide()
+            return
+        for popup in self._popups.values():
+            popup.hide()
+
+    def refresh(self, editor_widget):
+        popup = self.popup_for(editor_widget)
+        if editor_widget.read_only_note \
+                or editor_widget.composing \
+                or self._page._index is None:
+            popup.hide()
+            return
+        context = editor_widget.link_context()
+        if context is None:
+            popup.hide()
+            return
+        rows = self._rows_for(editor_widget, context)
+        if not rows:
+            popup.hide()
+            return
+        popup.show_candidates(rows, editor_widget.completion_rect())
+
+    def _rows_for(self, editor_widget, context):
+        """``[(display, payload)]`` for the caret's context - the
+        payload is the text the confirm inserts (without the leading
+        ``[[``, which stays in the buffer)."""
+        note_paths = self._page._index.note_paths()
+        note_query = context["note_query"]
+        heading_query = context["heading_query"]
+        if heading_query is None:
+            rows = []
+            for path in editor.link_candidates(note_query, note_paths):
+                text = editor.link_text_for(path, note_paths)
+                rows.append((text, text + "]]"))
+            return rows
+        path, _ambiguous = editor.resolve_link_target(note_query,
+                                                      note_paths)
+        if path is None:
+            return []
+        text = self._page._note_text_for_headings(path)
+        rows = []
+        for _line, display in editor.heading_rows(text):
+            if heading_query in display:
+                rows.append((display,
+                             editor.link_text_for(path, note_paths)
+                             + "#" + display + "]]"))
+        return rows
+
+    def confirm(self, editor_widget):
+        popup = self._popups.get(editor_widget)
+        if popup is None or not popup.isVisible():
+            return
+        item = popup.list.currentItem()
+        popup.hide()
+        if item is None:
+            return
+        payload = item.data(Qt.ItemDataRole.UserRole)
+        context = editor_widget.link_context()
+        if context is None or not payload:
+            return
+        start = context["bracket_pos"]
+        cursor = editor_widget.textCursor()
+        cursor.setPosition(start, cursor.MoveMode.MoveAnchor)
+        cursor.setPosition(editor_widget.textCursor().position(),
+                           cursor.MoveMode.KeepAnchor)
+        cursor.insertText(payload)
+
+    def handle_key(self, editor_widget, event):
+        popup = self._popups.get(editor_widget)
+        if popup is None or not popup.isVisible():
+            return False
+        key = event.key()
+        if key == Qt.Key.Key_Down:
+            row = min(popup.list.currentRow() + 1,
+                      popup.list.count() - 1)
+            popup.list.setCurrentRow(row)
+            return True
+        if key == Qt.Key.Key_Up:
+            row = max(popup.list.currentRow() - 1, 0)
+            popup.list.setCurrentRow(row)
+            return True
+        if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            self.confirm(editor_widget)
+            return True
+        if key == Qt.Key.Key_Escape:
+            popup.hide()
+            return True
+        return False
+
+
+class _PreviewPane(QWidget):
+    """The read-only preview pane (2.10.0): the header (the title, the
+    one-line notice, the update button, the back button in the switch
+    mode) and the browser.  The browser loads nothing on its own: the
+    rendered html never carries an image or an outside address, and a
+    resolved link reports itself through anchorClicked with the link's
+    own entry (the ambiguous and the broken states are no anchors)."""
+
+    link_activated = Signal(dict)
+    refresh_requested = Signal()
+    back_requested = Signal()
+
+    def __init__(self, tr_fn, parent=None):
+        super().__init__(parent)
+        self._tr = tr_fn
+        self._links = []
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        header = QHBoxLayout()
+        title = QLabel(tr_fn("editor_preview_title"))
+        header.addWidget(title)
+        self.notice = QLabel("")
+        self.notice.setStyleSheet("color: #7a5c00;")
+        header.addWidget(self.notice, stretch=1)
+        self.update_button = QPushButton(tr_fn("editor_preview_update"))
+        self.update_button.clicked.connect(
+            lambda: self.refresh_requested.emit())
+        header.addWidget(self.update_button)
+        self.back_button = QPushButton(tr_fn("editor_preview_back"))
+        self.back_button.clicked.connect(
+            lambda: self.back_requested.emit())
+        header.addWidget(self.back_button)
+        layout.addLayout(header)
+        self.browser = QTextBrowser(self)
+        self.browser.setOpenLinks(False)
+        self.browser.setOpenExternalLinks(False)
+        layout.addWidget(self.browser, stretch=1)
+        self.browser.anchorClicked.connect(self._on_anchor)
+
+    def set_result(self, out):
+        self._links = list(out.get("links") or [])
+        self.browser.setHtml(out.get("html") or "")
+
+    def set_notice(self, text):
+        self.notice.setText(text)
+
+    def set_tab_mode(self, tab_mode):
+        self.back_button.setVisible(bool(tab_mode))
+
+    def _on_anchor(self, url):
+        target = url.toString()
+        for link in self._links:
+            if link.get("target") == target \
+                    and link.get("state") == STATE_RESOLVED:
+                self.link_activated.emit(dict(link))
+                return
+        # an anchor the link list does not hold is not navigable
+
+
 class EditorPage(QScrollArea):
     """The 2.9.0 editor page: a notes folder, the
     note tree on the left, the tabbed editors in the middle, the
@@ -3576,6 +3927,17 @@ class EditorPage(QScrollArea):
         self._status_timer.setSingleShot(True)
         self._status_timer.timeout.connect(self._on_status_timeout)
         self._last_text_ms = 0
+        # 2.10.0: the preview's debounced refresh (the pure judgment
+        # rides the same shape the status line uses) and its worker
+        self._preview_timer = QTimer(self)
+        self._preview_timer.setSingleShot(True)
+        self._preview_timer.timeout.connect(self._on_preview_timeout)
+        self._preview_last_ms = 0
+        self._preview_mode = "off"
+        self._preview_thread = None
+        self._preview_worker = None
+        self._heading_cache = {}
+        self._completion = _LinkCompletion(self)
         self._recovery_timer = QTimer(self)
         self._recovery_timer.timeout.connect(self._on_recovery_tick)
         self._recovery_timer.start(1000)
@@ -3605,6 +3967,12 @@ class EditorPage(QScrollArea):
         self.open_window_button.clicked.connect(
             self.open_window_requested.emit)
         window_row.addWidget(self.open_window_button)
+        # 2.10.0: the back-to-preview button of the switch mode - the
+        # pane itself carries the way back to the editor
+        self.preview_show_button = QPushButton(self._("editor_preview_show"))
+        self.preview_show_button.clicked.connect(self._show_preview_pane)
+        self.preview_show_button.setVisible(False)
+        window_row.addWidget(self.preview_show_button)
         page_layout.addLayout(window_row)
 
         # -- the read-only band (one line, the reason's display name)
@@ -3670,6 +4038,17 @@ class EditorPage(QScrollArea):
         self.editor_stack.addWidget(self.tabs)
         self.body_split.addWidget(self.editor_stack)
         self.editor_stack.setCurrentWidget(self.first_run_pane)
+
+        # -- the preview pane (2.10.0): the read-only rendering of the
+        # current buffer; hidden until a preview mode asks for it (off
+        # keeps the body exactly as it was)
+        self.preview_pane = _PreviewPane(self._)
+        self.preview_pane.link_activated.connect(self._on_preview_link)
+        self.preview_pane.refresh_requested.connect(
+            self._on_preview_manual_refresh)
+        self.preview_pane.back_requested.connect(self._show_editor_pane)
+        self.preview_pane.setVisible(False)
+        self.body_split.addWidget(self.preview_pane)
 
         # -- the right side panel: the headings, the
         # outgoing links of the buffer, the backlinks count; shown and
@@ -3755,6 +4134,12 @@ class EditorPage(QScrollArea):
         self._wrap_on = wrap != "0" if wrap else True
         self._side_panel_on = side != "0" if side else True
         self._line_numbers_on = False
+        # 2.10.0: the preview mode rides the settings (off / side / tab;
+        # anything else reads as off)
+        mode = self.storage.get_setting("editor_preview_mode") \
+            if self.storage is not None else None
+        self._preview_mode = mode if mode in ("off", "side", "tab") \
+            else "off"
         self.side_panel.setVisible(self._side_panel_on)
         if self._act_wrap is not None:
             self._act_wrap.setChecked(self._wrap_on)
@@ -3762,6 +4147,8 @@ class EditorPage(QScrollArea):
             self._act_side.setChecked(self._side_panel_on)
         if self._act_numbers is not None:
             self._act_numbers.setChecked(self._line_numbers_on)
+        self._sync_preview_mode_actions()
+        self._apply_preview_mode()
 
     # ------------------------------------------------------------------
     # the in-page menus and the OS-standard shortcuts
@@ -3837,6 +4224,24 @@ class EditorPage(QScrollArea):
                                        checkable=True,
                                        handler=self._toggle_line_numbers)
         self._act_numbers.setChecked(False)
+        # 2.10.0: the preview modes (the radio group; the zero-argument
+        # handlers receive nothing from the triggered signal)
+        preview_menu = view_menu.addMenu(self._("editor_preview_menu"))
+        preview_group = QActionGroup(self)
+        preview_group.setExclusive(True)
+        self._act_preview_off = add_action(
+            preview_menu, "editor_preview_off", checkable=True,
+            handler=self._preview_mode_off)
+        self._act_preview_side = add_action(
+            preview_menu, "editor_preview_side", checkable=True,
+            handler=self._preview_mode_side)
+        self._act_preview_tab = add_action(
+            preview_menu, "editor_preview_tab", checkable=True,
+            handler=self._preview_mode_tab)
+        for act in (self._act_preview_off, self._act_preview_side,
+                    self._act_preview_tab):
+            preview_group.addAction(act)
+        self._act_preview_off.setChecked(True)
 
     # ------------------------------------------------------------------
     # the vault (choose / sample / worker index)
@@ -4062,6 +4467,15 @@ class EditorPage(QScrollArea):
         if running:
             self._thread.quit()
             self._thread.wait(5000)
+        # 2.10.0: the preview worker stops the same way
+        try:
+            running = self._preview_thread is not None \
+                and self._preview_thread.isRunning()
+        except RuntimeError:
+            running = False
+        if running:
+            self._preview_thread.quit()
+            self._preview_thread.wait(5000)
 
     # ------------------------------------------------------------------
     # the tree (the notes only, the attachments gray
@@ -4190,12 +4604,18 @@ class EditorPage(QScrollArea):
         widget.highlight_notice.setText(notice)
 
     def _wire_editor(self, widget):
+        widget.page = self
+        widget.page_completion = self._completion
         widget.textChanged.connect(
             lambda w=widget: self._on_editor_text_changed(w))
         widget.selectionChanged.connect(
             lambda w=widget: self._on_selection_changed(w))
         widget.cursorPositionChanged.connect(
             lambda w=widget: self._on_selection_changed(w))
+        # 2.10.0: the completion follows the caret - the context is
+        # recomputed on every move, the popup glues to it or closes
+        widget.cursorPositionChanged.connect(
+            lambda w=widget: self._completion.refresh(w))
 
     def _tab_title(self, widget):
         title = widget.relpath
@@ -4225,11 +4645,15 @@ class EditorPage(QScrollArea):
         self._last_text_ms = now_ms
         widget.last_change_monotonic = time.monotonic()
         widget.change_count += 1
+        widget.link_states = None   # the states follow the buffer
         index = self.tabs.indexOf(widget)
         if index >= 0:
             self.tabs.setTabText(index, self._tab_title(widget))
         self._maybe_write_recovery(widget)
         self._status_timer.start(STATUS_DEBOUNCE_MS)
+        # 2.10.0: the completion popup and the preview follow the text
+        self._completion.refresh(widget)
+        self._schedule_preview(widget)
 
     def _on_selection_changed(self, _widget=None):
         self._status_timer.start(STATUS_DEBOUNCE_MS)
@@ -4239,6 +4663,7 @@ class EditorPage(QScrollArea):
         if widget is None:
             self.read_only_band.setVisible(False)
             self._fill_side_panel(None)
+            self._completion.hide()
             return
         if widget.read_only_note:
             reason = widget.opened.get("reason")
@@ -4250,6 +4675,10 @@ class EditorPage(QScrollArea):
             self.read_only_band.setVisible(False)
         self._refresh_status()
         self._fill_side_panel(widget)
+        # 2.10.0: the preview follows the tab (an immediate render, no
+        # debounce - a tab switch is not a keystroke)
+        if self._preview_mode != "off" and self._index is not None:
+            self._run_preview_update(widget)
 
     def _on_status_timeout(self):
         """The debounced refresh: the pure function
@@ -4317,6 +4746,7 @@ class EditorPage(QScrollArea):
             item.setData(Qt.ItemDataRole.UserRole, line_no)
             self.headings_list.addItem(item)
         model = editor.outlink_model(text, self._index, widget.relpath)
+        widget.link_states = model["verbatim"]   # the clicks reuse it
         counts = model["counts"]
         summary = " ・ ".join(
             f"{self._(editor.outlink_state_key(word))} {counts.get(word, 0)}"
@@ -4374,6 +4804,362 @@ class EditorPage(QScrollArea):
         widget.setTextCursor(cursor)
         widget.centerCursor()
         widget.setFocus()
+
+    # ------------------------------------------------------------------
+    # 2.10.0: the preview (the modes, the debounced refresh, the worker)
+    # ------------------------------------------------------------------
+
+    def _preview_mode_off(self):
+        self._set_preview_mode("off")
+
+    def _preview_mode_side(self):
+        self._set_preview_mode("side")
+
+    def _preview_mode_tab(self):
+        self._set_preview_mode("tab")
+
+    def _set_preview_mode(self, mode):
+        """One mode at a time (the radio menu); the choice rides the
+        settings and the pane shows or hides right away."""
+        if mode not in ("off", "side", "tab"):
+            mode = "off"
+        self._preview_mode = mode
+        if self.storage is not None:
+            self.storage.set_setting("editor_preview_mode", mode)
+        self._sync_preview_mode_actions()
+        self._apply_preview_mode()
+        widget = self._current_editor()
+        if mode != "off" and widget is not None and self._index is not None:
+            self._run_preview_update(widget)
+
+    def _sync_preview_mode_actions(self):
+        actions = {"off": getattr(self, "_act_preview_off", None),
+                   "side": getattr(self, "_act_preview_side", None),
+                   "tab": getattr(self, "_act_preview_tab", None)}
+        for key, act in actions.items():
+            if act is not None:
+                act.setChecked(key == self._preview_mode)
+
+    def _apply_preview_mode(self):
+        """The pane's visibility per mode: off keeps the body as it
+        was, side shows the pane beside the editor, tab replaces the
+        editor area with the pane (the two buttons carry the switch)."""
+        mode = self._preview_mode
+        self.preview_pane.set_tab_mode(mode == "tab")
+        if mode == "off":
+            self.preview_pane.setVisible(False)
+            self.editor_stack.setVisible(True)
+            self.preview_show_button.setVisible(False)
+        elif mode == "side":
+            self.preview_pane.setVisible(True)
+            self.editor_stack.setVisible(True)
+            self.preview_show_button.setVisible(False)
+        else:
+            self.preview_show_button.setVisible(True)
+            self._show_preview_pane()
+
+    def _show_preview_pane(self):
+        """The switch mode's way to the pane: the editor area gives its
+        place to the preview until the pane's own button hands it
+        back."""
+        if self._preview_mode != "tab":
+            return
+        self.editor_stack.setVisible(False)
+        self.preview_pane.setVisible(True)
+        widget = self._current_editor()
+        if widget is not None and self._index is not None:
+            self._run_preview_update(widget)
+
+    def _show_editor_pane(self):
+        """The pane's 本文へ button: the editor area comes back, the
+        mode stays on the switch (the button above returns to the
+        pane)."""
+        if self._preview_mode != "tab":
+            return
+        self.preview_pane.setVisible(False)
+        self.editor_stack.setVisible(True)
+
+    def _schedule_preview(self, widget):
+        """The debounced auto update: the pure judgment decides when
+        the timer fires (the clock rides the timer only)."""
+        if self._preview_mode == "off" or widget is None:
+            return
+        self._preview_last_ms = int(time.monotonic() * 1000)
+        self._preview_timer.start(PREVIEW_DEBOUNCE_MS)
+
+    def _on_preview_timeout(self):
+        now_ms = int(time.monotonic() * 1000)
+        if not editor.debounce_due(now_ms, self._preview_last_ms,
+                                   PREVIEW_DEBOUNCE_MS):
+            self._preview_timer.start(PREVIEW_DEBOUNCE_MS)
+            return
+        widget = self._current_editor()
+        if widget is None or widget.read_only_note:
+            return
+        if len(widget.toPlainText()) > PREVIEW_AUTO_LIMIT_CHARS:
+            # the auto update stops: the pane keeps its last rendering
+            # and the reason rides the one-line notice
+            self.preview_pane.set_notice(
+                self._("editor_preview_manual_notice"))
+            return
+        self._run_preview_update(widget)
+
+    def _on_preview_manual_refresh(self):
+        """The pane's 更新 button: the one lane that renders regardless
+        of the size (the reason the notice names)."""
+        widget = self._current_editor()
+        if widget is not None and self._index is not None:
+            self._run_preview_update(widget)
+
+    def _run_preview_update(self, widget):
+        """One preview render: the link states resolve here (the same
+        serialized index use the side panel runs), the html comes back
+        from the worker thread."""
+        if widget is None or self._index is None:
+            return
+        text = widget.toPlainText()
+        link_states = self._index.resolve_note(widget.relpath, text)
+        widget.link_states = link_states
+        self._start_preview_worker(
+            PreviewWorker(widget.relpath, text, link_states))
+
+    def _start_preview_worker(self, worker):
+        """One render at a time, the index thread's guard (a still
+        running thread is stopped and waited for instead of dropping
+        the new job silently)."""
+        try:
+            running = self._preview_thread is not None \
+                and self._preview_thread.isRunning()
+        except RuntimeError:
+            running = False
+        if running:
+            self._preview_thread.quit()
+            if not self._preview_thread.wait(5000):
+                return
+        self._preview_thread = QThread(self)
+        self._preview_worker = worker
+        worker.moveToThread(self._preview_thread)
+        self._preview_thread.started.connect(worker.run)
+        worker.finished.connect(self._on_preview_finished)
+        worker.failed.connect(self._on_preview_failed)
+        worker.finished.connect(self._preview_thread.quit)
+        worker.failed.connect(self._preview_thread.quit)
+        self._preview_thread.finished.connect(self._preview_thread.deleteLater)
+        self._preview_thread.start()
+
+    def _on_preview_finished(self, payload):
+        _relpath, text, out, _ident = payload
+        widget = self._current_editor()
+        if widget is None or widget.read_only_note:
+            return
+        if widget.toPlainText() != text:
+            # a newer edit outran the render - the debounce follows up
+            self._schedule_preview(widget)
+            return
+        self.preview_pane.set_result(out)
+        self.preview_pane.set_notice("")
+
+    def _on_preview_failed(self, message):
+        self._set_status(
+            self._("editor_preview_error", error=message))
+
+    def _on_preview_link(self, entry):
+        """A resolved link clicked in the preview: the same navigation
+        path the editor's click and menu run."""
+        widget = self._current_editor()
+        if widget is None:
+            return
+        self.navigate_link(widget, entry.get("target"),
+                           entry.get("state", STATE_RESOLVED),
+                           entry.get("candidates"))
+
+    # ------------------------------------------------------------------
+    # 2.10.0: the link navigation (the editor click, the context menu
+    # and the preview anchor share the one path)
+    # ------------------------------------------------------------------
+
+    def _link_at(self, widget, cursor):
+        """``(target, state, candidates)`` for the link under
+        ``cursor``, or ``None``.  The line's state rows are consumed in
+        occurrence order - the mapping matches the renderer's."""
+        line_no = cursor.blockNumber() + 1
+        col = cursor.columnNumber()
+        hits = editor.line_wikilinks(cursor.block().text())
+        for index, (start, end, target) in enumerate(hits):
+            if not (start <= col <= end):
+                continue
+            states = getattr(widget, "link_states", None)
+            if states is None and self._index is not None:
+                states = self._index.resolve_note(widget.relpath,
+                                                  widget.toPlainText())
+                widget.link_states = states
+            queue = editor.line_link_states(states, line_no) \
+                if states is not None else {}
+            prior = sum(1 for s2, _e2, t2 in hits[:index]
+                        if t2 == target)
+            entries = queue.get(target) or []
+            if prior < len(entries):
+                state, candidates = entries[prior]
+            else:
+                state, candidates = STATE_RESOLVED, None
+            return (target, state, candidates)
+        return None
+
+    def open_link_at(self, widget, cursor):
+        """The Ctrl/Cmd+click lane: True when the cursor sat on a link
+        and the navigation ran."""
+        link = self._link_at(widget, cursor)
+        if link is None:
+            return False
+        self.navigate_link(widget, *link)
+        return True
+
+    def link_menu_actions(self, widget, cursor):
+        """The link actions of the editor's context menu: リンク先へ移動,
+        and for a link nothing resolves 新しいノートとして作る instead
+        (the standard menu keeps every entry it had)."""
+        link = self._link_at(widget, cursor)
+        if link is None:
+            return []
+        target, state, _candidates = link
+        label = self._("editor_create_missing") if state == STATE_BROKEN \
+            else self._("editor_goto_link")
+        action = QAction(label, self)
+
+        def _run(_checked=False, link=link):
+            self.navigate_link(widget, *link)
+
+        action.triggered.connect(_run)
+        return [action]
+
+    def navigate_link(self, widget, target, state, candidates=None):
+        """The one navigation path: a resolved link opens its note (a
+        fragment moves to the heading), an ambiguous link asks with the
+        candidate paths, a broken link offers the new note, a note that
+        exists without its heading opens (the engine's words name the
+        states - nothing here re-decides)."""
+        if state == STATE_BROKEN:
+            self._create_note_from_link(target)
+            return
+        if state == STATE_AMBIGUOUS:
+            paths = list(candidates or [])
+            if not paths and self._index is not None:
+                _path, paths = editor.resolve_link_target(
+                    target, self._index.note_paths())
+            if paths:
+                chosen = self._prompt_ambiguous(paths)
+                if chosen:
+                    self.open_note_relpath(chosen)
+            return
+        if self._index is None:
+            return
+        path, ambiguous = editor.resolve_link_target(
+            target, self._index.note_paths())
+        if path is None:
+            if ambiguous:
+                chosen = self._prompt_ambiguous(ambiguous)
+                if chosen:
+                    self.open_note_relpath(chosen)
+            else:
+                self._set_status(self._("editor_link_target_missing",
+                                        target=target))
+            return
+        self.open_note_relpath(path)
+        fragment = str(target).partition("#")[2].strip()
+        if not fragment:
+            return
+        opened = None
+        for i in range(self.tabs.count()):
+            if self.tabs.widget(i).relpath == path:
+                opened = self.tabs.widget(i)
+                break
+        if opened is None:
+            return
+        for line_no, display in editor.heading_rows(opened.toPlainText()):
+            if display == fragment:
+                self._move_to_line(opened, line_no)
+                return
+        self._set_status(self._("editor_fragment_missing", name=fragment))
+
+    def _create_note_from_link(self, target):
+        """新しいノートとして作る: the link's name rides the engine's
+        create_note verdicts (the same flow the 新規ノート button
+        runs), then the tree rebuilds and the tab opens."""
+        if self._vault is None:
+            self._set_status(self._("editor_vault_missing"))
+            return
+        name = str(target).partition("#")[0].strip()
+        if not name:
+            return
+        relpath = editor.complete_note_suffix(name)
+        res = sieve_notes.create_note(self._vault, relpath, "")
+        if res.get("error") is not None:
+            self._set_status(
+                self._("editor_open_error", error=res["error"]))
+            return
+        result = res.get("result")
+        if result == "saved":
+            self.rebuild_index()
+            self.open_note_relpath(res.get("path") or relpath)
+        elif result == "exists":
+            self._set_status(self._("editor_new_note_exists"))
+        elif result == "invalid_name":
+            reason = res.get("reason")
+            key = "editor_name_error_" + str(reason)
+            self._set_status(
+                self._(key) if self._has_key(key)
+                else f"invalid_name: {reason}")
+        elif result == "read_only":
+            reason = res.get("reason")
+            self._set_status(self._(editor.read_only_reason_key(reason))
+                             if reason else
+                             self._("editor_save_read_only_result"))
+
+    def _prompt_ambiguous(self, paths):
+        """The ambiguous picker: the candidate paths, one row each, the
+        chosen one back.  The tests replace this one method (no modal
+        exec inside a tested flow)."""
+        dialog = QDialog(self)
+        dialog.setWindowTitle(self._("editor_choose_note_title"))
+        layout = QVBoxLayout(dialog)
+        label = QLabel(self._("editor_choose_note_text"))
+        layout.addWidget(label)
+        listw = QListWidget(dialog)
+        for path in paths:
+            listw.addItem(QListWidgetItem(path))
+        if paths:
+            listw.setCurrentRow(0)
+        layout.addWidget(listw)
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok
+            | QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+        dialog.exec()
+        if dialog.result() != QDialog.DialogCode.Accepted:
+            return None
+        item = listw.currentItem()
+        return item.text() if item is not None else None
+
+    def _note_text_for_headings(self, relpath):
+        """The saved text of another note (the heading candidates of
+        the ``[[name#`` completion): the engine's open_note reads it,
+        the cache rides the file's own stat, a note that cannot open
+        contributes no candidates."""
+        try:
+            stat = (Path(self._vault) / relpath).stat()
+            key = (stat.st_mtime_ns, stat.st_size)
+        except OSError:
+            return ""
+        hit = self._heading_cache.get(relpath)
+        if hit is not None and hit[0] == key:
+            return hit[1]
+        opened = sieve_notes.open_note(self._vault, relpath)
+        text = opened.get("text") or "" \
+            if opened.get("error") is None else ""
+        self._heading_cache[relpath] = (key, text)
+        return text
 
     # ------------------------------------------------------------------
     # saving (every verdict is the engine's word)
