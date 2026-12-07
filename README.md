@@ -1,36 +1,19 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve Tray v2.8.2
+# Sieve Tray v2.9.0
 
-**A general-purpose observation tool — a desktop front-end for the Sieve series**
+**A desktop app for everyday notes and for the checks you run before handing things over**
 
-> Combines [Sieve Lens](https://github.com/neguseatama/sieve-lens)'s answer
-> to the question "does this document contain something AI can read but a
-> human can't see?" — Lens surfaces what is invisible, with its location, so
-> a human can decide what to do — together with [Sieve Scope](https://github.com/neguseatama/sieve-scope)'s code
-> similarity detection, and [Sieve Referee](https://github.com/neguseatama/sieve-referee)'s
-> text paraphrase detection — plus, new in v0.8.0, Sieve Referee's quantifier
-> audit lane — into a single desktop app. It also bundles
-> [Sieve Redact](https://github.com/neguseatama/sieve-redact), the masking
-> engine behind the text/image Sanitize actions, and — new in v0.10.0 —
-> [Sieve Crowd](https://github.com/neguseatama/sieve-crowd), the table
-> anonymization engine behind the Anonymize Tables page. The Anonymize Tables page
-> also carries a one-click **table observation (`scan`)**:
-> Crowd's single-page HTML report of how the table currently looks —
-> roles, groups and hidden-character findings, never cell values —
-> opened straight in your browser. Point it at a folder of
-> submissions and it detects and reports, in one pass, documents containing
-> invisible content or hidden prompts, code pairs with suspicious structural
-> similarity, text pairs that look paraphrased or reused, and sentences that
-> make ungrounded universal claims (hallucination candidates). The
-> **Cohort** tab compares the submissions of a folder against each
-> other and writes a privacy-checked sharing record (`handoff/`);
-> the full report stays on your machine. And — new — the
-> **Notes** page observes a [Sieve Notes](https://github.com/neguseatama/sieve-notes)
-> vault read-only: overview, findings, link graph, tags and a tidy plan,
-> and — new in this release — the **Write notes** page opens a note,
-> writes it, and saving leaves every byte but the body untouched.
-> every value shown a verbatim piece of the engine's own return values.
+Sieve Tray writes your notes and runs the checks you need before you pass
+files on. **Write notes** in a folder of Markdown files — saving never
+touches a byte outside the body, and the character, size and token counts
+update as you write. **Browse notes** read-only — the links between the
+notes, the broken ones and the tags. **Check and mask before you share** —
+hidden text and hidden prompts in documents, similar submissions, and
+personal information masked in folders and PNG images (the **Cohort** tab
+compares the submissions of a folder against each other and writes a
+privacy-checked sharing record; the full report stays on your machine).
+**Tidy files** — file lists with checksums, renames and table comparison.
 
 [![Test](https://github.com/neguseatama/sieve-tray/actions/workflows/test.yml/badge.svg)](https://github.com/neguseatama/sieve-tray/actions/workflows/test.yml)
 [![Release](https://github.com/neguseatama/sieve-tray/actions/workflows/release.yml/badge.svg)](https://github.com/neguseatama/sieve-tray/actions/workflows/release.yml)
@@ -65,11 +48,48 @@ a single window, with local history so nothing has to be re-run, and a detail
 view showing exactly which observation axis fired and why — never a bare
 verdict, only what the underlying engines actually observed. The **Anonymize Tables**
 page additionally puts Sieve Crowd one click away for table files, and the
-Sanitize actions put Sieve Redact behind the text and image editors.
+Masking page puts Sieve Redact one click away for folders of text files
+and for images.
 
 > Like the rest of the Sieve series, this is an **observation tool, not a
 > judgment tool**. A flagged item means "this deserves a human look", not
 > "this is confirmed misconduct".
+
+---
+
+## 📝 Write Notes
+
+Pick the folder that keeps your notes and write. Every note opens in its
+own tab, and the same note never opens twice. Saving goes through the
+engine's save core, so only the body changes — the encoding, the BOM and
+the line endings stay exactly as they were. While you write, the status
+line shows the character count, the size and the approximate token count.
+The left tree lists the folder's notes, the right panel shows the headings
+and the links of the note you are writing, and any single `.md` file opens
+directly from the Open File button.
+
+One note lives in one window: opening it again from elsewhere brings the
+holding window forward with that note's tab. The page can also open in its
+own standalone window (**Open in a New Window**), and unsaved work rides
+the recovery drafts.
+
+![The write-notes page](docs/screenshots/editor-page-en.png)
+
+Details: [docs/editor-page.md](docs/editor-page.md).
+
+## 👀 Browse Notes
+
+The browse page observes a notes folder read-only: the overview, the
+findings, the link graph, the tags and a tidy plan. The link observation
+names every broken link — a note that does not exist, an ambiguous name, a
+missing heading — with the note and the line it sits on. Nothing is
+written to disk; the page shows the engine's return values as they are. A
+single `.md` file can be picked with **Choose File...**, and its parent
+folder becomes the observation target.
+
+![The browse-notes page](docs/screenshots/notes-page-en.png)
+
+Details: [docs/editor-page.md](docs/editor-page.md).
 
 ---
 
@@ -121,6 +141,17 @@ python3 sieve_tray.py verify <output-folder>/handoff/cohort-receipt.json
 If file names contain people's names, add `--no-paths`. The receipt then identifies files by sequence number.
 
 Details on the receipt vocabulary and how overlap is counted: [docs/receipt-reference.md](docs/receipt-reference.md).
+
+## 🎯 Masking
+
+The masking page gathers the two Sieve Redact operations: masking a folder
+of files with a Redact rules file, and masking parts of a PNG image in the
+region editor. The page shows the masked item count, the integrity
+verdict, the failed files and the excluded files, and every run lands in
+the masking history. A folder or a PNG dropped on the start page lands in
+this page's fields.
+
+![The masking page](docs/screenshots/mask-page-en.png)
 
 ## 📋 File List and Check Code
 
@@ -233,7 +264,7 @@ The same check runs before every commit through the pre-commit hook:
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.8.2
+    rev: v2.9.0
     hooks:
       - id: sieve-check
 ```
@@ -241,7 +272,7 @@ repos:
 and inside a workflow:
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.8.2
+- uses: neguseatama/sieve-tray@v2.9.0
   with:
     paths: docs
 ```
@@ -331,15 +362,15 @@ Redact removes it with a receipt that proves nothing else changed.
   have stronger pastel backgrounds and the signal column is rendered
   in a signal-colored foreground, so flagged rows are easy to spot at a
   glance even on calibrated monitors.
-- **Sanitize text files** — run the bundled Sieve Redact engine over the
+- **Mask text files** — run the bundled Sieve Redact engine over the
   selected folder's `.txt`/`.md` files with a rules file of your choice;
   every output gets a machine-readable receipt, and the summary always
   reports the masked item count and the byte-integrity verification.
-- **Sanitize an image** — drag rectangles on a PNG (8-bit RGB/RGBA) in the
+- **Mask an image** — drag rectangles on a PNG (8-bit RGB/RGBA) in the
   region editor, preview the real engine output in place, and save a reusable
   region config; every output gets a machine-readable receipt (pixel integrity
   is verified; byte integrity is not applicable to PNG re-encoding).
-- **Sanitize a folder of images** — apply one region config to every PNG
+- **Mask a folder of images** — apply one region config to every PNG
   (8-bit RGB/RGBA) in the folder. The config kind routes the run:
   region-only configs target PNGs, rule/builtin configs target
   `.txt`/`.md`, and files that don't match are reported as excluded
@@ -374,8 +405,8 @@ Redact removes it with a receipt that proves nothing else changed.
   engine's notices — encoding adoption, sheet selection, missing formula
   caches — surface in the result details, never in the table area or
   the history.
-- **Sanitize history tab** — every sanitize run (folder and single
-  image) is listed in its own tab with timestamp, folder, config,
+- **Masking history page** — every masking run (folder and single
+  image) is listed in its own page with timestamp, folder, config,
   output location, files and ok count, masked items, and integrity
   failures, and refreshes the moment a run completes.
 - **Runs entirely on your machine** — scanning happens 100% locally. Submission
@@ -571,8 +602,8 @@ builds Windows/macOS desktop apps on every version tag.
 5. **This is an observation tool, not a judgment tool** (inherited from
    Sieve Lens, Sieve Scope, and Sieve Referee). A flag means "a human should
    look at this", not "this is confirmed misconduct".
-6. **Sanitize covers plain text and PNG images only** — the folder Sanitize
-   action routes by config kind (region-only configs target PNGs,
+6. **Masking covers plain text and PNG images only** — the masking page's
+   folder flow routes by config kind (region-only configs target PNGs,
    rule/builtin configs target `.txt`/`.md`) in a background thread; the
    image editor handles single PNGs (8-bit RGB/RGBA, non-interlaced). Both
    write a machine-readable receipt next to every output. PDF and JPEG
@@ -653,7 +684,7 @@ The same check runs before every commit through the pre-commit hook:
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.8.2
+    rev: v2.9.0
     hooks:
       - id: sieve-check
 ```
@@ -661,7 +692,7 @@ repos:
 and inside a workflow:
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.8.2
+- uses: neguseatama/sieve-tray@v2.9.0
   with:
     paths: docs
 ```
