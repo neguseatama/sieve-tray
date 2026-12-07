@@ -121,6 +121,49 @@ def _click_opens(app, browser, pos, opened):
     assert _pump(opened)
 
 
+def _anchor_point(app, browser, found, rounds=150):
+    """The viewport point that rides the anchor itself.  The found
+    span's boundary strips sit ON the character boundaries - each is
+    one pixel wide and its center is the boundary itself, which the
+    macOS font metrics can attribute to the plain text beside the
+    anchor - so the search walks the span's own middle and a small
+    neighbourhood, with ``anchorAt`` (the judgment the click itself
+    rides) as the judge.  ``None`` when no point rides the anchor
+    inside the budget."""
+    from PySide6.QtCore import QPoint, QThread
+    from PySide6.QtGui import QTextCursor
+    from PySide6.QtWidgets import QApplication
+    assert QApplication.instance() is not None
+    left_cursor = QTextCursor(found)
+    left_cursor.setPosition(found.anchor())
+    right_cursor = QTextCursor(found)
+    right_cursor.setPosition(found.position())
+    left = browser.cursorRect(left_cursor).center()
+    right = browser.cursorRect(right_cursor).center()
+    if abs(left.y() - right.y()) <= 4:
+        base_x = (min(left.x(), right.x())
+                  + max(left.x(), right.x())) // 2
+        base_y = (left.y() + right.y()) // 2
+    else:                       # a wrapped span rides the end strip
+        base_x, base_y = right.x(), right.y()
+    points = [QPoint(base_x, base_y)]
+    for dx in (-3, 3, -6, 6, -9, 9):
+        points.append(QPoint(base_x + dx, base_y))
+    for dy in (-3, 3, -6, 6):
+        points.append(QPoint(base_x, base_y + dy))
+    points.append(QPoint(right.x() - 3, right.y()))
+    points.append(QPoint(left.x() + 3, left.y()))
+    points.append(right)
+    points.append(left)
+    for _round in range(rounds):
+        for point in points:
+            if browser.anchorAt(point) != "":
+                return point
+        app.processEvents()
+        QThread.msleep(10)
+    return None
+
+
 # ===========================================================================
 # PV-T01 - the pure completion decisions: the three candidate groups in
 # order (name prefix, name contains, folder contains), the code-point
@@ -489,15 +532,15 @@ def test_pv_t05_preview_modes(tmp_path):
         assert page.preview_pane.isVisible()
         assert not page.editor_stack.isVisible()
         # a resolved link clicked in the pane opens its note: the
-        # anchor rides into view first and the click lands on it once
-        # the layout has settled
+        # anchor rides into view first and the click lands on a point
+        # the anchor itself reports
         browser = page.preview_pane.browser
         found = browser.document().find("使い方")
         assert not found.isNull()
         browser.setTextCursor(found)
         browser.ensureCursorVisible()
-        pos = browser.cursorRect(found).center()
-        assert _pump(lambda: browser.anchorAt(pos) != "")
+        pos = _anchor_point(app, browser, found)
+        assert pos is not None
         _click_opens(app, browser, pos,
                      lambda: page._current_editor() is not None
                      and page._current_editor().relpath == "使い方.md")
