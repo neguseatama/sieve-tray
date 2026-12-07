@@ -3878,6 +3878,12 @@ class EditorPage(QScrollArea):
         """Open one note file (the menu action and the button; the
         tests pass the path directly, the dialogs are never exec'd
         inside a tested flow)."""
+        if isinstance(path, bool):
+            # the clicked / triggered signal hands over its checked
+            # flag, not a path; only a real path skips the dialog
+            # (2.9.1: the flag used to reach the dialog guard and the
+            # lane died on Path(False) before anything could show)
+            path = None
         if path is None:
             path, _ = QFileDialog.getOpenFileName(
                 self, self._("editor_menu_open_file"), "",
@@ -5361,6 +5367,12 @@ class MaskPage(QScrollArea):
         """The image flow, exactly the scan-row flow's steps: PNG ->
         the region editor -> run.  The drop lane calls this with the
         dropped file's path."""
+        if isinstance(image_path, bool):
+            # the clicked signal hands over its checked flag, not a
+            # path; only a real path skips the dialog (2.9.1: the
+            # flag used to reach the dialog guard and the flow died
+            # on Path(False) inside the region editor)
+            image_path = None
         if image_path is None:
             image_path, _ = QFileDialog.getOpenFileName(
                 self, self._("mask_image_dialog_title"), "",
