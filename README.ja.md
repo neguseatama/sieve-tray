@@ -1,6 +1,6 @@
 [English](README.md) | **日本語**
 
-# Sieve Tray v2.9.1
+# Sieve Tray v2.10.0
 
 **毎日のノートと、渡す前の確認を 1 つにまとめたデスクトップアプリ**
 
@@ -66,8 +66,14 @@ Crowdへ、マスキングのページはフォルダのファイルと PNG 画�
 1 つのノートを開ける窓は 1 つだけです。別の場所からもう一度開こうとすると、
 保持している窓がそのタブのまま前に出ます。画面は「別窓で開く」で
 独立した窓にも開け、保存前の内容は復旧ドラフトで守られます。
+本文に `[[` を打つとノート名の候補が出て、リンクは Ctrl+クリックか
+右クリックの「リンク先へ移動」でそのノートを開きます。表示メニューの
+「プレビュー」は、整形された見た目を読み取り専用の別ペインに出します
+（右に並べるか、入力欄と切り替えるか。リンクの状態も色で分かります）。
 
 ![ノートを書くの画面](docs/screenshots/editor-page-ja.png)
+
+![プレビューを並べたノートを書くの画面](docs/screenshots/editor-preview-ja.png)
 
 詳しいことは [docs/editor-page.md](docs/editor-page.md) にあります。
 
@@ -252,7 +258,7 @@ python3 sieve_tray.py table-diff <A.csv> <B.csv> --key id -o <出力先>
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.9.1
+    rev: v2.10.0
     hooks:
       - id: sieve-check
 ```
@@ -260,7 +266,7 @@ repos:
 ワークフローでは次のように呼びます。
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.9.1
+- uses: neguseatama/sieve-tray@v2.10.0
   with:
     paths: docs
 ```
@@ -633,7 +639,7 @@ MIT License. 詳細は[LICENSE](LICENSE)を参照してください。
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.9.1
+    rev: v2.10.0
     hooks:
       - id: sieve-check
 ```
@@ -641,7 +647,7 @@ repos:
 ワークフローでは次のように呼びます。
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.9.1
+- uses: neguseatama/sieve-tray@v2.10.0
   with:
     paths: docs
 ```

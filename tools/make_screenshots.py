@@ -2,7 +2,8 @@
 
 2.9.0: one script for the whole set - the fourteen existing screens
 (7 screens x ja/en) re-shot under the same conditions, plus the three
-new screens (write notes / browse notes / masking).  The bundled
+new screens (write notes / browse notes / masking).  2.10.0 adds the
+write-notes page with the preview beside it (one shot per language).  The bundled
 sample (samples/notes_sample, four notes) is opened through the
 editor's own seeding, the run pumps the queued signal deliveries with
 the test suite's 10 ms breath, and every image is an offscreen
@@ -102,6 +103,17 @@ def shoot(lang, out_dir, app):
         pix = page.grab()
         pix.save(str(out_dir / ("%s-%s.png" % (name, lang))))
         print("%s-%s.png %dx%d" % (name, lang, pix.width(), pix.height()))
+
+    # 2.10.0: the write-notes page with the preview beside it - the
+    # pane renders the sample's own links (the shot comes after the
+    # plain editor-page shot, which keeps the preview off)
+    win._select_page("editor")
+    app.processEvents()
+    editor_page._act_preview_side.trigger()
+    _pump(app, lambda: editor_page.preview_pane._links)
+    pix = win.pages.currentWidget().grab()
+    pix.save(str(out_dir / ("editor-preview-%s.png" % lang)))
+    print("editor-preview-%s.png %dx%d" % (lang, pix.width(), pix.height()))
 
     win.editor_page.shutdown_thread()
     win.notes_page.shutdown_thread()

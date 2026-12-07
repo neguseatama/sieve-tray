@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve Tray v2.9.1
+# Sieve Tray v2.10.0
 
 **A desktop app for everyday notes and for the checks you run before handing things over**
 
@@ -71,9 +71,15 @@ directly from the Open File button.
 One note lives in one window: opening it again from elsewhere brings the
 holding window forward with that note's tab. The page can also open in its
 own standalone window (**Open in a New Window**), and unsaved work rides
-the recovery drafts.
+the recovery drafts. Typing `[[` in the body offers the note-name
+candidates, and a link opens its note with Ctrl+click or the context
+menu's Go to Link Target. The View menu's Preview shows the rendered
+note in a read-only pane beside the editor (or in its place), with the
+link states visible at a glance.
 
 ![The write-notes page](docs/screenshots/editor-page-en.png)
+
+![The write-notes page with the preview](docs/screenshots/editor-preview-en.png)
 
 Details: [docs/editor-page.md](docs/editor-page.md).
 
@@ -264,7 +270,7 @@ The same check runs before every commit through the pre-commit hook:
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.9.1
+    rev: v2.10.0
     hooks:
       - id: sieve-check
 ```
@@ -272,7 +278,7 @@ repos:
 and inside a workflow:
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.9.1
+- uses: neguseatama/sieve-tray@v2.10.0
   with:
     paths: docs
 ```
@@ -684,7 +690,7 @@ The same check runs before every commit through the pre-commit hook:
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.9.1
+    rev: v2.10.0
     hooks:
       - id: sieve-check
 ```
@@ -692,7 +698,7 @@ repos:
 and inside a workflow:
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.9.1
+- uses: neguseatama/sieve-tray@v2.10.0
   with:
     paths: docs
 ```
