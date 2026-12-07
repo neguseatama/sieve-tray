@@ -204,6 +204,16 @@ PAGE_DEFS = (
      "tip_key": "crowd_tip",
      "folder_input": False,
      "file_exts": frozenset(CROWD_TABLE_EXTS), "file_delivers": True},
+    # 2.9.0 (the masking page): the two masking operations leave the
+    # scan row and gain their own page, after crowd and before doc.
+    # The folder drop fills the page's own folder field (the
+    # gate / cohort / notes shape); the file lane carries {".png"} -
+    # the engine's image lane reads PNG only (the image-editor ruling),
+    # and a matched PNG enters the image masking flow (file_delivers).
+    {"kind": "page", "key": "mask", "name_key": "mask_tab",
+     "tip_key": "mask_tip",
+     "folder_input": True, "folder_delivers": True,
+     "file_exts": frozenset({".png"}), "file_delivers": True},
     {"kind": "page", "key": "doc", "name_key": "doc_tab",
      "tip_key": "doc_tip",
      "folder_input": True, "folder_delivers": False,
@@ -292,7 +302,9 @@ _COUNTED_PAGES = frozenset(
 # the はじめに cards (§3.3): the title key and the pages of the card,
 # in the registration-table order.  The cards carry no history.
 START_CARDS = (
-    ("start_card_before_ai", ("gate", "crowd", "doc")),
+    # 2.9.0: the masking page joins the before-AI card between crowd
+    # and doc.
+    ("start_card_before_ai", ("gate", "crowd", "mask", "doc")),
     ("start_card_compare",
      ("cohort", "text", "code", "audit", "table_diff")),
     ("start_card_tidy", ("rename", "clean", "normalize")),
@@ -524,6 +536,33 @@ def image_output_paths(image_path, export_dir):
     src = Path(image_path)
     return (Path(export_dir) / (src.stem + "_regions.txt"),
             Path(export_dir) / (src.stem + "_sanitized.png"))
+
+
+def masking_summary_text(summary, tr_fn):
+    """The summary message of one masking run - the same shape the
+    scan-row flow has always shown.  The 2.9.0 masking page calls this
+    too, so the moved operation shows the same words and the same
+    numbers wherever it runs from."""
+    if summary.get("config_error"):
+        return tr_fn("sanitize_config_error", err=summary["config_error"])
+    if summary["skipped"]:
+        return tr_fn("sanitize_skipped")
+    integrity_bad = summary["integrity_bad_count"]
+    if integrity_bad:
+        integrity = tr_fn("sanitize_integrity_fail", k=integrity_bad)
+    else:
+        integrity = tr_fn("sanitize_integrity_ok")
+    message = tr_fn("sanitize_done_label", n=summary["n_files"],
+                    ok=summary["ok_count"],
+                    masked=summary["masked_total"], integrity=integrity)
+    if summary["failed"]:
+        listing = "\n".join(str(rel) for rel, _ in summary["failed"])
+        message += tr_fn("sanitize_failed_files", files=listing)
+    if summary.get("excluded"):
+        listing = "\n".join("%s (%s)" % (rel, reason)
+                            for rel, reason in summary["excluded"])
+        message += tr_fn("sanitize_excluded_files", files=listing)
+    return message
 
 
 class NotesWorker(QObject):
@@ -2540,6 +2579,9 @@ class NotesPage(QScrollArea):
     one save button writes the engine's own output string byte for
     byte."""
 
+    # 2.9.0: the 別窓で開く hook (the container opens the window).
+    open_window_requested = Signal()
+
     def __init__(self, lang: str, parent=None):
         super().__init__(parent)
         self.lang = lang
@@ -2553,6 +2595,18 @@ class NotesPage(QScrollArea):
         content = QWidget(self)
         layout = QVBoxLayout(content)
 
+        # -- the 別窓で開く row (2.9.0): the same page in its own
+        # top-level window; there is nothing unsaved here, so the
+        # standalone windows need no exclusivity.
+        window_row = QHBoxLayout()
+        window_row.addStretch(1)
+        self.open_window_button = QPushButton(
+            self._("notes_open_window_button"))
+        self.open_window_button.clicked.connect(
+            self.open_window_requested.emit)
+        window_row.addWidget(self.open_window_button)
+        layout.addLayout(window_row)
+
         # -- the vault input row (the Cohort page's shape: the drop
         # delivery fills notes_input_edit through _FOLDER_INPUT_FIELDS)
         grid = QGridLayout()
@@ -2564,8 +2618,13 @@ class NotesPage(QScrollArea):
         self.notes_input_edit.setToolTip(self._("notes_input_tooltip"))
         notes_browse = QPushButton(self._("browse_folder"))
         notes_browse.clicked.connect(self.choose_vault)
+        # 2.9.0: the ファイルを選ぶ lane - the picked note file's
+        # parent folder becomes the observation target.
+        notes_choose_file = QPushButton(self._("notes_choose_file_button"))
+        notes_choose_file.clicked.connect(self.choose_note_file)
         grid.addWidget(self.notes_input_edit, 0, 1)
         grid.addWidget(notes_browse, 0, 2)
+        grid.addWidget(notes_choose_file, 0, 3)
         layout.addLayout(grid)
 
         self.notes_hidden_cb = QCheckBox(self._("notes_hidden_cb"))
@@ -2874,6 +2933,37 @@ class NotesPage(QScrollArea):
             self, self._("notes_input_label"))
         if d:
             self.notes_input_edit.setText(d)
+
+    def choose_note_file(self):
+        """2.9.0: the ファイルを選ぶ lane - the picked note file's
+        parent folder becomes the observation target (the observation
+        itself still waits for the run button).  A folder that holds
+        more entries than the cap asks once first; a decline changes
+        nothing."""
+        path, _ = QFileDialog.getOpenFileName(
+            self, self._("notes_choose_file_dialog"), "",
+            self._("editor_open_file_filter"))
+        if not path:
+            return
+        path = Path(path)
+        if not path.is_file():
+            return
+        parent = path.parent
+        _counted, exceeded = editor.count_entries_capped(parent)
+        if exceeded and not self._ask_continue(
+                self._("folder_entries_title"),
+                self._("folder_entries_confirm")):
+            return
+        self.notes_input_edit.setText(str(parent))
+
+    def _ask_continue(self, title, text):
+        box = QMessageBox(self)
+        box.setWindowTitle(title)
+        box.setText(text)
+        box.setStandardButtons(QMessageBox.StandardButton.Ok
+                               | QMessageBox.StandardButton.Cancel)
+        box.exec()
+        return box.result() == QMessageBox.StandardButton.Ok
 
     def _start_notes_worker(self, worker: NotesWorker):
         """The common thread wiring (the Cohort page's run_cohort
@@ -3448,7 +3538,7 @@ class _NewNoteDialog(QDialog):
 
 
 class EditorPage(QScrollArea):
-    """The 2.8.2 editor page: a notes folder, the
+    """The 2.9.0 editor page: a notes folder, the
     note tree on the left, the tabbed editors in the middle, the
     detail panel on the right and the status line at the bottom.
 
@@ -3459,6 +3549,12 @@ class EditorPage(QScrollArea):
     values name them.  A save happens on the user's explicit command
     only - the note itself has no autosave."""
 
+    # 2.9.0: the standalone-window hooks - the 別窓で開く button only
+    # emits, the container (the main window) decides what opens; the
+    # folder switch tells the standalone window to sync its title.
+    open_window_requested = Signal()
+    vault_changed = Signal(str)
+
     def __init__(self, lang, storage, parent=None):
         super().__init__(parent)
         self.lang = lang
@@ -3468,6 +3564,12 @@ class EditorPage(QScrollArea):
         self._index = None
         self._thread = None
         self._worker = None
+        # 2.9.0: the standalone-window wiring - set by the container
+        # (the main window or the standalone window itself).  With no
+        # registry the page behaves exactly as before.
+        self.window_owner = None
+        self.note_registry = None
+        self.focus_request = None
         self._recovery_enabled = True
         self._recovery_disabled_shown = False
         self._status_timer = QTimer(self)
@@ -3494,6 +3596,17 @@ class EditorPage(QScrollArea):
         self._build_menus(menu_bar)
         page_layout.addWidget(menu_bar)
 
+        # -- the 別窓で開く row (2.9.0): the same page in its own
+        # top-level window; the button only emits, the container opens.
+        window_row = QHBoxLayout()
+        window_row.addStretch(1)
+        self.open_window_button = QPushButton(
+            self._("editor_open_window_button"))
+        self.open_window_button.clicked.connect(
+            self.open_window_requested.emit)
+        window_row.addWidget(self.open_window_button)
+        page_layout.addLayout(window_row)
+
         # -- the read-only band (one line, the reason's display name)
         self.read_only_band = QLabel("")
         self.read_only_band.setObjectName("editor_read_only_band")
@@ -3519,6 +3632,11 @@ class EditorPage(QScrollArea):
         self.tree.setHeaderHidden(True)
         self.tree.itemDoubleClicked.connect(self._on_tree_open)
         left_layout.addWidget(self.tree, stretch=1)
+        # 2.9.0: the ファイルを開く button - the same name as the menu
+        # action, one .md file at a time.
+        self.open_file_button = QPushButton(self._("editor_menu_open_file"))
+        self.open_file_button.clicked.connect(self.open_note_file)
+        left_layout.addWidget(self.open_file_button)
         self.new_note_button = QPushButton(self._("editor_new_note_button"))
         self.new_note_button.clicked.connect(self.new_note)
         left_layout.addWidget(self.new_note_button)
@@ -3667,6 +3785,11 @@ class EditorPage(QScrollArea):
         file_menu = menu_bar.addMenu(self._("editor_menu_file"))
         self._act_new = add_action(file_menu, "editor_menu_new_note",
                                    QKeySequence.New, handler=self.new_note)
+        # 2.9.0: ファイルを開く - the OS standard open shortcut, one
+        # .md file at a time (the same flow the button runs).
+        self._act_open_file = add_action(
+            file_menu, "editor_menu_open_file", QKeySequence.Open,
+            handler=self.open_note_file)
         self._act_open_folder = add_action(
             file_menu, "editor_menu_open_folder",
             handler=self.choose_vault)
@@ -3745,12 +3868,93 @@ class EditorPage(QScrollArea):
             sieve_notes.write_vault_files(target, files)
         self._set_vault(target)
 
+    # ------------------------------------------------------------------
+    # 2.9.0: the ファイルを開く lane - one .md file.  Inside the
+    # current notes folder it opens as a tab; outside, its parent
+    # folder becomes the notes folder first (the same switch confirm).
+    # ------------------------------------------------------------------
+
+    def open_note_file(self, path=None):
+        """Open one note file (the menu action and the button; the
+        tests pass the path directly, the dialogs are never exec'd
+        inside a tested flow)."""
+        if path is None:
+            path, _ = QFileDialog.getOpenFileName(
+                self, self._("editor_menu_open_file"), "",
+                self._("editor_open_file_filter"))
+            if not path:
+                return
+        path = Path(path)
+        if not path.is_file():
+            self._set_status(self._("editor_open_file_missing"))
+            return
+        rel = self._relpath_in_vault(path)
+        if rel is not None:
+            # inside the current folder: the note opens as a tab and
+            # nothing else changes
+            self.open_note_relpath(rel)
+            return
+        parent = path.parent
+        if not self._ask_folder_entries(parent):
+            return  # 続けない場合は何も変えない
+        self._set_vault(parent)
+        self.open_note_relpath(path.name)
+
+    def _relpath_in_vault(self, path):
+        """The vault-relative posix path of ``path``, or None when the
+        file sits outside the current notes folder."""
+        if self._vault is None:
+            return None
+        try:
+            return path.resolve().relative_to(
+                Path(self._vault).resolve()).as_posix()
+        except ValueError:
+            return None
+
+    def _ask_folder_entries(self, folder):
+        """The one-time ask before a big folder loads.  The pure
+        counter makes the call; the dialog only asks.  (The tests
+        replace this one method.)"""
+        _counted, exceeded = editor.count_entries_capped(folder)
+        if not exceeded:
+            return True
+        return self._ask_continue(self._("folder_entries_title"),
+                                  self._("folder_entries_confirm"))
+
+    def _ask_continue(self, title, text):
+        box = QMessageBox(self)
+        box.setWindowTitle(title)
+        box.setText(text)
+        box.setStandardButtons(QMessageBox.StandardButton.Ok
+                               | QMessageBox.StandardButton.Cancel)
+        box.exec()
+        return box.result() == QMessageBox.StandardButton.Ok
+
+    def focus_note_key(self, key):
+        """Select the already-open tab of one note (the registry's
+        held verdict lands here); False when this window does not
+        hold it."""
+        for i in range(self.tabs.count()):
+            widget = self.tabs.widget(i)
+            if isinstance(widget, _NoteEditor) \
+                    and getattr(widget, "note_key", None) == key:
+                self.tabs.setCurrentIndex(i)
+                return True
+        return False
+
     def _set_vault(self, path, from_settings=False):
         if not path.is_dir():
             self._set_status(self._("editor_vault_missing"))
             if not from_settings:
                 self.storage.set_setting("editor_vault", "") \
                     if self.storage is not None else None
+            return
+        # 2.9.0: the folder switch asks the same save / discard /
+        # cancel question per unsaved tab that closing a tab asks, and
+        # a cancel keeps the old folder.  The open tabs belong to the
+        # old folder - a kept tab would save into the new folder under
+        # the same name - so the switch closes every one of them.
+        if self._vault is not None and not self._close_tabs_for_switch():
             return
         self._vault = path
         if self.storage is not None:
@@ -3759,6 +3963,19 @@ class EditorPage(QScrollArea):
         self._check_recovery_dir()
         self._start_index_worker(EditorIndexWorker(path, "build"))
         self._check_recovery_on_open()
+        self.vault_changed.emit(str(path))
+
+    def _close_tabs_for_switch(self):
+        """Close the open note tabs before the folder switches (the
+        per-tab confirm of the tab close; the recovery drafts stay).
+        False when a confirm was cancelled or a save was aborted - the
+        old folder stays."""
+        while self.tabs.count():
+            before = self.tabs.count()
+            self._on_close_tab(self.tabs.count() - 1)
+            if self.tabs.count() == before:
+                return False
+        return True
 
     def _check_recovery_dir(self):
         """The recovery place must stay outside the vault
@@ -3783,7 +4000,7 @@ class EditorPage(QScrollArea):
                                     "__probe__.md")
 
     def _start_index_worker(self, worker):
-        """One index job at a time, the notes-page guard (2.8.2): the
+        """One index job at a time, the notes-page guard (2.9.0): the
         build thread's shell is gone by the time the next start comes
         (finished -> deleteLater), and touching it raises RuntimeError,
         so the deleted shell counts as not running.  A thread that is
@@ -3912,12 +4129,30 @@ class EditorPage(QScrollArea):
             if editor_widget.relpath == relpath:
                 self.tabs.setCurrentIndex(i)
                 return
+        claimed_key = None
+        if self.note_registry is not None and self._vault is not None \
+                and self.window_owner is not None:
+            # 2.9.0: one note lives in one window.  A held verdict
+            # raises the holding window and selects the tab there.
+            claimed_key = self.note_registry.key_for(
+                Path(self._vault) / relpath)
+            verdict, holder = self.note_registry.claim(
+                claimed_key, self.window_owner)
+            if verdict == "held":
+                if holder == self.window_owner:
+                    self.focus_note_key(claimed_key)
+                elif self.focus_request is not None:
+                    self.focus_request(holder, claimed_key)
+                return
         opened = sieve_notes.open_note(self._vault, relpath)
         if opened.get("error") is not None:
+            if claimed_key is not None:
+                self.note_registry.release(claimed_key, self.window_owner)
             self._set_status(
                 self._("editor_open_error", error=opened["error"]))
             return
         widget = _NoteEditor(relpath, opened)
+        widget.note_key = claimed_key
         widget.setFont(self._editor_font())
         if opened.get("mode") == "read_only":
             widget.setPlainText("")
@@ -4510,6 +4745,12 @@ class EditorPage(QScrollArea):
         if self._recovery_enabled:
             editor.discard_recovery(self._recovery_dir, self._vault,
                                     widget.relpath)
+        # 2.9.0: the tab leaves, the registry releases the note (only
+        # the holder's release counts)
+        key = getattr(widget, "note_key", None)
+        if key is not None and self.note_registry is not None \
+                and self.window_owner is not None:
+            self.note_registry.release(key, self.window_owner)
         self.tabs.removeTab(index)
 
     def _close_current_tab(self):
@@ -4933,6 +5174,468 @@ class StartPage(QWidget):
                                           self._last_paths)
 
 
+class MaskPage(QScrollArea):
+    """The 2.9.0 masking page: the two masking operations that left
+    the scan row, as their own page.  The folder flow (folder ->
+    Redact rules -> run) and the image flow (PNG -> the region editor
+    -> run) keep the engine call, the summary message and the history
+    row exactly as they were - only the place moved; the result shows
+    in the page's own result area.  The folder field is this page's
+    own: the scan row's input is never shared."""
+
+    # the folder run's history lands in the same history page; the
+    # main window refreshes its table when this fires
+    history_changed = Signal()
+
+    def __init__(self, lang, storage, parent=None):
+        super().__init__(parent)
+        self.lang = lang
+        self.storage = storage
+        self._ = lambda key, **kw: tr(lang, key, **kw)
+        self._window = None
+        self._mask_thread: QThread | None = None
+        self._mask_worker: SanitizeWorker | None = None
+        self._mask_input_dir = None
+        self._mask_config_path = None
+        self._mask_out_root = None
+        # the sibling pages' shape: a borderless scroll area with the
+        # Ignored policy so the small-window guarantee holds
+        self.setFrameShape(QScrollArea.Shape.NoFrame)
+        self.setWidgetResizable(True)
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
+        content = QWidget(self)
+        layout = QVBoxLayout(content)
+
+        # -- the one-line description and the history link
+        description = QLabel(self._("mask_page_description"))
+        description.setWordWrap(True)
+        layout.addWidget(description)
+        history_row = QHBoxLayout()
+        self.mask_history_link = QPushButton(self._("mask_open_history"))
+        self.mask_history_link.clicked.connect(self._open_history)
+        history_row.addWidget(self.mask_history_link)
+        history_row.addStretch(1)
+        layout.addLayout(history_row)
+
+        # -- the folder masking: folder -> rules -> run
+        grid = QGridLayout()
+        grid.addWidget(QLabel(self._("mask_folder_label")), 0, 0)
+        self.mask_folder_edit = QLineEdit()
+        self.mask_folder_edit.setReadOnly(True)
+        self.mask_folder_edit.setPlaceholderText(
+            self._("mask_folder_label"))
+        self.mask_folder_browse = QPushButton(self._("mask_folder_browse"))
+        self.mask_folder_browse.clicked.connect(self.choose_mask_folder)
+        grid.addWidget(self.mask_folder_edit, 0, 1)
+        grid.addWidget(self.mask_folder_browse, 0, 2)
+        grid.addWidget(QLabel(self._("mask_rules_label")), 1, 0)
+        self.mask_rules_edit = QLineEdit()
+        self.mask_rules_edit.setReadOnly(True)
+        self.mask_rules_edit.setPlaceholderText(
+            self._("mask_rules_label"))
+        self.mask_rules_browse = QPushButton(self._("mask_rules_browse"))
+        self.mask_rules_browse.clicked.connect(self.choose_mask_rules)
+        grid.addWidget(self.mask_rules_edit, 1, 1)
+        grid.addWidget(self.mask_rules_browse, 1, 2)
+        layout.addLayout(grid)
+        # the run button follows the two fields - the drop delivery
+        # fills them without the dialogs
+        self.mask_folder_edit.textChanged.connect(
+            lambda _t: self._sync_run_enabled())
+        self.mask_rules_edit.textChanged.connect(
+            lambda _t: self._sync_run_enabled())
+
+        run_row = QHBoxLayout()
+        self.mask_run_button = QPushButton(
+            self._("mask_run_folder_button"))
+        self.mask_run_button.setEnabled(False)
+        self.mask_run_button.clicked.connect(self.run_folder_masking)
+        self.mask_status_label = QLabel("")
+        run_row.addWidget(self.mask_run_button)
+        run_row.addWidget(self.mask_status_label, stretch=1)
+        layout.addLayout(run_row)
+
+        # -- the image masking: PNG -> the region editor -> run
+        image_row = QHBoxLayout()
+        self.mask_image_btn = QPushButton(self._("mask_image_button"))
+        self.mask_image_btn.clicked.connect(self.run_image_masking)
+        image_row.addWidget(self.mask_image_btn)
+        image_row.addStretch(1)
+        layout.addLayout(image_row)
+
+        # -- the result area (the counts, the integrity, the failed
+        # and excluded files - the same message the old flow showed)
+        self.mask_result_label = QLabel("")
+        self.mask_result_label.setWordWrap(True)
+        layout.addWidget(self.mask_result_label)
+        layout.addStretch(1)
+        self.setWidget(content)
+
+    def set_window(self, win) -> None:
+        self._window = win
+
+    def _open_history(self):
+        if self._window is not None:
+            self._window._select_page("sanitize_history")
+
+    def choose_mask_folder(self):
+        path = QFileDialog.getExistingDirectory(
+            self, self._("mask_folder_label"))
+        if path:
+            self.mask_folder_edit.setText(path)
+            self._sync_run_enabled()
+
+    def choose_mask_rules(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self, self._("sanitize_config_title"), "",
+            "Text Files (*.txt);;All Files (*)")
+        if path:
+            self.mask_rules_edit.setText(path)
+            self._sync_run_enabled()
+
+    def _sync_run_enabled(self):
+        ready = bool(self.mask_folder_edit.text()) \
+            and bool(self.mask_rules_edit.text())
+        self.mask_run_button.setEnabled(ready)
+
+    def _set_running(self, running: bool):
+        self.mask_run_button.setEnabled(
+            not running and bool(self.mask_folder_edit.text())
+            and bool(self.mask_rules_edit.text()))
+        self.mask_image_btn.setEnabled(not running)
+        self.mask_status_label.setText(
+            self._("mask_running") if running else "")
+
+    def run_folder_masking(self):
+        """The folder flow, exactly the scan-row flow's engine call:
+        same worker, same output root, same history save."""
+        input_dir = Path(self.mask_folder_edit.text())
+        if not input_dir.is_dir():
+            QMessageBox.warning(
+                self, self._("error_title"),
+                self._("error_select_valid_folder"))
+            return
+        config_path = Path(self.mask_rules_edit.text())
+        export_dir = Path(self.storage.get_setting("export_dir"))
+        out_root = export_dir / (input_dir.name + "_sanitized")
+        self._mask_input_dir = input_dir
+        self._mask_config_path = config_path
+        self._mask_out_root = out_root
+        self._set_running(True)
+        self.mask_result_label.setText("")
+        self._mask_thread = QThread(self)
+        self._mask_worker = SanitizeWorker(
+            input_dir, config_path, out_root)
+        self._mask_worker.moveToThread(self._mask_thread)
+        self._mask_thread.started.connect(self._mask_worker.run)
+        self._mask_worker.progress.connect(
+            self.mask_status_label.setText)
+        self._mask_worker.finished.connect(self._on_mask_finished)
+        self._mask_worker.failed.connect(self._on_mask_failed)
+        self._mask_worker.finished.connect(self._mask_thread.quit)
+        self._mask_worker.failed.connect(self._mask_thread.quit)
+        self._mask_thread.finished.connect(self._mask_thread.deleteLater)
+        self._mask_thread.start()
+
+    def _on_mask_finished(self, summary):
+        message = masking_summary_text(summary, self._)
+        self.mask_result_label.setText(message)
+        if not summary["skipped"] and not summary.get("config_error"):
+            self.storage.save_sanitization(
+                summary, self._mask_input_dir,
+                self._mask_config_path, self._mask_out_root)
+            self.history_changed.emit()
+        self._set_running(False)
+        if summary.get("config_error"):
+            QMessageBox.warning(self, self._("error_title"), message)
+        else:
+            QMessageBox.information(
+                self, self._("sanitize_done_title"), message)
+
+    def _on_mask_failed(self, message: str):
+        self.mask_result_label.setText(message)
+        self._set_running(False)
+        QMessageBox.critical(self, self._("error_title"), message)
+
+    def run_image_masking(self, image_path=None):
+        """The image flow, exactly the scan-row flow's steps: PNG ->
+        the region editor -> run.  The drop lane calls this with the
+        dropped file's path."""
+        if image_path is None:
+            image_path, _ = QFileDialog.getOpenFileName(
+                self, self._("mask_image_dialog_title"), "",
+                "PNG Images (*.png)")
+            if not image_path:
+                return
+        editor_dialog = ImageRegionEditorDialog(
+            image_path, self.lang, parent=self)
+        if editor_dialog.exec() != QDialog.Accepted:
+            return
+        export_dir = Path(self.storage.get_setting("export_dir"))
+        cfg_path, out_path = image_output_paths(image_path, export_dir)
+        saved = editor_dialog.saved_config_path()
+        if saved is None:
+            cfg_path.write_text(editor_dialog.config_text(),
+                                encoding="utf-8")
+        else:
+            cfg_path = saved
+        if self._window is None:
+            return
+        result = self._window.run_image_sanitize(image_path, cfg_path,
+                                                 out_path)
+        if result["ok"]:
+            message = (
+                self._("sanitize_done_label", n=1, ok=1,
+                       masked=result["masked_count"],
+                       integrity=self._("image_integrity_measured"))
+                + "\n" + self._("image_byte_not_applicable"))
+        else:
+            message = self._("sanitize_image_failed", rc=result["rc"])
+        self.mask_result_label.setText(message)
+        QMessageBox.information(self, self._("sanitize_done_title"),
+                                message)
+
+    def shutdown_thread(self):
+        """The window-close wind-down (the notes-page shape)."""
+        try:
+            running = self._mask_thread is not None \
+                and self._mask_thread.isRunning()
+        except RuntimeError:
+            running = False  # the wrapper's object is already gone
+        if running:
+            self._mask_thread.quit()
+            self._mask_thread.wait(5000)
+
+
+class StandaloneEditorWindow(QMainWindow):
+    """The 2.9.0 standalone write window: the same editor page in its
+    own top-level window (parent=None).  The main window stays usable;
+    the note files are exclusive through the shared NoteWindowRegistry
+    (one note lives in one window).  Closing asks the same save /
+    discard / cancel question per unsaved tab; a cancel keeps the
+    window open."""
+
+    def __init__(self, lang, storage, registry, owner):
+        super().__init__(None)
+        self.lang = lang
+        self.storage = storage
+        self.registry = registry
+        self.owner = owner
+        self._closing = False
+        self._open_another = None  # wired by the main window
+        self.page = EditorPage(lang, storage)
+        self.page.window_owner = owner
+        self.page.note_registry = registry
+        self.page.open_window_requested.connect(self._request_another)
+        self.page.vault_changed.connect(lambda _p: self._sync_title())
+        self.setCentralWidget(self.page)
+        self._apply_saved_geometry()
+        self._sync_title()
+
+    def _request_another(self):
+        if self._open_another is not None:
+            self._open_another()
+
+    def _sync_title(self):
+        folder = self.page._vault.name if self.page._vault else ""
+        if folder:
+            self.setWindowTitle(self.page._("editor_window_title",
+                                            folder=folder))
+        else:
+            self.setWindowTitle(self.page._("editor_tab"))
+
+    # -- the per-kind geometry (the main window's restore rules)
+
+    def _parse_saved_geometry(self):
+        raw = None
+        try:
+            raw = self.storage.get_setting("editor_window_geometry")
+        except Exception:
+            return None
+        if not raw or not isinstance(raw, str):
+            return None
+        m = re.match(r"^(-?\d+)x(-?\d+)(?:([+-]-?\d+)([+-]-?\d+))?$",
+                     raw.strip())
+        if m is None:
+            return None
+        saved = {"width": int(m.group(1)), "height": int(m.group(2))}
+        saved["x"] = int(m.group(3) or 0)
+        saved["y"] = int(m.group(4) or 0)
+        return saved
+
+    def _screen_rects(self):
+        rects = []
+        screen = self.screen()
+        if screen is not None:
+            g = screen.availableGeometry()
+            rects.append(_GeoRect(g.x(), g.y(), g.width(), g.height()))
+        return rects
+
+    def _move_for_client_origin(self, geo):
+        dx = dy = 0
+        handle = self.windowHandle()
+        if handle is None:
+            try:
+                self.winId()
+                handle = self.windowHandle()
+            except Exception:
+                handle = None
+        if handle is not None:
+            try:
+                m = handle.frameMargins()
+                dx, dy = m.left(), m.top()
+            except Exception:
+                dx = dy = 0
+        self.move(geo.x - dx, geo.y - dy)
+
+    def _apply_saved_geometry(self):
+        geo = compute_window_geometry(self._screen_rects(),
+                                      self._parse_saved_geometry())
+        self.resize(geo.width, geo.height)
+        self._move_for_client_origin(geo)
+
+    def _save_geometry(self):
+        try:
+            g = self.geometry()
+            self.storage.set_setting(
+                "editor_window_geometry",
+                "%dx%d%+d%+d" % (g.width(), g.height(), g.x(), g.y()))
+        except Exception:
+            pass
+
+    def close_with_confirm(self):
+        """True when the window is (being) closed; False when a
+        confirm was cancelled and the window stays open."""
+        page = self.page
+        while page.tabs.count():
+            before = page.tabs.count()
+            page._on_close_tab(page.tabs.count() - 1)
+            if page.tabs.count() == before:
+                return False
+        if self.registry is not None:
+            self.registry.release_owner(self.owner)
+        page.shutdown_thread()
+        self._save_geometry()
+        self._closing = True
+        self.close()
+        self.deleteLater()
+        return True
+
+    def closeEvent(self, event):
+        if self._closing:
+            event.accept()
+            return
+        event.ignore()
+        self.close_with_confirm()
+
+
+class StandaloneNotesWindow(QMainWindow):
+    """The 2.9.0 standalone browse window: the notes page in its own
+    top-level window.  The observation writes nothing, so there is no
+    exclusivity and nothing to confirm at close."""
+
+    def __init__(self, lang, storage):
+        super().__init__(None)
+        self.lang = lang
+        self.storage = storage
+        self._closing = False
+        self.page = NotesPage(lang)
+        self.page.open_window_requested.connect(self._request_another)
+        self._open_another = None  # wired by the main window
+        self.setCentralWidget(self.page)
+        self._apply_saved_geometry()
+        self._sync_title()
+        self.page.notes_input_edit.textChanged.connect(
+            lambda _t: self._sync_title())
+
+    def _request_another(self):
+        if self._open_another is not None:
+            self._open_another()
+
+    def _sync_title(self):
+        text = self.page.notes_input_edit.text()
+        folder = Path(text).name if text else ""
+        if folder:
+            self.setWindowTitle(self.page._("notes_window_title",
+                                            folder=folder))
+        else:
+            self.setWindowTitle(self.page._("notes_tab"))
+
+    def _parse_saved_geometry(self):
+        raw = None
+        try:
+            raw = self.storage.get_setting("notes_window_geometry")
+        except Exception:
+            return None
+        if not raw or not isinstance(raw, str):
+            return None
+        m = re.match(r"^(-?\d+)x(-?\d+)(?:([+-]-?\d+)([+-]-?\d+))?$",
+                     raw.strip())
+        if m is None:
+            return None
+        saved = {"width": int(m.group(1)), "height": int(m.group(2))}
+        saved["x"] = int(m.group(3) or 0)
+        saved["y"] = int(m.group(4) or 0)
+        return saved
+
+    def _screen_rects(self):
+        rects = []
+        screen = self.screen()
+        if screen is not None:
+            g = screen.availableGeometry()
+            rects.append(_GeoRect(g.x(), g.y(), g.width(), g.height()))
+        return rects
+
+    def _move_for_client_origin(self, geo):
+        dx = dy = 0
+        handle = self.windowHandle()
+        if handle is None:
+            try:
+                self.winId()
+                handle = self.windowHandle()
+            except Exception:
+                handle = None
+        if handle is not None:
+            try:
+                m = handle.frameMargins()
+                dx, dy = m.left(), m.top()
+            except Exception:
+                dx = dy = 0
+        self.move(geo.x - dx, geo.y - dy)
+
+    def _apply_saved_geometry(self):
+        geo = compute_window_geometry(self._screen_rects(),
+                                      self._parse_saved_geometry())
+        self.resize(geo.width, geo.height)
+        self._move_for_client_origin(geo)
+
+    def _save_geometry(self):
+        try:
+            g = self.geometry()
+            self.storage.set_setting(
+                "notes_window_geometry",
+                "%dx%d%+d%+d" % (g.width(), g.height(), g.x(), g.y()))
+        except Exception:
+            pass
+
+    def close_with_confirm(self):
+        if self._closing:
+            return True
+        self.page.shutdown_thread()
+        self._save_geometry()
+        self._closing = True
+        self.close()
+        self.deleteLater()
+        return True
+
+    def closeEvent(self, event):
+        if self._closing:
+            event.accept()
+            return
+        event.ignore()
+        self.close_with_confirm()
+
+
 class _SidebarList(QListWidget):
     """The 2.5.0 sidebar list (§3.2): the arrow keys skip the
     non-selectable heading rows - a Down from はじめに lands on gate,
@@ -5021,19 +5724,13 @@ class MainWindow(QMainWindow):
         self.run_btn = QPushButton(self._("run_scan"))
         self.run_btn.setEnabled(False)
         self.run_btn.clicked.connect(self.start_scan)
-        self.sanitize_btn = QPushButton(self._("sanitize_button"))
-        self.sanitize_btn.setEnabled(False)
-        self.sanitize_btn.clicked.connect(self.sanitize_folder)
-        self.sanitize_image_btn = QPushButton(
-            self._("sanitize_image_button"))
-        self.sanitize_image_btn.setEnabled(True)
-        self.sanitize_image_btn.clicked.connect(self.sanitize_image)
+        # 2.9.0: the two masking buttons left this row for the masking
+        # page (mask) - keeping them here would make two entries for
+        # one operation.
         picker_row.addWidget(self.path_edit, stretch=1)
         picker_row.addWidget(browse_btn)
         picker_row.addWidget(choose_files_btn)
         picker_row.addWidget(self.run_btn)
-        picker_row.addWidget(self.sanitize_btn)
-        picker_row.addWidget(self.sanitize_image_btn)
         # v2.2.0 (request §3.7, the 2026-11-11 plan B ruling): the scan
         # operation row rides a container of its own so the window can
         # show it on the scan pages only (doc / code / text / audit)
@@ -5409,6 +6106,16 @@ class MainWindow(QMainWindow):
         self.editor_page = EditorPage(self.lang, self.storage)
         self._register_page("editor", self.editor_page)
 
+        # 2.9.0 (the masking page): the two masking operations in
+        # their own page.  The worker, the summary message and the
+        # history row stay the scan-row flow's own; the folder field
+        # is the page's own, never the scan row's input.
+        self.mask_page = MaskPage(self.lang, self.storage)
+        self.mask_page.set_window(self)
+        self.mask_page.history_changed.connect(
+            self._refresh_sanitize_history_table)
+        self._register_page("mask", self.mask_page)
+
         # --- the sidebar rows (2.5.0 §3.1): the ONE registration table
         # builds them in its own order - start, the six headings, the
         # seventeen pages.  No per-screen table exists anywhere else.
@@ -5418,6 +6125,19 @@ class MainWindow(QMainWindow):
         self._sidebar_rows: list = []  # (kind, key) parallel to the rows
         for d in PAGE_DEFS:
             self._add_page_from_def(d)
+
+        # --- 2.9.0: the standalone note windows (the 別窓で開く lanes)
+        self.note_window_registry = editor.NoteWindowRegistry()
+        self._note_windows: list = []
+        self._notes_windows: list = []
+        self._editor_window_seq = 0
+        self.editor_page.window_owner = "main"
+        self.editor_page.note_registry = self.note_window_registry
+        self.editor_page.focus_request = self._focus_note_owner
+        self.editor_page.open_window_requested.connect(
+            self._open_editor_window)
+        self.notes_page.open_window_requested.connect(
+            self._open_notes_window)
 
         # --- the body: the sidebar on the left, the page on the right
         body = QWidget()
@@ -5554,6 +6274,53 @@ class MainWindow(QMainWindow):
         self._pending_geometry = None
 
     # ------------------------------------------------------------------
+    # 2.9.0: the standalone note windows (別窓で開く).  The main window
+    # keeps working; the note files stay exclusive through the shared
+    # NoteWindowRegistry (one note lives in one window); the windows
+    # remember their size per kind.
+    # ------------------------------------------------------------------
+
+    def _open_editor_window(self):
+        """Open the write page in a new independent window, seeded
+        with the main window's current notes folder."""
+        self._editor_window_seq += 1
+        owner = "editor-window-%d" % self._editor_window_seq
+        win = StandaloneEditorWindow(self.lang, self.storage,
+                                     self.note_window_registry, owner)
+        win._open_another = self._open_editor_window
+        if self.editor_page._vault is not None:
+            win.page._set_vault(Path(self.editor_page._vault))
+        self._note_windows.append(win)
+        win.show()
+
+    def _open_notes_window(self):
+        """Open the browse page in a new independent window (no
+        exclusivity - the observation writes nothing)."""
+        win = StandaloneNotesWindow(self.lang, self.storage)
+        win._open_another = self._open_notes_window
+        self._notes_windows.append(win)
+        win.show()
+
+    def _focus_note_owner(self, owner, key):
+        """Raise the window that holds one note and select its tab
+        (the registry's held verdict)."""
+        if owner == "main":
+            self.raise_()
+            self.activateWindow()
+            self._select_page("editor")
+            self.editor_page.focus_note_key(key)
+            return
+        for win in list(self._note_windows):
+            try:
+                if win.owner == owner:
+                    win.raise_()
+                    win.activateWindow()
+                    win.page.focus_note_key(key)
+                    return
+            except RuntimeError:
+                continue  # the window's object is already gone
+
+    # ------------------------------------------------------------------
     # v2.1.0 (addendum 2 = §3.15): the sidebar navigation.  The pages
     # register by key; the counted display names, the width recalc and
     # the last_page restore ride the existing settings store.
@@ -5581,6 +6348,10 @@ class MainWindow(QMainWindow):
             font.setPointSizeF(max(font.pointSizeF() - 1.0, 8.0))
             item.setFont(font)
             item.setForeground(QColor("#6b7480"))
+            # 2.9.0: the heading rows carry the light gray background
+            # (#eceff3); the text colour and the weight stay as they
+            # are, and the page rows' colours do not change.
+            item.setBackground(QColor("#eceff3"))
             item.setToolTip(self._(d["tip_key"]))
             self.sidebar.addItem(item)
             self._sidebar_rows.append(("head", key))
@@ -5660,6 +6431,9 @@ class MainWindow(QMainWindow):
         "manifest": "manifest_input_edit",
         "clean": "clean_input_edit",
         "notes": "notes_input_edit",
+        # 2.9.0: the mask page keeps its own folder field - the scan
+        # row's input is never shared with it
+        "mask": "mask_folder_edit",
     }
 
     # the folder drop opens the folder on the editor page (the request
@@ -5688,6 +6462,14 @@ class MainWindow(QMainWindow):
                     self.crowd_load_file(p)
                     return
             return
+        if key == "mask":
+            # 2.9.0: a dropped PNG enters the image masking flow with
+            # that file; a dropped folder falls through to the
+            # input-field fill below (the page's own folder field)
+            for p in (Path(p) for p in paths):
+                if p.is_file() and p.suffix.lower() == ".png":
+                    self.mask_page.run_image_masking(image_path=p)
+                    return
         attr = self._FOLDER_INPUT_FIELDS.get(key)
         if attr is None:
             return
@@ -5747,6 +6529,28 @@ class MainWindow(QMainWindow):
         self.sidebar.setFixedWidth(width)
 
     def closeEvent(self, event):
+        # 2.9.0: the standalone note windows close first, each with the
+        # same save / discard / cancel confirm; one cancel keeps the
+        # app open.
+        still_open = []
+        for win in list(getattr(self, "_note_windows", [])):
+            try:
+                closed = win.close_with_confirm()
+            except RuntimeError:
+                closed = True  # the window's object is already gone
+            if not closed:
+                still_open.append(win)
+        if still_open:
+            self._note_windows = still_open
+            event.ignore()
+            return
+        for win in list(getattr(self, "_notes_windows", [])):
+            try:
+                win.close_with_confirm()
+            except RuntimeError:
+                pass  # the window's object is already gone
+        self._note_windows = []
+        self._notes_windows = []
         # v1.4.0: the scan temp file is removed at exit (design §3.1).
         if getattr(self, "_scan_temp_path", None) is not None:
             remove_scan_temp_file(self._scan_temp_path)
@@ -5779,15 +6583,27 @@ class MainWindow(QMainWindow):
                     self.storage.set_setting("last_page", key)
         except Exception:
             pass
+        # the deleted-shell guard (the 2.8.2 pattern) - a thread that
+        # finished long ago has had its shell deleted, and touching it
+        # must not raise inside closeEvent
         if self._scan_running and self._thread is not None:
-            self._thread.quit()
-            self._thread.wait(5000)
+            try:
+                self._thread.quit()
+                self._thread.wait(5000)
+            except RuntimeError:
+                pass
         if getattr(self, "_sanitize_thread", None) is not None:
-            self._sanitize_thread.quit()
-            self._sanitize_thread.wait(5000)
+            try:
+                self._sanitize_thread.quit()
+                self._sanitize_thread.wait(5000)
+            except RuntimeError:
+                pass
         if getattr(self, "_crowd_thread", None) is not None:
-            self._crowd_thread.quit()
-            self._crowd_thread.wait(5000)
+            try:
+                self._crowd_thread.quit()
+                self._crowd_thread.wait(5000)
+            except RuntimeError:
+                pass
         # v2.1.0 (request §3.9): the Cohort comparison winds down like
         # the other background threads.
         if getattr(self, "cohort_page", None) is not None:
@@ -5843,7 +6659,6 @@ class MainWindow(QMainWindow):
         out_root = export_dir / (input_dir.name + "_sanitized")
 
         self.run_btn.setEnabled(False)
-        self.sanitize_btn.setEnabled(False)
         self.export_btn.setEnabled(False)
         self.summary_label.setText(self._("sanitize_running"))
         self._sanitize_input_dir = input_dir
@@ -5863,33 +6678,9 @@ class MainWindow(QMainWindow):
         self._sanitize_thread.start()
 
     def _on_sanitize_finished(self, summary):
-        if summary.get("config_error"):
-            message = self._("sanitize_config_error",
-                             err=summary["config_error"])
-            self.summary_label.setText(message)
-        elif summary["skipped"]:
-            self.summary_label.setText(self._("sanitize_skipped"))
-            message = self._("sanitize_skipped")
-        else:
-            masked = summary["masked_total"]
-            integrity_bad = summary["integrity_bad_count"]
-            if integrity_bad:
-                integrity = self._("sanitize_integrity_fail", k=integrity_bad)
-            else:
-                integrity = self._("sanitize_integrity_ok")
-            message = self._("sanitize_done_label", n=summary["n_files"],
-                             ok=summary["ok_count"], masked=masked,
-                             integrity=integrity)
-            if summary["failed"]:
-                listing = "\n".join(str(rel) for rel, _ in summary["failed"])
-                message += self._("sanitize_failed_files", files=listing)
-            if summary.get("excluded"):
-                listing = "\n".join("%s (%s)" % (rel, reason)
-                                    for rel, reason in summary["excluded"])
-                message += self._("sanitize_excluded_files", files=listing)
-            self.summary_label.setText(message)
+        message = masking_summary_text(summary, self._)
+        self.summary_label.setText(message)
         self.run_btn.setEnabled(True)
-        self.sanitize_btn.setEnabled(True)
         self.export_btn.setEnabled(True)
         if not summary["skipped"] and not summary.get("config_error"):
             self.storage.save_sanitization(
@@ -5905,37 +6696,8 @@ class MainWindow(QMainWindow):
     def _on_sanitize_failed(self, message: str):
         self.summary_label.setText(message)
         self.run_btn.setEnabled(True)
-        self.sanitize_btn.setEnabled(True)
         self.export_btn.setEnabled(True)
         QMessageBox.critical(self, self._("error_title"), message)
-
-    def sanitize_image(self):
-        image_path, _ = QFileDialog.getOpenFileName(
-            self, self._("sanitize_image_button"), "",
-            "PNG Images (*.png)")
-        if not image_path:
-            return
-        editor = ImageRegionEditorDialog(image_path, self.lang, parent=self)
-        if editor.exec() != QDialog.Accepted:
-            return
-        export_dir = Path(self.storage.get_setting("export_dir"))
-        cfg_path, out_path = image_output_paths(image_path, export_dir)
-        saved = editor.saved_config_path()
-        if saved is None:
-            cfg_path.write_text(editor.config_text(), encoding="utf-8")
-        else:
-            cfg_path = saved
-        result = self.run_image_sanitize(image_path, cfg_path, out_path)
-        if result["ok"]:
-            message = (
-                self._("sanitize_done_label", n=1, ok=1,
-                       masked=result["masked_count"],
-                       integrity=self._("image_integrity_measured"))
-                + "\n" + self._("image_byte_not_applicable"))
-        else:
-            message = self._("sanitize_image_failed", rc=result["rc"])
-        self.summary_label.setText(message)
-        QMessageBox.information(self, self._("sanitize_done_title"), message)
 
     def run_image_sanitize(self, image_path, config_path, output_path):
         """Run one PNG through the engine synchronously and record history.
@@ -5970,7 +6732,6 @@ class MainWindow(QMainWindow):
         if path:
             self.path_edit.setText(path)
             self.run_btn.setEnabled(True)
-            self.sanitize_btn.setEnabled(True)
 
     def open_settings(self):
         dialog = SettingsDialog(self.storage, self.lang, self)
