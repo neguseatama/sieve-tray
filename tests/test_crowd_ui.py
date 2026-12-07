@@ -107,7 +107,7 @@ def test_crowd_tab_is_seventh_with_core_widgets(window):
     # the count moved 15 -> 21 rows with start + the five headings)
     # v2.0.0: +1 Gate, v2.1.0: +1 Cohort, v2.2.0: +1 Manifest +1 Rename +1 Draw,
     # 2.7.0: +1 Notes heading +1 Notes page
-    assert window.sidebar.count() == 24
+    assert window.sidebar.count() == 25
     assert window.sidebar.item(
         window._sidebar_row_of("crowd")).text() == tr("en", "crowd_tab")
     assert window.crowd_file_btn.isEnabled() is True

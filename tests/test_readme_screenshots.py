@@ -2,10 +2,11 @@
 
 Guards the docs/screenshots directory against stale references: the set
 of png references in README.md and README.ja.md must equal the expected
-fourteen-screenshot set (the 2.2.0 screens re-shot offscreen plus the
-three Canon pages, one set per README language - Seal 2.2 §3.8-6,
-Canon 2.3 §3.8-3), and the files present
-under docs/screenshots must contain no unreferenced (stale) images.
+twenty-screenshot set (the 2.2.0 screens re-shot offscreen, the three
+Canon pages, and the 2.9.0 screens - write notes / browse notes /
+masking - one set per README language; 2.9.0 re-shoots the whole set
+from tools/make_screenshots.py), and the files present under
+docs/screenshots must contain no unreferenced (stale) images.
 """
 import re
 from pathlib import Path
@@ -18,7 +19,9 @@ EXPECTED = {SHOTS + f"{key}-{lang}.png"
                         "draw-page",
                         # Canon 2.3 (§3.8-3): the three new pages join
                         "clean-page", "normalize-page",
-                        "table-diff-page")
+                        "table-diff-page",
+                        # 2.9.0: write notes / browse notes / masking
+                        "editor-page", "notes-page", "mask-page")
             for lang in ("ja", "en")}
 
 

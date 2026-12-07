@@ -15,12 +15,17 @@ reported as an engine gap, never filled here).
 """
 
 from pathlib import Path
+import os
 
 import sieve_notes
 
 # the color-coding cutoff (the color-coding cutoff): notes above this
 # many characters keep the plain view, with the one-line notice.
 EDITOR_HIGHLIGHT_LIMIT = 200_000
+
+# the folder-entry cap for the file-open lanes (the 2.9.0 request): a
+# folder that holds more entries than this asks once before it loads.
+FOLDER_ENTRY_CAP = 20000
 
 # the five block kinds the color coding covers - the
 # word set rides the engine's BLOCK_TYPES, the page just picks these.
@@ -251,3 +256,115 @@ def _iter_holes(text):
         name, sep, value = inner.partition(":")
         holes.append((name.strip(), value if sep else None))
         i = j + 2
+
+
+# ---------------------------------------------------------------------------
+# 2.9.0: the file-open lanes (the editor's ファイルを開く and the notes
+# page's ファイルを選ぶ).  Two pure pieces, no Qt: the capped entry count
+# that asks once before a large folder loads, and the window registry
+# that keeps one note in one window.
+# ---------------------------------------------------------------------------
+
+def count_entries_capped(root, cap=FOLDER_ENTRY_CAP):
+    """``(counted, exceeded)`` for the folder ``root`` - files and
+    folders counted together, the walk stops as soon as the count
+    passes ``cap`` (``counted`` then reads exactly ``cap`` and
+    ``exceeded`` is True).  A folder that cannot be entered counts as
+    one entry and adds nothing; the walk never raises for an
+    unreadable entry."""
+    root = Path(root)
+    counted = 0
+    try:
+        top = list(os.scandir(root))
+    except OSError:
+        return (0, False)
+    stack = [iter(top)]
+    while stack:
+        try:
+            entry = next(stack[-1])
+        except StopIteration:
+            stack.pop()
+            continue
+        counted += 1
+        if counted >= cap:
+            # the cap is met - one more possible entry means exceeded
+            try:
+                next(stack[-1])
+                return (cap, True)
+            except StopIteration:
+                pass
+            # the last entry of this level: the walk may still continue
+            # one level down from an earlier directory entry
+            exceeded = _has_more_below(stack)
+            return (cap, exceeded) if exceeded else (counted, False)
+        try:
+            if entry.is_dir(follow_symlinks=False):
+                stack.append(iter(os.scandir(entry.path)))
+        except OSError:
+            pass
+    return (counted, False)
+
+
+def _has_more_below(stack):
+    """True when any pending iterator on the stack can still yield
+    (one yield is enough - the caller stops the walk anyway)."""
+    for it in stack:
+        try:
+            next(it)
+        except StopIteration:
+            continue
+        return True
+    return False
+
+
+class NoteWindowRegistry:
+    """Which window holds which note (the 2.9.0 editor windows).
+
+    Pure Python, no Qt: the keys are the note files' absolute paths as
+    the caller normalizes them (``os.path.normcase(os.path.realpath(
+    ...))``), the owners are the windows' own identifiers.  One note
+    lives in one window: ``claim`` grants a free key and names the
+    holder of a taken one, ``release`` frees a key only for its
+    holder, and ``release_owner`` frees everything a closing window
+    held."""
+
+    def __init__(self):
+        self._holders = {}
+
+    @staticmethod
+    def key_for(path):
+        """The registry key of one note path (absolute, case-folded
+        where the OS folds case, symlinks resolved)."""
+        return os.path.normcase(os.path.realpath(str(path)))
+
+    def owner_of(self, key):
+        """The owner holding ``key``, or ``None``."""
+        return self._holders.get(key)
+
+    def claim(self, key, owner):
+        """``("granted", owner)`` for a free key, ``("held", holder)``
+        when another owner already holds it.  Re-claiming a key the
+        same owner already holds grants again (idempotent)."""
+        holder = self._holders.get(key)
+        if holder is None:
+            self._holders[key] = owner
+            return ("granted", owner)
+        if holder == owner:
+            return ("granted", owner)
+        return ("held", holder)
+
+    def release(self, key, owner):
+        """Free ``key`` only when ``owner`` is its holder; ``False``
+        leaves the registry unchanged."""
+        if self._holders.get(key) == owner:
+            del self._holders[key]
+            return True
+        return False
+
+    def release_owner(self, owner):
+        """Free every key ``owner`` holds; returns the freed keys."""
+        freed = [key for key, holder in self._holders.items()
+                 if holder == owner]
+        for key in freed:
+            del self._holders[key]
+        return freed

@@ -1,5 +1,35 @@
 # Changelog
 
+## [2.9.0] - 2026-12-07
+
+### Added
+- **One note file opens directly**: the write-notes page gains
+  "Open File..." (menu and button, the OS-standard shortcut).  A file
+  inside the current notes folder opens as a tab; a file outside makes
+  its parent folder the notes folder first (the same save / discard /
+  cancel confirm per unsaved tab, and the old folder's tabs close), and
+  a folder over the entry cap asks once before it loads.  The browse
+  page gains "Choose File..." - the picked file's parent folder becomes
+  the observation target.
+- **The masking operations have their own page**: the folder flow
+  (folder -> Redact rules -> run) and the image flow (PNG -> region
+  editor -> run) leave the scan row for a "Masking" page under
+  "Before Sharing with AI".  The engine call, the summary message and
+  the history rows stay exactly as they were; the screen word is now
+  Masking on both languages, and a dropped PNG enters the image flow.
+- **The write and browse pages open in standalone windows**
+  ("Open in a New Window"): the main window stays usable, one note
+  lives in one window (opening a held note raises the holding window
+  and selects its tab), closing asks the same save / discard / cancel
+  confirm per unsaved tab, one cancel keeps the app open, and each
+  window kind remembers its size.
+
+### Changed
+- The README now leads with what the app does (write notes and browse
+  notes first); the screenshots are re-shot by one tools script from
+  the bundled sample (20 images, ja/en), and the sidebar's heading rows
+  carry a light gray background.
+
 ## [2.8.2] - 2026-12-06
 
 ### Fixed
