@@ -55,11 +55,19 @@ def test_image_output_paths():
     assert out2 == Path("exp/photo_sanitized.png")
 
 
-def test_sanitize_image_button_present_and_enabled(window):
-    btn = getattr(window, "sanitize_image_btn", None)
-    assert btn is not None, NOT_IMPL % "sanitize_image_btn"
-    assert btn.text() == tr("en", "sanitize_image_button")
+def test_mask_page_image_button_present_and_enabled(tmp_path):
+    """2.9.0: the image masking button lives on the masking page (the
+    scan-row button is gone)."""
+    from sieve_tray_gui import MaskPage
+    storage = Storage(tmp_path / "history.db")
+    page = MaskPage("en", storage)
+    btn = getattr(page, "mask_image_btn", None)
+    assert btn is not None, NOT_IMPL % "mask_image_btn"
+    assert btn.text() == tr("en", "mask_image_button")
     assert btn.isEnabled() is True
+    # the folder run button starts disabled (no folder, no rules yet)
+    assert page.mask_run_button.isEnabled() is False
+    page.deleteLater()
 
 
 def test_run_image_sanitize_success(window, tmp_path):

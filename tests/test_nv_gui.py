@@ -53,6 +53,8 @@ SIDEBAR_ROWS = (
     ("head", "grp_before_ai", "grp_before_ai_tab"),
     ("page", "gate", "gate_tab"),
     ("page", "crowd", "crowd_tab"),
+    # 2.9.0: the masking page joins after crowd
+    ("page", "mask", "mask_tab"),
     ("page", "doc", "doc_tab"),
     ("head", "grp_compare", "grp_compare_tab"),
     ("page", "cohort", "cohort_tab"),
@@ -179,7 +181,8 @@ DROP_TABLE = {
     "py": [("cohort", "open", "all"), ("code", "open", "all")],
     "csv": [("crowd", "input", "all"), ("table_diff", "open", "all"),
             ("normalize", "open", "all")],
-    "folder": [("gate", "input", "all"), ("doc", "open", "all"),
+    "folder": [("gate", "input", "all"), ("mask", "input", "all"),
+               ("doc", "open", "all"),
                ("cohort", "input", "all"), ("text", "open", "all"),
                ("code", "open", "all"), ("audit", "open", "all"),
                ("rename", "input", "all"), ("clean", "input", "all"),
@@ -191,7 +194,8 @@ DROP_TABLE = {
     "pdf+py": [("gate", "open", "some"), ("doc", "open", "some"),
                ("cohort", "open", "all"), ("code", "open", "some"),
                ("clean", "input", "some")],
-    "folder+pdf": [("gate", "input", "all"), ("doc", "open", "all"),
+    "folder+pdf": [("gate", "input", "all"), ("mask", "input", "some"),
+                   ("doc", "open", "all"),
                    ("cohort", "input", "all"), ("text", "open", "some"),
                    ("code", "open", "some"), ("audit", "open", "some"),
                    ("rename", "input", "some"), ("clean", "input", "all"),
@@ -240,7 +244,7 @@ def test_nv_t01_sidebar_structure(tmp_path):
     try:
         # 23 rows = 6 headings + 17 pages (the §2-6 ruling's count and
         # the 2.7.0 Notes group)
-        assert win.sidebar.count() == 24, win.sidebar.count()
+        assert win.sidebar.count() == 25, win.sidebar.count()
         for lang in ("en", "ja"):
             w = _make_window(tmp_path, lang=lang)
             try:
@@ -380,7 +384,8 @@ def test_nv_t05_drop_candidates_never_read_contents(tmp_path, monkeypatch):
     # the mixed folder + pdf + py drop needs is_dir()/suffix only
     got = gui.drop_candidates([folder, paths[".pdf"], paths[".py"]])
     assert got == [
-        ("gate", "input", "some"), ("doc", "open", "some"),
+        ("gate", "input", "some"), ("mask", "input", "some"),
+        ("doc", "open", "some"),
         ("cohort", "input", "all"), ("text", "open", "some"),
         ("code", "open", "some"), ("audit", "open", "some"),
         ("rename", "input", "some"), ("clean", "input", "some"),
@@ -499,15 +504,21 @@ def test_nv_t02_keyboard_skips_headings_and_ctrl_digits(tmp_path):
             win._page_keys[win.pages.currentIndex()]
         win._select_page_at(2)
         assert win._page_keys[win.pages.currentIndex()] == "gate"
-        win._select_page_at(5)
+        # 2.9.0: the masking page joins after crowd - the digits move
+        # with it (start=1, gate=2, crowd=3, mask=4 .. audit=9)
+        win._select_page_at(3)
+        assert win._page_keys[win.pages.currentIndex()] == "crowd"
+        win._select_page_at(4)
+        assert win._page_keys[win.pages.currentIndex()] == "mask"
+        win._select_page_at(6)
         assert win._page_keys[win.pages.currentIndex()] == "cohort"
         win._select_page_at(9)
-        assert win._page_keys[win.pages.currentIndex()] == "table_diff"
+        assert win._page_keys[win.pages.currentIndex()] == "audit"
         # outside 1..9 the selection does not move
         win._select_page_at(0)
-        assert win._page_keys[win.pages.currentIndex()] == "table_diff"
+        assert win._page_keys[win.pages.currentIndex()] == "audit"
         win._select_page_at(10)
-        assert win._page_keys[win.pages.currentIndex()] == "table_diff"
+        assert win._page_keys[win.pages.currentIndex()] == "audit"
         # the shortcuts are registered (Ctrl+1 .. Ctrl+9)
         seqs = [sc.key().toString().lower()
                 for sc in win.findChildren(QShortcut)]
@@ -770,7 +781,7 @@ def test_nv_t09_min_size_renders_every_row_and_page(tmp_path):
         # the width rule (§2-7: the clamp stays)
         assert 160 <= sb.width() <= 240, (label, sb.width())
         # (2) all 23 rows are reachable by scroll
-        assert sb.count() == 24, (label, sb.count())
+        assert sb.count() == 25, (label, sb.count())
         vh = sb.viewport().height()
         assert vh > 0, (label, vh)
         for row in range(sb.count()):
@@ -782,9 +793,11 @@ def test_nv_t09_min_size_renders_every_row_and_page(tmp_path):
             assert r.top() < vh and r.bottom() > 0, \
                 (label, row, r.top(), r.bottom(), vh)
         # (3) the selected row enters the viewport: the tail page via
-        # the Ctrl/Cmd+digit path (the restore path rides its own test
-        # below - the restore and the digit share _ensure_row_visible)
-        win._select_page_at(9)
+        # the row-change path (the restore path rides its own test
+        # below - the restore, the digit and this selection share
+        # _ensure_row_visible; 2.9.0 has 19 pages, so the tail page is
+        # past the nine digits and the row carries it)
+        win.sidebar.setCurrentRow(win._sidebar_row_of("table_diff"))
         win.repaint()
         QApplication.processEvents()
         r = sb.visualItemRect(sb.item(sb.currentRow()))
@@ -1150,12 +1163,12 @@ def test_nv_t12_release_pack_2_6_0(tmp_path):
     import hashlib
     import sieve_tray
     # the version
-    assert sieve_tray.__version__ == "2.8.2", sieve_tray.__version__
+    assert sieve_tray.__version__ == "2.9.0", sieve_tray.__version__
     # the READMEs: the title, the Start/drop sentence
     readme_ja = (REPO / "README.ja.md").read_text(encoding="utf-8")
     readme_en = (REPO / "README.md").read_text(encoding="utf-8")
     for text in (readme_ja, readme_en):
-        assert "# Sieve Tray v2.8.2" in text
+        assert "# Sieve Tray v2.9.0" in text
     assert "はじめに" in readme_ja and "ドロップすると" in readme_ja
     assert "**Start**" in readme_en \
         and "dropping a file or a folder on it lists the pages" in readme_en

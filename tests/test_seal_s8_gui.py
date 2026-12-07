@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pytest
 
+from sieve_tray_i18n import tr
 from test_v1_4_scan import _require_qt
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -38,12 +39,14 @@ CANON_KEYS = ("clean", "normalize", "table_diff")
 # 2.8.0: the editor page joins ahead of the browse page
 EDITOR_KEYS = ("editor",)
 NOTES_KEYS = ("notes",)
-ALL_KEYS = ("start", "gate", "crowd", "doc", "cohort", "text", "code",
-            "audit", "table_diff", "rename", "clean", "normalize",
+ALL_KEYS = ("start", "gate", "crowd", "mask", "doc", "cohort", "text",
+            "code", "audit", "table_diff", "rename", "clean", "normalize",
             "editor", "notes", "manifest", "draw", "history",
             "sanitize_history")
+# 2.9.0: the masking page joins between crowd and doc
+MASK_KEYS = ("mask",)
 assert sorted(ALL_KEYS) == sorted(EXISTING_KEYS + NEW_KEYS + CANON_KEYS
-                                  + EDITOR_KEYS + NOTES_KEYS
+                                  + EDITOR_KEYS + NOTES_KEYS + MASK_KEYS
                                   + ("start",))
 # §3.7 plan B: the scan operation row lives on the scan pages only.
 SCAN_PAGE_KEYS = ("doc", "code", "text", "audit")
@@ -109,19 +112,30 @@ def test_sl_t15_scan_row_shows_only_on_scan_pages(tmp_path):
         win.show()
         row = win.scan_row_widget
         # the scan controls still ride the scan row (the settings
-        # button is the one that left)
+        # button is the one that left); the two masking buttons left
+        # too (2.9.0: they live on the masking page now - one entry
+        # per operation)
         assert row is not None
         assert win.run_btn.parent() is row
-        assert win.sanitize_btn.parent() is row
-        assert win.sanitize_image_btn.parent() is row
+        assert not hasattr(win, "sanitize_btn"), \
+            "the folder masking button left the scan row"
+        assert not hasattr(win, "sanitize_image_btn"), \
+            "the image masking button left the scan row"
         assert getattr(win, "settings_btn", None) is None, \
             "the settings button left the scan row"
+        # the masking page carries the two run buttons
+        assert win.mask_page.isAncestorOf(win.mask_page.mask_run_button)
+        assert win.mask_page.isAncestorOf(win.mask_page.mask_image_btn)
+        assert win.mask_page.mask_run_button.text() == \
+            tr(win.lang, "mask_run_folder_button")
+        assert win.mask_page.mask_image_btn.text() == \
+            tr(win.lang, "mask_image_button")
         for key in SCAN_PAGE_KEYS:
             win._select_page(key)
             win.repaint()
             assert row.isVisible(), key
         for key in ("history", "sanitize_history", "crowd", "gate",
-                    "cohort") + NEW_KEYS:
+                    "cohort", "mask") + NEW_KEYS:
             win._select_page(key)
             win.repaint()
             assert not row.isVisible(), key

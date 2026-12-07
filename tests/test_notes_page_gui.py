@@ -183,8 +183,8 @@ def test_no_t01_sidebar_structure(tmp_path):
     import sieve_tray_gui as gui
     from sieve_tray_i18n import tr
     # the counts
-    assert len(gui.PAGE_DEFS) == 24
-    assert sum(1 for d in gui.PAGE_DEFS if d["kind"] == "page") == 18
+    assert len(gui.PAGE_DEFS) == 25
+    assert sum(1 for d in gui.PAGE_DEFS if d["kind"] == "page") == 19
     assert sum(1 for d in gui.PAGE_DEFS if d["kind"] == "head") == 6
     keys = [d["key"] for d in gui.PAGE_DEFS]
     # the position: its own heading after the canon pages, before the
@@ -726,12 +726,12 @@ def test_no_t11_release_pack():
     assert '"sieve_tray_editor"' in pyproject
     registry = (REPO_ROOT / "docs" / "page-registry.md").read_text(
         encoding="utf-8")
-    assert "Sieve Tray 2.8.2" in registry
-    assert "24 行（ページ 18 + 見出し 6）" in registry
+    assert "Sieve Tray 2.9.0" in registry
+    assert "25 行（ページ 19 + 見出し 6）" in registry
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert "## [2.8.2]" in changelog
+    assert "## [2.9.0]" in changelog
     for name in ("README.md", "README.ja.md"):
-        assert "# Sieve Tray v2.8.2" in \
+        assert "# Sieve Tray v2.9.0" in \
             (REPO_ROOT / name).read_text(encoding="utf-8")
 
 

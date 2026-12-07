@@ -110,7 +110,7 @@ def test_sanitize_summary_dialog_is_created_on_main_thread(
         "summary dialog was created on a non-main thread: the completion "
         "handler ran in the worker thread (creating a native NSWindow "
         "there aborts the process on macOS)")
-    assert "Sanitized 1 of 1" in (seen[0][1] or "")
+    assert "Masked 1 of 1" in (seen[0][1] or "")
     rows = window.storage.load_sanitizations()
     assert len(rows) == 1
 
