@@ -986,10 +986,16 @@ def test_ed_t15_release_surface():
     pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert '"sieve-notes>=0.7.1"' in pyproject
     assert 'version = { attr = "sieve_tray.__version__" }' in pyproject
-    # -- the floor is the published 0.7.1 (measured on the installed
-    # wheel: the module reports the released version and carries the
-    # editor API)
-    assert sieve_notes.__version__ == "0.7.1"
+    # -- the floor is the published 0.7.1, read as a floor: the
+    # installed wheel moves with the engine's own releases (0.8.0
+    # shipped while this branch was in review) and the page pins the
+    # API surface below, not the wheel's number
+    release = []
+    for piece in sieve_notes.__version__.split("."):
+        if not piece.isdigit():
+            break
+        release.append(int(piece))
+    assert tuple(release) >= (0, 7, 1), sieve_notes.__version__
     for name in ("open_note", "save_note", "save_note_as", "create_note",
                  "write_recovery", "list_recovery", "discard_recovery",
                  "should_write_recovery", "build_vault_index",
