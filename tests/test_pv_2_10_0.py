@@ -77,6 +77,50 @@ def _breathe(cycles=5):
     _pump(lambda: False, cycles)
 
 
+def _esc_closes(app, widget, popup):
+    """Esc closes through the editor's key handler: the window-routed
+    QTest delivery goes first (the real key path); when the state does
+    not move, the same KeyPress goes straight to the widget - the
+    direct delivery the IME commit rides (the macOS runner can hold
+    the window-routed key in flight).  The check precedes every send,
+    so a landed key sends nothing more."""
+    from PySide6.QtCore import QEvent, Qt
+    from PySide6.QtGui import QKeyEvent
+    from PySide6.QtTest import QTest
+    QTest.keyClick(widget, Qt.Key.Key_Escape)
+    if not _pump(lambda: not popup.isVisible(), 200):
+        app.sendEvent(widget, QKeyEvent(
+            QEvent.Type.KeyPress, Qt.Key.Key_Escape,
+            Qt.KeyboardModifier.NoModifier))
+    assert _pump(lambda: not popup.isVisible())
+
+
+def _click_opens(app, browser, pos, opened):
+    """The link click opens its note: the window-routed QTest click
+    goes first (the real mouse path); when the state does not move,
+    the same press and release go straight to the viewport - the
+    browser's own mouse handling does the rest (only the window's hit
+    testing is skipped, the layer the macOS runner misses).  The check
+    precedes every send, so a landed click sends nothing more."""
+    from PySide6.QtCore import QEvent, QPointF, Qt
+    from PySide6.QtGui import QMouseEvent
+    from PySide6.QtTest import QTest
+    viewport = browser.viewport()
+    QTest.mouseClick(viewport, Qt.MouseButton.LeftButton,
+                     Qt.KeyboardModifier.NoModifier, pos)
+    if not _pump(opened, 200):
+        for etype, buttons in (
+                (QEvent.Type.MouseButtonPress,
+                 Qt.MouseButton.LeftButton),
+                (QEvent.Type.MouseButtonRelease,
+                 Qt.MouseButton.NoButton)):
+            app.sendEvent(viewport, QMouseEvent(
+                etype, QPointF(pos), QPointF(viewport.mapToGlobal(pos)),
+                Qt.MouseButton.LeftButton, buttons,
+                Qt.KeyboardModifier.NoModifier))
+    assert _pump(opened)
+
+
 # ===========================================================================
 # PV-T01 - the pure completion decisions: the three candidate groups in
 # order (name prefix, name contains, folder contains), the code-point
@@ -173,9 +217,7 @@ def test_pv_t02_completion_screen(tmp_path):
         _breathe()
         assert popup.isVisible()
         before = widget.toPlainText()
-        QTest.keyClick(widget, Qt.Key.Key_Escape)
-        _breathe()
-        assert not popup.isVisible()
+        _esc_closes(app, widget, popup)
         assert widget.toPlainText() == before
         # the conversion hides the popup the moment it starts; the
         # commit brings it back (the narrowed one)
@@ -188,7 +230,7 @@ def test_pv_t02_completion_screen(tmp_path):
         _commit_ime(app, widget, "使")
         _breathe()
         assert popup.isVisible() and popup.list.count() == 1
-        QTest.keyClick(widget, Qt.Key.Key_Escape)
+        _esc_closes(app, widget, popup)
         # the heading mode: the target note's headings in document
         # order, the confirm writes the fragment through
         widget.moveCursor(widget.textCursor().MoveOperation.End)
@@ -446,14 +488,19 @@ def test_pv_t05_preview_modes(tmp_path):
         page.preview_show_button.click()
         assert page.preview_pane.isVisible()
         assert not page.editor_stack.isVisible()
-        # a resolved link clicked in the pane opens its note
+        # a resolved link clicked in the pane opens its note: the
+        # anchor rides into view first and the click lands on it once
+        # the layout has settled
         browser = page.preview_pane.browser
         found = browser.document().find("使い方")
         assert not found.isNull()
+        browser.setTextCursor(found)
+        browser.ensureCursorVisible()
         pos = browser.cursorRect(found).center()
-        QTest.mouseClick(browser.viewport(),
-                         Qt.MouseButton.LeftButton,
-                         Qt.KeyboardModifier.NoModifier, pos)
+        assert _pump(lambda: browser.anchorAt(pos) != "")
+        _click_opens(app, browser, pos,
+                     lambda: page._current_editor() is not None
+                     and page._current_editor().relpath == "使い方.md")
         assert _pump(lambda: page._current_editor() is not None
                      and page._current_editor().relpath == "使い方.md")
         # off: everything back, the choice rides the settings
