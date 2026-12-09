@@ -112,7 +112,9 @@ def suggested_name(name, to):
     before the original name's extension (the request's example: the
     ``使い方.md`` note saves as ``使い方.outline.md``).  A name without
     an extension gains ``.md`` too, so the save lands on a note the
-    vault reads; the folder part of a relative path stays."""
+    vault reads; the folder part of a relative path stays, always in
+    the vault's own ``/`` notation - ``as_posix()``, never the OS
+    separator (PR #21 CI: Windows rendered ``日記\\2026-12-05``)."""
     text = (name or "").strip()
     if not text:
         return text
@@ -120,8 +122,8 @@ def suggested_name(name, to):
     p = Path(text)
     stem, suffix = p.stem, p.suffix
     if suffix:
-        return str(p.with_name(stem + marker + suffix))
-    return str(p.with_name(p.name + marker + ".md"))
+        return p.with_name(stem + marker + suffix).as_posix()
+    return p.with_name(p.name + marker + ".md").as_posix()
 
 
 def save_result_words():
