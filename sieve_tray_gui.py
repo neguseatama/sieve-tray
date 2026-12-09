@@ -4405,7 +4405,9 @@ class PackPage(QScrollArea):
                 pack_model.pack_error_guidance_key(
                     "output_inside_vault")))
             return
-        target.write_text(self._last_result["text"], encoding="utf-8")
+        # the exact bytes of the built text, on every OS: a text-mode
+        # write would translate LF to the platform newline on Windows
+        target.write_bytes(self._last_result["text"].encode("utf-8"))
         receipt_path = Path(str(target) +
                             pack_model.RECEIPT_SUFFIX)
         receipt_path.write_bytes(
