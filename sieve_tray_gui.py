@@ -3178,10 +3178,14 @@ class NotesPage(QScrollArea):
         findings = notes_findings_model(
             result["diagnose"], index)
         counts = findings["counts"]
+        # of the engine's own kinds, only the words this diagnose call
+        # reports: a kind the call does not examine must not read as a
+        # checked zero (the markdown kinds come back when the call
+        # passes the markdown checks)
         self._fill_pairs_table(
             self.notes_counts_table,
-            [(("notes_kind_" + w) if w in counts else w, counts.get(w, 0))
-             for w in sieve_notes.FINDING_KINDS])
+            [("notes_kind_" + w, counts[w])
+             for w in sieve_notes.FINDING_KINDS if w in counts])
         frows = findings["rows"]
         self.notes_findings_table.setSortingEnabled(False)
         self.notes_findings_table.setRowCount(len(frows))
