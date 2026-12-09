@@ -619,7 +619,7 @@ def test_ex_t08_wheel_new_screens(tmp_path):
         env=dict(os.environ, PYTHONPATH=str(staging)))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
-    assert out["rows"] == 28
+    assert out["rows"] == 29
     assert out["export_site_row"] is True
     assert out["export_page"] is True
     assert out["export_table"] is True

@@ -75,6 +75,8 @@ SIDEBAR_ROWS = (
     ("page", "reply_check", "reply_check_tab"),
     # 2.13.0: the export page joins after the reply check
     ("page", "export_site", "export_site_tab"),
+    # 2.14.0: the attachments page joins after the export page
+    ("page", "attachments", "attachments_tab"),
     ("head", "grp_records", "grp_records_tab"),
     ("page", "manifest", "manifest_tab"),
     ("page", "draw", "draw_tab"),
@@ -194,6 +196,7 @@ DROP_TABLE = {
                ("normalize", "input", "all"), ("editor", "input", "all"),
                ("notes", "input", "all"), ("pack", "input", "all"),
                ("export_site", "input", "all"),
+               ("attachments", "input", "all"),
                ("manifest", "input", "all")],
     # the display groups すべて / 一部; the function rides the sidebar
     # order and carries the group in the accepted flag.
@@ -210,6 +213,7 @@ DROP_TABLE = {
                    ("notes", "input", "some"),
                    ("pack", "input", "some"),
                    ("export_site", "input", "some"),
+                   ("attachments", "input", "some"),
                    ("manifest", "input", "some")],
 }
 
@@ -250,9 +254,9 @@ def test_nv_t01_sidebar_structure(tmp_path):
     from sieve_tray_i18n import tr
     win = _make_window(tmp_path)
     try:
-        # 23 rows = 6 headings + 17 pages (the §2-6 ruling's count and
+        # 29 rows = 6 headings + 23 pages (the §2-6 ruling's count and
         # the 2.7.0 Notes group)
-        assert win.sidebar.count() == 28, win.sidebar.count()
+        assert win.sidebar.count() == 29, win.sidebar.count()
         for lang in ("en", "ja"):
             w = _make_window(tmp_path, lang=lang)
             try:
@@ -401,6 +405,7 @@ def test_nv_t05_drop_candidates_never_read_contents(tmp_path, monkeypatch):
         ("notes", "input", "some"),
         ("pack", "input", "some"),
         ("export_site", "input", "some"),
+        ("attachments", "input", "some"),
         ("manifest", "input", "some"),
     ], got
 
@@ -790,8 +795,8 @@ def test_nv_t09_min_size_renders_every_row_and_page(tmp_path):
         sb = win.sidebar
         # the width rule (§2-7: the clamp stays)
         assert 160 <= sb.width() <= 240, (label, sb.width())
-        # (2) all 23 rows are reachable by scroll
-        assert sb.count() == 28, (label, sb.count())
+        # (2) all 29 rows are reachable by scroll
+        assert sb.count() == 29, (label, sb.count())
         vh = sb.viewport().height()
         assert vh > 0, (label, vh)
         for row in range(sb.count()):
@@ -1173,12 +1178,12 @@ def test_nv_t12_release_pack_2_6_0(tmp_path):
     import hashlib
     import sieve_tray
     # the version
-    assert sieve_tray.__version__ == "2.13.0", sieve_tray.__version__
+    assert sieve_tray.__version__ == "2.14.0", sieve_tray.__version__
     # the READMEs: the title, the Start/drop sentence
     readme_ja = (REPO / "README.ja.md").read_text(encoding="utf-8")
     readme_en = (REPO / "README.md").read_text(encoding="utf-8")
     for text in (readme_ja, readme_en):
-        assert "# Sieve Tray v2.13.0" in text
+        assert "# Sieve Tray v2.14.0" in text
     assert "はじめに" in readme_ja and "ドロップすると" in readme_ja
     assert "**Start**" in readme_en \
         and "dropping a file or a folder on it lists the pages" in readme_en

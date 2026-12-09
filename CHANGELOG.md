@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.14.0] - 2026-12-09
+
+### Added
+- **The attachments page lists a vault's attachments, read-only**: the
+  summary and the list tables name every attachment with its bytes, its
+  referencing notes and its full sha256, the four-view filter reshapes
+  the list without running the engine again, a duplicate row lights its
+  same-bytes companions up, and the path copy, the folder reveal and
+  the JSON save ride their own clicks.
+- **The write page gains この vault の添付を見る**: the open vault lands
+  in the attachments page's input, and the observation runs on its own
+  click there.
+
+### Changed
+- The sieve-notes floor rises to 0.12.0 (the attachments observation).
+
 ## [2.13.0] - 2026-12-09
 
 ### Added

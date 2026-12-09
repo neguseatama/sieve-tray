@@ -1,6 +1,6 @@
 [English](README.md) | **日本語**
 
-# Sieve Tray v2.13.0
+# Sieve Tray v2.14.0
 
 **毎日のノートと、渡す前の確認を 1 つにまとめたデスクトップアプリ**
 
@@ -118,8 +118,6 @@ manifest のダイジェストが確認と同じかを画面に出します。�
 
 詳しいことは [docs/export-page.md](docs/export-page.md) にあります。
 
----
-
 ## 🚪 Gate（共有前の書き出し）
 
 フォルダを選ぶだけで、AI や他の人に渡す前の処理を、まとめて行います。
@@ -141,6 +139,20 @@ PDF では、5 種類の不可視テキストを確認します。ページに�
 python3 sieve_tray.py gate <入力フォルダ> -o <出力先>
 python3 sieve_tray.py verify <出力先>/handoff/gate-receipt.json
 ```
+
+## 🧷 添付の一覧
+
+添付のページは、vault の添付（画像・PDF など）を読み取り専用で一覧します。
+どのノートから使われているか、使われていないものは何か、同じ中身の
+重複はどれかが、要約と一覧の 2 つの表で読めます。重複の行を選ぶと
+同じ中身の仲間が強調され、行からはパスをコピーしたり、フォルダで
+表示したりできます。結果は JSON で保存できます。エディタの
+「この vault の添付を見る」で、開いている vault が入力欄に入ります。
+表に出るのは件数・パス・ハッシュだけです。
+
+詳しいことは [docs/attachments-page.md](docs/attachments-page.md) にあります。
+
+---
 
 ## 👥 Cohort（提出物の比較）
 
@@ -305,7 +317,7 @@ python3 sieve_tray.py table-diff <A.csv> <B.csv> --key id -o <出力先>
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.13.0
+    rev: v2.14.0
     hooks:
       - id: sieve-check
 ```
@@ -313,7 +325,7 @@ repos:
 ワークフローでは次のように呼びます。
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.13.0
+- uses: neguseatama/sieve-tray@v2.14.0
   with:
     paths: docs
 ```
@@ -688,7 +700,7 @@ Copyright (c) 2026 Kai IWASAKI
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.13.0
+    rev: v2.14.0
     hooks:
       - id: sieve-check
 ```
@@ -696,7 +708,7 @@ repos:
 ワークフローでは次のように呼びます。
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.13.0
+- uses: neguseatama/sieve-tray@v2.14.0
   with:
     paths: docs
 ```
