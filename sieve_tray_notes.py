@@ -186,3 +186,46 @@ def notes_graph_output(graph_result):
         return {"error": dict(graph_result)}
     return {"view": graph_result.get("view"),
             "output_text": graph_result.get("output_text")}
+
+
+def line_ranges(numbers):
+    """The engine's line numbers as the compact strings the tables
+    show: consecutive runs join with ``-``, disjoint runs with ``, ``
+    (``[16, 17, 18, 19, 20]`` reads ``16-20``)."""
+    if not numbers:
+        return ""
+    runs = []
+    start = prev = int(numbers[0])
+    for number in numbers[1:]:
+        number = int(number)
+        if number == prev + 1:
+            prev = number
+            continue
+        runs.append((start, prev))
+        start = prev = number
+    runs.append((start, prev))
+    return ", ".join(f"{a}-{b}" if b > a else f"{a}" for a, b in runs)
+
+
+def notes_tasks_model(tasks_result):
+    """The タスク model: the totals rows in the engine's own layout
+    and the per-note rows verbatim - the counts and the line numbers
+    only.  The engine never emits the task text and the model never
+    asks for it.  An engine error dict comes back verbatim under
+    ``error``."""
+    if tasks_result.get("error") is not None:
+        return {"error": dict(tasks_result)}
+    totals = tasks_result["totals"]
+    total_rows = [
+        ("notes_tasks_total_notes", totals["notes"]),
+        ("notes_tasks_total_with", totals["notes_with_tasks"]),
+        ("notes_tasks_total_open", totals["open"]),
+        ("notes_tasks_total_done", totals["done"]),
+        ("notes_tasks_total_other", totals["other"]),
+    ]
+    rows = []
+    for note in tasks_result.get("notes", []):
+        rows.append({"note": note["note"], "open": note["open"],
+                     "done": note["done"], "other": note["other"],
+                     "lines": line_ranges(note.get("lines", []))})
+    return {"totals": total_rows, "rows": rows}

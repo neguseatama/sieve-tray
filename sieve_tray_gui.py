@@ -84,7 +84,12 @@ from sieve_tray_notes import (
     notes_overview_totals_rows,
     notes_plan_model,
     notes_tag_model,
+    notes_tasks_model,
 )
+# 2.12.0 (the editor page's rename and export): the pure row builders
+# of the rename plan, the undo result and the export status.  The
+# refusal words and the name reasons ride the engine's own constants.
+import sieve_tray_rename as rename_model
 # 2.11.0 (the pack pages): the pure row builders of the pack lane's
 # return values.  The closed vocabularies (the inspection words, the
 # error words, the verify words and causes) are read from the engine
@@ -603,7 +608,8 @@ class NotesWorker(QObject):
     failed = Signal(str)
 
     def __init__(self, vault: Path, job: str, *, include_hidden_dirs=False,
-                 view="links", fmt="svg", rules_text=None, order=None):
+                 view="links", fmt="svg", rules_text=None, order=None,
+                 checks=(), require_keys=()):
         super().__init__()
         self.vault = vault
         self.job = job                # "observe" | "graph" | "plan"
@@ -612,6 +618,9 @@ class NotesWorker(QObject):
         self.fmt = fmt
         self.rules_text = rules_text
         self.order = order
+        # 2.12.0: the markdown checks ride the page's own checkbox
+        self.checks = tuple(checks)
+        self.require_keys = tuple(require_keys)
 
     def run(self):
         try:
@@ -626,16 +635,24 @@ class NotesWorker(QObject):
                 self.progress.emit("index")
                 diagnose = sieve_notes.diagnose_vault(
                     self.vault,
-                    include_hidden_dirs=self.include_hidden_dirs)
+                    include_hidden_dirs=self.include_hidden_dirs,
+                    checks=self.checks, require_keys=self.require_keys)
                 self.progress.emit("diagnose")
                 tags = sieve_notes.tags_vault(
                     self.vault,
                     include_hidden_dirs=self.include_hidden_dirs)
                 self.progress.emit("tags")
+                # 2.12.0: the task counts (the text never leaves the
+                # engine; the result carries counts and lines only)
+                tasks = sieve_notes.tasks_vault(
+                    self.vault,
+                    include_hidden_dirs=self.include_hidden_dirs)
+                self.progress.emit("tasks")
                 self.finished.emit(("observe", {
                     "index": index,
                     "diagnose": diagnose,
-                    "tags": tags}))
+                    "tags": tags,
+                    "tasks": tasks}))
             elif self.job == "graph":
                 result = sieve_notes.graph_vault(
                     self.vault, view=self.view, fmt=self.fmt,
@@ -2674,6 +2691,11 @@ class NotesPage(QScrollArea):
 
     # 2.9.0: the 別窓で開く hook (the container opens the window).
     open_window_requested = Signal()
+    # 2.12.0: the findings and task rows open the note in the editor
+    # (the same jump the editor's own tree gives) - the container
+    # switches to the editor page and opens the path at the line; the
+    # vault rides along for the editor with none set yet
+    open_note_requested = Signal(str, str, int)
 
     def __init__(self, lang: str, parent=None):
         super().__init__(parent)
@@ -2724,6 +2746,22 @@ class NotesPage(QScrollArea):
         self.notes_hidden_cb.setToolTip(self._("notes_hidden_tooltip"))
         layout.addWidget(self.notes_hidden_cb)
 
+        # 2.12.0: the markdown checks (default off) and the required
+        # frontmatter keys - both ride the engine's own parameters, so
+        # the plain run stays the plain run (the seven findings rows).
+        checks_row = QHBoxLayout()
+        self.notes_markdown_cb = QCheckBox(self._("notes_markdown_cb"))
+        self.notes_markdown_cb.setToolTip(self._("notes_markdown_tooltip"))
+        checks_row.addWidget(self.notes_markdown_cb)
+        checks_row.addWidget(QLabel(self._("notes_require_keys_label")))
+        self.notes_require_keys_edit = QLineEdit()
+        self.notes_require_keys_edit.setPlaceholderText(
+            self._("notes_require_keys_placeholder"))
+        self.notes_require_keys_edit.setToolTip(
+            self._("notes_require_keys_tooltip"))
+        checks_row.addWidget(self.notes_require_keys_edit, stretch=1)
+        layout.addLayout(checks_row)
+
         run_row = QHBoxLayout()
         self.notes_run_button = QPushButton(self._("notes_run_button"))
         self.notes_run_button.setToolTip(self._("notes_run_tooltip"))
@@ -2738,11 +2776,12 @@ class NotesPage(QScrollArea):
         self.notes_progress.setVisible(False)
         layout.addWidget(self.notes_progress)
 
-        # -- the five tabs
+        # -- the six tabs (2.12.0 adds タスク)
         self.notes_tabs = QTabWidget()
         layout.addWidget(self.notes_tabs, stretch=1)
         self._build_overview_tab()
         self._build_findings_tab()
+        self._build_tasks_tab()
         self._build_graph_tab()
         self._build_tags_tab()
         self._build_plan_tab()
@@ -2823,7 +2862,37 @@ class NotesPage(QScrollArea):
             QTableWidget.SelectRows)
         self.notes_findings_table.setSortingEnabled(True)
         findings_layout.addWidget(self.notes_findings_table, stretch=1)
+        # 2.12.0: the findings rows open the note in the editor (the
+        # tree's own double-click path)
+        self.notes_findings_table.itemDoubleClicked.connect(
+            self._on_finding_open)
         self.notes_tabs.addTab(findings, self._("notes_findings_tab"))
+
+    def _build_tasks_tab(self) -> None:
+        """The タスク tab (2.12.0): the totals and the per-note counts
+        of tasks_vault.  The table carries counts and line numbers
+        only - the task text never leaves the engine."""
+        tasks = QWidget()
+        tasks_layout = QVBoxLayout(tasks)
+        tasks_layout.addWidget(QLabel(self._("notes_tasks_totals_title")))
+        self.notes_tasks_totals_table = self._make_pairs_table()
+        tasks_layout.addWidget(self.notes_tasks_totals_table)
+        self.notes_tasks_table = QTableWidget(0, 5)
+        self.notes_tasks_table.setHorizontalHeaderLabels(
+            [self._("notes_col_note")]
+            + [self._("notes_tasks_col_" + kind)
+               for kind in sieve_notes.TASK_KINDS]
+            + [self._("notes_col_line")])
+        self.notes_tasks_table.horizontalHeader().setSectionResizeMode(
+            QHeaderView.Stretch)
+        self.notes_tasks_table.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.notes_tasks_table.setSelectionBehavior(
+            QTableWidget.SelectRows)
+        self.notes_tasks_table.setSortingEnabled(True)
+        tasks_layout.addWidget(self.notes_tasks_table, stretch=1)
+        self.notes_tasks_table.itemDoubleClicked.connect(
+            self._on_task_open)
+        self.notes_tabs.addTab(tasks, self._("notes_tasks_tab"))
 
     def _build_graph_tab(self) -> None:
         graph = QWidget()
@@ -3100,9 +3169,19 @@ class NotesPage(QScrollArea):
         vault = self.notes_input_edit.text()
         if not vault:
             return
+        # 2.12.0: the markdown checks ride the checkbox (default off
+        # keeps the plain run); the keys list is the typed text split
+        # on commas, empty items dropped
+        checks = ("markdown",) if self.notes_markdown_cb.isChecked() \
+            else ()
+        require_keys = tuple(
+            part.strip() for part in
+            self.notes_require_keys_edit.text().split(",")
+            if part.strip())
         self._start_notes_worker(NotesWorker(
             Path(vault), "observe",
-            include_hidden_dirs=self.notes_hidden_cb.isChecked()))
+            include_hidden_dirs=self.notes_hidden_cb.isChecked(),
+            checks=checks, require_keys=require_keys))
 
     def run_graph(self):
         vault = self.notes_input_edit.text()
@@ -3199,7 +3278,14 @@ class NotesPage(QScrollArea):
                 cell = QTableWidgetItem("" if value is None else str(value))
                 cell.setFlags(cell.flags() & ~Qt.ItemFlag.ItemIsEditable)
                 self.notes_findings_table.setItem(r, c, cell)
+            if row["note"]:
+                # the double-click jump rides the row's own data: the
+                # note path and the line (a line of 0 means the top)
+                self.notes_findings_table.item(r, 0).setData(
+                    Qt.ItemDataRole.UserRole,
+                    (row["note"], max(1, int(row["line"] or 0))))
         self.notes_findings_table.setSortingEnabled(True)
+        self._fill_tasks(result["tasks"])
 
         tags = notes_tag_model(result["tags"])
         trows = tags["rows"]
@@ -3213,6 +3299,54 @@ class NotesPage(QScrollArea):
                 self.notes_tags_table.setItem(r, c, cell)
         self.notes_tags_table.setSortingEnabled(True)
         self._fill_pairs_table(self.notes_tag_totals_table, tags["totals"])
+        self._fill_tasks(result["tasks"])
+
+    def _fill_tasks(self, tasks_result: dict):
+        """The タスク tab (2.12.0): the totals and the per-note rows of
+        tasks_vault through the model - counts and line numbers only."""
+        tasks = notes_tasks_model(tasks_result)
+        if tasks.get("error") is not None:
+            self._fill_pairs_table(self.notes_tasks_totals_table, [])
+            self.notes_tasks_table.setRowCount(0)
+            return
+        self._fill_pairs_table(self.notes_tasks_totals_table,
+                               tasks["totals"])
+        rows = tasks["rows"]
+        self.notes_tasks_table.setSortingEnabled(False)
+        self.notes_tasks_table.setRowCount(len(rows))
+        for r, row in enumerate(rows):
+            values = [row["note"], row["open"], row["done"],
+                      row["other"], row["lines"]]
+            for c, value in enumerate(values):
+                cell = QTableWidgetItem(str(value))
+                cell.setFlags(cell.flags() & ~Qt.ItemFlag.ItemIsEditable)
+                self.notes_tasks_table.setItem(r, c, cell)
+            if row["note"]:
+                self.notes_tasks_table.item(r, 0).setData(
+                    Qt.ItemDataRole.UserRole, (row["note"], 1))
+        self.notes_tasks_table.setSortingEnabled(True)
+
+    def _emit_open_note(self, data):
+        vault = self.notes_input_edit.text().strip()
+        self.open_note_requested.emit(vault, str(data[0]), int(data[1]))
+
+    def _on_finding_open(self, item):
+        # QTableWidget's itemDoubleClicked carries the item only; the
+        # jump data rides the row's first cell
+        if item is None:
+            return
+        first = self.notes_findings_table.item(item.row(), 0)
+        data = first.data(Qt.ItemDataRole.UserRole) if first else None
+        if data:
+            self._emit_open_note(data)
+
+    def _on_task_open(self, item):
+        if item is None:
+            return
+        first = self.notes_tasks_table.item(item.row(), 0)
+        data = first.data(Qt.ItemDataRole.UserRole) if first else None
+        if data:
+            self._emit_open_note(data)
 
     def _on_graph_format_changed(self, fmt: str):
         # svg renders in the svg widget; the text formats (json / dot /
@@ -3404,6 +3538,58 @@ class PreviewWorker(QObject):
             out = editor.render_preview(self.text, self.link_states)
             self.finished.emit((self.relpath, self.text, out,
                                 threading.get_ident()))
+        except Exception as e:
+            self.failed.emit(f"{type(e).__name__}: {e}")
+
+
+class RenameWorker(QObject):
+    """The note rename (plan / execute), the undo and the HTML export
+    on a worker thread (2.12.0; the NotesWorker pattern: the engine
+    calls can take up to seconds on a large vault, so the editor page
+    never runs them on the UI thread).  The arguments are captured at
+    start - the worker reads none of the widgets.  The writes are the
+    engine's own: the rename splices the note bytes and writes the
+    undo log at the path the page hands over (the tray's store folder,
+    outside every vault), and the export writes the engine's own HTML
+    file."""
+
+    progress = Signal(str)
+    finished = Signal(object)   # (job, engine return dict)
+    failed = Signal(str)
+
+    def __init__(self, vault, job, *, path=None, new_name=None,
+                 undo_log_path=None, log_path=None, note=None,
+                 out_dir=None, on_exists="error"):
+        super().__init__()
+        self.vault = vault
+        self.job = job  # "preview" | "execute" | "undo" | "export"
+        self.path = path
+        self.new_name = new_name
+        self.undo_log_path = undo_log_path
+        self.log_path = log_path
+        self.note = note
+        self.out_dir = out_dir
+        self.on_exists = on_exists
+
+    def run(self):
+        try:
+            self.progress.emit(self.job)
+            if self.job == "preview":
+                result = sieve_notes.rename_vault(
+                    self.vault, self.path, self.new_name, execute=False)
+            elif self.job == "execute":
+                result = sieve_notes.rename_vault(
+                    self.vault, self.path, self.new_name, execute=True,
+                    undo_log_path=self.undo_log_path)
+            elif self.job == "undo":
+                result = sieve_notes.undo_apply_log(self.log_path)
+            elif self.job == "export":
+                result = sieve_notes.export_html(
+                    self.vault, self.note, self.out_dir,
+                    on_exists=self.on_exists)
+            else:
+                raise ValueError(f"unknown editor job: {self.job}")
+            self.finished.emit((self.job, result))
         except Exception as e:
             self.failed.emit(f"{type(e).__name__}: {e}")
 
@@ -4814,6 +5000,18 @@ class EditorPage(QScrollArea):
         self.new_note_button = QPushButton(self._("editor_new_note_button"))
         self.new_note_button.clicked.connect(self.new_note)
         left_layout.addWidget(self.new_note_button)
+        # 2.12.0: the rename and the export open their own panels on
+        # the click; both act on the open note only
+        self.rename_button = QPushButton(self._("editor_rename_button"))
+        self.rename_button.setToolTip(self._("editor_rename_tooltip"))
+        self.rename_button.clicked.connect(self._toggle_rename_panel)
+        self.rename_button.setEnabled(False)
+        left_layout.addWidget(self.rename_button)
+        self.html_button = QPushButton(self._("editor_html_button"))
+        self.html_button.setToolTip(self._("editor_html_tooltip"))
+        self.html_button.clicked.connect(self._toggle_export_panel)
+        self.html_button.setEnabled(False)
+        left_layout.addWidget(self.html_button)
         self.body_split.addWidget(left)
 
         # -- the first-run pane: two choices, no internal words
@@ -4839,9 +5037,18 @@ class EditorPage(QScrollArea):
         self.tabs.setTabsClosable(True)
         self.tabs.tabCloseRequested.connect(self._on_close_tab)
         self.tabs.currentChanged.connect(lambda _i: self._on_tab_changed())
+        # 2.12.0: the rename and the export panels ride above the tabs
+        # in one pane - both show on their button only, both act on the
+        # note the current tab holds
+        self.editor_pane = QWidget()
+        editor_pane_layout = QVBoxLayout(self.editor_pane)
+        editor_pane_layout.setContentsMargins(0, 0, 0, 0)
+        editor_pane_layout.addWidget(self._build_rename_panel())
+        editor_pane_layout.addWidget(self._build_export_panel())
+        editor_pane_layout.addWidget(self.tabs, stretch=1)
         self.editor_stack = QStackedWidget()
         self.editor_stack.addWidget(self.first_run_pane)
-        self.editor_stack.addWidget(self.tabs)
+        self.editor_stack.addWidget(self.editor_pane)
         self.body_split.addWidget(self.editor_stack)
         self.editor_stack.setCurrentWidget(self.first_run_pane)
 
@@ -5257,8 +5464,8 @@ class EditorPage(QScrollArea):
         self._index = index
         self._set_status("")
         self._fill_tree()
-        if self.editor_stack.currentWidget() is not self.tabs:
-            self.editor_stack.setCurrentWidget(self.tabs)
+        if self.editor_stack.currentWidget() is not self.editor_pane:
+            self.editor_stack.setCurrentWidget(self.editor_pane)
 
     def rebuild_index(self):
         if self._index is not None:
@@ -5460,12 +5667,18 @@ class EditorPage(QScrollArea):
         # 2.10.0: the completion popup and the preview follow the text
         self._completion.refresh(widget)
         self._schedule_preview(widget)
+        # 2.12.0: the export panel's hint follows the buffer
+        if not self.export_panel.isHidden():
+            self.html_unsaved_hint.setVisible(
+                widget.document().isModified()
+                and not widget.read_only_note)
 
     def _on_selection_changed(self, _widget=None):
         self._status_timer.start(STATUS_DEBOUNCE_MS)
 
     def _on_tab_changed(self):
         widget = self._current_editor()
+        self._update_tool_buttons()
         if widget is None:
             self.read_only_band.setVisible(False)
             self._fill_side_panel(None)
@@ -5966,6 +6179,501 @@ class EditorPage(QScrollArea):
             if opened.get("error") is None else ""
         self._heading_cache[relpath] = (key, text)
         return text
+
+    # ------------------------------------------------------------------
+    # 2.12.0: the note rename (plan / execute / undo) and the HTML
+    # export.  Every engine call leaves the UI thread (RenameWorker);
+    # every write is the engine's own; the undo log lives in the tray's
+    # store folder, never in the vault; the panels show on their
+    # button only.
+    # ------------------------------------------------------------------
+
+    def _build_rename_panel(self):
+        panel = QWidget()
+        layout = QVBoxLayout(panel)
+        layout.setContentsMargins(0, 0, 0, 0)
+        row = QHBoxLayout()
+        row.addWidget(QLabel(self._("editor_rename_name_label")))
+        self.rename_edit = QLineEdit()
+        self.rename_edit.setPlaceholderText(
+            self._("editor_rename_name_placeholder"))
+        self.rename_edit.textChanged.connect(self._on_rename_text_changed)
+        row.addWidget(self.rename_edit, stretch=1)
+        self.rename_preview_button = QPushButton(
+            self._("editor_rename_preview_button"))
+        self.rename_preview_button.setEnabled(False)
+        self.rename_preview_button.clicked.connect(self.run_rename_preview)
+        row.addWidget(self.rename_preview_button)
+        self.rename_execute_button = QPushButton(
+            self._("editor_rename_execute_button"))
+        self.rename_execute_button.setEnabled(False)
+        self.rename_execute_button.clicked.connect(self.run_rename_execute)
+        row.addWidget(self.rename_execute_button)
+        self.rename_undo_button = QPushButton(
+            self._("editor_rename_undo_button"))
+        self.rename_undo_button.clicked.connect(self.run_rename_undo)
+        row.addWidget(self.rename_undo_button)
+        layout.addLayout(row)
+
+        self.rename_plan_label = QLabel(self._("editor_rename_plan_title"))
+        layout.addWidget(self.rename_plan_label)
+        self.rename_totals_table = QTableWidget(0, 2)
+        self.rename_totals_table.horizontalHeader().setSectionResizeMode(
+            QHeaderView.Stretch)
+        self.rename_totals_table.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.rename_totals_table.setVisible(False)
+        layout.addWidget(self.rename_totals_table)
+        self.rename_moves_table = QTableWidget(0, 2)
+        self.rename_moves_table.setHorizontalHeaderLabels([
+            self._("editor_rename_col_from"),
+            self._("editor_rename_col_to")])
+        self.rename_moves_table.horizontalHeader().setSectionResizeMode(
+            QHeaderView.Stretch)
+        self.rename_moves_table.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.rename_moves_table.setVisible(False)
+        layout.addWidget(self.rename_moves_table)
+        self.rename_rewrites_table = QTableWidget(0, 2)
+        self.rename_rewrites_table.setHorizontalHeaderLabels([
+            self._("notes_col_note"), self._("notes_col_line")])
+        self.rename_rewrites_table.horizontalHeader().setSectionResizeMode(
+            QHeaderView.Stretch)
+        self.rename_rewrites_table.setEditTriggers(
+            QTableWidget.NoEditTriggers)
+        self.rename_rewrites_table.setVisible(False)
+        layout.addWidget(self.rename_rewrites_table)
+        self.rename_status_label = QLabel("")
+        self.rename_status_label.setWordWrap(True)
+        layout.addWidget(self.rename_status_label)
+        panel.setVisible(False)
+        self.rename_panel = panel
+        self._rename_plan = None
+        self._rename_thread = None
+        self._rename_worker = None
+        return panel
+
+    def _build_export_panel(self):
+        panel = QWidget()
+        layout = QVBoxLayout(panel)
+        layout.setContentsMargins(0, 0, 0, 0)
+        row = QHBoxLayout()
+        row.addWidget(QLabel(self._("editor_html_folder_label")))
+        self.html_dir_edit = QLineEdit()
+        self.html_dir_edit.setReadOnly(True)
+        row.addWidget(self.html_dir_edit, stretch=1)
+        self.html_dir_button = QPushButton(self._("browse_folder"))
+        self.html_dir_button.clicked.connect(self.choose_export_folder)
+        row.addWidget(self.html_dir_button)
+        self.html_alias_cb = QCheckBox(self._("editor_html_alias_cb"))
+        row.addWidget(self.html_alias_cb)
+        self.html_export_button = QPushButton(
+            self._("editor_html_export_button"))
+        self.html_export_button.setEnabled(False)
+        self.html_export_button.clicked.connect(self.run_html_export)
+        row.addWidget(self.html_export_button)
+        self.html_open_button = QPushButton(
+            self._("editor_html_open_button"))
+        self.html_open_button.setToolTip(self._("editor_html_open_tooltip"))
+        self.html_open_button.setEnabled(False)
+        self.html_open_button.clicked.connect(self.open_exported_html)
+        row.addWidget(self.html_open_button)
+        layout.addLayout(row)
+        self.html_unsaved_hint = QLabel(self._("editor_html_unsaved_hint"))
+        self.html_unsaved_hint.setWordWrap(True)
+        self.html_unsaved_hint.setVisible(False)
+        layout.addWidget(self.html_unsaved_hint)
+        self.html_status_label = QLabel("")
+        self.html_status_label.setWordWrap(True)
+        layout.addWidget(self.html_status_label)
+        panel.setVisible(False)
+        self.export_panel = panel
+        self._html_dir = None
+        self._html_export_path = None
+        self._html_thread = None
+        self._html_worker = None
+        return panel
+
+    def _toggle_rename_panel(self):
+        widget = self._current_editor()
+        if widget is None:
+            return
+        show = self.rename_panel.isHidden()
+        self.rename_panel.setVisible(show)
+        if show:
+            self.export_panel.setVisible(False)
+            self._reset_rename_panel()
+
+    def _toggle_export_panel(self):
+        widget = self._current_editor()
+        if widget is None:
+            return
+        show = self.export_panel.isHidden()
+        self.export_panel.setVisible(show)
+        if show:
+            self.rename_panel.setVisible(False)
+            self.html_unsaved_hint.setVisible(
+                widget.document().isModified() and not widget.read_only_note)
+
+    def _reset_rename_panel(self):
+        widget = self._current_editor()
+        name = widget.relpath.rsplit("/", 1)[-1]
+        if name.endswith(".md"):
+            name = name[:-3]
+        self.rename_edit.setText(name)
+        self._rename_plan = None
+        self.rename_execute_button.setEnabled(False)
+        self.rename_preview_button.setEnabled(bool(name.strip()))
+        self._clear_rename_tables()
+        self.rename_status_label.setText("")
+
+    def _clear_rename_tables(self):
+        for table in (self.rename_totals_table, self.rename_moves_table,
+                      self.rename_rewrites_table):
+            table.setRowCount(0)
+            table.setVisible(False)
+
+    def _fill_pairs(self, table, rows):
+        """The two-column (display name, verbatim value) fill, the
+        notes page's pairs shape."""
+        table.setRowCount(len(rows))
+        for r, (key, value) in enumerate(rows):
+            item_cell = QTableWidgetItem(self._(key))
+            value_cell = QTableWidgetItem(str(value))
+            item_cell.setFlags(item_cell.flags()
+                               & ~Qt.ItemFlag.ItemIsEditable)
+            value_cell.setFlags(value_cell.flags()
+                                & ~Qt.ItemFlag.ItemIsEditable)
+            table.setItem(r, 0, item_cell)
+            table.setItem(r, 1, value_cell)
+
+    def _start_rename_worker(self, worker):
+        """One rename-lane job at a time (the index worker's guard:
+        the winding-down thread is stopped and waited for)."""
+        try:
+            running = self._rename_thread is not None \
+                and self._rename_thread.isRunning()
+        except RuntimeError:
+            running = False
+        if running:
+            self._rename_thread.quit()
+            if not self._rename_thread.wait(5000):
+                return False
+        self._rename_thread = QThread(self)
+        self._rename_worker = worker
+        worker.moveToThread(self._rename_thread)
+        self._rename_thread.started.connect(worker.run)
+        worker.progress.connect(lambda _step: self._set_status(
+            self._("editor_preparing")))
+        worker.finished.connect(self._on_rename_job_finished)
+        worker.failed.connect(self._on_rename_job_failed)
+        worker.finished.connect(self._rename_thread.quit)
+        worker.failed.connect(self._rename_thread.quit)
+        self._rename_thread.finished.connect(self._rename_thread.deleteLater)
+        self._rename_thread.start()
+        return True
+
+    def _start_html_worker(self, worker):
+        try:
+            running = self._html_thread is not None \
+                and self._html_thread.isRunning()
+        except RuntimeError:
+            running = False
+        if running:
+            self._html_thread.quit()
+            if not self._html_thread.wait(5000):
+                return False
+        self._html_thread = QThread(self)
+        self._html_worker = worker
+        worker.moveToThread(self._html_thread)
+        self._html_thread.started.connect(worker.run)
+        worker.progress.connect(lambda _step: self._set_status(
+            self._("editor_preparing")))
+        worker.finished.connect(self._on_html_export_finished)
+        worker.failed.connect(self._on_html_export_failed)
+        worker.finished.connect(self._html_thread.quit)
+        worker.failed.connect(self._html_thread.quit)
+        self._html_thread.finished.connect(self._html_thread.deleteLater)
+        self._html_thread.start()
+        return True
+
+    def _on_rename_job_failed(self, message):
+        self._set_rename_buttons_enabled(True)
+        self._set_status(self._("editor_index_error", error=message))
+
+    def _on_html_export_failed(self, message):
+        self.html_export_button.setEnabled(True)
+        self._set_status(self._("editor_index_error", error=message))
+
+    def _set_rename_buttons_enabled(self, on):
+        self.rename_preview_button.setEnabled(
+            on and bool(self.rename_edit.text().strip()))
+        self.rename_execute_button.setEnabled(
+            on and self._rename_plan is not None)
+        self.rename_undo_button.setEnabled(on)
+
+    def _on_rename_text_changed(self, _text):
+        # an empty name cannot even ask for the preview; new typing
+        # voids the plan the execute button holds
+        self._rename_plan = None
+        self.rename_execute_button.setEnabled(False)
+        self.rename_preview_button.setEnabled(
+            bool(self.rename_edit.text().strip()))
+
+    def run_rename_preview(self):
+        widget = self._current_editor()
+        if widget is None:
+            return
+        name = rename_model.with_md_extension(self.rename_edit.text())
+        if not name:
+            return
+        self._set_rename_buttons_enabled(False)
+        started = self._start_rename_worker(RenameWorker(
+            self._vault, "preview", path=widget.relpath, new_name=name))
+        if not started:
+            self._set_rename_buttons_enabled(True)
+
+    def _on_rename_job_finished(self, payload):
+        job, result = payload
+        if job == "preview":
+            self._on_rename_preview_done(result)
+        elif job == "execute":
+            self._on_rename_execute_done(result)
+        elif job == "undo":
+            self._on_rename_undo_done(result)
+
+    def _show_rename_error(self, result):
+        word = str(result.get("error"))
+        reason = result.get("reason")
+        if word == "invalid_name" and reason is not None:
+            self.rename_status_label.setText(self._(
+                rename_model.rename_error_guidance_key(word),
+                reason=self._(rename_model.rename_reason_key(reason))))
+        else:
+            self.rename_status_label.setText(self._(
+                rename_model.rename_error_guidance_key(word)))
+
+    def _on_rename_preview_done(self, result):
+        self._rename_plan = None
+        self._set_rename_buttons_enabled(True)
+        self._clear_rename_tables()
+        if result.get("error") is not None:
+            self._show_rename_error(result)
+            return
+        plan = rename_model.rename_plan_rows(result)
+        self._rename_plan = result
+        self._fill_pairs(self.rename_totals_table, plan["totals"])
+        self.rename_totals_table.setVisible(True)
+        moves = plan["moves"]
+        self.rename_moves_table.setRowCount(len(moves))
+        for r, move in enumerate(moves):
+            for c, value in enumerate((move["from"], move["to"])):
+                cell = QTableWidgetItem(str(value))
+                cell.setFlags(cell.flags() & ~Qt.ItemFlag.ItemIsEditable)
+                self.rename_moves_table.setItem(r, c, cell)
+        self.rename_moves_table.setVisible(True)
+        rewrites = plan["rewrites"]
+        self.rename_rewrites_table.setRowCount(len(rewrites))
+        for r, row in enumerate(rewrites):
+            for c, value in enumerate((row["path"], str(row["line"]))):
+                cell = QTableWidgetItem(str(value))
+                cell.setFlags(cell.flags() & ~Qt.ItemFlag.ItemIsEditable)
+                self.rename_rewrites_table.setItem(r, c, cell)
+        self.rename_rewrites_table.setVisible(True)
+        self.rename_status_label.setText(
+            self._("editor_rename_status_planned"))
+        self.rename_execute_button.setEnabled(True)
+
+    def _open_note_editors(self):
+        return [self.tabs.widget(i) for i in range(self.tabs.count())
+                if isinstance(self.tabs.widget(i), _NoteEditor)]
+
+    def run_rename_execute(self):
+        widget = self._current_editor()
+        plan = self._rename_plan
+        if widget is None or plan is None:
+            return
+        # the unsaved guard: an open note with unsaved changes inside
+        # the rename's reach (the moved note and every rewritten note)
+        # stops the execution before anything is written
+        affected = {plan["path"], plan.get("new_path")}
+        affected.update(r["path"] for r in plan.get("rewrites", []))
+        dirty = [w.relpath for w in self._open_note_editors()
+                 if w.relpath in affected
+                 and w.document().isModified() and not w.read_only_note]
+        if dirty:
+            self.rename_status_label.setText(
+                self._("editor_rename_unsaved_block"))
+            return
+        name = rename_model.with_md_extension(self.rename_edit.text())
+        if not name:
+            return
+        self._set_rename_buttons_enabled(False)
+        # the undo log's name: one execution, one log, sortable by
+        # name - the store folder is the tray's own, outside every
+        # vault
+        stamp = time.strftime("%Y%m%dT%H%M%S", time.gmtime()) \
+            + f"{time.monotonic_ns() % 1000000:06d}"
+        log_path = rename_model.rename_log_path(self._settings_dir, stamp)
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        started = self._start_rename_worker(RenameWorker(
+            self._vault, "execute", path=plan["path"], new_name=name,
+            undo_log_path=str(log_path)))
+        if not started:
+            self._set_rename_buttons_enabled(True)
+
+    def _on_rename_execute_done(self, result):
+        self._rename_plan = None
+        if result.get("error") is not None:
+            self._set_rename_buttons_enabled(True)
+            self._show_rename_error(result)
+            return
+        # the store keeps the newest twenty logs; the rest go
+        rename_model.prune_rename_logs(
+            Path(self._settings_dir) / rename_model.RENAME_LOGS_DIR_NAME)
+        gone = {result["path"]}
+        reloaded = ({result.get("new_path")}
+                    | {r["path"] for r in result.get("rewrites", [])}) \
+            - gone
+        self._refresh_after_vault_change(gone, reloaded,
+                                         reopen=result.get("new_path"))
+        self.rename_status_label.setText(
+            self._("editor_rename_status_executed"))
+        self._set_rename_buttons_enabled(True)
+
+    def run_rename_undo(self):
+        log = rename_model.newest_rename_log(
+            Path(self._settings_dir) / rename_model.RENAME_LOGS_DIR_NAME)
+        if log is None:
+            self.rename_status_label.setText(
+                self._("editor_rename_no_log"))
+            return
+        self._set_rename_buttons_enabled(False)
+        started = self._start_rename_worker(RenameWorker(
+            self._vault, "undo", log_path=str(log)))
+        if not started:
+            self._set_rename_buttons_enabled(True)
+
+    def _on_rename_undo_done(self, result):
+        self._set_rename_buttons_enabled(True)
+        if result.get("error") is not None:
+            self._show_rename_error(result)
+            return
+        self._fill_pairs(self.rename_totals_table,
+                         rename_model.undo_result_rows(result))
+        self.rename_totals_table.setVisible(True)
+        gone = {p["path"] for p in result.get("plans", [])
+                if p.get("path")}
+        reloaded = set(rename_model.undo_affected_paths(result)) - gone
+        self._refresh_after_vault_change(gone, reloaded)
+        self.rename_status_label.setText(
+            self._("editor_rename_undo_status"))
+
+    def _refresh_after_vault_change(self, gone, reloaded, reopen=None):
+        """Close the tabs of the files the operation removed (``gone``),
+        reload the tabs of the rewritten notes (``reloaded`` - the
+        execute guard keeps their buffers clean, the undo reloads the
+        clean ones only), reopen ``reopen`` and rebuild the index."""
+        for index in range(self.tabs.count() - 1, -1, -1):
+            widget = self.tabs.widget(index)
+            if not isinstance(widget, _NoteEditor):
+                continue
+            if widget.relpath in gone:
+                self._on_close_tab(index)
+            elif widget.relpath in reloaded \
+                    and not (widget.document().isModified()
+                             and not widget.read_only_note):
+                self._reload_tab(widget)
+        if reopen:
+            self.open_note_relpath(reopen)
+        if self._vault is not None:
+            self._start_index_worker(EditorIndexWorker(self._vault, "build"))
+
+    def _reload_tab(self, widget):
+        """Refresh one open tab from the file on disk (the note was
+        rewritten in place; the tab carries no unsaved change)."""
+        opened = sieve_notes.open_note(self._vault, widget.relpath)
+        if opened.get("error") is not None:
+            return
+        widget.opened = opened
+        widget.sha256 = opened.get("sha256")
+        if opened.get("mode") == "read_only":
+            widget.setPlainText("")
+            widget.setReadOnly(True)
+        else:
+            widget.setReadOnly(False)
+            widget.setPlainText(opened.get("text") or "")
+            widget.document().setModified(False)
+        widget.change_count = 0
+        index = self.tabs.indexOf(widget)
+        if index >= 0:
+            self.tabs.setTabText(index, self._tab_title(widget))
+        self._refresh_highlight(widget)
+
+    def choose_export_folder(self):
+        path = QFileDialog.getExistingDirectory(
+            self, self._("editor_html_folder_label"),
+            str(self._html_dir) if self._html_dir else "")
+        if path:
+            self._html_dir = Path(path)
+            self.html_dir_edit.setText(path)
+            self.html_export_button.setEnabled(True)
+
+    def run_html_export(self):
+        widget = self._current_editor()
+        if widget is None or self._html_dir is None:
+            return
+        self.html_export_button.setEnabled(False)
+        on_exists = "alias" if self.html_alias_cb.isChecked() else "error"
+        started = self._start_html_worker(RenameWorker(
+            self._vault, "export", note=widget.relpath,
+            out_dir=str(self._html_dir), on_exists=on_exists))
+        if not started:
+            self.html_export_button.setEnabled(True)
+
+    def _on_html_export_finished(self, payload):
+        _job, result = payload
+        self.html_export_button.setEnabled(True)
+        key, kwargs = rename_model.html_export_status(result)
+        self.html_status_label.setText(self._(key, **kwargs))
+        if result.get("error") is None:
+            self._html_export_path = self._html_dir / result["path"]
+            self.html_open_button.setEnabled(True)
+        else:
+            self._html_export_path = None
+            self.html_open_button.setEnabled(False)
+
+    def open_exported_html(self):
+        """Open the exported file with the default app - on this
+        click only, never on the export itself."""
+        if self._html_export_path is None:
+            return
+        from PySide6.QtGui import QDesktopServices
+        from PySide6.QtCore import QUrl
+        QDesktopServices.openUrl(
+            QUrl.fromLocalFile(str(self._html_export_path)))
+
+    def reveal_line(self, line):
+        """Move the current editor's cursor to the line (the jump the
+        notes page's double-click asks for); a line under 1 means the
+        top."""
+        widget = self._current_editor()
+        if widget is None:
+            return
+        block = widget.document().findBlockByNumber(max(0, int(line) - 1))
+        cursor = QTextCursor(block)
+        widget.setTextCursor(cursor)
+        widget.centerCursor()
+        widget.setFocus()
+
+    def _update_tool_buttons(self):
+        """The rename and the export act on the open note only: the
+        buttons follow the tab, the panels close without a note."""
+        widget = self._current_editor()
+        has_note = widget is not None
+        self.rename_button.setEnabled(has_note)
+        self.html_button.setEnabled(has_note)
+        if not has_note:
+            self.rename_panel.setVisible(False)
+            self.export_panel.setVisible(False)
 
     # ------------------------------------------------------------------
     # saving (every verdict is the engine's word)
@@ -7700,6 +8408,10 @@ class MainWindow(QMainWindow):
         # observation writes nothing to disk.
         self.notes_page = NotesPage(self.lang)
         self._register_page("notes", self.notes_page)
+        # 2.12.0: the findings and task rows open the note in the
+        # editor - the container switches the page and jumps to the line
+        self.notes_page.open_note_requested.connect(
+            self._open_note_from_notes_page)
 
         # 2.11.0 (the pack pages): the materials page and the reply
         # check.  The build leaves the UI thread (the notes pattern)
@@ -7917,6 +8629,17 @@ class MainWindow(QMainWindow):
         win._open_another = self._open_notes_window
         self._notes_windows.append(win)
         win.show()
+
+    def _open_note_from_notes_page(self, vault, path, line):
+        """The notes page's double-click jump (2.12.0): the editor page
+        opens the note and moves to the line.  An editor without its
+        own folder yet takes the observation's folder; a different
+        folder keeps its own verdict (the engine answers itself)."""
+        self._select_page("editor")
+        if self.editor_page._vault is None and vault:
+            self.editor_page._set_vault(Path(vault))
+        self.editor_page.open_note_relpath(path)
+        self.editor_page.reveal_line(line)
 
     def _focus_note_owner(self, owner, key):
         """Raise the window that holds one note and select its tab

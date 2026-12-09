@@ -73,7 +73,7 @@ requires-python = ">=3.10"
 # venv: the PyPI wheel installs and every value the pages show was
 # re-pinned against it (the four request cases A-E, all match; the
 # values keys of pack_vault take the {{ask:...}} labels alone).
-dependencies = ["sieve-lens[pdf,html-css-full]>=0.24.0", "sieve-scope>=1.5.0", "sieve-referee>=1.6.0", "sieve-notes>=0.9.0"]
+dependencies = ["sieve-lens[pdf,html-css-full]>=0.24.0", "sieve-scope>=1.5.0", "sieve-referee>=1.6.0", "sieve-notes>=0.10.2"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -107,7 +107,7 @@ sieve-tray-gui = "sieve_tray_gui:main"
 # must stay byte-identical to the generator's output), the files ride
 # as package-data.
 packages = ["sieve_crowd", "sieve_order", "samples"]
-py-modules = ["sieve_tray", "sieve_tray_gui", "sieve_tray_storage", "sieve_tray_i18n", "sieve_tray_notes", "sieve_tray_pack", "sieve_tray_editor", "sieve_redact", "sieve_canon"]
+py-modules = ["sieve_tray", "sieve_tray_gui", "sieve_tray_storage", "sieve_tray_i18n", "sieve_tray_notes", "sieve_tray_pack", "sieve_tray_rename", "sieve_tray_editor", "sieve_redact", "sieve_canon"]
 # v1.1.0: the vendored sieve_crowd may carry data files
 # (.json etc.) in a future vendor update (v1.2.0). Declaring the patterns
 # now keeps such files from silently dropping out of wheels/sdists; with

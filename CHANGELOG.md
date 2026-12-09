@@ -1,5 +1,25 @@
 # Changelog
 
+## [2.12.0] - 2026-12-09
+
+### Added
+- **The write page renames a note and keeps every link landing on the
+  same target**: the preview shows the move and the exact rewrite spots
+  before anything is written, an open note with unsaved changes inside
+  the rename's reach refuses to run until it is saved, and the undo log
+  (kept outside the notes folder, the newest twenty) rolls the change
+  back.
+- **The write page exports the open note as one self-contained HTML
+  file** into the folder you pick, numbering the file on request when
+  the name exists, with an Open button that rides its own click.
+- **The browse page gains the optional Markdown checks** - heading
+  jumps, code fences without a language and required frontmatter keys
+  (off by default keeps the seven findings) - and a **tasks view** that
+  counts the open, done and other items per note; the task text never
+  leaves the engine.
+- **A findings or tasks row opens its note in the editor at the line**
+  on a double-click.
+
 ## [2.11.0] - 2026-12-09
 
 ### Added

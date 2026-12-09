@@ -695,6 +695,27 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "notes_plan_state_unmatched": "Unmatched (unmatched)",
         "notes_plan_state_blocked_collision": "Blocked collision "
                                               "(blocked_collision)",
+        # 2.12.0: the markdown checks and the tasks (the notes page)
+        "notes_markdown_cb": "Markdown checks",
+        "notes_markdown_tooltip": "Adds the heading-jump, the fence "
+                                  "and the required-key checks to the "
+                                  "diagnosis.",
+        "notes_require_keys_label": "Required keys",
+        "notes_require_keys_placeholder": "comma separated - empty "
+                                          "turns it off",
+        "notes_require_keys_tooltip": "Reports one finding per note "
+                                      "whose frontmatter misses one of "
+                                      "these keys.",
+        "notes_tasks_tab": "Tasks",
+        "notes_tasks_totals_title": "Totals",
+        "notes_tasks_total_notes": "Notes",
+        "notes_tasks_total_with": "Notes with tasks",
+        "notes_tasks_total_open": "Open",
+        "notes_tasks_total_done": "Done",
+        "notes_tasks_total_other": "Other",
+        "notes_tasks_col_open": "Open",
+        "notes_tasks_col_done": "Done",
+        "notes_tasks_col_other": "Other",
         "notes_plan_total_notes": "Notes",
         "notes_plan_col_path": "Note",
         "notes_plan_col_state": "State",
@@ -1069,6 +1090,87 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                              "(several_attachments)",
         "editor_reason_several_block_owners": "Several block owners "
                                               "(several_block_owners)",
+        # 2.12.0: the note rename, the undo and the HTML export (the
+        # editor page).  The refusal words and the name reasons ride
+        # the engine's own constants.
+        "editor_rename_button": "Rename Note",
+        "editor_rename_tooltip": "The rename keeps every link pointing "
+                                 "at the same target; the preview "
+                                 "writes nothing.",
+        "editor_rename_name_label": "New name",
+        "editor_rename_name_placeholder": "The current name, without "
+                                          "the .md extension",
+        "editor_rename_preview_button": "Preview",
+        "editor_rename_execute_button": "Execute",
+        "editor_rename_undo_button": "Undo the last rename",
+        "editor_rename_plan_title": "The plan (nothing is written yet)",
+        "editor_rename_col_from": "From",
+        "editor_rename_col_to": "To",
+        "editor_rename_status_planned": "Nothing is written yet - "
+                                        "Execute performs the rename.",
+        "editor_rename_status_executed": "The rename is done and the "
+                                         "file list is refreshed.",
+        "editor_rename_unsaved_block": "An open note with unsaved "
+                                       "changes is inside the rename's "
+                                       "reach. Save it first.",
+        "editor_rename_no_log": "There is no rename to undo yet.",
+        "editor_rename_undo_status": "The undo is done and the file "
+                                     "list is refreshed.",
+        "rename_plan_total_moves": "Moves",
+        "rename_plan_total_rewrites": "Links to rewrite",
+        "rename_plan_total_ambiguous": "Ambiguous links kept",
+        "rename_error_not_found": "No note of that name is in this "
+                                  "vault.",
+        "rename_error_case_only": "The name differs only in letter "
+                                  "case. Rename it in two steps.",
+        "rename_error_target_exists": "A note or attachment with that "
+                                      "name already exists.",
+        "rename_error_invalid_name": "That name cannot be used: "
+                                     "{reason}.",
+        "rename_error_invalid_option": "The rename request is not "
+                                       "valid.",
+        "rename_reason_empty": "the name is empty",
+        "rename_reason_reserved_char": "it holds a character the names "
+                                       "refuse",
+        "rename_reason_reserved_name": "the name is reserved",
+        "rename_reason_trailing_dot_or_space": "a trailing dot or space "
+                                               "is not allowed",
+        "rename_reason_too_long": "the name is too long",
+        "rename_undo_word_dry_run": "Dry run (dry_run)",
+        "rename_undo_word_executed": "Executed (executed)",
+        "rename_undo_word_undone": "Undone (undone)",
+        "rename_undo_word_already_undone": "Already undone "
+                                           "(already_undone)",
+        "rename_undo_word_blocked": "Blocked (blocked)",
+        "rename_undo_total_moves": "Moved notes",
+        "rename_undo_total_links": "Rewritten links",
+        "rename_undo_total_notes": "Rewritten notes",
+        "rename_undo_total_blocked": "Blocked entries",
+        "editor_html_button": "Export as HTML",
+        "editor_html_tooltip": "Renders the open note to one "
+                               "self-contained HTML file in the folder "
+                               "you pick.",
+        "editor_html_folder_label": "Export folder",
+        "editor_html_alias_cb": "Number the file when the name exists",
+        "editor_html_export_button": "Export",
+        "editor_html_open_button": "Open",
+        "editor_html_open_tooltip": "Opens the exported file with the "
+                                    "default app.",
+        "editor_html_status_exported": "Exported {name}.",
+        "editor_html_unsaved_hint": "The note has unsaved changes - the "
+                                    "export writes the saved content.",
+        "export_error_input_not_found": "The note to export is not in "
+                                        "the vault anymore.",
+        "export_error_not_a_directory": "The export folder is not a "
+                                        "folder.",
+        "export_error_output_exists": "A file with that name already "
+                                      "exists in the export folder. "
+                                      "Turn on the numbering or pick "
+                                      "another folder.",
+        "export_error_output_inside_vault": "The export folder must "
+                                            "stay outside the vault.",
+        "export_error_invalid_option": "The export request is not "
+                                       "valid.",
     },
     "ja": {
         "window_title": "Sieve Tray",
@@ -1714,6 +1816,24 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "notes_plan_state_stay": "そのまま (stay)",
         "notes_plan_state_unmatched": "規則なし (unmatched)",
         "notes_plan_state_blocked_collision": "衝突で中止 (blocked_collision)",
+        # 2.12.0: Markdown の検査とタスク（観察のページ）
+        "notes_markdown_cb": "Markdown の検査",
+        "notes_markdown_tooltip": "診断に見出しの飛び・フェンス・"
+                                  "必須キーの検査を加えます。",
+        "notes_require_keys_label": "必須のキー",
+        "notes_require_keys_placeholder": "カンマ区切り・空欄なら使わない",
+        "notes_require_keys_tooltip": "frontmatter に無いキーがあるノートを"
+                                      "1 件ずつ報告します。",
+        "notes_tasks_tab": "タスク",
+        "notes_tasks_totals_title": "合計",
+        "notes_tasks_total_notes": "ノート数",
+        "notes_tasks_total_with": "タスクのあるノート",
+        "notes_tasks_total_open": "未完",
+        "notes_tasks_total_done": "完了",
+        "notes_tasks_total_other": "その他",
+        "notes_tasks_col_open": "未完",
+        "notes_tasks_col_done": "完了",
+        "notes_tasks_col_other": "その他",
         "notes_plan_total_notes": "ノート数",
         "notes_plan_col_path": "ノート",
         "notes_plan_col_state": "状態",
@@ -2059,6 +2179,77 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "editor_reason_several_notes": "候補が複数ある (several_notes)",
         "editor_reason_several_attachments": "添付の候補が複数ある (several_attachments)",
         "editor_reason_several_block_owners": "ブロックの所有が複数ある (several_block_owners)",
+        # 2.12.0: 名前の変更と取り消し、HTML への書き出し（エディタのページ）。
+        # 拒否語と名前の理由はエンジンの定数に合わせる。
+        "editor_rename_button": "名前を変更",
+        "editor_rename_tooltip": "リンクはすべて同じ行き先を指したまま"
+                                 "変わります。プレビューでは何も書きません。",
+        "editor_rename_name_label": "新しい名前",
+        "editor_rename_name_placeholder": "現在の名前（.md の拡張子は除く）",
+        "editor_rename_preview_button": "プレビュー",
+        "editor_rename_execute_button": "実行",
+        "editor_rename_undo_button": "直前の名前の変更を戻す",
+        "editor_rename_plan_title": "計画（まだ何も書いていません）",
+        "editor_rename_col_from": "元",
+        "editor_rename_col_to": "先",
+        "editor_rename_status_planned": "まだ何も書いていません。"
+                                        "実行で書き込みます。",
+        "editor_rename_status_executed": "名前を変更しました。"
+                                         "ファイル一覧を更新しました。",
+        "editor_rename_unsaved_block": "未保存の変更があるノートが、この"
+                                       "名前の変更の対象です。保存してから"
+                                       "実行してください。",
+        "editor_rename_no_log": "まだ戻せる名前の変更がありません。",
+        "editor_rename_undo_status": "元に戻しました。ファイル一覧を"
+                                     "更新しました。",
+        "rename_plan_total_moves": "移動",
+        "rename_plan_total_rewrites": "書き換えるリンク",
+        "rename_plan_total_ambiguous": "そのままの曖昧リンク",
+        "rename_error_not_found": "その名前のノートはこのボールトに"
+                                  "ありません。",
+        "rename_error_case_only": "大文字と小文字だけの変更は、2 段階で"
+                                  "行ってください。",
+        "rename_error_target_exists": "同じ名前のノートや添付がすでに"
+                                      "あります。",
+        "rename_error_invalid_name": "その名前は使えません（{reason}）。",
+        "rename_error_invalid_option": "名前の変更の指定が正しくありません。",
+        "rename_reason_empty": "名前が空です",
+        "rename_reason_reserved_char": "使えない文字が含まれています",
+        "rename_reason_reserved_name": "その名前は予約されています",
+        "rename_reason_trailing_dot_or_space": "末尾にドットや空白があります",
+        "rename_reason_too_long": "名前が長すぎます",
+        "rename_undo_word_dry_run": "試し (dry_run)",
+        "rename_undo_word_executed": "実行済み (executed)",
+        "rename_undo_word_undone": "戻しました (undone)",
+        "rename_undo_word_already_undone": "すでに戻っています "
+                                           "(already_undone)",
+        "rename_undo_word_blocked": "中止 (blocked)",
+        "rename_undo_total_moves": "移動したノート",
+        "rename_undo_total_links": "書き換えたリンク",
+        "rename_undo_total_notes": "書き換えたノート",
+        "rename_undo_total_blocked": "中止した項目",
+        "editor_html_button": "HTML として書き出す",
+        "editor_html_tooltip": "開いているノートを、選んだフォルダへ"
+                               "1 つの HTML ファイルに書き出します。",
+        "editor_html_folder_label": "書き出し先のフォルダ",
+        "editor_html_alias_cb": "同じ名前があれば連番で書く",
+        "editor_html_export_button": "書き出す",
+        "editor_html_open_button": "開く",
+        "editor_html_open_tooltip": "書き出したファイルを既定のアプリで"
+                                    "開きます。",
+        "editor_html_status_exported": "{name} を書き出しました。",
+        "editor_html_unsaved_hint": "未保存の編集があります。保存済みの"
+                                    "内容が書き出されます。",
+        "export_error_input_not_found": "書き出すノートがボールトに"
+                                        "ありません。",
+        "export_error_not_a_directory": "書き出し先がフォルダでは"
+                                        "ありません。",
+        "export_error_output_exists": "同じ名前のファイルが書き出し先に"
+                                      "あります。連番をオンにするか、"
+                                      "別のフォルダを選んでください。",
+        "export_error_output_inside_vault": "書き出し先はボールトの外に"
+                                            "してください。",
+        "export_error_invalid_option": "書き出しの指定が正しくありません。",
     },
 }
 
