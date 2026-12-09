@@ -1,6 +1,6 @@
 [English](README.md) | **日本語**
 
-# Sieve Tray v2.11.0
+# Sieve Tray v2.12.0
 
 **毎日のノートと、渡す前の確認を 1 つにまとめたデスクトップアプリ**
 
@@ -71,6 +71,15 @@ Crowdへ、マスキングのページはフォルダのファイルと PNG 画�
 「プレビュー」は、整形された見た目を読み取り専用の別ペインに出します
 （右に並べるか、入力欄と切り替えるか。リンクの状態も色で分かります）。
 
+左の「名前を変更」は、開いているノートの名前を変え、そのノートを指している
+リンクをすべて同じ行き先のまま書き換えます。プレビューは何かを書く前に、
+移動と書き換える場所を正確に見せます。未保存の変更があるノートが
+名前の変更の範囲に入っているとき、保存するまで実行は拒否されます。
+取り消しログ（ノートのフォルダの外に置き、新しい順に 20 件）で元に戻せます。
+「HTML として書き出す」は、開いているノートを選んだフォルダへ 1 つの
+HTML ファイルに書き出します（同じ名前があれば連番でも書けます）。
+「開く」は既定のアプリで、押したときだけ開きます。
+
 ![ノートを書くの画面](docs/screenshots/editor-page-ja.png)
 
 ![プレビューを並べたノートを書くの画面](docs/screenshots/editor-preview-ja.png)
@@ -80,15 +89,20 @@ Crowdへ、マスキングのページはフォルダのファイルと PNG 画�
 ## 👀 ノートを見る
 
 ノートを見るページは、ノートのフォルダを読み取り専用で観察します。
-概要・所見・リンク図・タグ・整理の計画の 5 つの見方です。リンクの観察は、
+概要・所見・タスク・リンク図・タグ・整理の計画の 6 つの見方です。リンクの観察は、
 切れたリンク（存在しないノート・名前が曖昧・見出しがない）を、どのノートの
-何行目かつきで名指します。ディスクには何も書かず、エンジンの戻り値を
+何行目かつきで名指します。「Markdown の検査」をオンにすると、見出しの
+飛び・言語指定のないコードフェンス・必須キーのない frontmatter が所見に
+加わります（既定はオフのままで、今までの 7 種だけ）。「タスク」の見方は、
+ノートごとの未完・完了・その他を数えます — タスクの本文はエンジンから
+出ません。所見とタスクの行は、ダブルクリックでその行のノートを
+エディタで開きます。ディスクには何も書かず、エンジンの戻り値を
 そのまま出します。1 つの `.md` ファイルは「ファイルを選ぶ...」ボタンで
 選べ、その親フォルダが観察の対象になります。
 
 ![ノートを見るの画面](docs/screenshots/notes-page-ja.png)
 
-詳しいことは [docs/editor-page.md](docs/editor-page.md) にあります。
+詳しいことは [docs/notes-page.md](docs/notes-page.md) にあります。
 
 ---
 
@@ -277,7 +291,7 @@ python3 sieve_tray.py table-diff <A.csv> <B.csv> --key id -o <出力先>
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.11.0
+    rev: v2.12.0
     hooks:
       - id: sieve-check
 ```
@@ -285,7 +299,7 @@ repos:
 ワークフローでは次のように呼びます。
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.11.0
+- uses: neguseatama/sieve-tray@v2.12.0
   with:
     paths: docs
 ```
@@ -660,7 +674,7 @@ Copyright (c) 2026 Kai IWASAKI
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.11.0
+    rev: v2.12.0
     hooks:
       - id: sieve-check
 ```
@@ -668,7 +682,7 @@ repos:
 ワークフローでは次のように呼びます。
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.11.0
+- uses: neguseatama/sieve-tray@v2.12.0
   with:
     paths: docs
 ```

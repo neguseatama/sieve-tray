@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve Tray v2.11.0
+# Sieve Tray v2.12.0
 
 **A desktop app for everyday notes and for the checks you run before handing things over**
 
@@ -77,6 +77,16 @@ menu's Go to Link Target. The View menu's Preview shows the rendered
 note in a read-only pane beside the editor (or in its place), with the
 link states visible at a glance.
 
+The left column's **Rename Note** renames the open note and rewrites
+every link that points at it, so they keep landing on the same note: the
+preview shows the move and the exact rewrite spots before anything is
+written, an open note with unsaved changes inside the rename's reach
+refuses to run until it is saved, and the undo log (kept outside the
+notes folder, the newest twenty) rolls the change back. **Export as
+HTML** renders the open note to one self-contained HTML file in the
+folder you pick — numbering the file on request when the name exists —
+and **Open** shows it in the default app on its own click.
+
 ![The write-notes page](docs/screenshots/editor-page-en.png)
 
 ![The write-notes page with the preview](docs/screenshots/editor-preview-en.png)
@@ -86,16 +96,22 @@ Details: [docs/editor-page.md](docs/editor-page.md).
 ## 👀 Browse Notes
 
 The browse page observes a notes folder read-only: the overview, the
-findings, the link graph, the tags and a tidy plan. The link observation
+findings, the tasks, the link graph, the tags and a tidy plan. The link observation
 names every broken link — a note that does not exist, an ambiguous name, a
-missing heading — with the note and the line it sits on. Nothing is
+missing heading — with the note and the line it sits on. The optional
+Markdown checks add the heading jumps, the code fences without a
+language and the required frontmatter keys to the findings (off by
+default keeps the seven findings), and the tasks view counts the open,
+done and other items per note — the task text never leaves the engine.
+A findings or tasks row opens its note in the editor at the line on a
+double-click. Nothing is
 written to disk; the page shows the engine's return values as they are. A
 single `.md` file can be picked with **Choose File...**, and its parent
 folder becomes the observation target.
 
 ![The browse-notes page](docs/screenshots/notes-page-en.png)
 
-Details: [docs/editor-page.md](docs/editor-page.md).
+Details: [docs/notes-page.md](docs/notes-page.md).
 
 ---
 
@@ -290,7 +306,7 @@ The same check runs before every commit through the pre-commit hook:
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.11.0
+    rev: v2.12.0
     hooks:
       - id: sieve-check
 ```
@@ -298,7 +314,7 @@ repos:
 and inside a workflow:
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.11.0
+- uses: neguseatama/sieve-tray@v2.12.0
   with:
     paths: docs
 ```
@@ -712,7 +728,7 @@ The same check runs before every commit through the pre-commit hook:
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.11.0
+    rev: v2.12.0
     hooks:
       - id: sieve-check
 ```
@@ -720,7 +736,7 @@ repos:
 and inside a workflow:
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.11.0
+- uses: neguseatama/sieve-tray@v2.12.0
   with:
     paths: docs
 ```

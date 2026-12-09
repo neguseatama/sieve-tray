@@ -212,14 +212,15 @@ def test_no_t01_sidebar_structure(tmp_path):
         assert page is win.notes_page
         assert isinstance(page, gui.NotesPage)
         assert "notes" in win._page_keys
-        # the five tabs, by key-suffixed i18n titles (no row numbers)
+        # the six tabs, by key-suffixed i18n titles (no row numbers;
+        # 2.12.0 adds the tasks tab)
         tabs = page.notes_tabs
-        assert tabs.count() == 5
+        assert tabs.count() == 6
         titles = [tabs.tabText(i) for i in range(tabs.count())]
         assert titles == [tr(win.lang, k) for k in
                           ("notes_overview_tab", "notes_findings_tab",
-                           "notes_graph_tab", "notes_tags_tab",
-                           "notes_plan_tab")]
+                           "notes_tasks_tab", "notes_graph_tab",
+                           "notes_tags_tab", "notes_plan_tab")]
         # the new rows' names are unique per language (the NV-T13
         # lesson, focused on the two new rows)
         for lang in ("en", "ja"):
@@ -724,17 +725,18 @@ def test_no_t10_drop_and_navigation(tmp_path):
 
 def test_no_t11_release_pack():
     pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert '"sieve-notes>=0.9.0"' in pyproject
+    assert '"sieve-notes>=0.10.2"' in pyproject
     assert '"sieve_tray_notes"' in pyproject
     assert '"sieve_tray_editor"' in pyproject
+    assert '"sieve_tray_rename"' in pyproject
     registry = (REPO_ROOT / "docs" / "page-registry.md").read_text(
         encoding="utf-8")
-    assert "Sieve Tray 2.11.0" in registry
+    assert "Sieve Tray 2.12.0" in registry
     assert "27 行（ページ 21 + 見出し 6）" in registry
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert "## [2.10.0]" in changelog
     for name in ("README.md", "README.ja.md"):
-        assert "# Sieve Tray v2.11.0" in \
+        assert "# Sieve Tray v2.12.0" in \
             (REPO_ROOT / name).read_text(encoding="utf-8")
 
 
@@ -762,12 +764,19 @@ ENGINE_CALLS = {"index_vault", "diagnose_vault", "graph_vault",
                 # 2.11.0: the pack pages touch the pack lane from the
                 # same module
                 "pack_vault", "pack_verify", "paths_from_receipt",
-                "reply_check", "list_templates", "load_template"}
+                "reply_check", "list_templates", "load_template",
+                # 2.12.0: the rename, the undo and the export ride the
+                # editor page; the task counts join the observe lane
+                "rename_vault", "undo_apply_log", "export_html",
+                "tasks_vault"}
 ENGINE_CONSTANTS = {"FINDING_KINDS", "LINK_STATES", "LINK_TYPES",
                     "SKIP_REASONS", "PLAN_STATES", "PLAN_ORDER_KEYS",
                     "GRAPH_VIEWS", "GRAPH_FORMATS",
                     # 2.11.0: the pack pages read the pack choices
-                    "PACK_DIRECTIONS", "PACK_GRANULARITIES"}
+                    "PACK_DIRECTIONS", "PACK_GRANULARITIES",
+                    # 2.12.0: the tasks table builds its columns from
+                    # the engine's own kinds
+                    "TASK_KINDS"}
 MUTATORS = {"open", "remove", "unlink", "mkdir", "makedirs", "rmdir",
             "rmtree", "rename", "replace", "move", "copy", "copytree",
             "touch", "write_bytes", "write_text"}
