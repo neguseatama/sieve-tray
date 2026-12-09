@@ -3180,7 +3180,7 @@ class NotesPage(QScrollArea):
         counts = findings["counts"]
         self._fill_pairs_table(
             self.notes_counts_table,
-            [(("notes_kind_" + w) if w in counts else w, counts[w])
+            [(("notes_kind_" + w) if w in counts else w, counts.get(w, 0))
              for w in sieve_notes.FINDING_KINDS])
         frows = findings["rows"]
         self.notes_findings_table.setSortingEnabled(False)
