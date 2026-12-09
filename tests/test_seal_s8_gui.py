@@ -39,15 +39,17 @@ CANON_KEYS = ("clean", "normalize", "table_diff")
 # 2.8.0: the editor page joins ahead of the browse page
 EDITOR_KEYS = ("editor",)
 NOTES_KEYS = ("notes",)
+# 2.11.0: the pack pages join after the browse page
+PACK_KEYS = ("pack", "reply_check")
 ALL_KEYS = ("start", "gate", "crowd", "mask", "doc", "cohort", "text",
             "code", "audit", "table_diff", "rename", "clean", "normalize",
-            "editor", "notes", "manifest", "draw", "history",
-            "sanitize_history")
+            "editor", "notes", "pack", "reply_check", "manifest", "draw",
+            "history", "sanitize_history")
 # 2.9.0: the masking page joins between crowd and doc
 MASK_KEYS = ("mask",)
 assert sorted(ALL_KEYS) == sorted(EXISTING_KEYS + NEW_KEYS + CANON_KEYS
                                   + EDITOR_KEYS + NOTES_KEYS + MASK_KEYS
-                                  + ("start",))
+                                  + PACK_KEYS + ("start",))
 # §3.7 plan B: the scan operation row lives on the scan pages only.
 SCAN_PAGE_KEYS = ("doc", "code", "text", "audit")
 

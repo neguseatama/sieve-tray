@@ -1,6 +1,6 @@
 [English](README.md) | **日本語**
 
-# Sieve Tray v2.10.0
+# Sieve Tray v2.11.0
 
 **毎日のノートと、渡す前の確認を 1 つにまとめたデスクトップアプリ**
 
@@ -147,6 +147,25 @@ python3 sieve_tray.py verify <出力先>/handoff/cohort-receipt.json
 
 ![マスキングの画面](docs/screenshots/mask-page-ja.png)
 
+## 🧰 材料をつくる・返答の裏取り
+
+材料をつくるページは、ノートの vault から AI に渡す文面を作ります。
+vault と起点のノートを選び、たどるリンクの段数・テンプレート・
+目的・予算トークンを決めて「つくる」を押すと、材料の本文と、材料に
+入るノート（パス・粒度・トークン）と、合計と、4 語の検査（材料の外
+への参照・切れたリンク・埋まっていない空欄・予算を超えたノート）が
+出ます。コピーと保存はボタンを押したときだけ動きます。保存は本文と
+receipt のファイルを書き、再現確認はその receipt で「保存した
+ファイルは同じ材料か」を確かめます。返答の裏取りページは、直前の
+材料の receipt と貼り付けた返答を受け取り、返答の引用が本当に
+ノートから来ているか、リンクが材料の中でつながるかを点検します。
+返答は貼り付け欄にあるだけで、どこにも書きません。vault は読む
+だけです。
+
+詳しいことは [docs/pack-page.md](docs/pack-page.md) にあります。
+
+---
+
 ## 📋 ファイル一覧と照合コード
 
 フォルダの中身を 1 つの表にまとめて書き出し、あとで確かめられるようにします。表には各ファイルのチェックサムとサイズが載り、フォルダ全体のチェックサムも付きます。`--key-file` を付けると照合コードが付き、確認には同じキーファイルが必要になります。
@@ -258,7 +277,7 @@ python3 sieve_tray.py table-diff <A.csv> <B.csv> --key id -o <出力先>
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.10.0
+    rev: v2.11.0
     hooks:
       - id: sieve-check
 ```
@@ -266,7 +285,7 @@ repos:
 ワークフローでは次のように呼びます。
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.10.0
+- uses: neguseatama/sieve-tray@v2.11.0
   with:
     paths: docs
 ```
@@ -617,6 +636,8 @@ CIはpushのたびにこのテストスイートを実行し（Ubuntu上でPytho
 
 MIT License. 詳細は[LICENSE](LICENSE)を参照してください。
 
+Copyright (c) 2026 Kai IWASAKI
+
 ---
 
 ## 👤 作者
@@ -639,7 +660,7 @@ MIT License. 詳細は[LICENSE](LICENSE)を参照してください。
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.10.0
+    rev: v2.11.0
     hooks:
       - id: sieve-check
 ```
@@ -647,7 +668,7 @@ repos:
 ワークフローでは次のように呼びます。
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.10.0
+- uses: neguseatama/sieve-tray@v2.11.0
   with:
     paths: docs
 ```

@@ -70,6 +70,9 @@ SIDEBAR_ROWS = (
     # 2.8.0: the editor page joins ahead of the browse page
     ("page", "editor", "editor_tab"),
     ("page", "notes", "notes_tab"),
+    # 2.11.0: the pack pages join after the browse page
+    ("page", "pack", "pack_tab"),
+    ("page", "reply_check", "reply_check_tab"),
     ("head", "grp_records", "grp_records_tab"),
     ("page", "manifest", "manifest_tab"),
     ("page", "draw", "draw_tab"),
@@ -78,7 +81,7 @@ SIDEBAR_ROWS = (
     ("page", "sanitize_history", "sanitize_history_tab"),
 )
 
-PAGE_KEYS_17 = tuple(k for kind, k, _n in SIDEBAR_ROWS if kind == "page")
+PAGE_KEYS_19 = tuple(k for kind, k, _n in SIDEBAR_ROWS if kind == "page")
 
 # the counted display (the (0) suffix) rides the six measured pages
 # only (the 2026-11-22 correction of the clause table §3.2).
@@ -187,7 +190,7 @@ DROP_TABLE = {
                ("code", "open", "all"), ("audit", "open", "all"),
                ("rename", "input", "all"), ("clean", "input", "all"),
                ("normalize", "input", "all"), ("editor", "input", "all"),
-               ("notes", "input", "all"),
+               ("notes", "input", "all"), ("pack", "input", "all"),
                ("manifest", "input", "all")],
     # the display groups すべて / 一部; the function rides the sidebar
     # order and carries the group in the accepted flag.
@@ -202,6 +205,7 @@ DROP_TABLE = {
                    ("normalize", "input", "some"),
                    ("editor", "input", "some"),
                    ("notes", "input", "some"),
+                   ("pack", "input", "some"),
                    ("manifest", "input", "some")],
 }
 
@@ -244,7 +248,7 @@ def test_nv_t01_sidebar_structure(tmp_path):
     try:
         # 23 rows = 6 headings + 17 pages (the §2-6 ruling's count and
         # the 2.7.0 Notes group)
-        assert win.sidebar.count() == 25, win.sidebar.count()
+        assert win.sidebar.count() == 27, win.sidebar.count()
         for lang in ("en", "ja"):
             w = _make_window(tmp_path, lang=lang)
             try:
@@ -263,7 +267,7 @@ def test_nv_t01_sidebar_structure(tmp_path):
                     assert item.text() == expected, (lang, key, item.text())
                 # the page registry skips the headings and keeps the
                 # request's order; start is the first page
-                assert tuple(w._page_keys) == PAGE_KEYS_17, w._page_keys
+                assert tuple(w._page_keys) == PAGE_KEYS_19, w._page_keys
             finally:
                 if w is not win:
                     w.close()
@@ -391,6 +395,7 @@ def test_nv_t05_drop_candidates_never_read_contents(tmp_path, monkeypatch):
         ("rename", "input", "some"), ("clean", "input", "some"),
         ("normalize", "input", "some"), ("editor", "input", "some"),
         ("notes", "input", "some"),
+        ("pack", "input", "some"),
         ("manifest", "input", "some"),
     ], got
 
@@ -781,7 +786,7 @@ def test_nv_t09_min_size_renders_every_row_and_page(tmp_path):
         # the width rule (§2-7: the clamp stays)
         assert 160 <= sb.width() <= 240, (label, sb.width())
         # (2) all 23 rows are reachable by scroll
-        assert sb.count() == 25, (label, sb.count())
+        assert sb.count() == 27, (label, sb.count())
         vh = sb.viewport().height()
         assert vh > 0, (label, vh)
         for row in range(sb.count()):
@@ -1163,12 +1168,12 @@ def test_nv_t12_release_pack_2_6_0(tmp_path):
     import hashlib
     import sieve_tray
     # the version
-    assert sieve_tray.__version__ == "2.10.0", sieve_tray.__version__
+    assert sieve_tray.__version__ == "2.11.0", sieve_tray.__version__
     # the READMEs: the title, the Start/drop sentence
     readme_ja = (REPO / "README.ja.md").read_text(encoding="utf-8")
     readme_en = (REPO / "README.md").read_text(encoding="utf-8")
     for text in (readme_ja, readme_en):
-        assert "# Sieve Tray v2.10.0" in text
+        assert "# Sieve Tray v2.11.0" in text
     assert "はじめに" in readme_ja and "ドロップすると" in readme_ja
     assert "**Start**" in readme_en \
         and "dropping a file or a folder on it lists the pages" in readme_en

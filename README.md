@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve Tray v2.10.0
+# Sieve Tray v2.11.0
 
 **A desktop app for everyday notes and for the checks you run before handing things over**
 
@@ -159,6 +159,26 @@ this page's fields.
 
 ![The masking page](docs/screenshots/mask-page-en.png)
 
+## 🧰 Make materials and check replies
+
+The materials page builds the text you hand to an AI from your notes:
+pick the vault, the starting notes, how many link steps to follow, a
+template, a goal and a token budget, and the page shows the finished
+text, the notes inside it, the totals and a four-word inspection (a
+reference outside the materials, a broken link, an unfilled blank, a
+note over the budget). Copy and Save run on their buttons only - a
+save writes the text plus a receipt file next to it, and the reproduce
+check re-reads that receipt to tell whether the saved file is still
+the same materials. The reply check page takes the receipt of the last
+build and a pasted reply, and reports which quotes really come from
+your notes and which links resolve inside the materials - the reply
+stays in the paste field and is never written anywhere. The vault is
+only read.
+
+Details: [docs/pack-page.md](docs/pack-page.md).
+
+---
+
 ## 📋 File List and Check Code
 
 Write the contents of a folder out as one table, so it can be checked later. Each entry carries its checksum and size, and the whole folder gets a folder checksum. With `--key-file` a check code is added, and checking it requires the same key file.
@@ -270,7 +290,7 @@ The same check runs before every commit through the pre-commit hook:
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.10.0
+    rev: v2.11.0
     hooks:
       - id: sieve-check
 ```
@@ -278,7 +298,7 @@ repos:
 and inside a workflow:
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.10.0
+- uses: neguseatama/sieve-tray@v2.11.0
   with:
     paths: docs
 ```
@@ -668,6 +688,8 @@ Design: [AURA_HYSTERICA](http://www.maroon.dti.ne.jp/clover-hp/)
 
 MIT License. See [LICENSE](LICENSE) for details.
 
+Copyright (c) 2026 Kai IWASAKI
+
 ---
 
 ## 👤 Author
@@ -690,7 +712,7 @@ The same check runs before every commit through the pre-commit hook:
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.10.0
+    rev: v2.11.0
     hooks:
       - id: sieve-check
 ```
@@ -698,7 +720,7 @@ repos:
 and inside a workflow:
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.10.0
+- uses: neguseatama/sieve-tray@v2.11.0
   with:
     paths: docs
 ```

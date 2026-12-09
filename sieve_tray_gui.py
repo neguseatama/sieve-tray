@@ -85,6 +85,11 @@ from sieve_tray_notes import (
     notes_plan_model,
     notes_tag_model,
 )
+# 2.11.0 (the pack pages): the pure row builders of the pack lane's
+# return values.  The closed vocabularies (the inspection words, the
+# error words, the verify words and causes) are read from the engine
+# module at call time - Tray never carries a copy (the NO-T09 rule).
+import sieve_tray_pack as pack_model
 # 2.8.0 (the editor page): the pure decision layer of the writing
 # screen.  The writes go through the sieve_notes save core only
 # (save_note / save_note_as / create_note) and the recovery drafts
@@ -285,6 +290,17 @@ PAGE_DEFS = (
      "tip_key": "notes_tip",
      "folder_input": True, "folder_delivers": True,
      "file_exts": frozenset({".md"}), "file_delivers": False},
+    # 2.11.0 (the pack pages): the materials build walks the vault
+    # folder, so the folder drop delivers (the notes shape); the file
+    # lane carries {".md"} like notes - a matched file only opens the
+    # page.  The reply check has no input lane of its own: its receipt
+    # and its vault ride from the materials page's last build.
+    {"kind": "page", "key": "pack", "name_key": "pack_tab",
+     "tip_key": "pack_tip",
+     "folder_input": True, "folder_delivers": True,
+     "file_exts": frozenset({".md"}), "file_delivers": False},
+    {"kind": "page", "key": "reply_check", "name_key": "reply_check_tab",
+     "tip_key": "reply_check_tip"},
     {"kind": "head", "key": "grp_records", "name_key": "grp_records_tab",
      "tip_key": "grp_records_tip"},
     {"kind": "page", "key": "manifest", "name_key": "manifest_tab",
@@ -316,8 +332,8 @@ START_CARDS = (
      ("cohort", "text", "code", "audit", "table_diff")),
     ("start_card_tidy", ("rename", "clean", "normalize")),
     # 2.8.0: the notes card carries the editor page ahead of the
-    # browse page.
-    ("start_card_notes", ("editor", "notes")),
+    # browse page.  2.11.0: the pack pages join after them.
+    ("start_card_notes", ("editor", "notes", "pack", "reply_check")),
     ("start_card_records", ("manifest", "draw")),
 )
 
@@ -644,6 +660,76 @@ class NotesWorker(QObject):
                 self.finished.emit(("plan", result))
             else:
                 raise ValueError(f"unknown notes job: {self.job}")
+        except Exception as e:
+            self.failed.emit(f"{type(e).__name__}: {e}")
+
+
+class PackWorker(QObject):
+    """Runs the pack lane's engine calls on a background thread (the
+    NotesWorker pattern: the calls can take up to seconds on a large
+    vault, so the pages never run them on the UI thread).  The
+    arguments are captured at start - the worker reads none of the
+    widgets.  The pack job builds the materials (pack_vault), the
+    reply job resolves the receipt's note paths and checks the pasted
+    reply (paths_from_receipt + reply_check) and the verify job checks
+    a saved receipt against the vault (pack_verify).  Nothing here
+    writes to disk."""
+
+    progress = Signal(str)
+    finished = Signal(object)   # (job, result object)
+    failed = Signal(str)
+
+    def __init__(self, vault, job, *, roots=None, hops=0, direction="out",
+                 granularity="full", template=None, values=None,
+                 goal=None, constraints=None, budget_tokens=None,
+                 diet=False, reply=None, receipt=None):
+        super().__init__()
+        self.vault = vault
+        self.job = job                # "pack" | "reply" | "verify"
+        self.roots = roots
+        self.hops = hops
+        self.direction = direction
+        self.granularity = granularity
+        self.template = template
+        self.values = values
+        self.goal = goal
+        self.constraints = constraints
+        self.budget_tokens = budget_tokens
+        self.diet = diet
+        self.reply = reply
+        self.receipt = receipt
+
+    def run(self):
+        try:
+            if self.job == "pack":
+                result = sieve_notes.pack_vault(
+                    self.vault,
+                    roots=self.roots or [],
+                    hops=self.hops,
+                    direction=self.direction,
+                    default_granularity=self.granularity,
+                    template=self.template,
+                    values=self.values,
+                    goal=self.goal,
+                    constraints=self.constraints,
+                    budget_tokens=self.budget_tokens,
+                    diet=self.diet)
+                self.progress.emit("pack")
+                self.finished.emit(("pack", result))
+            elif self.job == "reply":
+                paths = sieve_notes.paths_from_receipt(self.receipt)
+                result = sieve_notes.reply_check(
+                    self.vault, self.reply, paths=paths)
+                self.progress.emit("reply")
+                self.finished.emit(("reply",
+                                    {"paths": list(paths),
+                                     "check": result}))
+            elif self.job == "verify":
+                result = sieve_notes.pack_verify(self.vault, self.receipt)
+                self.progress.emit("verify")
+                self.finished.emit(("verify", result))
+            else:
+                raise ValueError(f"unknown pack job: {self.job}")
         except Exception as e:
             self.failed.emit(f"{type(e).__name__}: {e}")
 
@@ -3092,10 +3178,14 @@ class NotesPage(QScrollArea):
         findings = notes_findings_model(
             result["diagnose"], index)
         counts = findings["counts"]
+        # of the engine's own kinds, only the words this diagnose call
+        # reports: a kind the call does not examine must not read as a
+        # checked zero (the markdown kinds come back when the call
+        # passes the markdown checks)
         self._fill_pairs_table(
             self.notes_counts_table,
-            [(("notes_kind_" + w) if w in counts else w, counts[w])
-             for w in sieve_notes.FINDING_KINDS])
+            [("notes_kind_" + w, counts[w])
+             for w in sieve_notes.FINDING_KINDS if w in counts])
         frows = findings["rows"]
         self.notes_findings_table.setSortingEnabled(False)
         self.notes_findings_table.setRowCount(len(frows))
@@ -3886,6 +3976,722 @@ class _PreviewPane(QWidget):
                 self.link_activated.emit(dict(link))
                 return
         # an anchor the link list does not hold is not navigable
+
+
+class PackPage(QScrollArea):
+    """The 2.11.0 materials page: builds the materials text a note
+    vault yields for an AI request (sieve_notes.pack_vault), shows the
+    body, the per-note list, the totals and the four-word inspection,
+    and saves the text plus the receipt on the explicit save click
+    only.  The reproduce check re-runs pack_verify on the saved
+    receipt.  The vault is only read; the automatic lanes (clipboard,
+    files) never run on their own - every write rides one pressed
+    button."""
+
+    # the last build's receipt, for the reply check page (2.11.0: the
+    # reply check reads the receipt of the pack made just before it)
+    receipt_ready = Signal(str, object)
+
+    def __init__(self, lang: str, parent=None):
+        super().__init__(parent)
+        self.lang = lang
+        self._ = lambda key, **kw: tr(lang, key, **kw)
+        # the same page shape as NotesPage: a scroll area with the
+        # Ignored policy so the layout can shrink with the sidebar
+        self.setFrameShape(QScrollArea.Shape.NoFrame)
+        self.setWidgetResizable(True)
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
+        content = QWidget(self)
+        layout = QVBoxLayout(content)
+
+        # -- the vault input row (the notes shape: the drop delivery
+        # fills pack_vault_edit through _FOLDER_INPUT_FIELDS)
+        grid = QGridLayout()
+        grid.addWidget(QLabel(self._("pack_vault_label")), 0, 0)
+        self.pack_vault_edit = QLineEdit()
+        self.pack_vault_edit.setReadOnly(True)
+        self.pack_vault_edit.setPlaceholderText(
+            self._("pack_vault_placeholder"))
+        self.pack_vault_edit.setToolTip(self._("pack_vault_tooltip"))
+        pack_browse = QPushButton(self._("browse_folder"))
+        pack_browse.clicked.connect(self.choose_vault)
+        grid.addWidget(self.pack_vault_edit, 0, 1)
+        grid.addWidget(pack_browse, 0, 2)
+        layout.addLayout(grid)
+
+        # -- the starting notes (one per line)
+        layout.addWidget(QLabel(self._("pack_roots_label")))
+        self.pack_roots_edit = QPlainTextEdit()
+        self.pack_roots_edit.setPlaceholderText(
+            self._("pack_roots_placeholder"))
+        self.pack_roots_edit.setMaximumHeight(72)
+        layout.addWidget(self.pack_roots_edit)
+
+        # -- the selection parameters (the choices ride the engine's
+        # own constants - Tray adds no word)
+        params = QGridLayout()
+        params.addWidget(QLabel(self._("pack_hops_label")), 0, 0)
+        self.pack_hops_spin = QSpinBox()
+        self.pack_hops_spin.setRange(0, 99)
+        self.pack_hops_spin.setToolTip(self._("pack_hops_tooltip"))
+        params.addWidget(self.pack_hops_spin, 0, 1)
+        params.addWidget(QLabel(self._("pack_direction_label")), 0, 2)
+        self.pack_direction_combo = QComboBox()
+        self.pack_direction_combo.addItems(
+            list(sieve_notes.PACK_DIRECTIONS))
+        params.addWidget(self.pack_direction_combo, 0, 3)
+        params.addWidget(QLabel(self._("pack_granularity_label")), 0, 4)
+        self.pack_granularity_combo = QComboBox()
+        self.pack_granularity_combo.addItems(
+            list(sieve_notes.PACK_GRANULARITIES))
+        params.addWidget(self.pack_granularity_combo, 0, 5)
+        params.addWidget(QLabel(self._("pack_template_label")), 1, 0)
+        self.pack_template_combo = QComboBox()
+        # the template list is the engine's own (list_templates, the
+        # names only; the None entry is the page's own "no template")
+        self.pack_template_combo.addItem(self._("pack_template_none"), "")
+        for tpl in sieve_notes.list_templates():
+            self.pack_template_combo.addItem(str(tpl.get("name")),
+                                             str(tpl.get("name")))
+        self.pack_template_combo.setToolTip(self._("pack_template_tooltip"))
+        self.pack_template_combo.currentIndexChanged.connect(
+            self._on_template_changed)
+        params.addWidget(self.pack_template_combo, 1, 1, 1, 2)
+        params.addWidget(QLabel(self._("pack_budget_label")), 1, 3)
+        self.pack_budget_spin = QSpinBox()
+        self.pack_budget_spin.setRange(0, 1000000)
+        params.addWidget(self.pack_budget_spin, 1, 4)
+        params.addWidget(QLabel(self._("pack_goal_label")), 2, 0)
+        self.pack_goal_edit = QLineEdit()
+        self.pack_goal_edit.setPlaceholderText(
+            self._("pack_goal_placeholder"))
+        params.addWidget(self.pack_goal_edit, 2, 1, 1, 2)
+        params.addWidget(QLabel(self._("pack_constraints_label")), 2, 3)
+        self.pack_constraints_edit = QLineEdit()
+        self.pack_constraints_edit.setPlaceholderText(
+            self._("pack_constraints_placeholder"))
+        params.addWidget(self.pack_constraints_edit, 2, 4, 1, 2)
+        self.pack_diet_cb = QCheckBox(self._("pack_diet_cb"))
+        params.addWidget(self.pack_diet_cb, 3, 0, 1, 3)
+        params.setColumnStretch(5, 1)
+        layout.addLayout(params)
+
+        # -- the template blanks (rebuilt on every template choice)
+        layout.addWidget(QLabel(self._("pack_asks_label")))
+        self.pack_asks_area = QWidget()
+        self.pack_asks_layout = QFormLayout(self.pack_asks_area)
+        self.pack_asks_layout.setContentsMargins(0, 0, 0, 0)
+        self._ask_edits: dict = {}
+        self.pack_asks_empty_label = QLabel(self._("pack_asks_empty"))
+        self.pack_asks_empty_label.setForegroundRole(
+            QPalette.ColorRole.PlaceholderText)
+        layout.addWidget(self.pack_asks_empty_label)
+        layout.addWidget(self.pack_asks_area)
+        self.pack_asks_area.setVisible(False)
+        self._on_template_changed(0)
+
+        # -- the run row
+        run_row = QHBoxLayout()
+        self.pack_run_button = QPushButton(self._("pack_run_button"))
+        self.pack_run_button.setToolTip(self._("pack_run_tooltip"))
+        self.pack_run_button.clicked.connect(self.run_build)
+        self.pack_status_label = QLabel("")
+        self.pack_status_label.setWordWrap(True)
+        run_row.addWidget(self.pack_run_button)
+        run_row.addWidget(self.pack_status_label, stretch=1)
+        layout.addLayout(run_row)
+        self.pack_progress = QProgressBar()
+        self.pack_progress.setRange(0, 0)  # busy: the engine gives no %
+        self.pack_progress.setVisible(False)
+        layout.addWidget(self.pack_progress)
+
+        # -- the results
+        layout.addWidget(QLabel(self._("pack_section_preview")))
+        self.pack_preview = QPlainTextEdit()
+        self.pack_preview.setReadOnly(True)
+        self.pack_preview.setFont(
+            QFontDatabase.systemFont(QFontDatabase.FixedFont))
+        self.pack_preview.setPlaceholderText(
+            self._("pack_preview_placeholder"))
+        self.pack_preview.setMaximumHeight(160)
+        layout.addWidget(self.pack_preview)
+
+        actions = QHBoxLayout()
+        self.pack_copy_button = QPushButton(self._("pack_copy_button"))
+        self.pack_copy_button.setToolTip(self._("pack_copy_tooltip"))
+        self.pack_copy_button.setEnabled(False)
+        self.pack_copy_button.clicked.connect(self.copy_material)
+        self.pack_save_button = QPushButton(self._("pack_save_button"))
+        self.pack_save_button.setToolTip(self._("pack_save_tooltip"))
+        self.pack_save_button.setEnabled(False)
+        self.pack_save_button.clicked.connect(self.save_material)
+        self.pack_verify_button = QPushButton(
+            self._("pack_verify_button"))
+        self.pack_verify_button.setToolTip(self._("pack_verify_tooltip"))
+        self.pack_verify_button.setEnabled(False)
+        self.pack_verify_button.clicked.connect(self.verify_material)
+        actions.addWidget(self.pack_copy_button)
+        actions.addWidget(self.pack_save_button)
+        actions.addWidget(self.pack_verify_button)
+        actions.addStretch(1)
+        layout.addLayout(actions)
+        self.pack_verify_label = QLabel("")
+        self.pack_verify_label.setWordWrap(True)
+        layout.addWidget(self.pack_verify_label)
+
+        layout.addWidget(QLabel(self._("pack_section_notes")))
+        self.pack_note_table = self._make_table([
+            self._("pack_col_path"), self._("pack_col_granularity"),
+            self._("pack_col_tokens")])
+        layout.addWidget(self.pack_note_table, stretch=2)
+
+        layout.addWidget(QLabel(self._("pack_section_totals")))
+        self.pack_totals_table = self._make_pairs_table()
+        layout.addWidget(self.pack_totals_table)
+
+        layout.addWidget(QLabel(self._("pack_section_inspection")))
+        self.pack_inspection_table = self._make_table([
+            self._("pack_col_word"), self._("pack_col_count"),
+            self._("pack_col_detail")])
+        layout.addWidget(self.pack_inspection_table, stretch=1)
+
+        self._last_result: dict | None = None
+        self._last_receipt: dict | None = None
+        self._last_receipt_path: str | None = None
+        self._pack_thread: QThread | None = None
+        self._pack_worker: PackWorker | None = None
+        self.setWidget(content)
+
+    # ------------------------------------------------------------------
+    # the widget helpers
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _make_pairs_table() -> QTableWidget:
+        table = QTableWidget(0, 2)
+        table.setHorizontalHeaderLabels([])
+        table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        table.setEditTriggers(QTableWidget.NoEditTriggers)
+        table.setSelectionBehavior(QTableWidget.SelectRows)
+        return table
+
+    @staticmethod
+    def _make_table(headers: list[str]) -> QTableWidget:
+        table = QTableWidget(0, len(headers))
+        table.setHorizontalHeaderLabels(headers)
+        table.horizontalHeader().setSectionResizeMode(
+            QHeaderView.ResizeToContents)
+        table.setEditTriggers(QTableWidget.NoEditTriggers)
+        table.setSelectionBehavior(QTableWidget.SelectRows)
+        return table
+
+    def _fill_pairs_table(self, table: QTableWidget, rows) -> None:
+        table.setRowCount(len(rows))
+        for r, (key, value) in enumerate(rows):
+            item_cell = QTableWidgetItem(self._(key))
+            value_cell = QTableWidgetItem(str(value))
+            for cell in (item_cell, value_cell):
+                cell.setFlags(cell.flags()
+                              & ~Qt.ItemFlag.ItemIsEditable)
+            table.setItem(r, 0, item_cell)
+            table.setItem(r, 1, value_cell)
+
+    def choose_vault(self):
+        from PySide6.QtWidgets import QFileDialog
+        d = QFileDialog.getExistingDirectory(
+            self, self._("pack_vault_label"))
+        if d:
+            self.pack_vault_edit.setText(d)
+
+    # ------------------------------------------------------------------
+    # the template blanks
+    # ------------------------------------------------------------------
+
+    def _on_template_changed(self, index: int) -> None:
+        """Rebuild the blank fields from the chosen template body (the
+        labels ride the engine's own {{ask:...}} format, read through
+        load_template + the pure label builder)."""
+        while self.pack_asks_layout.count():
+            item = self.pack_asks_layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+        self._ask_edits = {}
+        name = self.pack_template_combo.itemData(index)
+        body = None
+        if name:
+            body = sieve_notes.load_template(str(name))
+        labels = pack_model.pack_ask_labels(body or "")
+        for label in labels:
+            edit = QLineEdit()
+            self._ask_edits[label] = edit
+            self.pack_asks_layout.addRow(QLabel(label), edit)
+        has_asks = bool(labels)
+        self.pack_asks_area.setVisible(has_asks)
+        self.pack_asks_empty_label.setVisible(not has_asks)
+
+    def _ask_values(self) -> dict:
+        """The filled blanks only: an empty blank stays out of the
+        values, so the engine's own ask_missing verdict is the answer
+        (measured on the published 0.9.0 wheel: the values keys are the
+        labels alone)."""
+        return {label: edit.text() for label, edit in
+                self._ask_edits.items() if edit.text()}
+
+    # ------------------------------------------------------------------
+    # the build run
+    # ------------------------------------------------------------------
+
+    def run_build(self):
+        vault = self.pack_vault_edit.text()
+        if not vault:
+            return
+        roots = [line.strip() for line in
+                 self.pack_roots_edit.toPlainText().splitlines()
+                 if line.strip()]
+        budget = self.pack_budget_spin.value()
+        template = self.pack_template_combo.currentData() or None
+        self._start_worker(PackWorker(
+            Path(vault), "pack",
+            roots=roots,
+            hops=self.pack_hops_spin.value(),
+            direction=self.pack_direction_combo.currentText(),
+            granularity=self.pack_granularity_combo.currentText(),
+            template=template,
+            values=self._ask_values() or None,
+            goal=self.pack_goal_edit.text().strip() or None,
+            constraints=self.pack_constraints_edit.text().strip() or None,
+            budget_tokens=budget or None,
+            diet=self.pack_diet_cb.isChecked()))
+
+    def _start_worker(self, worker: PackWorker):
+        """The common thread wiring (the notes page's shape): one run
+        at a time, the page never blocks."""
+        try:
+            running = self._pack_thread is not None and \
+                self._pack_thread.isRunning()
+        except RuntimeError:
+            running = False
+        if running:
+            self._pack_thread.quit()
+            if not self._pack_thread.wait(5000):
+                return
+        self._set_running(True)
+        self._pack_thread = QThread(self)
+        self._pack_worker = worker
+        worker.moveToThread(self._pack_thread)
+        self._pack_thread.started.connect(worker.run)
+        worker.progress.connect(self._on_progress)
+        worker.finished.connect(self._on_finished)
+        worker.failed.connect(self._on_failed)
+        worker.finished.connect(self._pack_thread.quit)
+        worker.failed.connect(self._pack_thread.quit)
+        self._pack_thread.finished.connect(self._pack_thread.deleteLater)
+        self._pack_thread.start()
+
+    def _set_running(self, running: bool):
+        self.pack_run_button.setEnabled(not running)
+        self.pack_progress.setVisible(running)
+
+    def _on_progress(self, step: str):
+        self.pack_status_label.setText(step)
+
+    def _on_failed(self, message: str):
+        self._set_running(False)
+        self.pack_status_label.setText(message)
+
+    def _on_finished(self, payload):
+        job, result = payload
+        self._set_running(False)
+        self.pack_status_label.setText("")
+        if job == "pack":
+            self._fill_pack(result)
+        elif job == "verify":
+            self._fill_verify(result)
+
+    # ------------------------------------------------------------------
+    # the fills (every value a verbatim piece of the engine's return)
+    # ------------------------------------------------------------------
+
+    def _clear_results(self):
+        self.pack_preview.setPlainText("")
+        self.pack_note_table.setRowCount(0)
+        self.pack_totals_table.setRowCount(0)
+        self.pack_inspection_table.setRowCount(0)
+        self.pack_verify_label.setText("")
+
+    def _fill_pack(self, result: dict):
+        if result.get("error"):
+            # a closed-vocabulary error: the one guidance string the
+            # word maps to (the mapping lives in the i18n layer) - the
+            # word itself is never reworded here
+            self._clear_results()
+            self._last_result = None
+            self._last_receipt = None
+            self._last_receipt_path = None
+            self.pack_copy_button.setEnabled(False)
+            self.pack_save_button.setEnabled(False)
+            self.pack_verify_button.setEnabled(False)
+            self.pack_status_label.setText(self._(
+                pack_model.pack_error_guidance_key(result["error"])))
+            return
+        self._last_result = result
+        self._last_receipt = result.get("receipt")
+        self._last_receipt_path = None
+        self.pack_preview.setPlainText(result["text"])
+        rows = pack_model.pack_note_rows(result)
+        self.pack_note_table.setRowCount(len(rows))
+        for r, row in enumerate(rows):
+            for c, key in enumerate(("path", "granularity", "tokens")):
+                cell = QTableWidgetItem(str(row[key]))
+                cell.setFlags(cell.flags()
+                              & ~Qt.ItemFlag.ItemIsEditable)
+                self.pack_note_table.setItem(r, c, cell)
+        self._fill_pairs_table(self.pack_totals_table,
+                               pack_model.pack_totals_rows(result))
+        ins_rows = pack_model.pack_inspection_rows(result["inspection"])
+        self.pack_inspection_table.setRowCount(len(ins_rows))
+        for r, (key, count, detail) in enumerate(ins_rows):
+            word_cell = QTableWidgetItem(self._(key))
+            count_cell = QTableWidgetItem(str(count))
+            detail_cell = QTableWidgetItem(
+                ", ".join(str(d) for d in detail))
+            for cell in (word_cell, count_cell, detail_cell):
+                cell.setFlags(cell.flags()
+                              & ~Qt.ItemFlag.ItemIsEditable)
+            self.pack_inspection_table.setItem(r, 0, word_cell)
+            self.pack_inspection_table.setItem(r, 1, count_cell)
+            self.pack_inspection_table.setItem(r, 2, detail_cell)
+        self.pack_copy_button.setEnabled(True)
+        self.pack_save_button.setEnabled(True)
+        self.pack_verify_button.setEnabled(True)
+        self.pack_verify_label.setText("")
+        if self._last_receipt is not None:
+            self.receipt_ready.emit(
+                self.pack_vault_edit.text(), self._last_receipt)
+
+    # ------------------------------------------------------------------
+    # the explicit lanes: copy, save, reproduce check
+    # ------------------------------------------------------------------
+
+    def copy_material(self):
+        """The clipboard write runs on this click only - the build and
+        the fills never touch the clipboard."""
+        if not self._last_result:
+            return
+        from PySide6.QtGui import QGuiApplication
+        QGuiApplication.clipboard().setText(self._last_result["text"])
+        self.pack_status_label.setText(self._("pack_copy_done"))
+
+    def _inside_vault(self, target) -> bool:
+        vault = self.pack_vault_edit.text().strip()
+        if not vault:
+            return False
+        vroot = Path(vault).resolve()
+        tpath = Path(target).resolve()
+        return tpath == vroot or vroot in tpath.parents
+
+    def save_material(self):
+        """The save runs on this click only: the materials text plus
+        the receipt file next to it (the canonical bytes the reproduce
+        check reads back).  A target inside the vault writes nothing
+        and shows the engine word's own guidance."""
+        if not self._last_result:
+            return
+        from PySide6.QtWidgets import QFileDialog
+        path, _f = QFileDialog.getSaveFileName(
+            self, self._("pack_save_button"), "materials.md")
+        if not path:
+            return
+        target = Path(path)
+        if self._inside_vault(target):
+            self.pack_status_label.setText(self._(
+                pack_model.pack_error_guidance_key(
+                    "output_inside_vault")))
+            return
+        # the exact bytes of the built text, on every OS: a text-mode
+        # write would translate LF to the platform newline on Windows
+        target.write_bytes(self._last_result["text"].encode("utf-8"))
+        receipt_path = Path(str(target) +
+                            pack_model.RECEIPT_SUFFIX)
+        receipt_path.write_bytes(
+            pack_model.receipt_to_bytes(self._last_receipt or {}))
+        self._last_receipt_path = str(receipt_path)
+        self.pack_status_label.setText(self._("pack_saved_status"))
+
+    def verify_material(self):
+        """The reproduce check: the receipt of the last save (or a
+        picked receipt file) goes through pack_verify."""
+        vault = self.pack_vault_edit.text()
+        if not vault:
+            return
+        path = self._last_receipt_path
+        if not path:
+            from PySide6.QtWidgets import QFileDialog
+            path, _f = QFileDialog.getOpenFileName(
+                self, self._("pack_verify_pick"))
+            if not path:
+                return
+        try:
+            receipt = json.loads(Path(path).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            self.pack_verify_label.setText(
+                self._("pack_verify_not_json"))
+            return
+        if not isinstance(receipt, dict):
+            self.pack_verify_label.setText(
+                self._("pack_verify_not_json"))
+            return
+        self._start_worker(PackWorker(Path(vault), "verify",
+                                      receipt=receipt))
+
+    def _fill_verify(self, result: dict):
+        """The verify result: the result word's own sentence plus the
+        cause words that apply (the presence rows of the model)."""
+        rows = pack_model.pack_verify_rows(result)
+        word = result.get("result")
+        parts = []
+        if word:
+            parts.append(self._("pack_verify_word_" + str(word)))
+        for key, count in rows[1:]:
+            if count:
+                parts.append(self._(key))
+        self.pack_verify_label.setText(" / ".join(parts))
+
+    def shutdown_thread(self):
+        """closeEvent help: wind the background build down before the
+        window tears the thread reference apart (the notes pattern)."""
+        try:
+            running = self._pack_thread is not None and \
+                self._pack_thread.isRunning()
+        except RuntimeError:
+            return
+        if running:
+            self._pack_thread.quit()
+            self._pack_thread.wait(5000)
+
+
+class ReplyPage(QScrollArea):
+    """The 2.11.0 reply-check page: takes the receipt of the pack made
+    just before it and a pasted reply, resolves the receipt's note
+    paths (paths_from_receipt) and checks the reply's quotes, math and
+    links against those notes (reply_check).  The reply body lives in
+    the paste field only - the page logs nothing, stores nothing and
+    writes nothing: the reply never reaches a file, the settings or
+    the history."""
+
+    def __init__(self, lang: str, parent=None):
+        super().__init__(parent)
+        self.lang = lang
+        self._ = lambda key, **kw: tr(lang, key, **kw)
+        self.setFrameShape(QScrollArea.Shape.NoFrame)
+        self.setWidgetResizable(True)
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
+        content = QWidget(self)
+        layout = QVBoxLayout(content)
+
+        self.reply_context_label = QLabel(self._("reply_context_none"))
+        self.reply_context_label.setWordWrap(True)
+        self.reply_context_label.setForegroundRole(
+            QPalette.ColorRole.PlaceholderText)
+        layout.addWidget(self.reply_context_label)
+
+        layout.addWidget(QLabel(self._("reply_input_label")))
+        self.reply_edit = QPlainTextEdit()
+        self.reply_edit.setPlaceholderText(
+            self._("reply_input_placeholder"))
+        layout.addWidget(self.reply_edit, stretch=1)
+
+        run_row = QHBoxLayout()
+        self.reply_run_button = QPushButton(self._("reply_run_button"))
+        self.reply_run_button.setToolTip(self._("reply_run_tooltip"))
+        self.reply_run_button.setEnabled(False)
+        self.reply_run_button.clicked.connect(self.run_check)
+        self.reply_status_label = QLabel("")
+        self.reply_status_label.setWordWrap(True)
+        run_row.addWidget(self.reply_run_button)
+        run_row.addWidget(self.reply_status_label, stretch=1)
+        layout.addLayout(run_row)
+        self.reply_progress = QProgressBar()
+        self.reply_progress.setRange(0, 0)
+        self.reply_progress.setVisible(False)
+        layout.addWidget(self.reply_progress)
+
+        layout.addWidget(QLabel(self._("reply_quotes_title")))
+        self.reply_quotes_table = self._make_block_table()
+        layout.addWidget(self.reply_quotes_table, stretch=1)
+
+        layout.addWidget(QLabel(self._("reply_math_title")))
+        self.reply_math_table = self._make_block_table()
+        layout.addWidget(self.reply_math_table)
+
+        layout.addWidget(QLabel(self._("reply_links_title")))
+        self.reply_links_table = QTableWidget(0, 5)
+        self.reply_links_table.setHorizontalHeaderLabels([
+            self._("reply_col_lines"), self._("reply_col_target"),
+            self._("reply_col_state"), self._("reply_col_reason"),
+            self._("reply_col_scope")])
+        self.reply_links_table.horizontalHeader().setSectionResizeMode(
+            QHeaderView.ResizeToContents)
+        self.reply_links_table.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.reply_links_table.setSelectionBehavior(
+            QTableWidget.SelectRows)
+        layout.addWidget(self.reply_links_table, stretch=1)
+
+        layout.addWidget(QLabel(self._("reply_totals_title")))
+        self.reply_totals_table = QTableWidget(0, 2)
+        self.reply_totals_table.horizontalHeader().setSectionResizeMode(
+            QHeaderView.Stretch)
+        self.reply_totals_table.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.reply_totals_table.setSelectionBehavior(
+            QTableWidget.SelectRows)
+        layout.addWidget(self.reply_totals_table)
+
+        self._vault: str | None = None
+        self._receipt: dict | None = None
+        self._reply_thread: QThread | None = None
+        self._reply_worker: PackWorker | None = None
+        self.setWidget(content)
+
+    @staticmethod
+    def _make_block_table() -> QTableWidget:
+        """The four-column table the quotes and the math share (one
+        engine shape): the reply lines, the level, the chars, the
+        match."""
+        table = QTableWidget(0, 4)
+        table.setHorizontalHeaderLabels([])
+        table.horizontalHeader().setSectionResizeMode(
+            QHeaderView.ResizeToContents)
+        table.setEditTriggers(QTableWidget.NoEditTriggers)
+        table.setSelectionBehavior(QTableWidget.SelectRows)
+        return table
+
+    # ------------------------------------------------------------------
+    # the context (the last build's receipt)
+    # ------------------------------------------------------------------
+
+    def set_pack_context(self, vault: str, receipt) -> None:
+        """The materials page's last build: the vault plus the receipt
+        the check runs against.  Only the count rides the display -
+        the note bodies are not in a receipt (the engine's own
+        contract)."""
+        paths = sieve_notes.paths_from_receipt(receipt)
+        self._vault = vault
+        self._receipt = receipt
+        self.reply_context_label.setForegroundRole(
+            QPalette.ColorRole.WindowText)
+        self.reply_context_label.setText(self._(
+            "reply_context_ready", vault=vault, n=len(list(paths))))
+        self.reply_run_button.setEnabled(True)
+
+    # ------------------------------------------------------------------
+    # the check run
+    # ------------------------------------------------------------------
+
+    def run_check(self):
+        if not self._vault or self._receipt is None:
+            return
+        reply = self.reply_edit.toPlainText()
+        if not reply.strip():
+            return
+        try:
+            running = self._reply_thread is not None and \
+                self._reply_thread.isRunning()
+        except RuntimeError:
+            running = False
+        if running:
+            self._reply_thread.quit()
+            if not self._reply_thread.wait(5000):
+                return
+        self._set_running(True)
+        self._reply_thread = QThread(self)
+        self._reply_worker = PackWorker(
+            Path(self._vault), "reply",
+            reply=reply, receipt=self._receipt)
+        self._reply_worker.moveToThread(self._reply_thread)
+        self._reply_thread.started.connect(self._reply_worker.run)
+        self._reply_worker.progress.connect(self._on_progress)
+        self._reply_worker.finished.connect(self._on_finished)
+        self._reply_worker.failed.connect(self._on_failed)
+        self._reply_worker.finished.connect(self._reply_thread.quit)
+        self._reply_worker.failed.connect(self._reply_thread.quit)
+        self._reply_thread.finished.connect(
+            self._reply_thread.deleteLater)
+        self._reply_thread.start()
+
+    def _set_running(self, running: bool):
+        self.reply_run_button.setEnabled(
+            not running and self._receipt is not None)
+        self.reply_progress.setVisible(running)
+
+    def _on_progress(self, step: str):
+        self.reply_status_label.setText(step)
+
+    def _on_failed(self, message: str):
+        self._set_running(False)
+        self.reply_status_label.setText(message)
+
+    def _on_finished(self, payload):
+        _job, result = payload
+        self._set_running(False)
+        self.reply_status_label.setText("")
+        self._fill_check(result["check"])
+
+    def _fill_check(self, check: dict):
+        """Every cell a verbatim piece of the engine's return (the
+        display words ride the i18n layer through the model's keys)."""
+        headers = [self._("reply_col_lines"), self._("reply_col_level"),
+                   self._("reply_col_chars"), self._("reply_col_matches")]
+        for table, rows in (
+                (self.reply_quotes_table,
+                 pack_model.reply_quote_rows(check)),
+                (self.reply_math_table,
+                 pack_model.reply_math_rows(check))):
+            table.setHorizontalHeaderLabels(headers)
+            table.setRowCount(len(rows))
+            for r, row in enumerate(rows):
+                values = (row["lines"],
+                          self._(row["level_key"]),
+                          str(row["chars"]),
+                          row["matches"] or "")
+                for c, value in enumerate(values):
+                    cell = QTableWidgetItem(str(value))
+                    cell.setFlags(cell.flags()
+                                  & ~Qt.ItemFlag.ItemIsEditable)
+                    table.setItem(r, c, cell)
+        rows = pack_model.reply_link_rows(check)
+        self.reply_links_table.setRowCount(len(rows))
+        for r, row in enumerate(rows):
+            values = (row["lines"], row["target"],
+                      self._(row["state_key"]), row["reason"] or "",
+                      self._(pack_model.reply_scope_key(
+                          row["in_scope"])))
+            for c, value in enumerate(values):
+                cell = QTableWidgetItem(str(value))
+                cell.setFlags(cell.flags()
+                              & ~Qt.ItemFlag.ItemIsEditable)
+                self.reply_links_table.setItem(r, c, cell)
+        pairs = pack_model.reply_totals_rows(check)
+        self.reply_totals_table.setRowCount(len(pairs))
+        for r, (key, value) in enumerate(pairs):
+            item_cell = QTableWidgetItem(self._(key))
+            value_cell = QTableWidgetItem(str(value))
+            for cell in (item_cell, value_cell):
+                cell.setFlags(cell.flags()
+                              & ~Qt.ItemFlag.ItemIsEditable)
+            self.reply_totals_table.setItem(r, 0, item_cell)
+            self.reply_totals_table.setItem(r, 1, value_cell)
+
+    def shutdown_thread(self):
+        """closeEvent help (the notes pattern)."""
+        try:
+            running = self._reply_thread is not None and \
+                self._reply_thread.isRunning()
+        except RuntimeError:
+            return
+        if running:
+            self._reply_thread.quit()
+            self._reply_thread.wait(5000)
 
 
 class EditorPage(QScrollArea):
@@ -6895,6 +7701,19 @@ class MainWindow(QMainWindow):
         self.notes_page = NotesPage(self.lang)
         self._register_page("notes", self.notes_page)
 
+        # 2.11.0 (the pack pages): the materials page and the reply
+        # check.  The build leaves the UI thread (the notes pattern)
+        # and the vault is only read; the save and the clipboard run
+        # on their pressed button only.  The reply check reads the
+        # receipt of the last build (receipt_ready) and never writes
+        # the pasted reply anywhere.
+        self.pack_page = PackPage(self.lang)
+        self._register_page("pack", self.pack_page)
+        self.reply_page = ReplyPage(self.lang)
+        self._register_page("reply_check", self.reply_page)
+        self.pack_page.receipt_ready.connect(
+            self.reply_page.set_pack_context)
+
         # 2.8.0 (the editor page): the writing screen - a notes folder,
         # the tree, the tabbed editors, the detail panel and the status
         # line.  Every write rides the sieve_notes save core and the
@@ -7232,6 +8051,9 @@ class MainWindow(QMainWindow):
         # 2.9.0: the mask page keeps its own folder field - the scan
         # row's input is never shared with it
         "mask": "mask_folder_edit",
+        # 2.11.0: the materials page keeps its own folder field too
+        # (the notes shape)
+        "pack": "pack_vault_edit",
     }
 
     # the folder drop opens the folder on the editor page (the request
@@ -7409,6 +8231,11 @@ class MainWindow(QMainWindow):
         # v2.7.0: the notes observation winds down the same way.
         if getattr(self, "notes_page", None) is not None:
             self.notes_page.shutdown_thread()
+        # 2.11.0: the pack pages wind down the same way.
+        if getattr(self, "pack_page", None) is not None:
+            self.pack_page.shutdown_thread()
+        if getattr(self, "reply_page", None) is not None:
+            self.reply_page.shutdown_thread()
         # 2.8.0: the editor's index worker winds down the same way.
         if getattr(self, "editor_page", None) is not None:
             self.editor_page.shutdown_thread()

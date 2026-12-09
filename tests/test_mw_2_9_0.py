@@ -22,17 +22,17 @@ REPO_ROOT = __import__("pathlib").Path(__file__).resolve().parent.parent
 
 
 # ===========================================================================
-# MW-T01 - the registration table: 25 rows / 19 pages, the mask row
+# MW-T01 - the registration table: 27 rows / 21 pages, the mask row
 # between crowd and doc, the card order, the drop candidates.
 # ===========================================================================
 
 def test_mw_t01_registration_table(tmp_path):
     from sieve_tray_gui import PAGE_DEFS, START_CARDS, drop_candidates
     _require_qt()
-    assert len(PAGE_DEFS) == 25
+    assert len(PAGE_DEFS) == 27
     pages = [d for d in PAGE_DEFS if d["kind"] == "page"]
     heads = [d for d in PAGE_DEFS if d["kind"] == "head"]
-    assert len(pages) == 19 and len(heads) == 6
+    assert len(pages) == 21 and len(heads) == 6
     keys = [d["key"] for d in PAGE_DEFS]
     assert keys.index("mask") == keys.index("crowd") + 1
     assert keys[keys.index("mask") + 1] == "doc"
@@ -492,24 +492,24 @@ def test_mw_t08_screenshots_and_readme_head():
 def test_mw_t09_release_surface():
     import sieve_tray
     from tools.check_public_text import scan_repository
-    assert sieve_tray.__version__ == "2.10.0"
+    assert sieve_tray.__version__ == "2.11.0"
     pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert '"sieve-notes>=0.7.1"' in pyproject
+    assert '"sieve-notes>=0.9.0"' in pyproject
     assert 'version = { attr = "sieve_tray.__version__" }' in pyproject
     for name in ("README.md", "README.ja.md"):
         text = (REPO_ROOT / name).read_text(encoding="utf-8")
-        assert text.startswith("**") or "# Sieve Tray v2.10.0" in text
-        assert "# Sieve Tray v2.10.0" in text, name
+        assert text.startswith("**") or "# Sieve Tray v2.11.0" in text
+        assert "# Sieve Tray v2.11.0" in text, name
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert changelog.startswith("# Changelog\n\n## [2.10.0] - 2026-12-07")
+    assert changelog.startswith("# Changelog\n\n## [2.11.0] - 2026-12-09")
     section = changelog.split("## [2.9.0] - 2026-12-07", 1)[1] \
         .split("\n## [", 1)[0]
     items = [ln for ln in section.splitlines() if ln.startswith("- ")]
     assert 3 <= len(items) <= 5, items
     registry = (REPO_ROOT / "docs" / "page-registry.md") \
         .read_text(encoding="utf-8")
-    assert "Sieve Tray 2.10.0" in registry
-    assert "25 行（ページ 19 + 見出し 6）" in registry
+    assert "Sieve Tray 2.11.0" in registry
+    assert "27 行（ページ 21 + 見出し 6）" in registry
     editor_doc = (REPO_ROOT / "docs" / "editor-page.md") \
         .read_text(encoding="utf-8")
     assert "## ファイルを開く" in editor_doc
