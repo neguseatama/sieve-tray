@@ -711,6 +711,151 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "notes_plan_order_col_value": "Value",
         "notes_plan_unresolved": "Unresolved lines",
         # -------------------------------------------------------------
+        # 2.11.0 (the pack pages): the materials a note vault yields for
+        # an AI request, and the check of the reply that came back.  The
+        # screen words are the everyday ones (materials, reply, copy,
+        # save); the engine's closed words (the inspection words, the
+        # error words, the reply levels and states, the verify causes)
+        # ride the display strings exactly like the notes page does -
+        # the sets themselves are read from the engine module at call
+        # time.  The guidance mapping (one fixed string per error word)
+        # lives here and nowhere else.
+        # -------------------------------------------------------------
+        "pack_tab": "Make materials",
+        "pack_tip": "Builds the materials text from notes, shows the "
+                    "inspection and checks a saved pack again.",
+        "pack_vault_label": "Notes folder",
+        "pack_vault_placeholder": "Select a notes vault folder",
+        "pack_vault_tooltip": "The vault folder is only read - building "
+                              "materials writes nothing into it.",
+        "pack_roots_label": "Starting notes (one per line)",
+        "pack_roots_placeholder": "one note path per line, e.g. "
+                                  "はじめに.md",
+        "pack_hops_label": "Hops",
+        "pack_hops_tooltip": "How many link steps the selection follows.",
+        "pack_direction_label": "Direction",
+        "pack_granularity_label": "Granularity",
+        "pack_template_label": "Template",
+        "pack_template_none": "None",
+        "pack_template_tooltip": "Wraps the materials in a template; the "
+                                 "blanks of the template are asked "
+                                 "below.",
+        "pack_asks_label": "Template blanks",
+        "pack_asks_empty": "Choose a template with blanks to fill them.",
+        "pack_goal_label": "Goal",
+        "pack_goal_placeholder": "What the materials are for",
+        "pack_constraints_label": "Constraints",
+        "pack_constraints_placeholder": "Rules the reply must keep",
+        "pack_budget_label": "Token budget (0 = none)",
+        "pack_diet_cb": "Diet (condense the notes first)",
+        "pack_run_button": "Build",
+        "pack_run_tooltip": "Builds the materials outside the window "
+                            "and shows them below.",
+        "pack_copy_button": "Copy",
+        "pack_copy_tooltip": "Copies the materials text - only on this "
+                             "click, never automatically.",
+        "pack_save_button": "Save to file",
+        "pack_save_tooltip": "Writes the materials text and the receipt "
+                             "file next to it - only on this click.",
+        "pack_verify_button": "Reproduce check",
+        "pack_verify_tooltip": "Checks the saved materials against the "
+                               "receipt: the same text again or not.",
+        "pack_preview_placeholder": "The materials text appears here "
+                                    "after you build it.",
+        "pack_saved_status": "Saved the materials and the receipt file.",
+        "pack_copy_done": "The materials text is on the clipboard.",
+        "pack_verify_pick": "Pick the receipt file",
+        "pack_verify_not_json": "That file is not a receipt file.",
+        "pack_section_preview": "Materials text",
+        "pack_section_notes": "Notes in the materials",
+        "pack_section_totals": "Totals",
+        "pack_section_inspection": "Inspection",
+        "pack_col_path": "Path",
+        "pack_col_granularity": "Granularity",
+        "pack_col_tokens": "Tokens",
+        "pack_col_word": "Word",
+        "pack_col_count": "Count",
+        "pack_col_detail": "Where",
+        "pack_total_notes": "Notes",
+        "pack_total_chars": "Characters",
+        "pack_total_lines": "Lines",
+        "pack_total_bytes": "Bytes",
+        "pack_total_tokens": "Tokens (estimate)",
+        "pack_inspection_outside_reference": "Reference outside the "
+                                             "materials",
+        "pack_inspection_broken_link": "Broken link",
+        "pack_inspection_placeholder_unfilled": "Unfilled blank",
+        "pack_inspection_over_budget": "Over the budget",
+        "pack_error_no_sections": "A note has no section headings to "
+                                  "split - build with the full "
+                                  "granularity instead.",
+        "pack_error_unknown_template": "That template name is unknown - "
+                                       "pick one from the list.",
+        "pack_error_unknown_placeholder": "The template has a blank "
+                                          "this build cannot fill - "
+                                          "check the template body.",
+        "pack_error_ask_missing": "A template blank is still empty - "
+                                  "fill every blank below the "
+                                  "template field.",
+        "pack_error_bad_selection": "No note matched the selection - "
+                                    "check the starting notes and the "
+                                    "hops.",
+        "pack_error_output_exists": "The output file already exists - "
+                                    "pick another name.",
+        "pack_error_output_inside_vault": "The save target sits inside "
+                                          "the notes folder - choose a "
+                                          "folder outside it.",
+        "pack_verify_result": "Result",
+        "pack_verify_word_reproduced": "Reproduced - the saved file is "
+                                       "the same materials text again.",
+        "pack_verify_word_changed": "Changed - the notes or the inputs "
+                                    "moved since the save.",
+        "pack_verify_cause_note_changed": "A note's content changed",
+        "pack_verify_cause_note_missing": "A note is missing",
+        "pack_verify_cause_template_changed": "The template changed",
+        "pack_verify_cause_buffer_not_verifiable": "The text cannot be "
+                                                   "verified",
+        "reply_check_tab": "Check replies",
+        "reply_check_tip": "Checks a pasted reply's quotes and links "
+                           "against the notes of the last materials.",
+        "reply_context_none": "Build the materials first - the reply "
+                              "check reads the last pack's receipt.",
+        "reply_context_ready": "Checking against the last materials: "
+                               "{vault} ({n} notes)",
+        "reply_input_label": "AI reply",
+        "reply_input_placeholder": "Paste the reply here. It stays in "
+                                   "this field and is never written to "
+                                   "a file.",
+        "reply_run_button": "Check",
+        "reply_run_tooltip": "Checks the pasted reply outside the "
+                             "window.",
+        "reply_quotes_title": "Quotes",
+        "reply_math_title": "Math",
+        "reply_links_title": "Links",
+        "reply_totals_title": "Totals",
+        "reply_col_lines": "Reply lines",
+        "reply_col_level": "Level",
+        "reply_col_chars": "Chars",
+        "reply_col_matches": "Match",
+        "reply_col_target": "Target",
+        "reply_col_state": "State",
+        "reply_col_reason": "Reason",
+        "reply_col_scope": "In scope",
+        "reply_scope_yes": "in the materials",
+        "reply_scope_no": "outside the materials",
+        "pack_level_exact": "Exact",
+        "pack_level_spacing": "Spacing differs",
+        "pack_level_absent": "Absent",
+        "pack_level_short": "Too short to check",
+        "pack_link_state_resolved": "Resolved",
+        "pack_link_state_broken": "Broken",
+        "pack_link_state_ambiguous": "Ambiguous",
+        "pack_link_state_fragment_missing": "Heading missing",
+        "pack_totals_quotes": "Quotes",
+        "pack_totals_math": "Math",
+        "pack_totals_links": "Links",
+        "pack_totals_links_in_scope": "Links in the materials",
+        # -------------------------------------------------------------
         # 2.8.0 (the editor page): writing notes through the sieve_notes
         # save core.  The screen keeps the popular words (note, save,
         # undo); the internal words (vault, the block tree, the receipt,
@@ -1581,6 +1726,139 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "notes_plan_order_col_rank": "順位",
         "notes_plan_order_col_value": "値",
         "notes_plan_unresolved": "未解決の行",
+        # -----------------------------------------------------------------
+        # 2.11.0（材料のページ）: ノートの vault から AI に渡す材料の
+        # 文面を作り、返ってきた返答を点検する画面。画面は一般の言葉
+        # （材料、返答、コピー、保存）を保ち、エンジンの閉じた語
+        # （検査の語・エラーの語・返答の段階と状態・確認の原因語）は
+        # 表示文字列に載せる（2.7.0 の notes 画面と同じ形）- 集合そのもの
+        # は呼び出し時に sieve_notes から読む。エラーの語に対応する
+        # 短い案内文の対応表は、この i18n の 1 か所だけに置く。
+        # -----------------------------------------------------------------
+        "pack_tab": "材料をつくる",
+        "pack_tip": "ノートから AI に渡す材料の文面をつくり、検査と"
+                    "再現確認をします。",
+        "pack_vault_label": "ノートのフォルダ",
+        "pack_vault_placeholder": "ノートの vault フォルダを選んでください",
+        "pack_vault_tooltip": "vault のフォルダは読むだけです。材料づくりは"
+                              "何も書き込みません。",
+        "pack_roots_label": "起点のノート（1 行に 1 つ）",
+        "pack_roots_placeholder": "1 行に 1 つのノートのパス。例: はじめに.md",
+        "pack_hops_label": "ホップ数",
+        "pack_hops_tooltip": "選択がたどるリンクの段数。",
+        "pack_direction_label": "方向",
+        "pack_granularity_label": "粒度",
+        "pack_template_label": "テンプレート",
+        "pack_template_none": "なし",
+        "pack_template_tooltip": "材料をテンプレートで包みます。テンプレートの"
+                                 "空欄は下の入力欄に並びます。",
+        "pack_asks_label": "テンプレートの空欄",
+        "pack_asks_empty": "空欄のあるテンプレートを選ぶと、入力欄が並びます。",
+        "pack_goal_label": "目的",
+        "pack_goal_placeholder": "材料を何に使うか",
+        "pack_constraints_label": "制約",
+        "pack_constraints_placeholder": "返答に守らせる規則",
+        "pack_budget_label": "予算トークン（0 で指定なし）",
+        "pack_diet_cb": "diet（ノートを短くしてから作る）",
+        "pack_run_button": "つくる",
+        "pack_run_tooltip": "材料づくりを窓の外で走らせ、結果を下に示します。",
+        "pack_copy_button": "コピー",
+        "pack_copy_tooltip": "材料の文面をクリップボードへ写します。このボタンを"
+                             "押したときだけです。",
+        "pack_save_button": "ファイルに保存",
+        "pack_save_tooltip": "材料の文面と receipt のファイルを書きます。"
+                             "このボタンを押したときだけです。",
+        "pack_verify_button": "再現確認",
+        "pack_verify_tooltip": "保存した材料を receipt で確かめます。"
+                               "同じ文面かどうか。",
+        "pack_preview_placeholder": "「つくる」を押すと、材料の文面がここに"
+                                    "出ます。",
+        "pack_saved_status": "材料と receipt のファイルを保存しました。",
+        "pack_copy_done": "材料の文面をクリップボードに写しました。",
+        "pack_verify_pick": "receipt のファイルを選ぶ",
+        "pack_verify_not_json": "そのファイルは receipt のファイルでは"
+                                "ありません。",
+        "pack_section_preview": "材料の本文",
+        "pack_section_notes": "材料のノート",
+        "pack_section_totals": "合計",
+        "pack_section_inspection": "検査",
+        "pack_col_path": "パス",
+        "pack_col_granularity": "粒度",
+        "pack_col_tokens": "トークン",
+        "pack_col_word": "語",
+        "pack_col_count": "件数",
+        "pack_col_detail": "該当箇所",
+        "pack_total_notes": "ノート",
+        "pack_total_chars": "文字数",
+        "pack_total_lines": "行数",
+        "pack_total_bytes": "バイト数",
+        "pack_total_tokens": "トークン（目安）",
+        "pack_inspection_outside_reference": "材料の外への参照",
+        "pack_inspection_broken_link": "切れたリンク",
+        "pack_inspection_placeholder_unfilled": "埋まっていない空欄",
+        "pack_inspection_over_budget": "予算を超えたノート",
+        "pack_error_no_sections": "見出しで分けられるノートがありません。"
+                                  "粒度を full にして作ってください。",
+        "pack_error_unknown_template": "そのテンプレートの名前はありません。"
+                                       "一覧から選んでください。",
+        "pack_error_unknown_placeholder": "テンプレートに埋められない空欄が"
+                                          "あります。テンプレートの本文を"
+                                          "確かめてください。",
+        "pack_error_ask_missing": "テンプレートの空欄がまだ空です。テンプレート"
+                                  "の欄の下の入力欄をすべて埋めてください。",
+        "pack_error_bad_selection": "条件に合うノートがありません。起点の"
+                                    "ノートとホップ数を確かめてください。",
+        "pack_error_output_exists": "出力先のファイルがすでにあります。"
+                                    "別の名前を選んでください。",
+        "pack_error_output_inside_vault": "保存先がノートのフォルダの中です。"
+                                          "フォルダの外を選んでください。",
+        "pack_verify_result": "結果",
+        "pack_verify_word_reproduced": "再現しました。保存したファイルは同じ"
+                                       "材料の文面です。",
+        "pack_verify_word_changed": "変わっています。保存のあとにノートか"
+                                    "入力が動きました。",
+        "pack_verify_cause_note_changed": "ノートの内容が変わっています",
+        "pack_verify_cause_note_missing": "ノートが見つかりません",
+        "pack_verify_cause_template_changed": "テンプレートが変わっています",
+        "pack_verify_cause_buffer_not_verifiable": "この文面は確かめられません",
+        "reply_check_tab": "返答の裏取り",
+        "reply_check_tip": "貼り付けた返答の引用とリンクを、直前の材料の"
+                           "ノートで裏取ります。",
+        "reply_context_none": "先に材料をつくってください。返答の裏取りは"
+                              "直前に作った材料の receipt を使います。",
+        "reply_context_ready": "直前の材料で裏取ります: {vault}"
+                               "（ノート {n} 件）",
+        "reply_input_label": "AI の返答",
+        "reply_input_placeholder": "返答を貼り付けてください。この欄にある"
+                                   "だけで、ファイルには書きません。",
+        "reply_run_button": "裏を取る",
+        "reply_run_tooltip": "貼り付けた返答の点検を窓の外で走らせます。",
+        "reply_quotes_title": "引用",
+        "reply_math_title": "数式",
+        "reply_links_title": "リンク",
+        "reply_totals_title": "合計",
+        "reply_col_lines": "返答の行",
+        "reply_col_level": "段階",
+        "reply_col_chars": "文字数",
+        "reply_col_matches": "一致",
+        "reply_col_target": "宛先",
+        "reply_col_state": "状態",
+        "reply_col_reason": "理由",
+        "reply_col_scope": "範囲",
+        "reply_scope_yes": "材料の中",
+        "reply_scope_no": "材料の外",
+        "pack_level_exact": "一致（そのまま）",
+        "pack_level_spacing": "空白の違いだけ",
+        "pack_level_absent": "見つからない",
+        "pack_level_short": "短すぎて確かめられない",
+        "pack_link_state_resolved": "つながる",
+        "pack_link_state_broken": "切れている",
+        "pack_link_state_ambiguous": "名前が曖昧",
+        "pack_link_state_fragment_missing": "見出しがない",
+        "pack_totals_quotes": "引用",
+        "pack_totals_math": "数式",
+        "pack_totals_links": "リンク",
+        "pack_totals_links_in_scope": "材料の中のリンク",
         # -----------------------------------------------------------------
         # 2.8.0（エディタ画面）: sieve_notes の保存の芯を通してノートを
         # 書く。画面は一般の言葉（ノート、保存、元に戻す）を保ち、内部の

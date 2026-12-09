@@ -288,3 +288,27 @@ jobs:
         with:
           files: artifacts/SHA256SUMS.txt
           body_path: release_body.md
+
+  wheel-smoke:
+    # 2.11.0: the distribution smoke rides the trial run and the tag
+    # build - the wheel installs into a fresh folder and the new pages
+    # appear in the page list of the installed tree.
+    runs-on: ubuntu-latest
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Qt system libraries for offscreen tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libfontconfig1
+      - name: Install sieve-tray and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install ".[gui]"
+          pip install pytest
+      - name: Wheel smoke (fresh folder, the new pages in the page list)
+        run: python -m pytest tests/test_pk_2_11_0.py -k wheel_page_list -v

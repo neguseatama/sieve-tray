@@ -183,15 +183,17 @@ def test_no_t01_sidebar_structure(tmp_path):
     import sieve_tray_gui as gui
     from sieve_tray_i18n import tr
     # the counts
-    assert len(gui.PAGE_DEFS) == 25
-    assert sum(1 for d in gui.PAGE_DEFS if d["kind"] == "page") == 19
+    assert len(gui.PAGE_DEFS) == 27
+    assert sum(1 for d in gui.PAGE_DEFS if d["kind"] == "page") == 21
     assert sum(1 for d in gui.PAGE_DEFS if d["kind"] == "head") == 6
     keys = [d["key"] for d in gui.PAGE_DEFS]
     # the position: its own heading after the canon pages, before the
     # records heading - addressed by neighbour keys, not by row number
     assert keys.index("grp_notes") == keys.index("normalize") + 1
     assert keys[keys.index("grp_notes") + 1] == "editor"
-    assert keys[keys.index("notes") + 1] == "grp_records"
+    assert keys[keys.index("notes") + 1] == "pack"
+    assert keys[keys.index("pack") + 1] == "reply_check"
+    assert keys[keys.index("reply_check") + 1] == "grp_records"
     # the notes def: the gate / cohort lane shape, the .md lane is the
     # type the engine import actually accepts (no engine constant)
     defs = {d["key"]: d for d in gui.PAGE_DEFS}
@@ -652,7 +654,8 @@ def test_no_t09_no_copied_vocabularies():
     # constant exists - the table_diff ruling's shape)
     # 2.8.0: the editor page carries the same literal lane (the
     # engine has no extension constant; two occurrences total)
-    assert gui_text.count('frozenset({".md"})') == 2
+    # 2.11.0: the pack page joins with the same lane (three total)
+    assert gui_text.count('frozenset({".md"})') == 3
     # the i18n display strings are wording, not vocabulary data: the
     # words ride inside display keys (covered by NO-T02) and never as
     # a bare tuple literal
@@ -705,7 +708,7 @@ def test_no_t10_drop_and_navigation(tmp_path):
         for card, (title_key, keys_) in zip(cards, gui.START_CARDS):
             if title_key == "start_card_notes":
                 notes_card = card
-                assert keys_ == ("editor", "notes")
+                assert keys_ == ("editor", "notes", "pack", "reply_check")
         assert notes_card is not None
         from PySide6.QtWidgets import QLabel
         texts = [r.text() for r in notes_card.findChildren(QLabel)]
@@ -721,17 +724,17 @@ def test_no_t10_drop_and_navigation(tmp_path):
 
 def test_no_t11_release_pack():
     pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert '"sieve-notes>=0.7.1"' in pyproject
+    assert '"sieve-notes>=0.9.0"' in pyproject
     assert '"sieve_tray_notes"' in pyproject
     assert '"sieve_tray_editor"' in pyproject
     registry = (REPO_ROOT / "docs" / "page-registry.md").read_text(
         encoding="utf-8")
-    assert "Sieve Tray 2.10.0" in registry
-    assert "25 行（ページ 19 + 見出し 6）" in registry
+    assert "Sieve Tray 2.11.0" in registry
+    assert "27 行（ページ 21 + 見出し 6）" in registry
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert "## [2.10.0]" in changelog
     for name in ("README.md", "README.ja.md"):
-        assert "# Sieve Tray v2.10.0" in \
+        assert "# Sieve Tray v2.11.0" in \
             (REPO_ROOT / name).read_text(encoding="utf-8")
 
 
@@ -755,10 +758,16 @@ ENGINE_CALLS = {"index_vault", "diagnose_vault", "graph_vault",
                 # editor surface from the same module (the pin missed
                 # it; the 2.8.1 fix refreshes the set)
                 "open_note", "save_note", "save_note_as",
-                "create_note", "build_vault_index", "write_vault_files"}
+                "create_note", "build_vault_index", "write_vault_files",
+                # 2.11.0: the pack pages touch the pack lane from the
+                # same module
+                "pack_vault", "pack_verify", "paths_from_receipt",
+                "reply_check", "list_templates", "load_template"}
 ENGINE_CONSTANTS = {"FINDING_KINDS", "LINK_STATES", "LINK_TYPES",
                     "SKIP_REASONS", "PLAN_STATES", "PLAN_ORDER_KEYS",
-                    "GRAPH_VIEWS", "GRAPH_FORMATS"}
+                    "GRAPH_VIEWS", "GRAPH_FORMATS",
+                    # 2.11.0: the pack pages read the pack choices
+                    "PACK_DIRECTIONS", "PACK_GRANULARITIES"}
 MUTATORS = {"open", "remove", "unlink", "mkdir", "makedirs", "rmdir",
             "rmtree", "rename", "replace", "move", "copy", "copytree",
             "touch", "write_bytes", "write_text"}

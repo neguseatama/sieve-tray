@@ -1,5 +1,28 @@
 # Changelog
 
+## [2.11.0] - 2026-12-09
+
+### Added
+- **The materials page builds the text you hand to an AI**: pick the
+  vault, the starting notes, the link steps, a template (its blanks
+  join as fields), a goal, constraints and a token budget, and the
+  page shows the materials text, the notes inside it with their token
+  counts, the totals and a four-word inspection - a reference outside
+  the materials, a broken link, an unfilled blank, a note over the
+  budget - with the paths or numbers each finding names.
+- **Copy, Save and the reproduce check run on their buttons only**:
+  the save writes the materials text plus a receipt file next to it
+  (a save target inside the notes folder writes nothing and says so),
+  and the reproduce check reads that receipt and tells whether the
+  saved file is still the same materials.
+- **The reply check page checks a pasted reply against the last
+  materials**: every 「…」 quote is matched at its level (exact,
+  spacing, absent, too short), every math block likewise, and every
+  `[[link]]` is reported resolved, broken, ambiguous or missing its
+  heading, with the in-materials verdict and the totals; the reply
+  stays in the paste field and is never written to a file, the
+  settings or the history.
+
 ## [2.10.0] - 2026-12-07
 
 ### Added
