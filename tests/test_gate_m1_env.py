@@ -389,7 +389,9 @@ def test_t21_readme_gate_section():
         gate = [h for h in heads if "Gate" in h]
         assert gate, f"{name} has no Gate section"
         # Gate sits near the top (§3.6: right after the intro block)
-        assert heads.index(gate[0]) <= 3, f"{name}: Gate not near top"
+        assert heads.index(gate[0]) <= 4, f"{name}: Gate not near top"
+        # (2.13.0: the export site section joins before the Gate group,
+        # so the Gate heading moved one slot down)
 
 
 def test_t21_readme_headline_alignment():
@@ -415,7 +417,7 @@ def test_t21_readme_no_limits_section_added():
 # ---------------------------------------------------------------------------
 
 def test_t22_version_consistency():
-    assert sieve_tray.__version__ == "2.12.0"
+    assert sieve_tray.__version__ == "2.13.0"
     pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert 'dynamic = ["version"]' in pyproject or \
         'version = "2.7.0"' in pyproject

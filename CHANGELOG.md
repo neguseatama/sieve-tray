@@ -1,5 +1,22 @@
 # Changelog
 
+## [2.13.0] - 2026-12-09
+
+### Added
+- **The export page turns the notes folder into one interlinked static
+  HTML site**: the whole vault, or a walk that follows from the starting
+  notes — the check runs the export into a temporary folder and always
+  removes it, the export rides its own click only, and the written
+  manifest digest must still match the check's before the two opens
+  ride their own clicks.
+- **The editor converts one note between the document and the outline
+  shapes**: the conversion works on the editor's current content (the
+  original note stays as it is), the result lands in a read-only pane
+  with the kept pieces and the shape changes counted, the round trip
+  says whether the text comes back the same, and the save-as-new writes
+  a fresh `.outline.md` / `.document.md` note (fixed LF bytes, an
+  existing name writes nothing).
+
 ## [2.12.0] - 2026-12-09
 
 ### Added

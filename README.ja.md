@@ -1,6 +1,6 @@
 [English](README.md) | **日本語**
 
-# Sieve Tray v2.12.0
+# Sieve Tray v2.13.0
 
 **毎日のノートと、渡す前の確認を 1 つにまとめたデスクトップアプリ**
 
@@ -78,7 +78,10 @@ Crowdへ、マスキングのページはフォルダのファイルと PNG 画�
 取り消しログ（ノートのフォルダの外に置き、新しい順に 20 件）で元に戻せます。
 「HTML として書き出す」は、開いているノートを選んだフォルダへ 1 つの
 HTML ファイルに書き出します（同じ名前があれば連番でも書けます）。
-「開く」は既定のアプリで、押したときだけ開きます。
+「開く」は既定のアプリで、押したときだけ開きます。「変換」は、開いている
+ノートを文書とアウトラインの形の間で行き来させます。そのまま残るものと
+形が変わるものは件数で表に出て、「新しいノートとして保存」は元のノートを
+変えずに `.outline.md` / `.document.md` の新しいノートに書きます。
 
 ![ノートを書くの画面](docs/screenshots/editor-page-ja.png)
 
@@ -103,6 +106,17 @@ HTML ファイルに書き出します（同じ名前があれば連番でも書
 ![ノートを見るの画面](docs/screenshots/notes-page-ja.png)
 
 詳しいことは [docs/notes-page.md](docs/notes-page.md) にあります。
+
+## 📤 書き出し
+
+書き出しのページは、ノートのフォルダをリンクの通じる静的な HTML の
+サイト 1 つに書き出します — vault 全体か、起点のノートからたどる選択です。
+「確認」は一時フォルダで書き出しを実行して件数と manifest のダイジェストを
+見せ、一時フォルダを必ず消します。「書き出す」は選んだフォルダに書き、
+manifest のダイジェストが確認と同じかを画面に出します。表に出るのは
+件数とダイジェストだけで、ノートの本文は画面に出ません。
+
+詳しいことは [docs/export-page.md](docs/export-page.md) にあります。
 
 ---
 
@@ -291,7 +305,7 @@ python3 sieve_tray.py table-diff <A.csv> <B.csv> --key id -o <出力先>
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.12.0
+    rev: v2.13.0
     hooks:
       - id: sieve-check
 ```
@@ -299,7 +313,7 @@ repos:
 ワークフローでは次のように呼びます。
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.12.0
+- uses: neguseatama/sieve-tray@v2.13.0
   with:
     paths: docs
 ```
@@ -674,7 +688,7 @@ Copyright (c) 2026 Kai IWASAKI
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.12.0
+    rev: v2.13.0
     hooks:
       - id: sieve-check
 ```
@@ -682,7 +696,7 @@ repos:
 ワークフローでは次のように呼びます。
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.12.0
+- uses: neguseatama/sieve-tray@v2.13.0
   with:
     paths: docs
 ```

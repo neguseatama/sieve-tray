@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve Tray v2.12.0
+# Sieve Tray v2.13.0
 
 **A desktop app for everyday notes and for the checks you run before handing things over**
 
@@ -85,7 +85,11 @@ refuses to run until it is saved, and the undo log (kept outside the
 notes folder, the newest twenty) rolls the change back. **Export as
 HTML** renders the open note to one self-contained HTML file in the
 folder you pick — numbering the file on request when the name exists —
-and **Open** shows it in the default app on its own click.
+and **Open** shows it in the default app on its own click. **Convert**
+flips the open note between the document and the outline shapes — the
+converted text lands in a read-only pane with the kept pieces and the
+shape changes counted — and **Save as a new note** writes it to a fresh
+`.outline.md` / `.document.md` note without touching the original.
 
 ![The write-notes page](docs/screenshots/editor-page-en.png)
 
@@ -112,6 +116,18 @@ folder becomes the observation target.
 ![The browse-notes page](docs/screenshots/notes-page-en.png)
 
 Details: [docs/notes-page.md](docs/notes-page.md).
+
+## 📤 Export Site
+
+The export page turns the notes folder into one interlinked static HTML
+site — the whole vault, or a walk that follows from the starting notes.
+The **Check** runs the export into a temporary folder, shows the counts
+and the manifest digest, and always removes the folder; the **Export**
+writes into the folder you pick, and the manifest digest says whether the
+written site still matches the check. The tables carry the counts and
+the digest only — no note body leaves the screen.
+
+Details: [docs/export-page.md](docs/export-page.md).
 
 ---
 
@@ -306,7 +322,7 @@ The same check runs before every commit through the pre-commit hook:
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.12.0
+    rev: v2.13.0
     hooks:
       - id: sieve-check
 ```
@@ -314,7 +330,7 @@ repos:
 and inside a workflow:
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.12.0
+- uses: neguseatama/sieve-tray@v2.13.0
   with:
     paths: docs
 ```
@@ -728,7 +744,7 @@ The same check runs before every commit through the pre-commit hook:
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.12.0
+    rev: v2.13.0
     hooks:
       - id: sieve-check
 ```
@@ -736,7 +752,7 @@ repos:
 and inside a workflow:
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.12.0
+- uses: neguseatama/sieve-tray@v2.13.0
   with:
     paths: docs
 ```
