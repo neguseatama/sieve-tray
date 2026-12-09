@@ -183,8 +183,8 @@ def test_no_t01_sidebar_structure(tmp_path):
     import sieve_tray_gui as gui
     from sieve_tray_i18n import tr
     # the counts
-    assert len(gui.PAGE_DEFS) == 28
-    assert sum(1 for d in gui.PAGE_DEFS if d["kind"] == "page") == 22
+    assert len(gui.PAGE_DEFS) == 29
+    assert sum(1 for d in gui.PAGE_DEFS if d["kind"] == "page") == 23
     assert sum(1 for d in gui.PAGE_DEFS if d["kind"] == "head") == 6
     keys = [d["key"] for d in gui.PAGE_DEFS]
     # the position: its own heading after the canon pages, before the
@@ -194,9 +194,11 @@ def test_no_t01_sidebar_structure(tmp_path):
     assert keys[keys.index("notes") + 1] == "pack"
     assert keys[keys.index("pack") + 1] == "reply_check"
     assert keys[keys.index("reply_check") + 1] == "export_site"
-    # 2.13.0: the export page joins after the reply check, before the
-    # records heading
-    assert keys[keys.index("export_site") + 1] == "grp_records"
+    # 2.13.0: the export page joins after the reply check; 2.14.0: the
+    # attachments page joins after the export page, before the records
+    # heading
+    assert keys[keys.index("export_site") + 1] == "attachments"
+    assert keys[keys.index("attachments") + 1] == "grp_records"
     # the notes def: the gate / cohort lane shape, the .md lane is the
     # type the engine import actually accepts (no engine constant)
     defs = {d["key"]: d for d in gui.PAGE_DEFS}
@@ -660,7 +662,8 @@ def test_no_t09_no_copied_vocabularies():
     # engine has no extension constant; two occurrences total)
     # 2.11.0: the pack page joins with the same lane (three total)
     # 2.13.0: the export page joins with the same lane (four total)
-    assert gui_text.count('frozenset({".md"})') == 4
+    # 2.14.0: the attachments page joins with the same lane (five total)
+    assert gui_text.count('frozenset({".md"})') == 5
     # the i18n display strings are wording, not vocabulary data: the
     # words ride inside display keys (covered by NO-T02) and never as
     # a bare tuple literal
@@ -714,7 +717,8 @@ def test_no_t10_drop_and_navigation(tmp_path):
             if title_key == "start_card_notes":
                 notes_card = card
                 assert keys_ == ("editor", "notes", "pack",
-                                 "reply_check", "export_site")
+                                 "reply_check", "export_site",
+                                 "attachments")
         assert notes_card is not None
         from PySide6.QtWidgets import QLabel
         texts = [r.text() for r in notes_card.findChildren(QLabel)]
@@ -730,7 +734,7 @@ def test_no_t10_drop_and_navigation(tmp_path):
 
 def test_no_t11_release_pack():
     pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert '"sieve-notes>=0.11.0"' in pyproject
+    assert '"sieve-notes>=0.12.0"' in pyproject
     assert '"sieve_tray_notes"' in pyproject
     assert '"sieve_tray_editor"' in pyproject
     assert '"sieve_tray_rename"' in pyproject
@@ -738,14 +742,16 @@ def test_no_t11_release_pack():
     # modules
     assert '"sieve_tray_convert"' in pyproject
     assert '"sieve_tray_export_site"' in pyproject
+    # 2.14.0: the attachments page rides its own model module
+    assert '"sieve_tray_attachments"' in pyproject
     registry = (REPO_ROOT / "docs" / "page-registry.md").read_text(
         encoding="utf-8")
-    assert "Sieve Tray 2.13.0" in registry
-    assert "28 行（ページ 22 + 見出し 6）" in registry
+    assert "Sieve Tray 2.14.0" in registry
+    assert "29 行（ページ 23 + 見出し 6）" in registry
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert "## [2.10.0]" in changelog
     for name in ("README.md", "README.ja.md"):
-        assert "# Sieve Tray v2.13.0" in \
+        assert "# Sieve Tray v2.14.0" in \
             (REPO_ROOT / name).read_text(encoding="utf-8")
 
 
@@ -781,7 +787,10 @@ ENGINE_CALLS = {"index_vault", "diagnose_vault", "graph_vault",
                 # same module too)
                 "export_vault", "convert_text", "detect_dialect",
                 "rename_vault", "undo_apply_log", "export_html",
-                "tasks_vault"}
+                "tasks_vault",
+                # 2.14.0: the attachments observation joins the
+                # notes lane from the same module
+                "attachments_vault"}
 ENGINE_CONSTANTS = {"FINDING_KINDS", "LINK_STATES", "LINK_TYPES",
                     "SKIP_REASONS", "PLAN_STATES", "PLAN_ORDER_KEYS",
                     "GRAPH_VIEWS", "GRAPH_FORMATS",

@@ -1,6 +1,6 @@
 # ページの登録（PAGE_DEFS）
 
-Sieve Tray 2.13.0。サイドバーの 28 行（ページ 22 + 見出し 6）は、
+Sieve Tray 2.14.0。サイドバーの 29 行（ページ 23 + 見出し 6）は、
 `sieve_tray_gui.py` のモジュール層にある **1 か所の登録表 `PAGE_DEFS`** だけで定義される。
 サイドバーの行・「はじめに」のカード・`Ctrl/Cmd+1〜9`・`last_page` の復元・
 ドロップの候補（純関数 `drop_candidates`）は、すべてこの表から作られる。
@@ -16,6 +16,14 @@ Sieve Tray 2.13.0。サイドバーの 28 行（ページ 22 + 見出し 6）は
 | `folder_input` / `folder_delivers` | フォルダのドロップに一致するか / そのとき入力欄に入るか（スキャン系 4 ページは `delivers` が偽＝開くだけ） |
 | `file_exts` | ファイルのドロップに一致する拡張子。**エンジン側の定数の参照**（複製しない）。`None` は拡張子で内容を選ばないページ（rename・manifest）＝ファイルのドロップの候補から外れる。table_diff の `{".csv"}` は、エンジンの取り込み（`sieve_canon.run_table_diff`）が拡張子の定数を持たずカンマ区切り CSV を読むことの実物の写し。notes の `{".md"}` は同じ発想：`sieve_notes` は `.md` で終わるノートだけを読み、拡張子の定数を持たない（一致したファイルはページを開くだけ） |
 | `file_delivers` | 一致したファイルが入力欄に入るか（crowd・mask・clean が真。mask の PNG は入力欄ではなく画像のマスキングの流れに入る） |
+
+2.14.0（添付のページ）：`attachments` は `grp_notes` の見出しの下、
+`export_site` の後に 1 行足る（行 29・ページ 23）。`folder_input` と
+`folder_delivers` は真（フォルダを落とすと、そのフォルダがこのページ専用の
+入力欄に入る。書き出しのページの入力欄とは共有しない）。`file_exts` は
+`{".md"}`、`file_delivers` は偽（notes・pack・export_site と同じ発想：
+一致したファイルはページを開くだけ）。「はじめに」のカード
+`start_card_notes` は `attachments` を `export_site` の後に載せる。
 
 2.13.0（書き出しのページ）：`export_site` は `grp_notes` の見出しの下、
 `reply_check` の後に 1 行足る（行 28・ページ 22）。`folder_input` と

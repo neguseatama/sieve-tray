@@ -785,9 +785,9 @@ def test_pv_t07_preview_never_writes(tmp_path, monkeypatch):
 def test_pv_t08_release_surface():
     import sieve_tray
     from tools.check_public_text import scan_repository
-    assert sieve_tray.__version__ == "2.13.0"
+    assert sieve_tray.__version__ == "2.14.0"
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert changelog.startswith("# Changelog\n\n## [2.13.0]")
+    assert changelog.startswith("# Changelog\n\n## [2.14.0]")
     section = changelog.split("\n## [", 1)[1]
     section = section.split("\n## [", 1)[0] if "\n## [" in section \
         else section
@@ -801,7 +801,7 @@ def test_pv_t08_release_surface():
     assert "editor_preview_mode" in editor_doc
     for name in ("README.md", "README.ja.md"):
         text = (REPO_ROOT / name).read_text(encoding="utf-8")
-        assert "# Sieve Tray v2.13.0" in text, name
+        assert "# Sieve Tray v2.14.0" in text, name
         assert "docs/screenshots/editor-preview-" + \
             ("ja" if name.endswith("ja.md") else "en") + ".png" in text
         assert "プレビュー" in text or "preview" in text.lower(), name

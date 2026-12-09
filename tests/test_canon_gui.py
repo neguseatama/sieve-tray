@@ -30,7 +30,7 @@ def test_three_pages_join_at_the_end(tmp_path):
         # 2.5.0: 16 pages (start joins, §2-6: the count moves 15 -> 16
         # pages / 21 sidebar rows); 2.7.0: the Notes group joins after
         # normalize (the count moves 16 -> 17 pages / 21 -> 23 rows)
-        assert len(win._page_keys) == 22, win._page_keys
+        assert len(win._page_keys) == 23, win._page_keys
         # the canon pages keep their registration order (rename ->
         # clean -> normalize; table_diff rides the compare group)
         assert win._page_keys.index("rename") \
@@ -105,7 +105,7 @@ def test_sidebar_21_rows_last_reachable_by_selection(tmp_path):
         win.show()
         QApplication.processEvents()
         sb = win.sidebar
-        assert sb.count() == 28
+        assert sb.count() == 29
         sb.setCurrentRow(win._sidebar_row_of("sanitize_history"))
         QApplication.processEvents()
         last = sb.count() - 1

@@ -93,6 +93,10 @@ from sieve_tray_notes import (
 import sieve_tray_rename as rename_model
 import sieve_tray_convert as convert_model
 import sieve_tray_export_site as export_site_model
+# 2.14.0 (the attachments page): the pure row builders of the
+# attachments observation.  The state words ride the engine's own
+# return values - Tray carries no copy.
+import sieve_tray_attachments as attachments_model
 # 2.11.0 (the pack pages): the pure row builders of the pack lane's
 # return values.  The closed vocabularies (the inspection words, the
 # error words, the verify words and causes) are read from the engine
@@ -316,6 +320,14 @@ PAGE_DEFS = (
      "tip_key": "export_site_tip",
      "folder_input": True, "folder_delivers": True,
      "file_exts": frozenset({".md"}), "file_delivers": False},
+    # 2.14.0 (the attachments page): the attachments observation walks
+    # the vault folder, so the folder drop delivers (the notes shape);
+    # the file lane carries {".md"} like notes - a matched file only
+    # opens the page.
+    {"kind": "page", "key": "attachments", "name_key": "attachments_tab",
+     "tip_key": "attachments_tip",
+     "folder_input": True, "folder_delivers": True,
+     "file_exts": frozenset({".md"}), "file_delivers": False},
     {"kind": "head", "key": "grp_records", "name_key": "grp_records_tab",
      "tip_key": "grp_records_tip"},
     {"kind": "page", "key": "manifest", "name_key": "manifest_tab",
@@ -348,9 +360,10 @@ START_CARDS = (
     ("start_card_tidy", ("rename", "clean", "normalize")),
     # 2.8.0: the notes card carries the editor page ahead of the
     # browse page.  2.11.0: the pack pages join after them.  2.13.0:
-    # the export page rides after the pack pages.
+    # the export page rides after the pack pages.  2.14.0: the
+    # attachments page rides after the export page.
     ("start_card_notes", ("editor", "notes", "pack", "reply_check",
-                          "export_site")),
+                          "export_site", "attachments")),
     ("start_card_records", ("manifest", "draw")),
 )
 
@@ -3657,6 +3670,32 @@ class ExportWorker(QObject):
             self.failed.emit(f"{type(e).__name__}: {e}")
 
 
+class AttachmentsWorker(QObject):
+    """The 2.14.0 attachments observation on a worker thread (the
+    NotesWorker pattern: attachments_vault walks the vault and hashes
+    every attachment, which can take seconds, so the page never runs it
+    on the UI thread).  The argument is captured at start - the worker
+    reads none of the widgets, the engine's own defaults ride the call
+    (the request pins them), and nothing here writes to disk."""
+
+    progress = Signal(str)
+    finished = Signal(object)   # (job, engine return dict)
+    failed = Signal(str)
+
+    def __init__(self, vault, job="observe"):
+        super().__init__()
+        self.vault = vault
+        self.job = job
+
+    def run(self):
+        try:
+            self.progress.emit(self.job)
+            result = sieve_notes.attachments_vault(self.vault)
+            self.finished.emit((self.job, result))
+        except Exception as e:
+            self.failed.emit(f"{type(e).__name__}: {e}")
+
+
 class ConvertWorker(QObject):
     """The 2.13.0 editor conversion on a worker thread: the pure text
     conversion can take a moment on a large note, so the page never
@@ -5189,6 +5228,424 @@ class ExportSitePage(QScrollArea):
         self._remove_preview_temp()
 
 
+class AttachmentsPage(QScrollArea):
+    """The 2.14.0 attachments page: a read-only look at a vault's
+    attachments (sieve_notes.attachments_vault) - which notes use each
+    one, which are unused, which share the same bytes.  One 観測 click
+    runs the engine once with its own defaults; the filter choice only
+    reshapes the visible rows and never runs the engine again; the row
+    click lights up the row's duplicate companions; the two row
+    actions (the path copy, the folder reveal) and the save ride their
+    own clicks only.  The page is a look only - it carries no delete,
+    move or merge control and never touches a file."""
+
+    def __init__(self, lang: str, parent=None):
+        super().__init__(parent)
+        self.lang = lang
+        self._ = lambda key, **kw: tr(lang, key, **kw)
+        self.setFrameShape(QScrollArea.Shape.NoFrame)
+        self.setWidgetResizable(True)
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
+        content = QWidget(self)
+        layout = QVBoxLayout(content)
+
+        # -- the vault input row (the notes shape: the drop delivery
+        # fills attachments_vault_edit through _FOLDER_INPUT_FIELDS)
+        grid = QGridLayout()
+        grid.addWidget(QLabel(self._("attachments_vault_label")), 0, 0)
+        self.attachments_vault_edit = QLineEdit()
+        self.attachments_vault_edit.setReadOnly(True)
+        self.attachments_vault_edit.setPlaceholderText(
+            self._("attachments_vault_placeholder"))
+        self.attachments_vault_edit.setToolTip(
+            self._("attachments_vault_tooltip"))
+        vault_browse = QPushButton(self._("browse_folder"))
+        vault_browse.clicked.connect(self.choose_vault)
+        grid.addWidget(self.attachments_vault_edit, 0, 1)
+        grid.addWidget(vault_browse, 0, 2)
+        layout.addLayout(grid)
+
+        # -- the run row: the observation runs on this click only
+        run_row = QHBoxLayout()
+        self.attachments_run_button = QPushButton(
+            self._("attachments_run_button"))
+        self.attachments_run_button.setToolTip(
+            self._("attachments_run_tooltip"))
+        self.attachments_run_button.clicked.connect(self.run_observe)
+        self.attachments_status_label = QLabel("")
+        self.attachments_status_label.setWordWrap(True)
+        run_row.addWidget(self.attachments_run_button)
+        run_row.addWidget(self.attachments_status_label, stretch=1)
+        layout.addLayout(run_row)
+        self.attachments_progress = QProgressBar()
+        self.attachments_progress.setRange(0, 0)  # busy: no percent
+        self.attachments_progress.setVisible(False)
+        layout.addWidget(self.attachments_progress)
+
+        # -- the summary table (the engine's own totals, verbatim)
+        layout.addWidget(QLabel(self._("attachments_summary_title")))
+        self.attachments_summary_table = self._make_pairs_table()
+        layout.addWidget(self.attachments_summary_table)
+
+        # -- the filter row: the display-only choice, the engine never
+        # runs again on a change
+        filter_row = QHBoxLayout()
+        filter_row.addWidget(QLabel(self._("attachments_filter_label")))
+        self.attachments_filter_combo = QComboBox()
+        # the four choices: all, the engine's own two state words
+        # (referenced, unreferenced) and the duplicate choice - Tray
+        # adds no word beyond the two display-only keys (all,
+        # duplicates)
+        self.attachments_filter_combo.addItem(
+            self._("attachments_filter_all"), "all")
+        self.attachments_filter_combo.addItem(
+            self._("attachments_filter_unreferenced"), "unreferenced")
+        self.attachments_filter_combo.addItem(
+            self._("attachments_filter_referenced"), "referenced")
+        self.attachments_filter_combo.addItem(
+            self._("attachments_filter_duplicates"), "duplicates")
+        self.attachments_filter_combo.currentIndexChanged.connect(
+            self._refill_list)
+        self.attachments_filter_combo.setEnabled(False)
+        filter_row.addWidget(self.attachments_filter_combo)
+        filter_row.addStretch(1)
+        layout.addLayout(filter_row)
+
+        # -- the list table: the engine's own rows, the state word and
+        # the full sha256 verbatim; the row click lights the row's
+        # duplicate companions; a double click on the hash cell copies
+        # it (the only cell the request names as copyable in full)
+        self.attachments_table = QTableWidget(0, 5)
+        self.attachments_table.setHorizontalHeaderLabels([
+            self._("attachments_col_path"),
+            self._("attachments_col_bytes"),
+            self._("attachments_col_refs"),
+            self._("attachments_col_state"),
+            self._("attachments_col_sha256")])
+        self.attachments_table.horizontalHeader().setSectionResizeMode(
+            QHeaderView.ResizeToContents)
+        self.attachments_table.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.attachments_table.setSelectionBehavior(QTableWidget.SelectRows)
+        # the list keeps the engine's own order (the request's own rule:
+        # "attachments を、返り値の並びのまま") - sorting stays off
+        self.attachments_table.setSortingEnabled(False)
+        self.attachments_table.itemSelectionChanged.connect(
+            self._update_row_actions)
+        self.attachments_table.itemDoubleClicked.connect(
+            self._on_hash_double_click)
+        layout.addWidget(self.attachments_table, stretch=1)
+
+        # -- the row actions: the copy and the reveal ride their own
+        # clicks (the opens never fire by themselves); no delete, no
+        # move - the page is a look only
+        actions = QHBoxLayout()
+        self.attachments_copy_button = QPushButton(
+            self._("attachments_copy_button"))
+        self.attachments_copy_button.setToolTip(
+            self._("attachments_copy_tooltip"))
+        self.attachments_copy_button.setEnabled(False)
+        self.attachments_copy_button.clicked.connect(self.copy_path)
+        self.attachments_show_folder_button = QPushButton(
+            self._("attachments_show_folder_button"))
+        self.attachments_show_folder_button.setToolTip(
+            self._("attachments_show_folder_tooltip"))
+        self.attachments_show_folder_button.setEnabled(False)
+        self.attachments_show_folder_button.clicked.connect(
+            self.show_folder)
+        self.attachments_save_button = QPushButton(
+            self._("attachments_save_button"))
+        self.attachments_save_button.setToolTip(
+            self._("attachments_save_tooltip"))
+        self.attachments_save_button.setEnabled(False)
+        self.attachments_save_button.clicked.connect(self.save_result)
+        actions.addWidget(self.attachments_copy_button)
+        actions.addWidget(self.attachments_show_folder_button)
+        actions.addWidget(self.attachments_save_button)
+        actions.addStretch(1)
+        layout.addLayout(actions)
+
+        self._last_result = None      # the engine's return, verbatim
+        self._attachments_thread: QThread | None = None
+        self._attachments_worker: AttachmentsWorker | None = None
+        self.setWidget(content)
+
+    # ------------------------------------------------------------------
+    # the widget helpers
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _make_pairs_table() -> QTableWidget:
+        """The two-column (item / value) table the totals ride (the
+        notes page's shape).  Sorting stays off: the row order is the
+        engine's own layout."""
+        table = QTableWidget(0, 2)
+        table.setHorizontalHeaderLabels([])
+        table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        table.setEditTriggers(QTableWidget.NoEditTriggers)
+        table.setSelectionBehavior(QTableWidget.SelectRows)
+        table.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        return table
+
+    def _fill_pairs_table(self, table: QTableWidget, rows) -> None:
+        table.setRowCount(len(rows))
+        for r, (key, value) in enumerate(rows):
+            item_cell = QTableWidgetItem(self._(key))
+            value_cell = QTableWidgetItem(str(value))
+            item_cell.setFlags(item_cell.flags() & ~Qt.ItemFlag.ItemIsEditable)
+            value_cell.setFlags(value_cell.flags()
+                                & ~Qt.ItemFlag.ItemIsEditable)
+            table.setItem(r, 0, item_cell)
+            table.setItem(r, 1, value_cell)
+
+    def choose_vault(self):
+        from PySide6.QtWidgets import QFileDialog
+        d = QFileDialog.getExistingDirectory(
+            self, self._("attachments_vault_label"))
+        if d:
+            self.attachments_vault_edit.setText(d)
+
+    # ------------------------------------------------------------------
+    # the run (one observation at a time, the notes pattern)
+    # ------------------------------------------------------------------
+
+    def run_observe(self):
+        """The observation runs on this click only: attachments_vault
+        with the engine's own defaults, once."""
+        vault = self.attachments_vault_edit.text()
+        if not vault:
+            return
+        try:
+            running = self._attachments_thread is not None \
+                and self._attachments_thread.isRunning()
+        except RuntimeError:
+            running = False
+        if running:
+            self._attachments_thread.quit()
+            if not self._attachments_thread.wait(5000):
+                return
+        self._set_running(True)
+        self._attachments_thread = QThread(self)
+        self._attachments_worker = AttachmentsWorker(Path(vault))
+        self._attachments_worker.moveToThread(self._attachments_thread)
+        self._attachments_thread.started.connect(
+            self._attachments_worker.run)
+        self._attachments_worker.progress.connect(self._on_progress)
+        self._attachments_worker.finished.connect(self._on_finished)
+        self._attachments_worker.failed.connect(self._on_failed)
+        self._attachments_worker.finished.connect(
+            self._attachments_thread.quit)
+        self._attachments_worker.failed.connect(
+            self._attachments_thread.quit)
+        self._attachments_thread.finished.connect(
+            self._attachments_thread.deleteLater)
+        self._attachments_thread.start()
+
+    def _set_running(self, running: bool):
+        self.attachments_run_button.setEnabled(not running)
+        self.attachments_progress.setVisible(running)
+
+    def _on_progress(self, step: str):
+        # the engine's own command word, as-is
+        self.attachments_status_label.setText(step)
+
+    def _on_failed(self, message: str):
+        self._set_running(False)
+        self.attachments_status_label.setText(message)
+
+    def _on_finished(self, payload):
+        job, result = payload
+        self._set_running(False)
+        self.attachments_status_label.setText("")
+        if result.get("error"):
+            # a closed-vocabulary refusal: the one guidance string the
+            # word maps to (the mapping lives in the i18n layer)
+            self._last_result = None
+            self._fill_summary([])
+            self._refill_list()
+            self.attachments_status_label.setText(self._(
+                attachments_model.error_key(result["error"])))
+            return
+        self._last_result = result
+        self._fill_summary(attachments_model.summary_rows(result))
+        self._refill_list()
+        if not result.get("attachments"):
+            # an empty vault is not an error: the tables stay empty and
+            # one line says so
+            self.attachments_status_label.setText(
+                self._("attachments_empty"))
+        self.attachments_save_button.setEnabled(bool(result.get("attachments")))
+
+    def _fill_summary(self, rows) -> None:
+        self._fill_pairs_table(self.attachments_summary_table, rows)
+
+    # ------------------------------------------------------------------
+    # the display-only filter and the list fill
+    # ------------------------------------------------------------------
+
+    def _refill_list(self):
+        """The list refill: the engine's own rows through the display
+        filter - the engine never runs again here."""
+        if self._last_result is None:
+            rows = []
+        else:
+            rows = attachments_model.filter_rows(
+                attachments_model.attachment_rows(self._last_result),
+                self.attachments_filter_combo.currentData(),
+                self._last_result.get("duplicates") or ())
+        self._fill_list(rows)
+        self.attachments_filter_combo.setEnabled(
+            self._last_result is not None)
+
+    def _fill_list(self, rows) -> None:
+        table = self.attachments_table
+        # the engine's own order, kept on every refill - no sorting
+        # anywhere on this table
+        table.setRowCount(len(rows))
+        for r, row in enumerate(rows):
+            values = [row.get("path"), row.get("bytes"),
+                      row.get("referenced_by"), row.get("state"),
+                      row.get("sha256")]
+            for c, value in enumerate(values):
+                cell = QTableWidgetItem("" if value is None else str(value))
+                cell.setFlags(cell.flags() & ~Qt.ItemFlag.ItemIsEditable)
+                # the state word and the hash carry their own data, so
+                # the row actions and the double-click copy read the
+                # engine's own values, never the rendered text
+                if c == 0:
+                    cell.setData(Qt.ItemDataRole.UserRole,
+                                 row.get("path"))
+                elif c == 4:
+                    cell.setData(Qt.ItemDataRole.UserRole,
+                                 row.get("sha256"))
+                table.setItem(r, c, cell)
+
+    def _selected_row(self):
+        """The selected row of the list (the engine's own dict), or
+        None."""
+        items = self.attachments_table.selectedItems()
+        if not items:
+            return None
+        r = items[0].row()
+        path_item = self.attachments_table.item(r, 0)
+        if path_item is None or self._last_result is None:
+            return None
+        path = path_item.data(Qt.ItemDataRole.UserRole)
+        for row in attachments_model.attachment_rows(self._last_result):
+            if row.get("path") == path:
+                return row
+        return None
+
+    # ------------------------------------------------------------------
+    # the duplicate companions (the row click's own highlight)
+    # ------------------------------------------------------------------
+
+    def _update_row_actions(self):
+        """The row click: the two row actions follow the selection, and
+        a row inside a duplicate group lights its companions up (the
+        engine's own duplicates entry, verbatim paths)."""
+        row = self._selected_row()
+        has = row is not None
+        self.attachments_copy_button.setEnabled(has)
+        self.attachments_show_folder_button.setEnabled(has)
+        self._clear_list_highlight()
+        if not has:
+            return
+        group = attachments_model.duplicate_group(
+            self._last_result, row.get("path"))
+        if not group:
+            return
+        group_set = set(group)
+        for r in range(self.attachments_table.rowCount()):
+            item = self.attachments_table.item(r, 0)
+            if item is not None and item.data(
+                    Qt.ItemDataRole.UserRole) in group_set:
+                for c in range(self.attachments_table.columnCount()):
+                    cell = self.attachments_table.item(r, c)
+                    if cell is not None:
+                        cell.setBackground(FLAGGED_BG)
+
+    def _clear_list_highlight(self):
+        for r in range(self.attachments_table.rowCount()):
+            for c in range(self.attachments_table.columnCount()):
+                cell = self.attachments_table.item(r, c)
+                if cell is not None:
+                    cell.setBackground(QColor())
+
+    # ------------------------------------------------------------------
+    # the explicit lanes: the copy, the reveal, the save, the hash copy
+    # ------------------------------------------------------------------
+
+    def _on_hash_double_click(self, item):
+        """A double click on the hash cell copies the full sha256 - on
+        this click only, and only the hash column."""
+        if item.column() != 4:
+            return
+        sha = item.data(Qt.ItemDataRole.UserRole)
+        if not sha:
+            return
+        from PySide6.QtGui import QGuiApplication
+        QGuiApplication.clipboard().setText(str(sha))
+        self.attachments_status_label.setText(
+            self._("attachments_copy_done"))
+
+    def copy_path(self):
+        """The clipboard write runs on this click only - the fill and
+        the selection never touch the clipboard.  The copied text is
+        the row's vault-relative path, the engine's own value."""
+        row = self._selected_row()
+        if row is None:
+            return
+        from PySide6.QtGui import QGuiApplication
+        QGuiApplication.clipboard().setText(str(row.get("path")))
+        self.attachments_status_label.setText(
+            self._("attachments_copy_done"))
+
+    def show_folder(self):
+        """Open the row's folder with the default app - on this click
+        only, never on the fill.  The folder is the vault joined with
+        the row's own relative path's parent."""
+        row = self._selected_row()
+        if row is None:
+            return
+        vault = self.attachments_vault_edit.text().strip()
+        if not vault:
+            return
+        rel = str(row.get("path") or "")
+        folder = vault if "/" not in rel else \
+            str(Path(vault, *rel.split("/")[:-1]))
+        from PySide6.QtGui import QDesktopServices
+        from PySide6.QtCore import QUrl
+        QDesktopServices.openUrl(QUrl.fromLocalFile(folder))
+
+    def save_result(self):
+        """The save runs on this click only: the engine's own return
+        value as one JSON text (the paths, the counts and the hashes -
+        no note body rides it), LF bytes on every OS."""
+        if self._last_result is None:
+            return
+        from PySide6.QtWidgets import QFileDialog
+        path, _f = QFileDialog.getSaveFileName(
+            self, self._("attachments_save_button"), "attachments.json")
+        if not path:
+            return
+        Path(path).write_bytes(
+            attachments_model.result_to_bytes(self._last_result))
+        self.attachments_status_label.setText(
+            self._("attachments_saved_status"))
+
+    def shutdown_thread(self):
+        """closeEvent help: wind the background run down before the
+        window tears the thread reference apart (the notes pattern)."""
+        try:
+            running = self._attachments_thread is not None \
+                and self._attachments_thread.isRunning()
+        except RuntimeError:
+            return
+        if running:
+            self._attachments_thread.quit()
+            self._attachments_thread.wait(5000)
+
+
 class ReplyPage(QScrollArea):
     """The 2.11.0 reply-check page: takes the receipt of the pack made
     just before it and a pasted reply, resolves the receipt's note
@@ -5429,6 +5886,10 @@ class EditorPage(QScrollArea):
     # folder switch tells the standalone window to sync its title.
     open_window_requested = Signal()
     vault_changed = Signal(str)
+    # 2.14.0: the この vault の添付を見る button only emits with the
+    # current folder - the container (the main window) moves the page
+    # and fills the input; the observation runs on its own click there.
+    show_attachments_requested = Signal(str)
 
     def __init__(self, lang, storage, parent=None):
         super().__init__(parent)
@@ -5551,6 +6012,17 @@ class EditorPage(QScrollArea):
         self.convert_button.clicked.connect(self._toggle_convert_panel)
         self.convert_button.setEnabled(False)
         left_layout.addWidget(self.convert_button)
+        # 2.14.0: the この vault の添付を見る button - it only emits the
+        # current folder; the container moves the attachments page and
+        # fills its input, and the observation runs on its own click
+        # there.  A folder on the page makes it available.
+        self.attachments_button = QPushButton(
+            self._("editor_attachments_button"))
+        self.attachments_button.setToolTip(
+            self._("editor_attachments_tooltip"))
+        self.attachments_button.setEnabled(False)
+        self.attachments_button.clicked.connect(self._emit_attachments)
+        left_layout.addWidget(self.attachments_button)
         self.body_split.addWidget(left)
 
         # -- the first-run pane: two choices, no internal words
@@ -5928,6 +6400,14 @@ class EditorPage(QScrollArea):
         self._start_index_worker(EditorIndexWorker(path, "build"))
         self._check_recovery_on_open()
         self.vault_changed.emit(str(path))
+        self.attachments_button.setEnabled(True)
+
+    def _emit_attachments(self):
+        """The この vault の添付を見る click (2.14.0): the button only
+        emits the current folder - the container decides the move and
+        the fill (the 別窓で開く hook's own shape)."""
+        if self._vault is not None:
+            self.show_attachments_requested.emit(str(self._vault))
 
     def _close_tabs_for_switch(self):
         """Close the open note tabs before the folder switches (the
@@ -9214,6 +9694,13 @@ class MainWindow(QMainWindow):
         self.export_site_page = ExportSitePage(self.lang, self.storage)
         self._register_page("export_site", self.export_site_page)
 
+        # 2.14.0 (the attachments page): the read-only attachments
+        # observation.  The observation leaves the UI thread (the
+        # notes pattern) and writes nothing to disk; the filter, the
+        # copy, the reveal and the save ride their own clicks only.
+        self.attachments_page = AttachmentsPage(self.lang)
+        self._register_page("attachments", self.attachments_page)
+
         # 2.8.0 (the editor page): the writing screen - a notes folder,
         # the tree, the tabbed editors, the detail panel and the status
         # line.  Every write rides the sieve_notes save core and the
@@ -9222,6 +9709,11 @@ class MainWindow(QMainWindow):
         # index and the rebuild run on a worker thread.
         self.editor_page = EditorPage(self.lang, self.storage)
         self._register_page("editor", self.editor_page)
+        # 2.14.0: the editor's この vault の添付を見る - the page moves
+        # and the vault lands in the input; the observation runs on its
+        # own click only
+        self.editor_page.show_attachments_requested.connect(
+            self._open_attachments_from_editor)
 
         # 2.9.0 (the masking page): the two masking operations in
         # their own page.  The worker, the summary message and the
@@ -9405,6 +9897,10 @@ class MainWindow(QMainWindow):
         win = StandaloneEditorWindow(self.lang, self.storage,
                                      self.note_window_registry, owner)
         win._open_another = self._open_editor_window
+        # 2.14.0: the standalone editor's この vault の添付を見る joins
+        # the main window's attachments page too
+        win.page.show_attachments_requested.connect(
+            self._open_attachments_from_editor)
         if self.editor_page._vault is not None:
             win.page._set_vault(Path(self.editor_page._vault))
         self._note_windows.append(win)
@@ -9428,6 +9924,14 @@ class MainWindow(QMainWindow):
             self.editor_page._set_vault(Path(vault))
         self.editor_page.open_note_relpath(path)
         self.editor_page.reveal_line(line)
+
+    def _open_attachments_from_editor(self, vault: str):
+        """The editor's この vault の添付を見る (2.14.0): the page moves
+        and the vault lands in the input - the observation runs on its
+        own click only."""
+        self._select_page("attachments")
+        if vault:
+            self.attachments_page.attachments_vault_edit.setText(vault)
 
     def _focus_note_owner(self, owner, key):
         """Raise the window that holds one note and select its tab
@@ -9568,6 +10072,9 @@ class MainWindow(QMainWindow):
         # 2.13.0: the export page keeps its own folder field too
         # (the notes shape)
         "export_site": "export_site_vault_edit",
+        # 2.14.0: the attachments page keeps its own folder field too
+        # (the notes shape)
+        "attachments": "attachments_vault_edit",
     }
 
     # the folder drop opens the folder on the editor page (the request
@@ -9745,6 +10252,9 @@ class MainWindow(QMainWindow):
         # v2.7.0: the notes observation winds down the same way.
         if getattr(self, "notes_page", None) is not None:
             self.notes_page.shutdown_thread()
+        # 2.14.0: the attachments observation winds down the same way.
+        if getattr(self, "attachments_page", None) is not None:
+            self.attachments_page.shutdown_thread()
         # 2.11.0: the pack pages wind down the same way.
         if getattr(self, "pack_page", None) is not None:
             self.pack_page.shutdown_thread()

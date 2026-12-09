@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve Tray v2.13.0
+# Sieve Tray v2.14.0
 
 **A desktop app for everyday notes and for the checks you run before handing things over**
 
@@ -129,8 +129,6 @@ the digest only — no note body leaves the screen.
 
 Details: [docs/export-page.md](docs/export-page.md).
 
----
-
 ## 🚪 Gate (Export for Sharing)
 
 Pick a folder, and Gate gets it ready to hand to an AI or to other people.
@@ -157,6 +155,21 @@ Output is split into two folders:
 python3 sieve_tray.py gate <input-folder> -o <output-folder>
 python3 sieve_tray.py verify <output-folder>/handoff/gate-receipt.json
 ```
+
+## 🧷 Attachments
+
+The attachments page lists a vault's attachments (images, PDFs and
+more), read-only: which notes use each one, which sit unused, and which
+share the same bytes, in a summary and a list table. Selecting a row in
+a duplicate group lights its same-bytes companions up, and each row can
+copy its vault-relative path or reveal its folder. The result saves as
+one JSON file. The editor's **See this vault's attachments** puts the
+open vault into the page's input. The tables carry the counts, the
+paths and the hashes only.
+
+Details: [docs/attachments-page.md](docs/attachments-page.md).
+
+---
 
 ## 👥 Cohort (Compare Submissions)
 
@@ -322,7 +335,7 @@ The same check runs before every commit through the pre-commit hook:
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.13.0
+    rev: v2.14.0
     hooks:
       - id: sieve-check
 ```
@@ -330,7 +343,7 @@ repos:
 and inside a workflow:
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.13.0
+- uses: neguseatama/sieve-tray@v2.14.0
   with:
     paths: docs
 ```
@@ -744,7 +757,7 @@ The same check runs before every commit through the pre-commit hook:
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.13.0
+    rev: v2.14.0
     hooks:
       - id: sieve-check
 ```
@@ -752,7 +765,7 @@ repos:
 and inside a workflow:
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.13.0
+- uses: neguseatama/sieve-tray@v2.14.0
   with:
     paths: docs
 ```

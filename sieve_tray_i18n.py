@@ -1318,6 +1318,64 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                         "check's.",
         "export_site_hint_vault_changed": "One likely reason: the vault "
                                           "changed after the check.",
+        # 2.14.0 (the attachments page): the observation's words ride
+        # the engine's own return values (the state words, the command
+        # word); the keys below carry the page's own display strings
+        # and the refusal guidance only.
+        "attachments_tab": "Attachments",
+        "attachments_tip": "See which notes use each attachment, which "
+                           "sit unused and which share the same bytes.",
+        "attachments_vault_label": "Vault",
+        "attachments_vault_placeholder": "Choose the notes folder to "
+                                         "observe",
+        "attachments_vault_tooltip": "The vault whose attachments the "
+                                     "page observes - nothing is read "
+                                     "beyond the observation.",
+        "attachments_run_button": "Observe",
+        "attachments_run_tooltip": "Runs the attachments observation "
+                                   "once, with the engine's own "
+                                   "defaults.",
+        "attachments_summary_title": "Summary",
+        "attachments_filter_label": "Show:",
+        "attachments_filter_all": "All",
+        "attachments_filter_unreferenced": "Unused",
+        "attachments_filter_referenced": "In use",
+        "attachments_filter_duplicates": "Duplicates",
+        "attachments_col_path": "Path",
+        "attachments_col_bytes": "Bytes",
+        "attachments_col_refs": "Referenced by",
+        "attachments_col_state": "State",
+        "attachments_col_sha256": "sha256",
+        "attachments_total": "Attachments",
+        "attachments_used": "In use",
+        "attachments_unused": "Unused",
+        "attachments_bytes": "Total bytes",
+        "attachments_dup_groups": "Duplicate groups",
+        "attachments_dup_files": "Files in duplicate groups",
+        "attachments_empty": "No attachments in this vault.",
+        "attachments_copy_button": "Copy path",
+        "attachments_copy_tooltip": "Copies the selected row's "
+                                    "vault-relative path.",
+        "attachments_copy_done": "Copied.",
+        "attachments_show_folder_button": "Show folder",
+        "attachments_show_folder_tooltip": "Opens the selected row's "
+                                           "folder - on this click only.",
+        "attachments_save_button": "Save result",
+        "attachments_save_tooltip": "Saves the engine's own return value "
+                                    "as one JSON file (paths, counts, "
+                                    "hashes).",
+        "attachments_saved_status": "Saved the result JSON.",
+        "attachments_error_input_not_found": "The folder does not "
+                                              "exist. Check the vault "
+                                              "input.",
+        "attachments_error_not_a_directory": "The input is a file. "
+                                             "Choose the notes folder "
+                                             "itself.",
+        "editor_attachments_button": "See this vault's attachments",
+        "editor_attachments_tooltip": "Moves to the attachments page "
+                                      "with this vault in its input - "
+                                      "the observation runs on its own "
+                                      "click there.",
     },
     "ja": {
         "window_title": "Sieve Tray",
@@ -2523,6 +2581,57 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                         "確認と違います。",
         "export_site_hint_vault_changed": "考えられる理由: vault が確認の"
                                           "あとに変わりました。",
+        # 2.14.0 (the attachments page): the observation's words ride
+        # the engine's own return values (the state words, the command
+        # word); the keys below carry the page's own display strings
+        # and the refusal guidance only.
+        "attachments_tab": "添付",
+        "attachments_tip": "どのノートがどの添付を使っているか、使われていない"
+                           "ものはどれか、同じ中身の重複はどれかを一覧で見ます。",
+        "attachments_vault_label": "Vault",
+        "attachments_vault_placeholder": "観測するノートのフォルダを選択して"
+                                         "ください",
+        "attachments_vault_tooltip": "添付を観測する vault です。観測以外は"
+                                     "何も読みません。",
+        "attachments_run_button": "観測",
+        "attachments_run_tooltip": "添付の観測を 1 回実行します（オプションは"
+                                   "エンジンの既定のまま）。",
+        "attachments_summary_title": "要約",
+        "attachments_filter_label": "表示:",
+        "attachments_filter_all": "すべて",
+        "attachments_filter_unreferenced": "使われていない",
+        "attachments_filter_referenced": "使われている",
+        "attachments_filter_duplicates": "重複のあるもの",
+        "attachments_col_path": "パス",
+        "attachments_col_bytes": "バイト",
+        "attachments_col_refs": "参照元の数",
+        "attachments_col_state": "状態",
+        "attachments_col_sha256": "sha256",
+        "attachments_total": "添付の数",
+        "attachments_used": "使われている数",
+        "attachments_unused": "使われていない数",
+        "attachments_bytes": "合計バイト",
+        "attachments_dup_groups": "重複のグループ数",
+        "attachments_dup_files": "重複のファイル数",
+        "attachments_empty": "この vault に添付はありません。",
+        "attachments_copy_button": "パスをコピー",
+        "attachments_copy_tooltip": "選択した行の vault 相対パスをコピーします。",
+        "attachments_copy_done": "コピーしました。",
+        "attachments_show_folder_button": "フォルダで表示",
+        "attachments_show_folder_tooltip": "選択した行のフォルダを開きます（押した"
+                                           "ときだけ）。",
+        "attachments_save_button": "結果を保存",
+        "attachments_save_tooltip": "エンジンの返り値を 1 つの JSON ファイルとして"
+                                    "保存します（パス・数・ハッシュ）。",
+        "attachments_saved_status": "結果の JSON を保存しました。",
+        "attachments_error_input_not_found": "フォルダが存在しません。vault の"
+                                             "入力を確認してください。",
+        "attachments_error_not_a_directory": "入力はファイルです。ノートの"
+                                             "フォルダ自体を選択してください。",
+        "editor_attachments_button": "この vault の添付を見る",
+        "editor_attachments_tooltip": "添付のページへ移り、この vault を入力欄に"
+                                      "入れます。観測は向こうのボタンを押した"
+                                      "ときに走ります。",
     },
 }
 
