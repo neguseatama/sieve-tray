@@ -142,16 +142,19 @@ def test_ed_t02_registration_table(tmp_path):
                                 START_CARDS, drop_candidates)
     from sieve_tray_i18n import tr
     _require_qt()
-    assert len(PAGE_DEFS) == 27
+    assert len(PAGE_DEFS) == 28
     pages = [d for d in PAGE_DEFS if d["kind"] == "page"]
     heads = [d for d in PAGE_DEFS if d["kind"] == "head"]
-    assert len(pages) == 21 and len(heads) == 6
+    assert len(pages) == 22 and len(heads) == 6
     keys = [d["key"] for d in PAGE_DEFS]
     assert keys.index("editor") == keys.index("grp_notes") + 1
     assert keys[keys.index("editor") + 1] == "notes"
     assert keys[keys.index("notes") + 1] == "pack"
     assert keys[keys.index("pack") + 1] == "reply_check"
-    assert keys[keys.index("reply_check") + 1] == "grp_records"
+    assert keys[keys.index("reply_check") + 1] == "export_site"
+    # 2.13.0: the export page joins after the reply check, before the
+    # records heading
+    assert keys[keys.index("export_site") + 1] == "grp_records"
     # the editor def rides the notes lane shape
     defs = {d["key"]: d for d in PAGE_DEFS}
     d = defs["editor"]
@@ -177,7 +180,7 @@ def test_ed_t02_registration_table(tmp_path):
     # after them
     cards = dict(START_CARDS)
     assert cards["start_card_notes"] == \
-        ("editor", "notes", "pack", "reply_check")
+        ("editor", "notes", "pack", "reply_check", "export_site")
     # the widget is registered under the key and is an EditorPage
     win = MainWindow(storage=Storage(str(tmp_path / "history.db")))
     try:
@@ -986,9 +989,9 @@ def test_ed_t14_writes_through_the_engine(tmp_path):
 def test_ed_t15_release_surface():
     import sieve_tray
     # -- the version reads from the module (single-sourced)
-    assert sieve_tray.__version__ == "2.12.0"
+    assert sieve_tray.__version__ == "2.13.0"
     pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert '"sieve-notes>=0.10.2"' in pyproject
+    assert '"sieve-notes>=0.11.0"' in pyproject
     assert 'version = { attr = "sieve_tray.__version__" }' in pyproject
     # -- the floor is the published 0.7.1, read as a floor: the
     # installed wheel moves with the engine's own releases (0.8.0
@@ -1010,11 +1013,11 @@ def test_ed_t15_release_surface():
         assert hasattr(sieve_notes.VaultIndex, name), name
     # -- the CHANGELOG and the registry
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert changelog.startswith("# Changelog\n\n## [2.12.0] - 2026-12-09")
+    assert changelog.startswith("# Changelog\n\n## [2.13.0] - 2026-12-09")
     registry = (REPO_ROOT / "docs" / "page-registry.md").read_text(
         encoding="utf-8")
-    assert "Sieve Tray 2.12.0" in registry
-    assert "27 行（ページ 21 + 見出し 6）" in registry
+    assert "Sieve Tray 2.13.0" in registry
+    assert "28 行（ページ 22 + 見出し 6）" in registry
     assert (REPO_ROOT / "docs" / "editor-page.md").is_file()
     # -- the bundled sample and the templates travel with the tree
     for name in ("はじめに.md", "使い方.md", "用語.md", "日記/2026-12-05.md"):

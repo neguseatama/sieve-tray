@@ -18,6 +18,7 @@ dialog with version info and links to the other Sieve engines.
 """
 
 import re
+import shutil
 import sys
 import threading
 import time
@@ -90,6 +91,8 @@ from sieve_tray_notes import (
 # of the rename plan, the undo result and the export status.  The
 # refusal words and the name reasons ride the engine's own constants.
 import sieve_tray_rename as rename_model
+import sieve_tray_convert as convert_model
+import sieve_tray_export_site as export_site_model
 # 2.11.0 (the pack pages): the pure row builders of the pack lane's
 # return values.  The closed vocabularies (the inspection words, the
 # error words, the verify words and causes) are read from the engine
@@ -306,6 +309,13 @@ PAGE_DEFS = (
      "file_exts": frozenset({".md"}), "file_delivers": False},
     {"kind": "page", "key": "reply_check", "name_key": "reply_check_tab",
      "tip_key": "reply_check_tip"},
+    # 2.13.0 (the export page): the site export walks the vault folder,
+    # so the folder drop delivers (the notes shape); the file lane
+    # carries {".md"} like notes - a matched file only opens the page.
+    {"kind": "page", "key": "export_site", "name_key": "export_site_tab",
+     "tip_key": "export_site_tip",
+     "folder_input": True, "folder_delivers": True,
+     "file_exts": frozenset({".md"}), "file_delivers": False},
     {"kind": "head", "key": "grp_records", "name_key": "grp_records_tab",
      "tip_key": "grp_records_tip"},
     {"kind": "page", "key": "manifest", "name_key": "manifest_tab",
@@ -337,8 +347,10 @@ START_CARDS = (
      ("cohort", "text", "code", "audit", "table_diff")),
     ("start_card_tidy", ("rename", "clean", "normalize")),
     # 2.8.0: the notes card carries the editor page ahead of the
-    # browse page.  2.11.0: the pack pages join after them.
-    ("start_card_notes", ("editor", "notes", "pack", "reply_check")),
+    # browse page.  2.11.0: the pack pages join after them.  2.13.0:
+    # the export page rides after the pack pages.
+    ("start_card_notes", ("editor", "notes", "pack", "reply_check",
+                          "export_site")),
     ("start_card_records", ("manifest", "draw")),
 )
 
@@ -3594,6 +3606,92 @@ class RenameWorker(QObject):
             self.failed.emit(f"{type(e).__name__}: {e}")
 
 
+class ExportWorker(QObject):
+    """The 2.13.0 vault export on a worker thread (the PackWorker
+    pattern: export_vault walks the vault and writes the site, which
+    can take seconds, so the page never runs it on the UI thread).
+    The arguments are captured at start - the worker reads none of the
+    widgets.  The writes are the engine's own: the preview writes into
+    the temporary folder the page hands over, the export writes into
+    the folder the page picked.  The whole-vault selection hands the
+    engine no roots (the engine's own default hop and direction)."""
+
+    progress = Signal(str)
+    finished = Signal(object)   # (job, engine return dict)
+    failed = Signal(str)
+
+    def __init__(self, vault, job, *, out_dir=None, roots=None, hops=1,
+                 direction="out", lang="ja", include_frontmatter=False,
+                 copy_attachments=True, on_exists="error"):
+        super().__init__()
+        self.vault = vault
+        self.job = job  # "preview" | "export"
+        self.out_dir = out_dir
+        self.roots = roots
+        self.hops = hops
+        self.direction = direction
+        self.lang = lang
+        self.include_frontmatter = include_frontmatter
+        self.copy_attachments = copy_attachments
+        self.on_exists = on_exists
+
+    def run(self):
+        try:
+            self.progress.emit(self.job)
+            if self.roots is None:
+                result = sieve_notes.export_vault(
+                    self.vault, self.out_dir, lang=self.lang,
+                    include_frontmatter=self.include_frontmatter,
+                    copy_attachments=self.copy_attachments,
+                    on_exists=self.on_exists)
+            else:
+                result = sieve_notes.export_vault(
+                    self.vault, self.out_dir, roots=self.roots,
+                    hops=self.hops, direction=self.direction,
+                    lang=self.lang,
+                    include_frontmatter=self.include_frontmatter,
+                    copy_attachments=self.copy_attachments,
+                    on_exists=self.on_exists)
+            self.finished.emit((self.job, result))
+        except Exception as e:
+            self.failed.emit(f"{type(e).__name__}: {e}")
+
+
+class ConvertWorker(QObject):
+    """The 2.13.0 editor conversion on a worker thread: the pure text
+    conversion can take a moment on a large note, so the page never
+    runs it on the UI thread.  The text is captured at start - the
+    worker reads none of the widgets, and nothing here writes to disk.
+    The round-trip check rides the same worker: the result converts
+    back with the engine's other direction, the equal-value verdict
+    keeps the engine's own ROUND_TRIP_RESULTS word."""
+
+    progress = Signal(str)
+    finished = Signal(object)   # the engine return dict + the verdict
+    failed = Signal(str)
+
+    def __init__(self, text, to):
+        super().__init__()
+        self.text = text
+        self.to = to
+
+    def run(self):
+        try:
+            self.progress.emit(self.to)
+            result = sieve_notes.convert_text(self.text, self.to)
+            if result.get("error") is None:
+                back = sieve_notes.convert_text(
+                    result.get("output_text") or "",
+                    convert_model.reverse_dialect(self.to))
+                matches = back.get("output_text") == self.text
+                result = dict(result)
+                result["round_trip"] = \
+                    convert_model.round_trip_word(matches)
+            self.finished.emit(result)
+        except Exception as e:
+            self.failed.emit(f"{type(e).__name__}: {e}")
+
+
 class _NoteEditor(QPlainTextEdit):
     """One tab's editor: the standard QPlainTextEdit (undo, redo, IME,
     find all ride the Qt standard features) plus the optional
@@ -4657,6 +4755,440 @@ class PackPage(QScrollArea):
             self._pack_thread.wait(5000)
 
 
+class ExportSitePage(QScrollArea):
+    """The 2.13.0 export page: turns the notes folder into the
+    interlinked static HTML site (sieve_notes.export_vault) - the whole
+    vault, or a selection that follows from the starting notes with the
+    same parts the materials page uses.  The check (確認) runs the
+    export into a temporary folder inside the tray's own store, shows
+    the counts and the manifest digest, and always removes the folder
+    afterwards - on a failure too.  The export (書き出す) runs on its
+    own click only, after a check ran, into the folder the page picked,
+    and the written digest is compared against the check's.  The table
+    carries the counts, the paths and the digest only - no note body
+    ever shows on the screen."""
+
+    def __init__(self, lang: str, storage=None, parent=None):
+        super().__init__(parent)
+        self.lang = lang
+        self._ = lambda key, **kw: tr(lang, key, **kw)
+        # the same page shape as PackPage: a scroll area with the
+        # Ignored policy so the layout can shrink with the sidebar
+        self.setFrameShape(QScrollArea.Shape.NoFrame)
+        self.setWidgetResizable(True)
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
+        # the tray's own store: the check's temporary folder lives
+        # here, outside every vault (the rename-log store's shape)
+        try:
+            db_path = getattr(storage, "db_path", None)
+        except Exception:
+            db_path = None
+        self._settings_dir = (Path(db_path).resolve().parent
+                              if db_path is not None
+                              else Path.home() / ".sieve_tray")
+        content = QWidget(self)
+        layout = QVBoxLayout(content)
+
+        # -- the vault input row (the notes shape: the drop delivery
+        # fills export_site_vault_edit through _FOLDER_INPUT_FIELDS)
+        grid = QGridLayout()
+        grid.addWidget(QLabel(self._("export_site_vault_label")), 0, 0)
+        self.export_site_vault_edit = QLineEdit()
+        self.export_site_vault_edit.setReadOnly(True)
+        self.export_site_vault_edit.setPlaceholderText(
+            self._("export_site_vault_placeholder"))
+        self.export_site_vault_edit.setToolTip(
+            self._("export_site_vault_tooltip"))
+        vault_browse = QPushButton(self._("browse_folder"))
+        vault_browse.clicked.connect(self.choose_vault)
+        grid.addWidget(self.export_site_vault_edit, 0, 1)
+        grid.addWidget(vault_browse, 0, 2)
+        layout.addLayout(grid)
+
+        # -- the selection: the whole vault or the walk from the
+        # starting notes (the roots / hops / direction parts ride the
+        # materials page's shape; the direction words are the engine's
+        # own constants - Tray adds no word)
+        self.scope_all_radio = QRadioButton(self._("export_site_scope_all"))
+        self.scope_roots_radio = QRadioButton(
+            self._("export_site_scope_roots"))
+        self.scope_all_radio.setChecked(True)
+        self.scope_all_radio.toggled.connect(self._update_scope_enabled)
+        self.scope_roots_radio.toggled.connect(self._update_scope_enabled)
+        scope_row = QHBoxLayout()
+        scope_row.addWidget(self.scope_all_radio)
+        scope_row.addWidget(self.scope_roots_radio)
+        scope_row.addStretch(1)
+        layout.addLayout(scope_row)
+
+        layout.addWidget(QLabel(self._("export_site_roots_label")))
+        self.export_site_roots_edit = QPlainTextEdit()
+        self.export_site_roots_edit.setPlaceholderText(
+            self._("export_site_roots_placeholder"))
+        self.export_site_roots_edit.setMaximumHeight(72)
+        self.export_site_roots_edit.setEnabled(False)
+        layout.addWidget(self.export_site_roots_edit)
+
+        params = QGridLayout()
+        params.addWidget(QLabel(self._("export_site_hops_label")), 0, 0)
+        self.export_site_hops_spin = QSpinBox()
+        self.export_site_hops_spin.setRange(0, 99)
+        self.export_site_hops_spin.setValue(1)
+        self.export_site_hops_spin.setToolTip(
+            self._("export_site_hops_tooltip"))
+        self.export_site_hops_spin.setEnabled(False)
+        params.addWidget(self.export_site_hops_spin, 0, 1)
+        params.addWidget(QLabel(self._("export_site_direction_label")), 0, 2)
+        self.export_site_direction_combo = QComboBox()
+        self.export_site_direction_combo.addItems(
+            list(sieve_notes.PACK_DIRECTIONS))
+        self.export_site_direction_combo.setToolTip(
+            self._("export_site_direction_tooltip"))
+        self.export_site_direction_combo.setEnabled(False)
+        params.addWidget(self.export_site_direction_combo, 0, 3)
+        params.addWidget(QLabel(self._("export_site_lang_label")), 0, 4)
+        self.export_site_lang_combo = QComboBox()
+        # the languages are the tray's own supported set (ja / en) -
+        # the engine renders the site's own labels in the chosen one;
+        # the default rides the interface language (the Chapter 5
+        # values are pinned on the ja site)
+        self.export_site_lang_combo.addItems(list(SUPPORTED_LANGUAGES))
+        self.export_site_lang_combo.setCurrentText(
+            normalize_language(lang))
+        self.export_site_lang_combo.setToolTip(
+            self._("export_site_lang_tooltip"))
+        params.addWidget(self.export_site_lang_combo, 0, 5)
+        self.export_site_frontmatter_cb = QCheckBox(
+            self._("export_site_frontmatter_cb"))
+        params.addWidget(self.export_site_frontmatter_cb, 1, 0, 1, 3)
+        self.export_site_attachments_cb = QCheckBox(
+            self._("export_site_attachments_cb"))
+        self.export_site_attachments_cb.setChecked(True)
+        params.addWidget(self.export_site_attachments_cb, 1, 3, 1, 3)
+        params.setColumnStretch(5, 1)
+        layout.addLayout(params)
+
+        # -- the check row: the preview runs on this click only
+        run_row = QHBoxLayout()
+        self.export_site_confirm_button = QPushButton(
+            self._("export_site_confirm_button"))
+        self.export_site_confirm_button.setToolTip(
+            self._("export_site_confirm_tooltip"))
+        self.export_site_confirm_button.clicked.connect(self.run_preview)
+        self.export_site_status_label = QLabel("")
+        self.export_site_status_label.setWordWrap(True)
+        run_row.addWidget(self.export_site_confirm_button)
+        run_row.addWidget(self.export_site_status_label, stretch=1)
+        layout.addLayout(run_row)
+        self.export_site_progress = QProgressBar()
+        self.export_site_progress.setRange(0, 0)  # busy: no percent
+        self.export_site_progress.setVisible(False)
+        layout.addWidget(self.export_site_progress)
+
+        # -- the result table (the counts and the digest only)
+        layout.addWidget(QLabel(self._("export_site_section_result")))
+        self.export_site_result_table = self._make_pairs_table()
+        layout.addWidget(self.export_site_result_table)
+
+        # -- the export row: the destination, the overwrite choice and
+        # the write button (the export runs after a check ran, on its
+        # own click only)
+        out_row = QHBoxLayout()
+        out_row.addWidget(QLabel(self._("export_site_outdir_label")))
+        self.export_site_outdir_edit = QLineEdit()
+        self.export_site_outdir_edit.setReadOnly(True)
+        self.export_site_outdir_edit.setPlaceholderText(
+            self._("export_site_outdir_placeholder"))
+        out_row.addWidget(self.export_site_outdir_edit, stretch=1)
+        self.export_site_outdir_button = QPushButton(self._("browse_folder"))
+        self.export_site_outdir_button.clicked.connect(self.choose_out_dir)
+        out_row.addWidget(self.export_site_outdir_button)
+        self.export_site_overwrite_cb = QCheckBox(
+            self._("export_site_overwrite_cb"))
+        out_row.addWidget(self.export_site_overwrite_cb)
+        layout.addLayout(out_row)
+
+        actions = QHBoxLayout()
+        self.export_site_run_button = QPushButton(
+            self._("export_site_run_button"))
+        self.export_site_run_button.setToolTip(
+            self._("export_site_run_tooltip"))
+        self.export_site_run_button.setEnabled(False)
+        self.export_site_run_button.clicked.connect(self.run_export)
+        self.export_site_open_out_button = QPushButton(
+            self._("export_site_open_out_button"))
+        self.export_site_open_out_button.setToolTip(
+            self._("export_site_open_out_tooltip"))
+        self.export_site_open_out_button.setEnabled(False)
+        self.export_site_open_out_button.clicked.connect(self.open_out_dir)
+        self.export_site_open_sitemap_button = QPushButton(
+            self._("export_site_open_sitemap_button"))
+        self.export_site_open_sitemap_button.setToolTip(
+            self._("export_site_open_sitemap_tooltip"))
+        self.export_site_open_sitemap_button.setEnabled(False)
+        self.export_site_open_sitemap_button.clicked.connect(
+            self.open_sitemap)
+        actions.addWidget(self.export_site_run_button)
+        actions.addWidget(self.export_site_open_out_button)
+        actions.addWidget(self.export_site_open_sitemap_button)
+        actions.addStretch(1)
+        layout.addLayout(actions)
+
+        self._preview_sha256: str | None = None
+        self._last_out_dir: Path | None = None
+        self._preview_temp: Path | None = None
+        self._export_thread: QThread | None = None
+        self._export_worker: ExportWorker | None = None
+        self.setWidget(content)
+
+    # ------------------------------------------------------------------
+    # the widget helpers
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _make_pairs_table() -> QTableWidget:
+        table = QTableWidget(0, 2)
+        table.setHorizontalHeaderLabels([])
+        table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        table.setEditTriggers(QTableWidget.NoEditTriggers)
+        table.setSelectionBehavior(QTableWidget.SelectRows)
+        return table
+
+    def _fill_pairs(self, rows) -> None:
+        table = self.export_site_result_table
+        table.setRowCount(len(rows))
+        for r, (key, value) in enumerate(rows):
+            item_cell = QTableWidgetItem(self._(key))
+            value_cell = QTableWidgetItem(str(value))
+            for cell in (item_cell, value_cell):
+                cell.setFlags(cell.flags()
+                              & ~Qt.ItemFlag.ItemIsEditable)
+            table.setItem(r, 0, item_cell)
+            table.setItem(r, 1, value_cell)
+
+    def choose_vault(self):
+        from PySide6.QtWidgets import QFileDialog
+        d = QFileDialog.getExistingDirectory(
+            self, self._("export_site_vault_label"))
+        if d:
+            self.export_site_vault_edit.setText(d)
+
+    def choose_out_dir(self):
+        from PySide6.QtWidgets import QFileDialog
+        d = QFileDialog.getExistingDirectory(
+            self, self._("export_site_outdir_label"))
+        if d:
+            self.export_site_outdir_edit.setText(d)
+            self._update_run_enabled()
+
+    # ------------------------------------------------------------------
+    # the selection
+    # ------------------------------------------------------------------
+
+    def _update_scope_enabled(self):
+        roots_mode = self.scope_roots_radio.isChecked()
+        self.export_site_roots_edit.setEnabled(roots_mode)
+        self.export_site_hops_spin.setEnabled(roots_mode)
+        self.export_site_direction_combo.setEnabled(roots_mode)
+
+    def _selection_args(self):
+        """The selection the engine receives: the whole vault hands no
+        roots (the engine's own default hop and direction); the roots
+        mode carries the typed starting notes, the hop count and the
+        direction - the same meaning the materials page's parts have."""
+        vault = self.export_site_vault_edit.text()
+        if not vault:
+            return None
+        if self.scope_all_radio.isChecked():
+            return (Path(vault), None)
+        roots = [line.strip() for line in
+                 self.export_site_roots_edit.toPlainText().splitlines()
+                 if line.strip()]
+        return (Path(vault), roots)
+
+    # ------------------------------------------------------------------
+    # the run (the check and the export ride one worker lane at a time)
+    # ------------------------------------------------------------------
+
+    def run_preview(self):
+        """The check: export_vault runs into a temporary folder inside
+        the tray's own store (outside every vault), the result fills
+        the table, and the folder is removed afterwards - on a failure
+        too.  Nothing lands in the vault or in any chosen folder."""
+        sel = self._selection_args()
+        if sel is None:
+            return
+        vault, roots = sel
+        if self._preview_temp is None:
+            self._preview_temp = Path(tempfile.mkdtemp(
+                prefix="export-preview-", dir=self._settings_dir))
+        self._start_worker(ExportWorker(
+            vault, "preview", out_dir=str(self._preview_temp),
+            roots=roots,
+            hops=self.export_site_hops_spin.value(),
+            direction=self.export_site_direction_combo.currentText(),
+            lang=self.export_site_lang_combo.currentText(),
+            include_frontmatter=self.export_site_frontmatter_cb.isChecked(),
+            copy_attachments=self.export_site_attachments_cb.isChecked()))
+
+    def _start_worker(self, worker: ExportWorker):
+        """The common thread wiring (the pack page's shape): one run at
+        a time, the page never blocks."""
+        try:
+            running = self._export_thread is not None \
+                and self._export_thread.isRunning()
+        except RuntimeError:
+            running = False
+        if running:
+            self._export_thread.quit()
+            if not self._export_thread.wait(5000):
+                return False
+        self._set_running(True)
+        self._export_thread = QThread(self)
+        self._export_worker = worker
+        worker.moveToThread(self._export_thread)
+        self._export_thread.started.connect(worker.run)
+        worker.progress.connect(self._on_progress)
+        worker.finished.connect(self._on_finished)
+        worker.failed.connect(self._on_failed)
+        worker.finished.connect(self._export_thread.quit)
+        worker.failed.connect(self._export_thread.quit)
+        self._export_thread.finished.connect(
+            self._export_thread.deleteLater)
+        self._export_thread.start()
+        return True
+
+    def _set_running(self, running: bool):
+        self.export_site_confirm_button.setEnabled(not running)
+        self.export_site_progress.setVisible(running)
+
+    def _on_progress(self, step: str):
+        self.export_site_status_label.setText(step)
+
+    def _on_failed(self, message: str):
+        """A broken run: the temporary folder goes too."""
+        self._set_running(False)
+        self._remove_preview_temp()
+        self.export_site_status_label.setText(message)
+
+    def _on_finished(self, payload):
+        job, result = payload
+        self._set_running(False)
+        self._remove_preview_temp()
+        if result.get("error"):
+            # a closed-vocabulary refusal: the one guidance string the
+            # word maps to (the mapping lives in the i18n layer).  A
+            # refused check leaves nothing to export on; a refused
+            # export keeps the check's digest, so the retry after a
+            # changed folder or a turned-on overwrite can compare.
+            if job == "preview":
+                self._preview_sha256 = None
+                self._fill_pairs([])
+            self._update_run_enabled()
+            self.export_site_status_label.setText(self._(
+                export_site_model.error_key(result["error"])))
+            return
+        if job == "preview":
+            self._on_preview_done(result)
+        else:
+            self._on_export_done(result)
+
+    def _on_preview_done(self, result: dict):
+        self._preview_sha256 = result.get("manifest_sha256")
+        self._fill_pairs(export_site_model.result_rows(result))
+        self.export_site_status_label.setText(
+            self._("export_site_status_preview_done"))
+        self._update_run_enabled()
+
+    def _on_export_done(self, result: dict):
+        matches = export_site_model.manifest_matches(
+            self._preview_sha256, result.get("manifest_sha256"))
+        if matches:
+            self.export_site_status_label.setText(
+                self._("export_site_manifest_same"))
+        else:
+            self.export_site_status_label.setText(
+                self._("export_site_manifest_differs") + " "
+                + self._("export_site_hint_vault_changed"))
+        self._last_out_dir = Path(self.export_site_outdir_edit.text())
+        self.export_site_open_out_button.setEnabled(True)
+        self.export_site_open_sitemap_button.setEnabled(True)
+
+    def _remove_preview_temp(self):
+        """The check's temporary folder is always removed - after the
+        run and on a failure too (the request's own rule)."""
+        if self._preview_temp is not None:
+            shutil.rmtree(self._preview_temp, ignore_errors=True)
+            self._preview_temp = None
+
+    def _update_run_enabled(self):
+        """The export button: a check ran and a destination is picked."""
+        self.export_site_run_button.setEnabled(
+            self._preview_sha256 is not None
+            and bool(self.export_site_outdir_edit.text().strip()))
+
+    # ------------------------------------------------------------------
+    # the explicit write and the two opens
+    # ------------------------------------------------------------------
+
+    def run_export(self):
+        """The export runs on this click only, after a check ran: the
+        site writes into the picked folder, and the written manifest
+        digest is compared against the check's - a mismatch warns that
+        the vault changed after the check."""
+        if self._preview_sha256 is None:
+            return
+        out_dir = self.export_site_outdir_edit.text().strip()
+        if not out_dir:
+            return
+        sel = self._selection_args()
+        if sel is None:
+            return
+        vault, roots = sel
+        self._start_worker(ExportWorker(
+            vault, "export", out_dir=out_dir, roots=roots,
+            hops=self.export_site_hops_spin.value(),
+            direction=self.export_site_direction_combo.currentText(),
+            lang=self.export_site_lang_combo.currentText(),
+            include_frontmatter=self.export_site_frontmatter_cb.isChecked(),
+            copy_attachments=self.export_site_attachments_cb.isChecked(),
+            on_exists="overwrite"
+            if self.export_site_overwrite_cb.isChecked() else "error"))
+
+    def open_out_dir(self):
+        """Open the destination folder with the default app - on this
+        click only, never on the export itself."""
+        if self._last_out_dir is None:
+            return
+        from PySide6.QtGui import QDesktopServices
+        from PySide6.QtCore import QUrl
+        QDesktopServices.openUrl(
+            QUrl.fromLocalFile(str(self._last_out_dir)))
+
+    def open_sitemap(self):
+        """Open sitemap.html with the default app - on this click
+        only, never on the export itself."""
+        if self._last_out_dir is None:
+            return
+        from PySide6.QtGui import QDesktopServices
+        from PySide6.QtCore import QUrl
+        QDesktopServices.openUrl(QUrl.fromLocalFile(
+            str(self._last_out_dir / "sitemap.html")))
+
+    def shutdown_thread(self):
+        """closeEvent help: wind the background run down before the
+        window tears the thread reference apart (the pack pattern)."""
+        try:
+            running = self._export_thread is not None \
+                and self._export_thread.isRunning()
+        except RuntimeError:
+            return
+        if running:
+            self._export_thread.quit()
+            self._export_thread.wait(5000)
+        self._remove_preview_temp()
+
+
 class ReplyPage(QScrollArea):
     """The 2.11.0 reply-check page: takes the receipt of the pack made
     just before it and a pasted reply, resolves the receipt's note
@@ -5012,6 +5544,13 @@ class EditorPage(QScrollArea):
         self.html_button.clicked.connect(self._toggle_export_panel)
         self.html_button.setEnabled(False)
         left_layout.addWidget(self.html_button)
+        # 2.13.0: the conversion opens its own panel on the click; it
+        # acts on the open note only
+        self.convert_button = QPushButton(self._("editor_convert_button"))
+        self.convert_button.setToolTip(self._("editor_convert_tooltip"))
+        self.convert_button.clicked.connect(self._toggle_convert_panel)
+        self.convert_button.setEnabled(False)
+        left_layout.addWidget(self.convert_button)
         self.body_split.addWidget(left)
 
         # -- the first-run pane: two choices, no internal words
@@ -5045,6 +5584,7 @@ class EditorPage(QScrollArea):
         editor_pane_layout.setContentsMargins(0, 0, 0, 0)
         editor_pane_layout.addWidget(self._build_rename_panel())
         editor_pane_layout.addWidget(self._build_export_panel())
+        editor_pane_layout.addWidget(self._build_convert_panel())
         editor_pane_layout.addWidget(self.tabs, stretch=1)
         self.editor_stack = QStackedWidget()
         self.editor_stack.addWidget(self.first_run_pane)
@@ -6292,6 +6832,84 @@ class EditorPage(QScrollArea):
         self._html_worker = None
         return panel
 
+    def _build_convert_panel(self):
+        """The 2.13.0 conversion panel: the two conversion buttons
+        (both stay enabled - the engine's judgement names the current
+        shape), the result table, the converted text and the
+        save-as-new row."""
+        panel = QWidget()
+        layout = QVBoxLayout(panel)
+        layout.setContentsMargins(0, 0, 0, 0)
+        row = QHBoxLayout()
+        self.convert_to_outline_button = QPushButton(
+            self._("editor_convert_to_outline_button"))
+        self.convert_to_outline_button.setEnabled(False)
+        self.convert_to_outline_button.clicked.connect(
+            lambda: self.run_convert("outline"))
+        self.convert_to_document_button = QPushButton(
+            self._("editor_convert_to_document_button"))
+        self.convert_to_document_button.setEnabled(False)
+        self.convert_to_document_button.clicked.connect(
+            lambda: self.run_convert("document"))
+        row.addWidget(self.convert_to_outline_button)
+        row.addWidget(self.convert_to_document_button)
+        row.addStretch(1)
+        self.convert_shape_label = QLabel("")
+        self.convert_shape_label.setWordWrap(True)
+        row.addWidget(self.convert_shape_label, stretch=1)
+        layout.addLayout(row)
+        self.convert_direction_label = QLabel("")
+        self.convert_direction_label.setWordWrap(True)
+        layout.addWidget(self.convert_direction_label)
+        layout.addWidget(QLabel(
+            self._("editor_convert_section_kept_shape")))
+        self.convert_table = QTableWidget(0, 2)
+        self.convert_table.horizontalHeader().setSectionResizeMode(
+            QHeaderView.Stretch)
+        self.convert_table.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.convert_table.setSelectionBehavior(
+            QTableWidget.SelectRows)
+        self.convert_table.setMaximumHeight(180)
+        layout.addWidget(self.convert_table)
+        self.convert_roundtrip_label = QLabel("")
+        self.convert_roundtrip_label.setWordWrap(True)
+        layout.addWidget(self.convert_roundtrip_label)
+        layout.addWidget(QLabel(self._("editor_convert_output_label")))
+        self.convert_output = QPlainTextEdit()
+        self.convert_output.setReadOnly(True)
+        self.convert_output.setFont(
+            QFontDatabase.systemFont(QFontDatabase.FixedFont))
+        self.convert_output.setPlaceholderText(
+            self._("editor_convert_output_placeholder"))
+        self.convert_output.setMaximumHeight(160)
+        layout.addWidget(self.convert_output)
+        save_row = QHBoxLayout()
+        save_row.addWidget(QLabel(
+            self._("editor_convert_save_name_label")))
+        self.convert_save_name_edit = QLineEdit()
+        save_row.addWidget(self.convert_save_name_edit, stretch=1)
+        self.convert_save_button = QPushButton(
+            self._("editor_convert_save_button"))
+        self.convert_save_button.setToolTip(
+            self._("editor_convert_save_tooltip"))
+        self.convert_save_button.setEnabled(False)
+        self.convert_save_button.clicked.connect(self.save_convert)
+        save_row.addWidget(self.convert_save_button)
+        self.convert_open_new_cb = QCheckBox(
+            self._("editor_convert_open_new_cb"))
+        save_row.addWidget(self.convert_open_new_cb)
+        layout.addLayout(save_row)
+        self.convert_status_label = QLabel("")
+        self.convert_status_label.setWordWrap(True)
+        layout.addWidget(self.convert_status_label)
+        panel.setVisible(False)
+        self.convert_panel = panel
+        self._convert_result = None
+        self._convert_to = None
+        self._convert_thread = None
+        self._convert_worker = None
+        return panel
+
     def _toggle_rename_panel(self):
         widget = self._current_editor()
         if widget is None:
@@ -6300,6 +6918,7 @@ class EditorPage(QScrollArea):
         self.rename_panel.setVisible(show)
         if show:
             self.export_panel.setVisible(False)
+            self.convert_panel.setVisible(False)
             self._reset_rename_panel()
 
     def _toggle_export_panel(self):
@@ -6310,6 +6929,7 @@ class EditorPage(QScrollArea):
         self.export_panel.setVisible(show)
         if show:
             self.rename_panel.setVisible(False)
+            self.convert_panel.setVisible(False)
             self.html_unsaved_hint.setVisible(
                 widget.document().isModified() and not widget.read_only_note)
 
@@ -6651,6 +7271,163 @@ class EditorPage(QScrollArea):
         QDesktopServices.openUrl(
             QUrl.fromLocalFile(str(self._html_export_path)))
 
+    # ------------------------------------------------------------------
+    # 2.13.0: the conversion (document <-> outline) on the editor's
+    # current content - the original note is never touched
+    # ------------------------------------------------------------------
+
+    def _toggle_convert_panel(self):
+        widget = self._current_editor()
+        if widget is None:
+            return
+        show = self.convert_panel.isHidden()
+        self.convert_panel.setVisible(show)
+        if show:
+            self.rename_panel.setVisible(False)
+            self.export_panel.setVisible(False)
+            self._reset_convert_panel()
+
+    def _reset_convert_panel(self):
+        widget = self._current_editor()
+        if widget is None:
+            return
+        # the current shape rides the engine's own judgement on the
+        # editor's current content (a lightweight pure call: no file
+        # is read, nothing is written)
+        word = sieve_notes.detect_dialect(widget.toPlainText())
+        self.convert_shape_label.setText(self._(
+            "editor_convert_shape_value",
+            shape=self._(convert_model.dialect_key(word))))
+        self.convert_direction_label.setText("")
+        self.convert_roundtrip_label.setText("")
+        self.convert_table.setRowCount(0)
+        self.convert_output.setPlainText("")
+        self.convert_status_label.setText("")
+        self.convert_save_name_edit.setText("")
+        self.convert_save_button.setEnabled(False)
+        self._convert_result = None
+        has_text = bool(widget.toPlainText().strip())
+        self.convert_to_outline_button.setEnabled(has_text)
+        self.convert_to_document_button.setEnabled(has_text)
+
+    def run_convert(self, to):
+        """The conversion runs on this click only, on the editor's
+        current content (a saved file is not touched - the engine call
+        is a pure text function), and the round-trip check rides the
+        same worker."""
+        widget = self._current_editor()
+        if widget is None:
+            return
+        text = widget.toPlainText()
+        if not text.strip():
+            return
+        self.convert_to_outline_button.setEnabled(False)
+        self.convert_to_document_button.setEnabled(False)
+        started = self._start_convert_worker(ConvertWorker(text, to))
+        if not started:
+            self.convert_to_outline_button.setEnabled(True)
+            self.convert_to_document_button.setEnabled(True)
+
+    def _start_convert_worker(self, worker):
+        """One convert-lane job at a time (the rename lane's guard:
+        the winding-down thread is stopped and waited for)."""
+        try:
+            running = self._convert_thread is not None \
+                and self._convert_thread.isRunning()
+        except RuntimeError:
+            running = False
+        if running:
+            self._convert_thread.quit()
+            if not self._convert_thread.wait(5000):
+                return False
+        self._convert_thread = QThread(self)
+        self._convert_worker = worker
+        worker.moveToThread(self._convert_thread)
+        self._convert_thread.started.connect(worker.run)
+        worker.finished.connect(self._on_convert_finished)
+        worker.failed.connect(self._on_convert_failed)
+        worker.finished.connect(self._convert_thread.quit)
+        worker.failed.connect(self._convert_thread.quit)
+        self._convert_thread.finished.connect(
+            self._convert_thread.deleteLater)
+        self._convert_thread.start()
+        return True
+
+    def _on_convert_finished(self, result):
+        widget = self._current_editor()
+        has_text = widget is not None \
+            and bool(widget.toPlainText().strip())
+        self.convert_to_outline_button.setEnabled(has_text)
+        self.convert_to_document_button.setEnabled(has_text)
+        if result.get("error") is not None:
+            # a closed-vocabulary refusal: the one guidance string the
+            # word maps to (the mapping lives in the i18n layer)
+            self.convert_status_label.setText(
+                self._("convert_error_" + str(result["error"])))
+            return
+        self._convert_result = result
+        frm = result.get("input_dialect")
+        to_word = result.get("to")
+        self.convert_direction_label.setText(self._(
+            "editor_convert_direction_value",
+            frm=self._(convert_model.dialect_key(frm)),
+            to=self._(convert_model.dialect_key(to_word))))
+        self._fill_pairs(self.convert_table,
+                         convert_model.convert_rows(result))
+        self.convert_output.setPlainText(result.get("output_text") or "")
+        verdict = result.get("round_trip")
+        if verdict:
+            self.convert_roundtrip_label.setText(self._(
+                "editor_convert_roundtrip_value",
+                verdict=self._(convert_model.round_trip_key(verdict))))
+        else:
+            self.convert_roundtrip_label.setText("")
+        # the save name: the marker rides the converted direction
+        self.convert_save_name_edit.setText(
+            convert_model.suggested_name(widget.relpath, to_word))
+        self.convert_save_button.setEnabled(True)
+        self.convert_status_label.setText("")
+
+    def _on_convert_failed(self, message: str):
+        widget = self._current_editor()
+        has_text = widget is not None \
+            and bool(widget.toPlainText().strip())
+        self.convert_to_outline_button.setEnabled(has_text)
+        self.convert_to_document_button.setEnabled(has_text)
+        self.convert_status_label.setText(message)
+
+    def save_convert(self):
+        """The save-as-new runs on this click only: the converted text
+        goes to the name the field carries, written by the engine's
+        own save core with the fixed UTF-8 / LF bytes; a name the
+        vault already carries writes nothing and says so, and the
+        original note is never touched."""
+        widget = self._current_editor()
+        if widget is None or self._convert_result is None:
+            return
+        relpath = self.convert_save_name_edit.text().strip()
+        if not relpath:
+            return
+        res = sieve_notes.save_note_as(
+            self._vault, relpath,
+            self.convert_output.toPlainText(),
+            encoding="utf-8", bom=False, newline="lf")
+        key, kwargs = convert_model.save_status(res)
+        reason_word = kwargs.get("reason_word")
+        if reason_word:
+            self.convert_status_label.setText(self._(
+                key, reason=self._(
+                    rename_model.rename_reason_key(reason_word))))
+        else:
+            self.convert_status_label.setText(self._(key, **kwargs))
+        if res.get("result") == "saved":
+            self.convert_save_button.setEnabled(False)
+            if self._index is not None:
+                self._index.update_note(relpath,
+                                        self.convert_output.toPlainText())
+            if self.convert_open_new_cb.isChecked():
+                self.open_note_relpath(relpath)
+
     def reveal_line(self, line):
         """Move the current editor's cursor to the line (the jump the
         notes page's double-click asks for); a line under 1 means the
@@ -6665,15 +7442,18 @@ class EditorPage(QScrollArea):
         widget.setFocus()
 
     def _update_tool_buttons(self):
-        """The rename and the export act on the open note only: the
-        buttons follow the tab, the panels close without a note."""
+        """The rename, the export and the conversion act on the open
+        note only: the buttons follow the tab, the panels close
+        without a note."""
         widget = self._current_editor()
         has_note = widget is not None
         self.rename_button.setEnabled(has_note)
         self.html_button.setEnabled(has_note)
+        self.convert_button.setEnabled(has_note)
         if not has_note:
             self.rename_panel.setVisible(False)
             self.export_panel.setVisible(False)
+            self.convert_panel.setVisible(False)
 
     # ------------------------------------------------------------------
     # saving (every verdict is the engine's word)
@@ -8426,6 +9206,14 @@ class MainWindow(QMainWindow):
         self.pack_page.receipt_ready.connect(
             self.reply_page.set_pack_context)
 
+        # 2.13.0 (the export page): the vault-to-static-HTML lane.  The
+        # preview and the export leave the UI thread (the pack
+        # pattern); the preview's temporary folder lives in the tray's
+        # own store, outside every vault, and is always removed - on
+        # a failure too.
+        self.export_site_page = ExportSitePage(self.lang, self.storage)
+        self._register_page("export_site", self.export_site_page)
+
         # 2.8.0 (the editor page): the writing screen - a notes folder,
         # the tree, the tabbed editors, the detail panel and the status
         # line.  Every write rides the sieve_notes save core and the
@@ -8777,6 +9565,9 @@ class MainWindow(QMainWindow):
         # 2.11.0: the materials page keeps its own folder field too
         # (the notes shape)
         "pack": "pack_vault_edit",
+        # 2.13.0: the export page keeps its own folder field too
+        # (the notes shape)
+        "export_site": "export_site_vault_edit",
     }
 
     # the folder drop opens the folder on the editor page (the request

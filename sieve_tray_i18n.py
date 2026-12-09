@@ -1171,6 +1171,153 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                             "stay outside the vault.",
         "export_error_invalid_option": "The export request is not "
                                        "valid.",
+        # 2.13.0: the editor's conversion (document <-> outline)
+        "editor_convert_button": "Convert",
+        "editor_convert_tooltip": "Converts the open note between the "
+                                  "document and the outline shapes.",
+        "editor_convert_to_outline_button": "Convert to outline",
+        "editor_convert_to_document_button": "Convert to document",
+        "editor_convert_shape_value": "Current shape: {shape}",
+        "editor_convert_direction_value": "Direction: {frm} to {to}",
+        "editor_convert_section_kept_shape": "The kept pieces and the "
+                                             "shape changes",
+        "editor_convert_output_label": "Converted text",
+        "editor_convert_output_placeholder": "The converted text shows "
+                                             "here. The original note "
+                                             "stays as it is.",
+        "editor_convert_roundtrip_value": "Round trip: {verdict}",
+        "editor_convert_save_name_label": "New note name",
+        "editor_convert_save_button": "Save as a new note",
+        "editor_convert_save_tooltip": "Writes the converted text to a "
+                                       "new note - the original note "
+                                       "stays as it is.",
+        "editor_convert_open_new_cb": "Open the new note after saving",
+        "dialect_document": "document",
+        "dialect_outline": "outline",
+        "convert_kept_kept_as_text_fold_state": "Fold state "
+                                                "(kept_as_text_fold_state)",
+        "convert_kept_kept_as_text_block_id": "Block id "
+                                              "(kept_as_text_block_id)",
+        "convert_kept_kept_as_text_properties": "Properties "
+                                                "(kept_as_text_properties)",
+        "convert_kept_kept_as_text_frontmatter": "Frontmatter "
+                                                 "(kept_as_text_frontmatter)",
+        "convert_kept_kept_as_text_unsupported": "Unsupported part "
+                                                 "(kept_as_text_unsupported)",
+        "convert_shape_list_became_paragraphs": "Lists became "
+                                                "paragraphs "
+                                                "(list_became_paragraphs)",
+        "convert_shape_ordered_list_became_bullets": "Ordered lists "
+                                                     "became bullets "
+                                                     "(ordered_list_became_bullets)",
+        "convert_shape_lists_merged": "Lists merged (lists_merged)",
+        "round_trip_same": "the same (same)",
+        "round_trip_differs": "different (differs)",
+        "convert_save_saved": "Saved as {name}.",
+        "convert_save_exists": "A note with that name already exists. "
+                               "Nothing was written.",
+        "convert_save_invalid_name": "The name cannot be used for a "
+                                     "note ({reason}).",
+        "convert_error_input_not_found": "The note is not in the vault "
+                                         "anymore.",
+        "convert_error_not_a_directory": "The request is not a folder.",
+        "convert_error_output_exists": "A note with that name already "
+                                       "exists. Nothing was written.",
+        "convert_error_dialect_mismatch": "The text is already in that "
+                                          "shape.",
+        "convert_error_already_in_target": "The text is already in the "
+                                           "target shape.",
+        "convert_error_read_failed": "The text cannot be read.",
+        # 2.13.0: the export page (the vault-to-static-HTML lane)
+        "export_site_tab": "Export site",
+        "export_site_tip": "Writes the notes as one interlinked static "
+                           "HTML site.",
+        "export_site_vault_label": "Notes folder",
+        "export_site_vault_placeholder": "The vault to export",
+        "export_site_vault_tooltip": "The notes folder the site is "
+                                     "built from.",
+        "export_site_scope_all": "The whole vault",
+        "export_site_scope_roots": "Follow from the roots",
+        "export_site_roots_label": "Starting notes (one per line)",
+        "export_site_roots_placeholder": "はじめに",
+        "export_site_hops_label": "Hops",
+        "export_site_hops_tooltip": "How many link steps the selection "
+                                    "follows.",
+        "export_site_direction_label": "Direction",
+        "export_site_direction_tooltip": "The direction the selection "
+                                         "follows.",
+        "export_site_lang_label": "Language",
+        "export_site_lang_tooltip": "The language of the site's own "
+                                    "labels.",
+        "export_site_frontmatter_cb": "Include the frontmatter",
+        "export_site_attachments_cb": "Copy attachments",
+        "export_site_confirm_button": "Check",
+        "export_site_confirm_tooltip": "Runs the export into a "
+                                       "temporary folder, shows the "
+                                       "counts, and removes the folder "
+                                       "- nothing stays.",
+        "export_site_section_result": "The export's counts",
+        "export_site_total_pages": "Pages",
+        "export_site_total_attachments": "Attachments",
+        "export_site_total_files": "Files",
+        "export_site_manifest": "manifest_sha256",
+        "export_site_link_resolved": "Resolved links (resolved)",
+        "export_site_link_outside": "Links outside the selection "
+                                    "(outside)",
+        "export_site_link_broken": "Broken links (broken)",
+        "export_site_link_ambiguous": "Ambiguous links (ambiguous)",
+        "export_site_link_fragment_missing": "Missing headings "
+                                             "(fragment_missing)",
+        "export_site_embed_attached": "Attached embeds (attached)",
+        "export_site_embed_unresolved": "Unresolved embeds "
+                                        "(unresolved)",
+        "export_site_status_preview_done": "The check ran in a "
+                                           "temporary folder, which is "
+                                           "gone now - nothing stayed "
+                                           "behind.",
+        "export_site_outdir_label": "Destination",
+        "export_site_outdir_placeholder": "A folder outside the vault",
+        "export_site_overwrite_cb": "Overwrite files with the same "
+                                    "name",
+        "export_site_run_button": "Export",
+        "export_site_run_tooltip": "Writes the site into the "
+                                   "destination folder - this click "
+                                   "only.",
+        "export_site_open_out_button": "Open destination",
+        "export_site_open_out_tooltip": "Opens the destination folder "
+                                        "with the default app - on "
+                                        "this click only.",
+        "export_site_open_sitemap_button": "Open sitemap",
+        "export_site_open_sitemap_tooltip": "Opens sitemap.html with "
+                                            "the default app - on this "
+                                            "click only.",
+        "export_site_error_input_not_found": "The notes folder is not "
+                                             "there anymore.",
+        "export_site_error_not_a_directory": "The destination is not a "
+                                             "folder.",
+        "export_site_error_output_exists": "The destination already "
+                                           "carries files with the "
+                                           "same names. Nothing was "
+                                           "written - turn on the "
+                                           "overwrite or pick another "
+                                           "folder.",
+        "export_site_error_output_inside_vault": "The destination must "
+                                                 "stay outside the "
+                                                 "vault.",
+        "export_site_error_output_collision": "Two pages would land on "
+                                              "the same name. Nothing "
+                                              "was written.",
+        "export_site_error_invalid_arguments": "The export request is "
+                                               "not valid.",
+        "export_site_error_invalid_option": "The export request is "
+                                            "not valid.",
+        "export_site_manifest_same": "Exported. The manifest digest "
+                                     "matches the check's.",
+        "export_site_manifest_differs": "Exported, but the manifest "
+                                        "digest differs from the "
+                                        "check's.",
+        "export_site_hint_vault_changed": "One likely reason: the vault "
+                                          "changed after the check.",
     },
     "ja": {
         "window_title": "Sieve Tray",
@@ -2250,6 +2397,132 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "export_error_output_inside_vault": "書き出し先はボールトの外に"
                                             "してください。",
         "export_error_invalid_option": "書き出しの指定が正しくありません。",
+
+        # 2.13.0: エディタの変換（文書 ⇔ アウトライン）
+        "editor_convert_button": "変換",
+        "editor_convert_tooltip": "開いているノートを文書とアウトラインの"
+                                  "形の間で変換します。",
+        "editor_convert_to_outline_button": "アウトラインに変換",
+        "editor_convert_to_document_button": "文書に変換",
+        "editor_convert_shape_value": "現在の形: {shape}",
+        "editor_convert_direction_value": "方向: {frm} から {to} へ",
+        "editor_convert_section_kept_shape": "そのまま残るものと、"
+                                             "形が変わるもの",
+        "editor_convert_output_label": "変換後のテキスト",
+        "editor_convert_output_placeholder": "変換後のテキストが出ます。"
+                                             "元のノートは変わりません。",
+        "editor_convert_roundtrip_value": "往復の確認: {verdict}",
+        "editor_convert_save_name_label": "新しいノートの名前",
+        "editor_convert_save_button": "新しいノートとして保存",
+        "editor_convert_save_tooltip": "変換後のテキストを新しいノートに"
+                                       "書きます。元のノートは変わりません。",
+        "editor_convert_open_new_cb": "保存したあと、新しいノートを開く",
+        "dialect_document": "文書 (document)",
+        "dialect_outline": "アウトライン (outline)",
+        "convert_kept_kept_as_text_fold_state": "折りたたみの状態 "
+                                                "(kept_as_text_fold_state)",
+        "convert_kept_kept_as_text_block_id": "ブロックの id "
+                                              "(kept_as_text_block_id)",
+        "convert_kept_kept_as_text_properties": "プロパティ "
+                                                "(kept_as_text_properties)",
+        "convert_kept_kept_as_text_frontmatter": "フロントマター "
+                                                 "(kept_as_text_frontmatter)",
+        "convert_kept_kept_as_text_unsupported": "対応外の部分 "
+                                                 "(kept_as_text_unsupported)",
+        "convert_shape_list_became_paragraphs": "リストが段落になりました "
+                                                "(list_became_paragraphs)",
+        "convert_shape_ordered_list_became_bullets": "番号つきリストが"
+                                                     "箇条書きになりました "
+                                                     "(ordered_list_became_bullets)",
+        "convert_shape_lists_merged": "リストが連結しました (lists_merged)",
+        "round_trip_same": "元と同じ (same)",
+        "round_trip_differs": "元と違う (differs)",
+        "convert_save_saved": "{name} として保存しました。",
+        "convert_save_exists": "同じ名前のノートがすでにあります。"
+                               "何も書かれていません。",
+        "convert_save_invalid_name": "その名前はノートの名前に使えません"
+                                     "（{reason}）。",
+        "convert_error_input_not_found": "ノートが vault にありません。",
+        "convert_error_not_a_directory": "指定がフォルダではありません。",
+        "convert_error_output_exists": "同じ名前のノートがすでにあります。"
+                                       "何も書かれていません。",
+        "convert_error_dialect_mismatch": "そのテキストはすでにその形です。",
+        "convert_error_already_in_target": "そのテキストはすでに先の形です。",
+        "convert_error_read_failed": "テキストを読めません。",
+        # 2.13.0: 書き出しのページ（vault → 静的 HTML）
+        "export_site_tab": "書き出し",
+        "export_site_tip": "ノートをリンクの通じる静的な HTML に書き出します。",
+        "export_site_vault_label": "ノートのフォルダ",
+        "export_site_vault_placeholder": "書き出すノートのフォルダ",
+        "export_site_vault_tooltip": "サイトのもとになるノートのフォルダです。",
+        "export_site_scope_all": "vault 全体",
+        "export_site_scope_roots": "起点からたどる",
+        "export_site_roots_label": "起点のノート（1 行に 1 つ）",
+        "export_site_roots_placeholder": "はじめに",
+        "export_site_hops_label": "ホップ数",
+        "export_site_hops_tooltip": "選択がリンクをいくつたどるかです。",
+        "export_site_direction_label": "方向",
+        "export_site_direction_tooltip": "選択がたどる方向です。",
+        "export_site_lang_label": "言語",
+        "export_site_lang_tooltip": "サイト内の案内の言葉です。",
+        "export_site_frontmatter_cb": "フロントマターも出す",
+        "export_site_attachments_cb": "添付をコピーする",
+        "export_site_confirm_button": "確認",
+        "export_site_confirm_tooltip": "一時フォルダで書き出しを実行して"
+                                       "件数を表に出し、一時フォルダを"
+                                       "消します。何も残りません。",
+        "export_site_section_result": "書き出しの件数",
+        "export_site_total_pages": "ページ数",
+        "export_site_total_attachments": "添付の数",
+        "export_site_total_files": "ファイルの数",
+        "export_site_manifest": "manifest_sha256",
+        "export_site_link_resolved": "解決したリンク (resolved)",
+        "export_site_link_outside": "選択の外へのリンク (outside)",
+        "export_site_link_broken": "壊れたリンク (broken)",
+        "export_site_link_ambiguous": "曖昧なリンク (ambiguous)",
+        "export_site_link_fragment_missing": "先の見出しがないリンク "
+                                             "(fragment_missing)",
+        "export_site_embed_attached": "添付がある埋め込み (attached)",
+        "export_site_embed_unresolved": "未解決の埋め込み (unresolved)",
+        "export_site_status_preview_done": "確認は一時フォルダで実行され、"
+                                           "一時フォルダは消えました。"
+                                           "何も残っていません。",
+        "export_site_outdir_label": "書き出し先",
+        "export_site_outdir_placeholder": "vault の外のフォルダ",
+        "export_site_overwrite_cb": "同じ名前のファイルを上書きする",
+        "export_site_run_button": "書き出す",
+        "export_site_run_tooltip": "書き出し先のフォルダにサイトを書きます。"
+                                   "このボタンを押したときだけです。",
+        "export_site_open_out_button": "書き出し先を開く",
+        "export_site_open_out_tooltip": "書き出し先のフォルダを既定の"
+                                        "アプリで開きます。押したとき"
+                                        "だけです。",
+        "export_site_open_sitemap_button": "サイトマップを開く",
+        "export_site_open_sitemap_tooltip": "sitemap.html を既定のアプリで"
+                                            "開きます。押したときだけです。",
+        "export_site_error_input_not_found": "ノートのフォルダがありません。",
+        "export_site_error_not_a_directory": "書き出し先がフォルダでは"
+                                             "ありません。",
+        "export_site_error_output_exists": "書き出し先に同じ名前のファイルが"
+                                           "すでにあります。何も書かれて"
+                                           "いません。上書きをオンにするか、"
+                                           "別のフォルダを選んでください。",
+        "export_site_error_output_inside_vault": "書き出し先はノートの"
+                                                 "フォルダ（vault）の外に"
+                                                 "してください。",
+        "export_site_error_output_collision": "複数のページが同じ名前に"
+                                              "なります。何も書かれて"
+                                              "いません。",
+        "export_site_error_invalid_arguments": "書き出しの指定が正しく"
+                                               "ありません。",
+        "export_site_error_invalid_option": "書き出しの指定が正しく"
+                                            "ありません。",
+        "export_site_manifest_same": "書き出しました。manifest_sha256 は"
+                                     "確認と同じです。",
+        "export_site_manifest_differs": "書き出しましたが、manifest_sha256 が"
+                                        "確認と違います。",
+        "export_site_hint_vault_changed": "考えられる理由: vault が確認の"
+                                          "あとに変わりました。",
     },
 }
 

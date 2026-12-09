@@ -703,7 +703,8 @@ def test_rn_t08_wheel_new_screens(tmp_path):
         env=dict(os.environ, PYTHONPATH=str(staging)))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
-    assert out["rows"] == 27
+    # 2.13.0: the export page joins the sidebar (22 pages, 28 rows)
+    assert out["rows"] == 28
     assert out["rename_panel"] is True
     assert out["export_panel"] is True
     assert out["tasks_tab"] is True

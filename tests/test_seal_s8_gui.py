@@ -43,13 +43,16 @@ NOTES_KEYS = ("notes",)
 PACK_KEYS = ("pack", "reply_check")
 ALL_KEYS = ("start", "gate", "crowd", "mask", "doc", "cohort", "text",
             "code", "audit", "table_diff", "rename", "clean", "normalize",
-            "editor", "notes", "pack", "reply_check", "manifest", "draw",
-            "history", "sanitize_history")
+            "editor", "notes", "pack", "reply_check", "export_site",
+            "manifest", "draw", "history", "sanitize_history")
 # 2.9.0: the masking page joins between crowd and doc
 MASK_KEYS = ("mask",)
+# 2.13.0: the export page joins after the reply check
+EXPORT_SITE_KEYS = ("export_site",)
 assert sorted(ALL_KEYS) == sorted(EXISTING_KEYS + NEW_KEYS + CANON_KEYS
                                   + EDITOR_KEYS + NOTES_KEYS + MASK_KEYS
-                                  + PACK_KEYS + ("start",))
+                                  + PACK_KEYS + EXPORT_SITE_KEYS
+                                  + ("start",))
 # §3.7 plan B: the scan operation row lives on the scan pages only.
 SCAN_PAGE_KEYS = ("doc", "code", "text", "audit")
 
