@@ -290,7 +290,13 @@ def test_ma_t02_editor_browser_check(tmp_path, monkeypatch):
         (out / "math.html").unlink()
         _click(app, page.html_math_cb)
         _click(app, page.html_export_button)
-        assert _pump(lambda: page.html_open_button.isEnabled())
+        # the second export runs on the worker thread while the open
+        # button stays enabled from the first one, so the pump watches
+        # the export button (off while the job runs, on again only on
+        # the worker's finish - the export page's own watch) and the
+        # written file
+        assert _pump(lambda: page.html_export_button.isEnabled()
+                     and (out / "math.html").exists())
         rendered = (out / "math.html").read_bytes()
         assert hashlib.sha256(rendered).hexdigest() != PLAIN_SHA256
         assert b"<math" in rendered
