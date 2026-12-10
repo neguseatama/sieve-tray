@@ -9841,6 +9841,16 @@ class MainWindow(QMainWindow):
         about_action.triggered.connect(self.open_about)
         help_menu.addAction(about_action)
 
+        # The offline viewer trial: a development dialog outside the
+        # public menus, present only with the trial environment
+        # variable set; the pages and the page registry stay untouched.
+        if os.environ.get("SIEVE_TRAY_VIEWER_TRIAL") == "1":
+            trial_menu = self.menuBar().addMenu("Trial")
+            trial_action = QAction("Offline viewer", self)
+            trial_action.setMenuRole(QAction.NoRole)
+            trial_action.triggered.connect(self.open_trial_viewer)
+            trial_menu.addAction(trial_action)
+
         self._thread: QThread | None = None
         self._worker: ScanWorker | None = None
         self._last_result: ScanResult | None = None
@@ -10981,6 +10991,11 @@ class MainWindow(QMainWindow):
 
     def open_about(self):
         AboutDialog(self.lang, self).exec()
+
+    def open_trial_viewer(self):
+        """Open the offline viewer trial dialog (development only)."""
+        from sieve_tray_viewer import TrialViewerDialog
+        TrialViewerDialog(self).exec()
 
     def start_scan(self):
         input_dir = Path(self.path_edit.text())
