@@ -16,6 +16,8 @@ them.
 
 import sieve_notes
 
+from sieve_tray_export_html import math_rows
+
 
 def link_state_words():
     """The link states the page counts, the engine's own
@@ -61,7 +63,9 @@ def result_rows(result):
     attachments, the file count) and the manifest digest verbatim, then
     the link states and the embed states in the engine's own decision
     order - the counted display keeps the engine's order (2.11.0: the
-    reported kinds keep their order)."""
+    reported kinds keep their order).  The math counts ride the end
+    when the return carries the value (the checkbox choice's counts,
+    the same rows the editor's status shows)."""
     rows = [
         ("export_site_total_pages", result.get("pages")),
         ("export_site_total_attachments", result.get("attachments")),
@@ -74,6 +78,7 @@ def result_rows(result):
     embeds = result.get("embeds") or {}
     for w in sieve_notes.EXPORT_SITE_EMBED_STATES:
         rows.append((embed_state_key(w), embeds.get(w)))
+    rows.extend(math_rows(result.get("math")))
     return rows
 
 

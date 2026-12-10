@@ -93,6 +93,10 @@ from sieve_tray_notes import (
 import sieve_tray_rename as rename_model
 import sieve_tray_convert as convert_model
 import sieve_tray_export_site as export_site_model
+# v2.15.0 (the math render and the table of contents): the two
+# checkboxes' engine arguments, the math count rows and the browser
+# check folder.  The reason words ride the engine's own constant.
+import sieve_tray_export_html as export_html_model
 # 2.14.0 (the attachments page): the pure row builders of the
 # attachments observation.  The state words ride the engine's own
 # return values - Tray carries no copy.
@@ -3568,15 +3572,17 @@ class PreviewWorker(QObject):
 
 
 class RenameWorker(QObject):
-    """The note rename (plan / execute), the undo and the HTML export
-    on a worker thread (2.12.0; the NotesWorker pattern: the engine
-    calls can take up to seconds on a large vault, so the editor page
-    never runs them on the UI thread).  The arguments are captured at
-    start - the worker reads none of the widgets.  The writes are the
-    engine's own: the rename splices the note bytes and writes the
-    undo log at the path the page hands over (the tray's store folder,
-    outside every vault), and the export writes the engine's own HTML
-    file."""
+    """The note rename (plan / execute), the undo, the HTML export and
+    the browser check on a worker thread (2.12.0; the NotesWorker
+    pattern: the engine calls can take up to seconds on a large vault,
+    so the editor page never runs them on the UI thread).  The
+    arguments are captured at start - the worker reads none of the
+    widgets.  The writes are the engine's own: the rename splices the
+    note bytes and writes the undo log at the path the page hands over
+    (the tray's store folder, outside every vault), the export writes
+    the engine's own HTML file, and the browser check writes the
+    engine's own MathML HTML file into the tray's store folder the
+    page hands over."""
 
     progress = Signal(str)
     finished = Signal(object)   # (job, engine return dict)
@@ -3584,10 +3590,11 @@ class RenameWorker(QObject):
 
     def __init__(self, vault, job, *, path=None, new_name=None,
                  undo_log_path=None, log_path=None, note=None,
-                 out_dir=None, on_exists="error"):
+                 out_dir=None, on_exists="error", extra=None):
         super().__init__()
         self.vault = vault
-        self.job = job  # "preview" | "execute" | "undo" | "export"
+        self.job = job  # "preview" | "execute" | "undo" | "export" |
+        #                 "browser_check"
         self.path = path
         self.new_name = new_name
         self.undo_log_path = undo_log_path
@@ -3595,6 +3602,7 @@ class RenameWorker(QObject):
         self.note = note
         self.out_dir = out_dir
         self.on_exists = on_exists
+        self.extra = dict(extra) if extra else {}
 
     def run(self):
         try:
@@ -3608,10 +3616,10 @@ class RenameWorker(QObject):
                     undo_log_path=self.undo_log_path)
             elif self.job == "undo":
                 result = sieve_notes.undo_apply_log(self.log_path)
-            elif self.job == "export":
+            elif self.job in ("export", "browser_check"):
                 result = sieve_notes.export_html(
                     self.vault, self.note, self.out_dir,
-                    on_exists=self.on_exists)
+                    on_exists=self.on_exists, **self.extra)
             else:
                 raise ValueError(f"unknown editor job: {self.job}")
             self.finished.emit((self.job, result))
@@ -3635,7 +3643,7 @@ class ExportWorker(QObject):
 
     def __init__(self, vault, job, *, out_dir=None, roots=None, hops=1,
                  direction="out", lang="ja", include_frontmatter=False,
-                 copy_attachments=True, on_exists="error"):
+                 copy_attachments=True, on_exists="error", extra=None):
         super().__init__()
         self.vault = vault
         self.job = job  # "preview" | "export"
@@ -3647,6 +3655,9 @@ class ExportWorker(QObject):
         self.include_frontmatter = include_frontmatter
         self.copy_attachments = copy_attachments
         self.on_exists = on_exists
+        # v2.15.0: the two checkboxes' engine arguments, assembled by
+        # the pure layer (both off hands no argument at all)
+        self.extra = dict(extra) if extra else {}
 
     def run(self):
         try:
@@ -3656,7 +3667,7 @@ class ExportWorker(QObject):
                     self.vault, self.out_dir, lang=self.lang,
                     include_frontmatter=self.include_frontmatter,
                     copy_attachments=self.copy_attachments,
-                    on_exists=self.on_exists)
+                    on_exists=self.on_exists, **self.extra)
             else:
                 result = sieve_notes.export_vault(
                     self.vault, self.out_dir, roots=self.roots,
@@ -3664,7 +3675,7 @@ class ExportWorker(QObject):
                     lang=self.lang,
                     include_frontmatter=self.include_frontmatter,
                     copy_attachments=self.copy_attachments,
-                    on_exists=self.on_exists)
+                    on_exists=self.on_exists, **self.extra)
             self.finished.emit((self.job, result))
         except Exception as e:
             self.failed.emit(f"{type(e).__name__}: {e}")
@@ -4904,6 +4915,17 @@ class ExportSitePage(QScrollArea):
             self._("export_site_attachments_cb"))
         self.export_site_attachments_cb.setChecked(True)
         params.addWidget(self.export_site_attachments_cb, 1, 3, 1, 3)
+        # v2.15.0: the two math/toc choices (both default off - the
+        # engine's own defaults keep the output byte-identical), and a
+        # changed choice voids the check until the next one
+        self.export_site_math_cb = QCheckBox(
+            self._("export_site_math_cb"))
+        params.addWidget(self.export_site_math_cb, 2, 0, 1, 3)
+        self.export_site_toc_cb = QCheckBox(
+            self._("export_site_toc_cb"))
+        params.addWidget(self.export_site_toc_cb, 2, 3, 1, 3)
+        self.export_site_math_cb.toggled.connect(self._invalidate_preview)
+        self.export_site_toc_cb.toggled.connect(self._invalidate_preview)
         params.setColumnStretch(5, 1)
         layout.addLayout(params)
 
@@ -5053,7 +5075,9 @@ class ExportSitePage(QScrollArea):
         """The check: export_vault runs into a temporary folder inside
         the tray's own store (outside every vault), the result fills
         the table, and the folder is removed afterwards - on a failure
-        too.  Nothing lands in the vault or in any chosen folder."""
+        too.  Nothing lands in the vault or in any chosen folder.  The
+        math and the table of contents ride the two checkboxes' own
+        choice."""
         sel = self._selection_args()
         if sel is None:
             return
@@ -5068,7 +5092,10 @@ class ExportSitePage(QScrollArea):
             direction=self.export_site_direction_combo.currentText(),
             lang=self.export_site_lang_combo.currentText(),
             include_frontmatter=self.export_site_frontmatter_cb.isChecked(),
-            copy_attachments=self.export_site_attachments_cb.isChecked()))
+            copy_attachments=self.export_site_attachments_cb.isChecked(),
+            extra=export_html_model.call_args(
+                self.export_site_math_cb.isChecked(),
+                self.export_site_toc_cb.isChecked())))
 
     def _start_worker(self, worker: ExportWorker):
         """The common thread wiring (the pack page's shape): one run at
@@ -5166,6 +5193,19 @@ class ExportSitePage(QScrollArea):
             self._preview_sha256 is not None
             and bool(self.export_site_outdir_edit.text().strip()))
 
+    def _invalidate_preview(self):
+        """A changed math/toc choice voids the check: the digest no
+        longer matches the selection, so the table empties, the export
+        waits for the next check, and one line says so (the
+        re-confirmation rule)."""
+        if self._preview_sha256 is None:
+            return
+        self._preview_sha256 = None
+        self.export_site_result_table.setRowCount(0)
+        self.export_site_status_label.setText(
+            self._("export_site_preview_stale"))
+        self._update_run_enabled()
+
     # ------------------------------------------------------------------
     # the explicit write and the two opens
     # ------------------------------------------------------------------
@@ -5174,7 +5214,8 @@ class ExportSitePage(QScrollArea):
         """The export runs on this click only, after a check ran: the
         site writes into the picked folder, and the written manifest
         digest is compared against the check's - a mismatch warns that
-        the vault changed after the check."""
+        the vault changed after the check.  The math and the table of
+        contents ride the same choice the check ran with."""
         if self._preview_sha256 is None:
             return
         out_dir = self.export_site_outdir_edit.text().strip()
@@ -5191,6 +5232,9 @@ class ExportSitePage(QScrollArea):
             lang=self.export_site_lang_combo.currentText(),
             include_frontmatter=self.export_site_frontmatter_cb.isChecked(),
             copy_attachments=self.export_site_attachments_cb.isChecked(),
+            extra=export_html_model.call_args(
+                self.export_site_math_cb.isChecked(),
+                self.export_site_toc_cb.isChecked()),
             on_exists="overwrite"
             if self.export_site_overwrite_cb.isChecked() else "error"))
 
@@ -5927,6 +5971,10 @@ class EditorPage(QScrollArea):
         self._recovery_timer.timeout.connect(self._on_recovery_tick)
         self._recovery_timer.start(1000)
         self._settings_dir = self._settings_store_dir()
+        # v2.15.0: the browser check folder of the last session goes at
+        # startup - the sweep rides the tray's own store, outside every
+        # vault, and the tray starts with the folder empty
+        export_html_model.clear_browser_checks(self._settings_dir)
 
         self.setFrameShape(QScrollArea.Shape.NoFrame)
         self.setWidgetResizable(True)
@@ -7285,6 +7333,12 @@ class EditorPage(QScrollArea):
         row.addWidget(self.html_dir_button)
         self.html_alias_cb = QCheckBox(self._("editor_html_alias_cb"))
         row.addWidget(self.html_alias_cb)
+        # v2.15.0: the two math/toc choices (both default off - the
+        # engine's own defaults keep the output byte-identical)
+        self.html_math_cb = QCheckBox(self._("editor_html_math_cb"))
+        row.addWidget(self.html_math_cb)
+        self.html_toc_cb = QCheckBox(self._("editor_html_toc_cb"))
+        row.addWidget(self.html_toc_cb)
         self.html_export_button = QPushButton(
             self._("editor_html_export_button"))
         self.html_export_button.setEnabled(False)
@@ -7296,6 +7350,15 @@ class EditorPage(QScrollArea):
         self.html_open_button.setEnabled(False)
         self.html_open_button.clicked.connect(self.open_exported_html)
         row.addWidget(self.html_open_button)
+        # v2.15.0: the browser check, next to the open button - the
+        # saved note renders to one MathML HTML file in the tray's own
+        # store and the default browser opens it, on this click only
+        self.html_browser_button = QPushButton(
+            self._("editor_html_browser_button"))
+        self.html_browser_button.setToolTip(
+            self._("editor_html_browser_tooltip"))
+        self.html_browser_button.clicked.connect(self.run_browser_check)
+        row.addWidget(self.html_browser_button)
         layout.addLayout(row)
         self.html_unsaved_hint = QLabel(self._("editor_html_unsaved_hint"))
         self.html_unsaved_hint.setWordWrap(True)
@@ -7308,6 +7371,7 @@ class EditorPage(QScrollArea):
         self.export_panel = panel
         self._html_dir = None
         self._html_export_path = None
+        self._browser_check_out = None
         self._html_thread = None
         self._html_worker = None
         return panel
@@ -7501,6 +7565,7 @@ class EditorPage(QScrollArea):
 
     def _on_html_export_failed(self, message):
         self.html_export_button.setEnabled(True)
+        self.html_browser_button.setEnabled(True)
         self._set_status(self._("editor_index_error", error=message))
 
     def _set_rename_buttons_enabled(self, on):
@@ -7725,15 +7790,60 @@ class EditorPage(QScrollArea):
         on_exists = "alias" if self.html_alias_cb.isChecked() else "error"
         started = self._start_html_worker(RenameWorker(
             self._vault, "export", note=widget.relpath,
-            out_dir=str(self._html_dir), on_exists=on_exists))
+            out_dir=str(self._html_dir), on_exists=on_exists,
+            extra=export_html_model.call_args(
+                self.html_math_cb.isChecked(),
+                self.html_toc_cb.isChecked())))
         if not started:
             self.html_export_button.setEnabled(True)
 
+    def run_browser_check(self):
+        """The browser check: the saved note renders to one MathML HTML
+        file in the tray's own store (one fixed folder per note,
+        reused with overwrite, the vault never written) and the
+        default browser opens it - on this click only, never
+        automatically.  An unsaved buffer rides the same one-line
+        notice as the export: the check writes the saved content."""
+        widget = self._current_editor()
+        if widget is None:
+            return
+        self.html_unsaved_hint.setVisible(
+            widget.document().isModified() and not widget.read_only_note)
+        self.html_browser_button.setEnabled(False)
+        check_out = export_html_model.browser_check_note_dir(
+            self._settings_dir, widget.relpath)
+        self._browser_check_out = check_out
+        started = self._start_html_worker(RenameWorker(
+            self._vault, "browser_check", note=widget.relpath,
+            out_dir=str(check_out),
+            on_exists="overwrite", extra={"math": "mathml"}))
+        if not started:
+            self.html_browser_button.setEnabled(True)
+
     def _on_html_export_finished(self, payload):
-        _job, result = payload
+        job, result = payload
         self.html_export_button.setEnabled(True)
+        self.html_browser_button.setEnabled(True)
         key, kwargs = rename_model.html_export_status(result)
-        self.html_status_label.setText(self._(key, **kwargs))
+        text = self._(key, **kwargs)
+        # v2.15.0: the math counts ride the status - the engine's own
+        # return value, verbatim counts only (a return without the
+        # math value, or an all-zero one, adds no line)
+        for row_key, count in export_html_model.math_rows(
+                result.get("math")):
+            text += "\n" + self._(row_key) + ": " + str(count)
+        self.html_status_label.setText(text)
+        if job == "browser_check":
+            # the check's own click opened the flow: the default
+            # browser shows the written file now (the same call the
+            # open button rides), the open button stays bound to the
+            # folder export's latest file
+            if result.get("error") is None and self._browser_check_out:
+                from PySide6.QtGui import QDesktopServices
+                from PySide6.QtCore import QUrl
+                QDesktopServices.openUrl(QUrl.fromLocalFile(
+                    str(self._browser_check_out / result["path"])))
+            return
         if result.get("error") is None:
             self._html_export_path = self._html_dir / result["path"]
             self.html_open_button.setEnabled(True)

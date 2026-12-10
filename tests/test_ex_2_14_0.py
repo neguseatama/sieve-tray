@@ -509,7 +509,7 @@ def test_ex_t04_registration_i18n_public_text():
     # the registry document agrees with the table
     registry = (REPO_ROOT / "docs" / "page-registry.md") \
         .read_text(encoding="utf-8")
-    assert "Sieve Tray 2.14.0" in registry
+    assert "Sieve Tray 2.15.0" in registry
     assert "29 行（ページ 23 + 見出し 6）" in registry
     assert "`attachments` は `grp_notes` の見出しの下、\n`export_site` の後" \
         in registry

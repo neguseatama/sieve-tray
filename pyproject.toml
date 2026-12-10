@@ -81,7 +81,15 @@ requires-python = ">=3.10"
 # installs and every value the page shows was re-pinned against it
 # (the acceptance vault's totals, rows, duplicates, empty vault and
 # the two refusals, all match).
-dependencies = ["sieve-lens[pdf,html-css-full]>=0.24.0", "sieve-scope>=1.5.0", "sieve-referee>=1.6.0", "sieve-notes>=0.12.0"]
+# v2.15.0 (the math render and the table of contents): the floor moves
+# to the published 0.17.0 - the first release whose export_html /
+# export_vault answer the math='mathml' / toc=True calls and carry the
+# math counts (rendered, not_rendered, reasons) in the return value.
+# Measured in a fresh venv: the PyPI 0.17.0 wheel installs, the math
+# note answers rendered 3 / not_rendered 1 / unsupported_command 1
+# with both MathML fragments in the body, and the call without the
+# math argument stays byte-identical to the 2.14.0 output.
+dependencies = ["sieve-lens[pdf,html-css-full]>=0.24.0", "sieve-scope>=1.5.0", "sieve-referee>=1.6.0", "sieve-notes>=0.17.0"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -115,7 +123,7 @@ sieve-tray-gui = "sieve_tray_gui:main"
 # must stay byte-identical to the generator's output), the files ride
 # as package-data.
 packages = ["sieve_crowd", "sieve_order", "samples"]
-py-modules = ["sieve_tray", "sieve_tray_gui", "sieve_tray_storage", "sieve_tray_i18n", "sieve_tray_notes", "sieve_tray_pack", "sieve_tray_rename", "sieve_tray_editor", "sieve_tray_convert", "sieve_tray_export_site", "sieve_tray_attachments", "sieve_redact", "sieve_canon"]
+py-modules = ["sieve_tray", "sieve_tray_gui", "sieve_tray_storage", "sieve_tray_i18n", "sieve_tray_notes", "sieve_tray_pack", "sieve_tray_rename", "sieve_tray_editor", "sieve_tray_convert", "sieve_tray_export_site", "sieve_tray_export_html", "sieve_tray_attachments", "sieve_redact", "sieve_canon"]
 # v1.1.0: the vendored sieve_crowd may carry data files
 # (.json etc.) in a future vendor update (v1.2.0). Declaring the patterns
 # now keeps such files from silently dropping out of wheels/sdists; with

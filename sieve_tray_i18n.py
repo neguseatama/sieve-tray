@@ -1159,6 +1159,13 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "editor_html_status_exported": "Exported {name}.",
         "editor_html_unsaved_hint": "The note has unsaved changes - the "
                                     "export writes the saved content.",
+        "editor_html_math_cb": "Render the math (MathML)",
+        "editor_html_toc_cb": "Add a table of contents",
+        "editor_html_browser_button": "Check in browser",
+        "editor_html_browser_tooltip": "Renders the saved note as "
+                                       "MathML HTML and opens it in the "
+                                       "default browser - this click "
+                                       "only.",
         "export_error_input_not_found": "The note to export is not in "
                                         "the vault anymore.",
         "export_error_not_a_directory": "The export folder is not a "
@@ -1171,6 +1178,17 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                             "stay outside the vault.",
         "export_error_invalid_option": "The export request is not "
                                        "valid.",
+        # 2.15.0: the math counts of the export returns (the editor's
+        # status and the export page's table); the reason words ride
+        # the engine's own closed vocabulary
+        "math_rendered": "Math rendered",
+        "math_not_rendered": "Math not rendered",
+        "math_reason_unsupported_command": "Unsupported command "
+                                           "(unsupported_command)",
+        "math_reason_unsupported_environment": "Unsupported environment "
+                                               "(unsupported_environment)",
+        "math_reason_unbalanced": "Unbalanced delimiters (unbalanced)",
+        "math_reason_empty": "Empty math (empty)",
         # 2.13.0: the editor's conversion (document <-> outline)
         "editor_convert_button": "Convert",
         "editor_convert_tooltip": "Converts the open note between the "
@@ -1279,6 +1297,11 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "export_site_outdir_placeholder": "A folder outside the vault",
         "export_site_overwrite_cb": "Overwrite files with the same "
                                     "name",
+        "export_site_math_cb": "Render the math (MathML)",
+        "export_site_toc_cb": "Add a table of contents",
+        "export_site_preview_stale": "The selection changed - run the "
+                                     "check again to confirm the "
+                                     "export.",
         "export_site_run_button": "Export",
         "export_site_run_tooltip": "Writes the site into the "
                                    "destination folder - this click "
@@ -2445,6 +2468,12 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "editor_html_status_exported": "{name} を書き出しました。",
         "editor_html_unsaved_hint": "未保存の編集があります。保存済みの"
                                     "内容が書き出されます。",
+        "editor_html_math_cb": "数式を描画する（MathML）",
+        "editor_html_toc_cb": "目次を付ける",
+        "editor_html_browser_button": "ブラウザで確認",
+        "editor_html_browser_tooltip": "保存済みの内容を数式を描画した HTML で"
+                                       "既定のブラウザに開きます。"
+                                       "押したときだけです。",
         "export_error_input_not_found": "書き出すノートがボールトに"
                                         "ありません。",
         "export_error_not_a_directory": "書き出し先がフォルダでは"
@@ -2455,6 +2484,15 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "export_error_output_inside_vault": "書き出し先はボールトの外に"
                                             "してください。",
         "export_error_invalid_option": "書き出しの指定が正しくありません。",
+        # 2.15.0: 書き出しの返り値の数式の件数（エディタの状態文と
+        # 書き出しページの表）。理由の語はエンジンの閉じた語彙に乗る。
+        "math_rendered": "数式の描画",
+        "math_not_rendered": "数式の未対応",
+        "math_reason_unsupported_command": "未対応の語（unsupported_command）",
+        "math_reason_unsupported_environment":
+            "未対応の環境（unsupported_environment）",
+        "math_reason_unbalanced": "区切りが対応しない（unbalanced）",
+        "math_reason_empty": "空の数式（empty）",
 
         # 2.13.0: エディタの変換（文書 ⇔ アウトライン）
         "editor_convert_button": "変換",
@@ -2548,6 +2586,10 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "export_site_outdir_label": "書き出し先",
         "export_site_outdir_placeholder": "vault の外のフォルダ",
         "export_site_overwrite_cb": "同じ名前のファイルを上書きする",
+        "export_site_math_cb": "数式を描画する（MathML）",
+        "export_site_toc_cb": "目次を付ける",
+        "export_site_preview_stale": "選択が変わりました。書き出しの前に、"
+                                     "もう一度「確認」を行ってください。",
         "export_site_run_button": "書き出す",
         "export_site_run_tooltip": "書き出し先のフォルダにサイトを書きます。"
                                    "このボタンを押したときだけです。",

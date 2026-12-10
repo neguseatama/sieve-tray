@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve Tray v2.14.0
+# Sieve Tray v2.15.0
 
 **A desktop app for everyday notes and for the checks you run before handing things over**
 
@@ -90,6 +90,10 @@ flips the open note between the document and the outline shapes — the
 converted text lands in a read-only pane with the kept pieces and the
 shape changes counted — and **Save as a new note** writes it to a fresh
 `.outline.md` / `.document.md` note without touching the original.
+**Check in browser** opens the saved note as MathML-rendered HTML in
+your default browser on its own click, and the export panel and the
+export page carry two checkboxes (off by default) for the MathML
+rendering and a table of contents.
 
 ![The write-notes page](docs/screenshots/editor-page-en.png)
 
@@ -335,7 +339,7 @@ The same check runs before every commit through the pre-commit hook:
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.14.0
+    rev: v2.15.0
     hooks:
       - id: sieve-check
 ```
@@ -343,7 +347,7 @@ repos:
 and inside a workflow:
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.14.0
+- uses: neguseatama/sieve-tray@v2.15.0
   with:
     paths: docs
 ```
@@ -757,7 +761,7 @@ The same check runs before every commit through the pre-commit hook:
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.14.0
+    rev: v2.15.0
     hooks:
       - id: sieve-check
 ```
@@ -765,7 +769,7 @@ repos:
 and inside a workflow:
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.14.0
+- uses: neguseatama/sieve-tray@v2.15.0
   with:
     paths: docs
 ```
