@@ -15,7 +15,10 @@
 
 ### Changed
 - The sieve-notes floor rises to 0.17.0 (the math counts in the export
-  returns; the first release that answers the `math` / `toc` calls).
+  returns; the first release that answers the `math` / `toc` calls),
+  and the notes page's kind column names the two finding kinds the new
+  floor reports (unreferenced_attachment, duplicate_note_content) in
+  both languages.
 
 ## [2.14.0] - 2026-12-09
 
