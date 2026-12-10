@@ -1,5 +1,25 @@
 # Changelog
 
+## [2.15.0] - 2026-12-10
+
+### Added
+- **Check in browser**: the write page's export panel opens the saved
+  note as MathML-rendered HTML in the default browser, on its own
+  click, into one reused place in the tray's own store (swept at
+  startup; the vault is never written).
+- **Two export checkboxes, off by default**: MathML rendering and a
+  table of contents, on the export panel and the export page — the
+  counts of the rendered and the refused math ride the status line and
+  the result table, and a changed choice voids the export page's check
+  until the next one.
+
+### Changed
+- The sieve-notes floor rises to 0.17.0 (the math counts in the export
+  returns; the first release that answers the `math` / `toc` calls),
+  and the notes page's kind column names the two finding kinds the new
+  floor reports (unreferenced_attachment, duplicate_note_content) in
+  both languages.
+
 ## [2.14.0] - 2026-12-09
 
 ### Added

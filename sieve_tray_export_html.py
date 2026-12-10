@@ -1,0 +1,93 @@
+"""
+sieve_tray_export_html.py - the pure model layer of the 2.15.0 math
+rendering and the table of contents on the HTML export lanes: the two
+checkboxes' engine arguments, the math count rows of the export
+returns, and the editor's browser check folder.
+
+The same contract as sieve_tray_export_site.py and sieve_tray_rename.py:
+every value the page shows is a verbatim piece of a sieve_notes public
+return value - the functions below only reshape the returned dicts into
+rows and i18n keys, they never compute a new value, never add a word to
+the engine's closed vocabularies and never fill a gap.
+
+The layer imports no Qt, so the row builders are testable without a
+QApplication.  The reason words ride the engine's own
+``MATHML_REASON_WORDS`` at call time - Tray carries no copy of them.
+"""
+
+import shutil
+from pathlib import Path
+from urllib.parse import quote
+
+import sieve_notes
+
+# the browser check folder under the tray's own store (outside every
+# vault): one fixed place per note, reused with overwrite, swept at
+# startup
+BROWSER_CHECK_DIR_NAME = "browser-check"
+
+
+def math_reason_words():
+    """The engine's own closed reason list (the display keys below are
+    complete against it)."""
+    return tuple(sieve_notes.MATHML_REASON_WORDS)
+
+
+def math_reason_key(word):
+    """The reason word's display key - the engine's word rides the key
+    verbatim (``math_reason_`` + word)."""
+    return "math_reason_" + str(word)
+
+
+def math_rows(math):
+    """The count rows of one export return's ``math`` value: the
+    rendered and the not-rendered counts, then the reason words with a
+    count above zero, in the engine's own order.  A missing value or an
+    all-zero one yields no rows (a note without math shows no count
+    lines)."""
+    if not isinstance(math, dict):
+        return []
+    rendered = math.get("rendered") or 0
+    not_rendered = math.get("not_rendered") or 0
+    if not rendered and not not_rendered:
+        return []
+    rows = [("math_rendered", rendered),
+            ("math_not_rendered", not_rendered)]
+    if not_rendered:
+        for word, count in (math.get("reasons") or {}).items():
+            if count:
+                rows.append((math_reason_key(word), count))
+    return rows
+
+
+def call_args(math_on, toc_on):
+    """The engine call arguments of the two checkboxes: both off hands
+    no argument at all (the engine's own defaults keep the output
+    byte-identical to the previous version), each on one carries its
+    own value."""
+    kwargs = {}
+    if math_on:
+        kwargs["math"] = "mathml"
+    if toc_on:
+        kwargs["toc"] = True
+    return kwargs
+
+
+def browser_check_dir(settings_dir):
+    """The browser check folder under the tray's own store - outside
+    every vault."""
+    return Path(settings_dir) / BROWSER_CHECK_DIR_NAME
+
+
+def browser_check_note_dir(settings_dir, note):
+    """The one fixed place of one note: the note's relative path rides
+    a percent-encoded folder name, so the same note always lands on
+    the same folder and two different notes never share one.  The
+    export reuses the place and overwrites the previous content."""
+    return browser_check_dir(settings_dir) / quote(str(note), safe="")
+
+
+def clear_browser_checks(settings_dir):
+    """The startup sweep: what the last session left in the browser
+    check folder goes - the tray starts with the folder empty."""
+    shutil.rmtree(browser_check_dir(settings_dir), ignore_errors=True)

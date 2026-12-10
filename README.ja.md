@@ -1,6 +1,6 @@
 [English](README.md) | **日本語**
 
-# Sieve Tray v2.14.0
+# Sieve Tray v2.15.0
 
 **毎日のノートと、渡す前の確認を 1 つにまとめたデスクトップアプリ**
 
@@ -82,6 +82,10 @@ HTML ファイルに書き出します（同じ名前があれば連番でも書
 ノートを文書とアウトラインの形の間で行き来させます。そのまま残るものと
 形が変わるものは件数で表に出て、「新しいノートとして保存」は元のノートを
 変えずに `.outline.md` / `.document.md` の新しいノートに書きます。
+「ブラウザで確認」は、保存済みのノートを数式を描画した（MathML）HTML で
+既定のブラウザに開きます（押したときだけ）。書き出しの欄と書き出しの
+ページには、「数式を描画する（MathML）」と「目次を付ける」の 2 つの
+チェック（どちらも既定オフ）が付きました。
 
 ![ノートを書くの画面](docs/screenshots/editor-page-ja.png)
 
@@ -317,7 +321,7 @@ python3 sieve_tray.py table-diff <A.csv> <B.csv> --key id -o <出力先>
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.14.0
+    rev: v2.15.0
     hooks:
       - id: sieve-check
 ```
@@ -325,7 +329,7 @@ repos:
 ワークフローでは次のように呼びます。
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.14.0
+- uses: neguseatama/sieve-tray@v2.15.0
   with:
     paths: docs
 ```
@@ -700,7 +704,7 @@ Copyright (c) 2026 Kai IWASAKI
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.14.0
+    rev: v2.15.0
     hooks:
       - id: sieve-check
 ```
@@ -708,7 +712,7 @@ repos:
 ワークフローでは次のように呼びます。
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.14.0
+- uses: neguseatama/sieve-tray@v2.15.0
   with:
     paths: docs
 ```
