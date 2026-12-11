@@ -78,6 +78,21 @@ def result_rows(result):
         rows.append((embed_state_key(w), embeds.get(w)))
     rows.append(("slides_path", result.get("path")))
     rows.append(("slides_sha256", result.get("sha256")))
+    # v2.18.0: the speaker-notes counts ride the end - only the values
+    # the return carries (a keep call's return has none of them, a
+    # hide call's return carries the counts without the file, a split
+    # call's return carries both)
+    notes = result.get("speaker_notes")
+    if isinstance(notes, dict):
+        if "slides_with_notes" in notes:
+            rows.append(("slides_speaker_with_notes",
+                         notes.get("slides_with_notes")))
+        if "notes" in notes:
+            rows.append(("slides_speaker_notes", notes.get("notes")))
+    if result.get("notes_path") is not None:
+        rows.append(("slides_notes_path", result.get("notes_path")))
+    if result.get("notes_sha256") is not None:
+        rows.append(("slides_notes_sha256", result.get("notes_sha256")))
     return rows
 
 

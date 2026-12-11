@@ -129,6 +129,22 @@ def _click(app, button):
     QTest.mouseClick(button, Qt.MouseButton.LeftButton)
 
 
+def _click_box(app, checkbox):
+    """A real mouse click on a checkbox's own indicator (the QTest
+    path).  A checkbox's click area is the indicator plus the label
+    text, and the text's pixel width rides the platform's font
+    metrics: the rect centre that QTest aims at by default can fall
+    past the text on a stretched grid cell, and the click silently
+    misses - the toggle then never happens and the acceptance run sees
+    the off state everywhere a runner's label renders narrower.  The
+    leading edge of the indicator is the one spot every style keeps
+    clickable, so the click lands there whatever the fonts do."""
+    from PySide6.QtCore import Qt, QPoint
+    from PySide6.QtTest import QTest
+    QTest.mouseClick(checkbox, Qt.MouseButton.LeftButton,
+                     pos=QPoint(8, checkbox.height() // 2))
+
+
 def _pairs(table):
     """The (label, value) pairs of a two-column table as shown."""
     out = []

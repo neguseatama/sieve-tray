@@ -82,6 +82,13 @@ def result_rows(result):
     # block - only the words the return carries (a keep call's return
     # has none of them, an expand call's return carries all four)
     rows.extend(embed_expand_rows(result))
+    # v2.18.0: the tag-page and date-page counts ride after the embeds
+    # block - only the values the return carries (a call without the
+    # page kinds adds no row)
+    if result.get("tag_pages") is not None:
+        rows.append(("export_site_tag_pages", result.get("tag_pages")))
+    if result.get("date_pages") is not None:
+        rows.append(("export_site_date_pages", result.get("date_pages")))
     rows.extend(math_rows(result.get("math")))
     return rows
 

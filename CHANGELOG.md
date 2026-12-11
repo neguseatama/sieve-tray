@@ -1,5 +1,30 @@
 # Changelog
 
+## [2.18.0] - 2026-12-11
+
+### Added
+- **The notes page resolves aliases and runs two more diagnosis
+  checks** (the unreferenced attachments and the same-content note
+  groups): the choices sit off by default and ride the settings, the
+  link graph resolves aliases too, and the overview and the findings
+  table carry the alias-resolved count and the new rows.
+- **The export lanes take a theme and the alias resolution** (the
+  editor's HTML export, the export page and the slides page): the
+  words ride the engine's own lists, the browser checks carry the
+  same choices, and a changed choice voids the export page's check
+  until the next one.
+- **The export page builds the tag pages and the date pages**, and
+  the slides page keeps, hides or splits the speaker notes into their
+  own file, with an open button of its own; the result tables carry
+  the new counts when the engine return provides them.
+- **The materials page resolves aliases** into the packed selection
+  the same way.
+
+### Changed
+- The sieve-notes floor rises to 0.18.0 (the theme, aliases,
+  tag_pages, date_pages and speaker_notes calls; the attachments and
+  duplicates checks of the diagnosis).
+
 ## [2.17.0] - 2026-12-11
 
 ### Added

@@ -43,6 +43,11 @@ def notes_overview_totals_rows(index_result):
     for word in sieve_notes.LINK_STATES:
         rows.append(
             ("notes_link_state_" + word, totals["link_states"][word]))
+    # v2.18.0: the alias-resolved count rides after the link states -
+    # only when the return carries it (a call without the aliases
+    # argument adds no row)
+    if "alias_resolved" in totals:
+        rows.append(("notes_alias_resolved", totals["alias_resolved"]))
     rows.append(("notes_orphan", totals["orphan_notes"]))
     rows.append(("notes_excluded_dirs", totals["excluded_dirs"]))
     for word in sieve_notes.SKIP_REASONS:
@@ -100,6 +105,28 @@ def notes_findings_model(diagnose_result, index_explain_result=None):
             row["candidates"] = list(hit.get("candidates") or [])
         rows.append(row)
     return {"counts": counts, "rows": rows}
+
+
+def notes_check_words(check_states):
+    """The diagnose check words one run carries, the engine's own order
+    (``DIAGNOSE_CHECKS``).  The states dict the page builds carries one
+    boolean per word it read off the same engine list, so a replaced
+    or widened engine list flows through unchanged - Tray carries no
+    copy of the words."""
+    return tuple(w for w in sieve_notes.DIAGNOSE_CHECKS
+                 if check_states.get(w))
+
+
+def notes_finding_name_cell(row):
+    """The findings table's name cell: the finding's own ``name``; a
+    duplicate-content group shows the group's paths beside the
+    checksum (the same column the duplicate-name kind uses).  Both
+    pieces ride the engine's return verbatim - the cell only joins
+    them."""
+    paths = row.get("paths")
+    if paths:
+        return ", ".join(paths) + " / " + str(row.get("name"))
+    return row.get("name")
 
 
 def notes_tag_model(tags_result):

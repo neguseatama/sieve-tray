@@ -736,7 +736,7 @@ def test_no_t10_drop_and_navigation(tmp_path):
 
 def test_no_t11_release_pack():
     pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert '"sieve-notes>=0.17.0"' in pyproject
+    assert '"sieve-notes>=0.18.0"' in pyproject
     assert '"sieve_tray_notes"' in pyproject
     assert '"sieve_tray_editor"' in pyproject
     assert '"sieve_tray_rename"' in pyproject
@@ -750,12 +750,12 @@ def test_no_t11_release_pack():
     assert '"sieve_tray_attachments"' in pyproject
     registry = (REPO_ROOT / "docs" / "page-registry.md").read_text(
         encoding="utf-8")
-    assert "Sieve Tray 2.17.0" in registry
+    assert "Sieve Tray 2.18.0" in registry
     assert "30 行（ページ 24 + 見出し 6）" in registry
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert "## [2.10.0]" in changelog
     for name in ("README.md", "README.ja.md"):
-        assert "# Sieve Tray v2.17.0" in \
+        assert "# Sieve Tray v2.18.0" in \
             (REPO_ROOT / name).read_text(encoding="utf-8")
 
 
@@ -805,7 +805,10 @@ ENGINE_CONSTANTS = {"FINDING_KINDS", "LINK_STATES", "LINK_TYPES",
                     "PACK_DIRECTIONS", "PACK_GRANULARITIES",
                     # 2.12.0: the tasks table builds its columns from
                     # the engine's own kinds
-                    "TASK_KINDS"}
+                    "TASK_KINDS",
+                    # 2.18.0: the diagnose checks ride one checkbox per
+                    # engine word
+                    "DIAGNOSE_CHECKS"}
 MUTATORS = {"open", "remove", "unlink", "mkdir", "makedirs", "rmdir",
             "rmtree", "rename", "replace", "move", "copy", "copytree",
             "touch", "write_bytes", "write_text"}

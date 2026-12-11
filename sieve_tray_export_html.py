@@ -16,6 +16,7 @@ QApplication.  The reason words ride the engine's own
 ``MATHML_REASON_WORDS`` at call time - Tray carries no copy of them.
 """
 
+import inspect
 import shutil
 from pathlib import Path
 from urllib.parse import quote
@@ -98,11 +99,58 @@ def embed_expand_rows(result):
     return rows
 
 
-def call_args(math_on, toc_on, embeds_expand=False):
-    """The engine call arguments of the checkboxes: all off hands no
-    argument at all (the engine's own defaults keep the output
-    byte-identical to the previous version), each on one carries its
-    own value."""
+def theme_words():
+    """The theme words the export lanes offer, the engine's own
+    ``EXPORT_THEMES`` (default, dark, print) - the display keys below
+    are complete against it."""
+    return tuple(sieve_notes.EXPORT_THEMES)
+
+
+def theme_default_word():
+    """The theme word the engine itself starts on, read from the
+    engine's own call signature at call time - Tray carries no copy of
+    the word."""
+    return inspect.signature(sieve_notes.export_html).parameters[
+        "theme"].default
+
+
+def theme_key(word):
+    """The theme word's display key (``export_theme_`` + word) - one
+    set of names serves every export lane that offers the theme."""
+    return "export_theme_" + str(word)
+
+
+def speaker_notes_words():
+    """The speaker-notes words the slides lane offers, the engine's
+    own ``EXPORT_SLIDES_SPEAKER_NOTES`` (keep, hide, split) - the
+    display keys below are complete against it."""
+    return tuple(sieve_notes.EXPORT_SLIDES_SPEAKER_NOTES)
+
+
+def speaker_notes_default_word():
+    """The speaker-notes word the engine itself starts on, read from
+    the engine's own call signature at call time - Tray carries no
+    copy of the word."""
+    return inspect.signature(sieve_notes.export_slides).parameters[
+        "speaker_notes"].default
+
+
+def speaker_notes_key(word):
+    """The speaker-notes word's display key (``slides_speaker_`` +
+    word)."""
+    return "slides_speaker_" + str(word)
+
+
+def call_args(math_on, toc_on, embeds_expand=False, *, theme=None,
+              aliases=False, tag_pages=False, date_pages=False,
+              speaker_notes=None):
+    """The engine call arguments of the checkboxes and the combos: all
+    off and on the defaults hands no argument at all (the engine's own
+    defaults keep the output byte-identical to the previous version),
+    each on one carries its own value.  The theme and speaker-notes
+    words are the engine's own; the word the engine itself starts on
+    (its signature default, read at call time) rides no argument, so
+    the pages can hand the combo's current word as it is."""
     kwargs = {}
     if math_on:
         kwargs["math"] = "mathml"
@@ -110,6 +158,17 @@ def call_args(math_on, toc_on, embeds_expand=False):
         kwargs["toc"] = True
     if embeds_expand:
         kwargs["embeds"] = "expand"
+    if theme is not None and theme != theme_default_word():
+        kwargs["theme"] = theme
+    if aliases:
+        kwargs["aliases"] = True
+    if tag_pages:
+        kwargs["tag_pages"] = True
+    if date_pages:
+        kwargs["date_pages"] = True
+    if speaker_notes is not None and \
+            speaker_notes != speaker_notes_default_word():
+        kwargs["speaker_notes"] = speaker_notes
     return kwargs
 
 
