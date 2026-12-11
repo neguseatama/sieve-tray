@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.17.0] - 2026-12-11
+
+### Added
+- **The preview renders math**: inline `$...$` formulas and the `$$...$$`
+  blocks show as MathML (the conversion rides the engine's own function;
+  a formula the engine cannot render stays verbatim), and the choice
+  rides the view menu's Render Math check (on by default) and the
+  settings.
+- **The preview keeps its scroll position** across updates, with no
+  script in the rendered pages.
+
+### Changed
+- The preview pane displays on the in-app offline viewer: no external
+  browser and no network is involved, and the pane keeps the previous
+  text browser where QtWebEngine is unusable.
+
 ## [2.16.0] - 2026-12-11
 
 ### Added

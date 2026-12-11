@@ -707,6 +707,12 @@ PREVIEW_CSS = (
     ".preview-raw { color: #5c6673; }"
 )
 
+# the one sheet the math rendering adds: the block's centering and its
+# breathing room; the plain preview never carries it, so its bytes stay
+# the 2.16.0 ones
+PREVIEW_MATH_CSS = (".preview-math-block { text-align: center;"
+                    " margin: 0.6em 0; }")
+
 # the state words ride the engine's own LINK_STATES (derived above,
 # no re-typed set): the css classes and the symbols are the pane's own
 # display wording, keyed by the class the renderer emits
@@ -781,8 +787,55 @@ def _render_inline(line, line_no, pending, links_out):
 
 _LIST_MARK = re.compile(r"^\s*(?:[-*+]|\d+\.)\s+")
 
+# the rendered math elements (the inline token and the math block the
+# renderer emits) - the shapes the math switch replaces
+_MATH_INLINE_RE = re.compile(r'<code class="preview-math-inline">(.*?)</code>')
+_MATH_BLOCK_RE = re.compile(r'<pre class="preview-math">(.*?)</pre>',
+                            re.DOTALL)
 
-def render_preview(text, link_states):
+
+def _inline_math_substitute(match):
+    """The inline element with the engine's MathML, or the element
+    itself when the engine refuses the formula (the verbatim text the
+    plain preview shows)."""
+    raw = html.unescape(match.group(1))
+    if not (raw.startswith("$") and raw.endswith("$") and len(raw) >= 2):
+        return match.group(0)
+    result = sieve_notes.latex_to_mathml(raw[1:-1])
+    if result.get("state") == "rendered" and result.get("mathml"):
+        return result["mathml"]
+    return match.group(0)
+
+
+def _block_math_substitute(match):
+    """The math block element wrapped as the block div with the
+    engine's display MathML - only when the first line opens and the
+    last line closes with ``$$`` and the engine renders the formula;
+    every other block keeps the verbatim element."""
+    raw = html.unescape(match.group(1))
+    lines = raw.split("\n")
+    if not (lines[0].startswith("$$") and lines[-1].endswith("$$")):
+        return match.group(0)
+    if len(lines) == 1:
+        content = lines[0][2:-2]
+    else:
+        content = (lines[0][2:] + "\n" + "\n".join(lines[1:-1])
+                   + "\n" + lines[-1][:-2])
+    result = sieve_notes.latex_to_mathml(content.strip(), display=True)
+    if result.get("state") == "rendered" and result.get("mathml"):
+        return '<div class="preview-math-block">%s</div>' % result["mathml"]
+    return match.group(0)
+
+
+def _replace_math(doc):
+    """The document with the rendered math elements swapped for the
+    engine's MathML - the conversion rides the engine's own function
+    alone; nothing here reads or rewrites LaTeX."""
+    doc = _MATH_INLINE_RE.sub(_inline_math_substitute, doc)
+    return _MATH_BLOCK_RE.sub(_block_math_substitute, doc)
+
+
+def render_preview(text, link_states, *, math=False):
     """The read-only preview of one buffer: ``{"html", "links",
     "headings"}``.  ``html`` is a full document built from the
     engine's block tree (headings, paragraphs, lists, code, quotes,
@@ -790,8 +843,11 @@ def render_preview(text, link_states):
     box, LaTeX stays verbatim in monospace, every text is escaped so
     nothing in the body acts as a tag).  ``links`` carries the rendered
     ``[[target]]`` occurrences with line, kind, target and state;
-    ``headings`` is ``[(level, text)]`` in document order.  The same
-    arguments always produce the same bytes; nothing here writes."""
+    ``headings`` is ``[(level, text)]`` in document order.  With
+    ``math=True`` the rendered inline formulas and the ``$$`` math
+    blocks carry the engine's MathML instead (the refused formulas
+    stay verbatim).  The same arguments always produce the same bytes;
+    nothing here writes."""
     text = str(text)
     rows = _wikilink_rows(link_states)
     pending = _pending_by_line(rows)
@@ -914,5 +970,8 @@ def render_preview(text, link_states):
 
     doc = ('<!doctype html><html><head><meta charset="utf-8">'
            "<style>%s</style></head><body>%s</body></html>"
-           % (PREVIEW_CSS, "".join(body)))
+           % (PREVIEW_CSS + PREVIEW_MATH_CSS if math else PREVIEW_CSS,
+              "".join(body)))
+    if math:
+        doc = _replace_math(doc)
     return {"html": doc, "links": links, "headings": headings}
