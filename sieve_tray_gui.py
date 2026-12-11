@@ -5503,8 +5503,13 @@ class ExportSitePage(QScrollArea):
         """A changed math/toc choice voids the check: the digest no
         longer matches the selection, so the table empties, the export
         waits for the next check, and one line says so (the
-        re-confirmation rule)."""
-        if self._preview_sha256 is None:
+        re-confirmation rule).  The shown rows are a check's result on
+        their own, so a table with rows is voided even when the digest
+        slot is already empty - the rows claim the old selection and
+        must not outlive it (the empty page before the first check
+        still skips the line)."""
+        if self._preview_sha256 is None \
+                and self.export_site_result_table.rowCount() == 0:
             return
         self._preview_sha256 = None
         self.export_site_result_table.setRowCount(0)
