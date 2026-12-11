@@ -752,7 +752,7 @@ def test_gui_pack_aliases(tmp_path):
         # button stays enabled from the first build, so disable it and
         # pump for the re-enable - the receipt lands before it)
         page.pack_copy_button.setEnabled(False)
-        _click(app, page.pack_aliases_cb)
+        _click_box(app, page.pack_aliases_cb)
         _click(app, page.pack_run_button)
         assert _pump(lambda: page.pack_copy_button.isEnabled())
         receipt = page._last_receipt
