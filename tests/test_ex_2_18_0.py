@@ -41,9 +41,9 @@ from sieve_tray_notes import (notes_check_words, notes_finding_name_cell,
 from test_ex_2_13_0 import _export_window, _set_out_dir
 from test_notes_page_gui import _pump
 from test_pk_2_11_0 import _stage_smoke_modules
-from test_rn_2_12_0 import (_click, _editor_window, _notes_window,
-                            _pairs, _require_qt, _table_cells,
-                            _vault_hashes)
+from test_rn_2_12_0 import (_click, _click_box, _editor_window,
+                            _notes_window, _pairs, _require_qt,
+                            _table_cells, _vault_hashes)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -518,7 +518,7 @@ def test_gui_export_page_choices(tmp_path, monkeypatch):
         # the tag pages on: the check runs and the table carries the
         # tag-page count
         page.export_site_vault_edit.setText(str(vault))
-        _click(app, page.export_site_tag_pages_cb)
+        _click_box(app, page.export_site_tag_pages_cb)
         _click(app, page.export_site_confirm_button)
         assert _pump(lambda: page.export_site_confirm_button.isEnabled())
         rows = dict(_pairs(page.export_site_result_table))
@@ -527,7 +527,7 @@ def test_gui_export_page_choices(tmp_path, monkeypatch):
         # a changed choice voids the check (the re-confirmation rule)
         _set_out_dir(app, page, monkeypatch, out)
         assert page.export_site_run_button.isEnabled()
-        _click(app, page.export_site_date_pages_cb)
+        _click_box(app, page.export_site_date_pages_cb)
         assert page.export_site_result_table.rowCount() == 0
         assert not page.export_site_run_button.isEnabled()
         _click(app, page.export_site_confirm_button)

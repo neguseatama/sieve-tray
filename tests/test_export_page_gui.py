@@ -10,7 +10,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from test_ex_2_13_0 import _export_window, _set_out_dir
 from test_ex_2_18_0 import _write_vt
 from test_notes_page_gui import _pump
-from test_rn_2_12_0 import _click, _pairs, _require_qt
+from test_rn_2_12_0 import _click, _click_box, _pairs, _require_qt
 
 
 def test_stale_result_dies_on_choice_change(tmp_path, monkeypatch):
@@ -27,7 +27,7 @@ def test_stale_result_dies_on_choice_change(tmp_path, monkeypatch):
         # before the first check the page is empty and stays silent:
         # the choice change stores the setting and shows no stale line
         page.export_site_vault_edit.setText(str(vault))
-        _click(app, page.export_site_tag_pages_cb)
+        _click_box(app, page.export_site_tag_pages_cb)
         assert page.export_site_result_table.rowCount() == 0
         assert page.export_site_status_label.text() == ""
 
@@ -43,7 +43,7 @@ def test_stale_result_dies_on_choice_change(tmp_path, monkeypatch):
         # their own, so the next choice change voids them too: the
         # table empties, the export waits, one line says so
         page._preview_sha256 = None
-        _click(app, page.export_site_date_pages_cb)
+        _click_box(app, page.export_site_date_pages_cb)
         assert page.export_site_result_table.rowCount() == 0
         assert page.export_site_run_button.isEnabled() is False
         assert page.export_site_status_label.text() == \
