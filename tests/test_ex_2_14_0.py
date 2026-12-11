@@ -474,7 +474,7 @@ def test_ex_t04_registration_i18n_public_text():
     from sieve_tray_i18n import STRINGS, tr
     keys = [d["key"] for d in gui.PAGE_DEFS]
     # the attachments page rides in the notes group, after the export
-    assert keys.index("attachments") == keys.index("export_site") + 1
+    assert keys.index("attachments") == keys.index("export_site") + 2
     assert keys.index("grp_records") == keys.index("attachments") + 1
     d = next(d for d in gui.PAGE_DEFS if d["key"] == "attachments")
     assert d["folder_input"] is True
@@ -490,7 +490,7 @@ def test_ex_t04_registration_i18n_public_text():
     cards = dict(gui.START_CARDS)
     note_card = cards["start_card_notes"]
     assert note_card.index("attachments") == \
-        note_card.index("export_site") + 1
+        note_card.index("export_site") + 2
 
     # the i18n keys: both languages carry the same set, the page's
     # name and tooltip exist, and every key the page asks for exists
@@ -509,8 +509,8 @@ def test_ex_t04_registration_i18n_public_text():
     # the registry document agrees with the table
     registry = (REPO_ROOT / "docs" / "page-registry.md") \
         .read_text(encoding="utf-8")
-    assert "Sieve Tray 2.15.0" in registry
-    assert "29 行（ページ 23 + 見出し 6）" in registry
+    assert "Sieve Tray 2.16.0" in registry
+    assert "30 行（ページ 24 + 見出し 6）" in registry
     assert "`attachments` は `grp_notes` の見出しの下、\n`export_site` の後" \
         in registry
 
@@ -585,7 +585,7 @@ def test_ex_t05_wheel_new_screens(tmp_path):
         env=dict(os.environ, PYTHONPATH=str(staging)))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
-    assert out["rows"] == 29
+    assert out["rows"] == 30
     assert out["attachments_row"] is True
     assert out["attachments_page"] is True
     assert out["attachments_table"] is True

@@ -183,8 +183,8 @@ def test_no_t01_sidebar_structure(tmp_path):
     import sieve_tray_gui as gui
     from sieve_tray_i18n import tr
     # the counts
-    assert len(gui.PAGE_DEFS) == 29
-    assert sum(1 for d in gui.PAGE_DEFS if d["kind"] == "page") == 23
+    assert len(gui.PAGE_DEFS) == 30
+    assert sum(1 for d in gui.PAGE_DEFS if d["kind"] == "page") == 24
     assert sum(1 for d in gui.PAGE_DEFS if d["kind"] == "head") == 6
     keys = [d["key"] for d in gui.PAGE_DEFS]
     # the position: its own heading after the canon pages, before the
@@ -197,7 +197,8 @@ def test_no_t01_sidebar_structure(tmp_path):
     # 2.13.0: the export page joins after the reply check; 2.14.0: the
     # attachments page joins after the export page, before the records
     # heading
-    assert keys[keys.index("export_site") + 1] == "attachments"
+    assert keys[keys.index("export_site") + 1] == "slides"
+    assert keys[keys.index("export_site") + 2] == "attachments"
     assert keys[keys.index("attachments") + 1] == "grp_records"
     # the notes def: the gate / cohort lane shape, the .md lane is the
     # type the engine import actually accepts (no engine constant)
@@ -663,7 +664,8 @@ def test_no_t09_no_copied_vocabularies():
     # 2.11.0: the pack page joins with the same lane (three total)
     # 2.13.0: the export page joins with the same lane (four total)
     # 2.14.0: the attachments page joins with the same lane (five total)
-    assert gui_text.count('frozenset({".md"})') == 5
+    # 2.16.0: the slides page joins with the same lane (six total)
+    assert gui_text.count('frozenset({".md"})') == 6
     # the i18n display strings are wording, not vocabulary data: the
     # words ride inside display keys (covered by NO-T02) and never as
     # a bare tuple literal
@@ -718,7 +720,7 @@ def test_no_t10_drop_and_navigation(tmp_path):
                 notes_card = card
                 assert keys_ == ("editor", "notes", "pack",
                                  "reply_check", "export_site",
-                                 "attachments")
+                                 "slides", "attachments")
         assert notes_card is not None
         from PySide6.QtWidgets import QLabel
         texts = [r.text() for r in notes_card.findChildren(QLabel)]
@@ -742,16 +744,18 @@ def test_no_t11_release_pack():
     # modules
     assert '"sieve_tray_convert"' in pyproject
     assert '"sieve_tray_export_site"' in pyproject
+    # 2.16.0: the slides page rides its own model module
+    assert '"sieve_tray_export_slides"' in pyproject
     # 2.14.0: the attachments page rides its own model module
     assert '"sieve_tray_attachments"' in pyproject
     registry = (REPO_ROOT / "docs" / "page-registry.md").read_text(
         encoding="utf-8")
-    assert "Sieve Tray 2.15.0" in registry
-    assert "29 行（ページ 23 + 見出し 6）" in registry
+    assert "Sieve Tray 2.16.0" in registry
+    assert "30 行（ページ 24 + 見出し 6）" in registry
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert "## [2.10.0]" in changelog
     for name in ("README.md", "README.ja.md"):
-        assert "# Sieve Tray v2.15.0" in \
+        assert "# Sieve Tray v2.16.0" in \
             (REPO_ROOT / name).read_text(encoding="utf-8")
 
 
@@ -790,7 +794,10 @@ ENGINE_CALLS = {"index_vault", "diagnose_vault", "graph_vault",
                 "tasks_vault",
                 # 2.14.0: the attachments observation joins the
                 # notes lane from the same module
-                "attachments_vault"}
+                "attachments_vault",
+                # 2.16.0: the slides page touches the slides lane from
+                # the same module
+                "export_slides"}
 ENGINE_CONSTANTS = {"FINDING_KINDS", "LINK_STATES", "LINK_TYPES",
                     "SKIP_REASONS", "PLAN_STATES", "PLAN_ORDER_KEYS",
                     "GRAPH_VIEWS", "GRAPH_FORMATS",

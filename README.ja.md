@@ -1,6 +1,6 @@
 [English](README.md) | **日本語**
 
-# Sieve Tray v2.15.0
+# Sieve Tray v2.16.0
 
 **毎日のノートと、渡す前の確認を 1 つにまとめたデスクトップアプリ**
 
@@ -121,6 +121,15 @@ manifest のダイジェストが確認と同じかを画面に出します。�
 件数とダイジェストだけで、ノートの本文は画面に出ません。
 
 詳しいことは [docs/export-page.md](docs/export-page.md) にあります。
+
+## 📊 スライド
+
+スライドのページは、ノート 1 つをスライドにして、ブラウザで 1 枚ずつ
+見られるように書き出します — 水平線・見出し 2・見出し 1 で分けます。
+「ブラウザで確認」は Tray の保存領域に書き出して既定のブラウザで開き、
+「書き出す」は選んだフォルダに書きます。
+
+詳しいことは [docs/slides-page.md](docs/slides-page.md) にあります。
 
 ## 🚪 Gate（共有前の書き出し）
 
@@ -321,7 +330,7 @@ python3 sieve_tray.py table-diff <A.csv> <B.csv> --key id -o <出力先>
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.15.0
+    rev: v2.16.0
     hooks:
       - id: sieve-check
 ```
@@ -329,7 +338,7 @@ repos:
 ワークフローでは次のように呼びます。
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.15.0
+- uses: neguseatama/sieve-tray@v2.16.0
   with:
     paths: docs
 ```
@@ -704,7 +713,7 @@ Copyright (c) 2026 Kai IWASAKI
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.15.0
+    rev: v2.16.0
     hooks:
       - id: sieve-check
 ```
@@ -712,7 +721,7 @@ repos:
 ワークフローでは次のように呼びます。
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.15.0
+- uses: neguseatama/sieve-tray@v2.16.0
   with:
     paths: docs
 ```

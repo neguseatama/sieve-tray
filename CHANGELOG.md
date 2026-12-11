@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.16.0] - 2026-12-11
+
+### Added
+- **The slides page turns one note into a slide deck**: a horizontal rule,
+  a heading 2 or a heading 1 splits the note into slides; the check in
+  browser writes into the tray's own store and opens the default browser,
+  the export writes into the folder you pick, and the tables carry the
+  counts and the sha256 only.
+- **Expand note embeds** on the export page and the editor's HTML export
+  panel: a note embed (`![[note]]`) that fills a whole paragraph is
+  inlined into the HTML. The export page's result table carries the
+  expanded, cyclic, depth-limited and missing-fragment counts; the
+  editor's status line carries them too when the engine return provides
+  them.
+
 ## [2.15.0] - 2026-12-10
 
 ### Added

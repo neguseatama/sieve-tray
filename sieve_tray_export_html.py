@@ -1,8 +1,9 @@
 """
 sieve_tray_export_html.py - the pure model layer of the 2.15.0 math
-rendering and the table of contents on the HTML export lanes: the two
-checkboxes' engine arguments, the math count rows of the export
-returns, and the editor's browser check folder.
+rendering and the table of contents on the HTML export lanes, and the
+2.16.0 note-embed expansion: the checkboxes' engine arguments, the
+math and embed-expand count rows of the export returns, and the
+editor's browser check folder.
 
 The same contract as sieve_tray_export_site.py and sieve_tray_rename.py:
 every value the page shows is a verbatim piece of a sieve_notes public
@@ -60,9 +61,46 @@ def math_rows(math):
     return rows
 
 
-def call_args(math_on, toc_on):
-    """The engine call arguments of the two checkboxes: both off hands
-    no argument at all (the engine's own defaults keep the output
+def embed_expand_words():
+    """The embed expansion states, the engine's own
+    ``EXPORT_SITE_EMBED_EXPAND_STATES`` (expanded, cycle, depth_limit,
+    fragment_missing) - the display keys below are complete against
+    it."""
+    return tuple(sieve_notes.EXPORT_SITE_EMBED_EXPAND_STATES)
+
+
+def embed_expand_key(word):
+    """The embed expansion state's display key (``embed_expand_`` +
+    word).  The generic prefix rides both the export site lane (whose
+    return carries the embeds value) and the editor's HTML export
+    (whose return does not yet, so the rows stay empty until the engine
+    adds them)."""
+    return "embed_expand_" + str(word)
+
+
+def embed_expand_rows(result):
+    """The embed expansion count rows: the expanded, cycle, depth_limit
+    and fragment_missing counts from the return's ``embeds`` value -
+    only the words that exist (a return without the ``embeds`` key, or
+    one whose ``embeds`` carries none of the expand states, yields no
+    rows).  The function reads the return as-is, so a lane whose engine
+    return gains the ``embeds`` value later shows the counts without a
+    Tray change."""
+    if not isinstance(result, dict):
+        return []
+    embeds = result.get("embeds")
+    if not isinstance(embeds, dict):
+        return []
+    rows = []
+    for word in sieve_notes.EXPORT_SITE_EMBED_EXPAND_STATES:
+        if word in embeds:
+            rows.append((embed_expand_key(word), embeds[word]))
+    return rows
+
+
+def call_args(math_on, toc_on, embeds_expand=False):
+    """The engine call arguments of the checkboxes: all off hands no
+    argument at all (the engine's own defaults keep the output
     byte-identical to the previous version), each on one carries its
     own value."""
     kwargs = {}
@@ -70,6 +108,8 @@ def call_args(math_on, toc_on):
         kwargs["math"] = "mathml"
     if toc_on:
         kwargs["toc"] = True
+    if embeds_expand:
+        kwargs["embeds"] = "expand"
     return kwargs
 
 

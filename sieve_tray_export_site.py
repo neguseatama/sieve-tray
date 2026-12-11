@@ -16,7 +16,7 @@ them.
 
 import sieve_notes
 
-from sieve_tray_export_html import math_rows
+from sieve_tray_export_html import math_rows, embed_expand_rows
 
 
 def link_state_words():
@@ -78,6 +78,10 @@ def result_rows(result):
     embeds = result.get("embeds") or {}
     for w in sieve_notes.EXPORT_SITE_EMBED_STATES:
         rows.append((embed_state_key(w), embeds.get(w)))
+    # v2.16.0: the embed expansion counts ride the end of the embed
+    # block - only the words the return carries (a keep call's return
+    # has none of them, an expand call's return carries all four)
+    rows.extend(embed_expand_rows(result))
     rows.extend(math_rows(result.get("math")))
     return rows
 
