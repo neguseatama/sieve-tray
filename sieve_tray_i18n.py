@@ -1163,6 +1163,7 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                     "export writes the saved content.",
         "editor_html_math_cb": "Render the math (MathML)",
         "editor_html_toc_cb": "Add a table of contents",
+        "editor_html_embeds_cb": "Expand note embeds",
         "editor_html_browser_button": "Check in browser",
         "editor_html_browser_tooltip": "Renders the saved note as "
                                        "MathML HTML and opens it in the "
@@ -1191,6 +1192,15 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                                "(unsupported_environment)",
         "math_reason_unbalanced": "Unbalanced delimiters (unbalanced)",
         "math_reason_empty": "Empty math (empty)",
+        # v2.16.0: the embed expansion states (the export site lane's
+        # result table, and the editor's status when the engine return
+        # carries them).  The generic prefix rides both lanes.
+        "embed_expand_expanded": "Expanded embeds (expanded)",
+        "embed_expand_cycle": "Cyclic embeds (cycle)",
+        "embed_expand_depth_limit": "Embeds past the depth limit "
+                                    "(depth_limit)",
+        "embed_expand_fragment_missing": "Embeds with a missing fragment "
+                                         "(fragment_missing)",
         # 2.13.0: the editor's conversion (document <-> outline)
         "editor_convert_button": "Convert",
         "editor_convert_tooltip": "Converts the open note between the "
@@ -1301,6 +1311,7 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                     "name",
         "export_site_math_cb": "Render the math (MathML)",
         "export_site_toc_cb": "Add a table of contents",
+        "export_site_embeds_cb": "Expand note embeds",
         "export_site_preview_stale": "The selection changed - run the "
                                      "check again to confirm the "
                                      "export.",
@@ -1343,6 +1354,77 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                         "check's.",
         "export_site_hint_vault_changed": "One likely reason: the vault "
                                           "changed after the check.",
+        # v2.16.0 (the slides page): the slide-deck export's words ride
+        # the engine's own return values; the keys below carry the
+        # page's own display strings and the refusal guidance only.
+        "slides_tab": "Slides",
+        "slides_tip": "Turn one note into a slide deck and open it in "
+                      "the browser.",
+        "slides_vault_label": "Vault",
+        "slides_vault_placeholder": "Choose the notes folder",
+        "slides_vault_tooltip": "The vault that holds the note to turn "
+                                "into slides.",
+        "slides_note_label": "Note",
+        "slides_note_placeholder": "The note to turn into slides (e.g. "
+                                   "deck or ideas/plan)",
+        "slides_note_tooltip": "One note, by its relative path in the "
+                               "vault (the .md suffix is optional).",
+        "slides_split_label": "Split",
+        "slides_split_tooltip": "How the note splits into slides: a "
+                                "horizontal rule, a heading 1 or a "
+                                "heading 2.",
+        "slides_lang_label": "Language",
+        "slides_lang_tooltip": "The language of the slide deck's own "
+                               "labels.",
+        "slides_attachments_cb": "Copy attachments",
+        "slides_browser_button": "Check in browser",
+        "slides_browser_tooltip": "Writes the slide deck into the tray's "
+                                  "own store and opens it in the default "
+                                  "browser - this click only.",
+        "slides_section_result": "Result",
+        "slides_outdir_label": "Destination",
+        "slides_outdir_placeholder": "A folder outside the vault",
+        "slides_alias_cb": "Rename to a different name",
+        "slides_run_button": "Export",
+        "slides_run_tooltip": "Writes the slide deck into the "
+                              "destination folder - this click only.",
+        "slides_open_out_button": "Open destination",
+        "slides_open_out_tooltip": "Opens the destination folder with "
+                                   "the default app - on this click "
+                                   "only.",
+        "slides_open_slides_button": "Open slides",
+        "slides_open_slides_tooltip": "Opens the slide deck with the "
+                                      "default app - on this click only.",
+        "slides_status_browser_done": "The slide deck opened in the "
+                                      "browser.",
+        "slides_status_exported": "Exported.",
+        "slides_count": "Slides",
+        "slides_split": "Split",
+        "slides_attachments": "Attachments",
+        "slides_link_resolved": "Resolved links (resolved)",
+        "slides_link_outside": "Links outside the vault (outside)",
+        "slides_link_broken": "Broken links (broken)",
+        "slides_link_ambiguous": "Ambiguous links (ambiguous)",
+        "slides_link_fragment_missing": "Missing headings "
+                                        "(fragment_missing)",
+        "slides_embed_attached": "Attached embeds (attached)",
+        "slides_embed_unresolved": "Unresolved embeds (unresolved)",
+        "slides_path": "File",
+        "slides_sha256": "sha256",
+        "slides_error_input_not_found": "The notes folder or the note is "
+                                        "not there.",
+        "slides_error_not_a_directory": "The destination is not a "
+                                        "folder.",
+        "slides_error_output_inside_vault": "The destination must stay "
+                                            "outside the vault.",
+        "slides_error_output_exists": "The destination already carries "
+                                      "a file with the same name. Nothing "
+                                      "was written - turn on the rename "
+                                      "or pick another folder.",
+        "slides_error_empty_note": "The note has no content to split "
+                                   "into slides.",
+        "slides_error_invalid_option": "The export request is not "
+                                       "valid.",
         # 2.14.0 (the attachments page): the observation's words ride
         # the engine's own return values (the state words, the command
         # word); the keys below carry the page's own display strings
@@ -2474,6 +2556,7 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                     "内容が書き出されます。",
         "editor_html_math_cb": "数式を描画する（MathML）",
         "editor_html_toc_cb": "目次を付ける",
+        "editor_html_embeds_cb": "ノートの埋め込みを展開する",
         "editor_html_browser_button": "ブラウザで確認",
         "editor_html_browser_tooltip": "保存済みの内容を数式を描画した HTML で"
                                        "既定のブラウザに開きます。"
@@ -2497,6 +2580,15 @@ STRINGS: Dict[str, Dict[str, str]] = {
             "未対応の環境（unsupported_environment）",
         "math_reason_unbalanced": "区切りが対応しない（unbalanced）",
         "math_reason_empty": "空の数式（empty）",
+        # v2.16.0: the embed expansion states (the export site lane's
+        # result table, and the editor's status when the engine return
+        # carries them).  The generic prefix rides both lanes.
+        "embed_expand_expanded": "展開された埋め込み (expanded)",
+        "embed_expand_cycle": "循環した埋め込み (cycle)",
+        "embed_expand_depth_limit": "深さ制限を超えた埋め込み "
+                                    "(depth_limit)",
+        "embed_expand_fragment_missing": "先のない埋め込み "
+                                         "(fragment_missing)",
 
         # 2.13.0: エディタの変換（文書 ⇔ アウトライン）
         "editor_convert_button": "変換",
@@ -2592,6 +2684,7 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "export_site_overwrite_cb": "同じ名前のファイルを上書きする",
         "export_site_math_cb": "数式を描画する（MathML）",
         "export_site_toc_cb": "目次を付ける",
+        "export_site_embeds_cb": "ノートの埋め込みを展開する",
         "export_site_preview_stale": "選択が変わりました。書き出しの前に、"
                                      "もう一度「確認」を行ってください。",
         "export_site_run_button": "書き出す",
@@ -2627,6 +2720,68 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                         "確認と違います。",
         "export_site_hint_vault_changed": "考えられる理由: vault が確認の"
                                           "あとに変わりました。",
+        # v2.16.0（スライドのページ）: スライド書き出しの語はエンジンの
+        # 返り値に乗る。下のキーはページ自身の表示文と拒否の案内だけ。
+        "slides_tab": "スライド",
+        "slides_tip": "ノート 1 つをスライドにして、ブラウザで開きます。",
+        "slides_vault_label": "Vault",
+        "slides_vault_placeholder": "ノートのフォルダを選んでください",
+        "slides_vault_tooltip": "スライドにするノートがある vault です。",
+        "slides_note_label": "ノート",
+        "slides_note_placeholder": "スライドにするノート（例: deck や "
+                                   "ideas/plan）",
+        "slides_note_tooltip": "vault 内の相対パスで 1 つ指定します"
+                               "（.md は省けます）。",
+        "slides_split_label": "区切り",
+        "slides_split_tooltip": "ノートをスライドに分ける基準: 水平線・"
+                                "見出し 1・見出し 2。",
+        "slides_lang_label": "言語",
+        "slides_lang_tooltip": "スライドの表示の言語です。",
+        "slides_attachments_cb": "添付をコピーする",
+        "slides_browser_button": "ブラウザで確認",
+        "slides_browser_tooltip": "Tray の保存領域にスライドを書き出し、"
+                                  "既定のブラウザで開きます。押したときだけ"
+                                  "です。",
+        "slides_section_result": "結果",
+        "slides_outdir_label": "書き出し先",
+        "slides_outdir_placeholder": "vault の外のフォルダ",
+        "slides_alias_cb": "同じ名前のファイルを別名にする",
+        "slides_run_button": "書き出す",
+        "slides_run_tooltip": "書き出し先のフォルダにスライドを書きます。"
+                              "このボタンを押したときだけです。",
+        "slides_open_out_button": "書き出し先を開く",
+        "slides_open_out_tooltip": "書き出し先のフォルダを既定のアプリで"
+                                   "開きます。押したときだけです。",
+        "slides_open_slides_button": "スライドを開く",
+        "slides_open_slides_tooltip": "書き出したスライドを既定のアプリで"
+                                      "開きます。押したときだけです。",
+        "slides_status_browser_done": "スライドをブラウザで開きました。",
+        "slides_status_exported": "書き出しました。",
+        "slides_count": "スライドの枚数",
+        "slides_split": "区切り",
+        "slides_attachments": "添付の数",
+        "slides_link_resolved": "解決したリンク (resolved)",
+        "slides_link_outside": "vault の外へのリンク (outside)",
+        "slides_link_broken": "壊れたリンク (broken)",
+        "slides_link_ambiguous": "曖昧なリンク (ambiguous)",
+        "slides_link_fragment_missing": "先の見出しがないリンク "
+                                        "(fragment_missing)",
+        "slides_embed_attached": "添付がある埋め込み (attached)",
+        "slides_embed_unresolved": "未解決の埋め込み (unresolved)",
+        "slides_path": "ファイル",
+        "slides_sha256": "sha256",
+        "slides_error_input_not_found": "ノートのフォルダまたはノートが"
+                                        "ありません。",
+        "slides_error_not_a_directory": "書き出し先がフォルダではありません。",
+        "slides_error_output_inside_vault": "書き出し先はノートのフォルダ"
+                                            "（vault）の外にしてください。",
+        "slides_error_output_exists": "書き出し先に同じ名前のファイルが"
+                                      "すでにあります。何も書かれていません。"
+                                      "別名にするか、別のフォルダを"
+                                      "選んでください。",
+        "slides_error_empty_note": "ノートにスライドに分ける内容が"
+                                   "ありません。",
+        "slides_error_invalid_option": "書き出しの指定が正しくありません。",
         # 2.14.0 (the attachments page): the observation's words ride
         # the engine's own return values (the state words, the command
         # word); the keys below carry the page's own display strings

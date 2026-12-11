@@ -29,10 +29,10 @@ REPO_ROOT = __import__("pathlib").Path(__file__).resolve().parent.parent
 def test_mw_t01_registration_table(tmp_path):
     from sieve_tray_gui import PAGE_DEFS, START_CARDS, drop_candidates
     _require_qt()
-    assert len(PAGE_DEFS) == 29
+    assert len(PAGE_DEFS) == 30
     pages = [d for d in PAGE_DEFS if d["kind"] == "page"]
     heads = [d for d in PAGE_DEFS if d["kind"] == "head"]
-    assert len(pages) == 23 and len(heads) == 6
+    assert len(pages) == 24 and len(heads) == 6
     keys = [d["key"] for d in PAGE_DEFS]
     assert keys.index("mask") == keys.index("crowd") + 1
     assert keys[keys.index("mask") + 1] == "doc"
@@ -492,24 +492,24 @@ def test_mw_t08_screenshots_and_readme_head():
 def test_mw_t09_release_surface():
     import sieve_tray
     from tools.check_public_text import scan_repository
-    assert sieve_tray.__version__ == "2.15.0"
+    assert sieve_tray.__version__ == "2.16.0"
     pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert '"sieve-notes>=0.17.0"' in pyproject
     assert 'version = { attr = "sieve_tray.__version__" }' in pyproject
     for name in ("README.md", "README.ja.md"):
         text = (REPO_ROOT / name).read_text(encoding="utf-8")
-        assert text.startswith("**") or "# Sieve Tray v2.15.0" in text
-        assert "# Sieve Tray v2.15.0" in text, name
+        assert text.startswith("**") or "# Sieve Tray v2.16.0" in text
+        assert "# Sieve Tray v2.16.0" in text, name
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert changelog.startswith("# Changelog\n\n## [2.15.0] - 2026-12-10")
+    assert changelog.startswith("# Changelog\n\n## [2.16.0] - 2026-12-11")
     section = changelog.split("## [2.9.0] - 2026-12-07", 1)[1] \
         .split("\n## [", 1)[0]
     items = [ln for ln in section.splitlines() if ln.startswith("- ")]
     assert 3 <= len(items) <= 5, items
     registry = (REPO_ROOT / "docs" / "page-registry.md") \
         .read_text(encoding="utf-8")
-    assert "Sieve Tray 2.15.0" in registry
-    assert "29 行（ページ 23 + 見出し 6）" in registry
+    assert "Sieve Tray 2.16.0" in registry
+    assert "30 行（ページ 24 + 見出し 6）" in registry
     editor_doc = (REPO_ROOT / "docs" / "editor-page.md") \
         .read_text(encoding="utf-8")
     assert "## ファイルを開く" in editor_doc

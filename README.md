@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve Tray v2.15.0
+# Sieve Tray v2.16.0
 
 **A desktop app for everyday notes and for the checks you run before handing things over**
 
@@ -132,6 +132,15 @@ written site still matches the check. The tables carry the counts and
 the digest only — no note body leaves the screen.
 
 Details: [docs/export-page.md](docs/export-page.md).
+
+## 📊 Slides
+
+The slides page turns one note into a slide deck that scrolls one slide at
+a time in the browser — split by horizontal rules, headings 2 or headings 1.
+The **Check in browser** writes into the tray's own store and opens the
+default browser; the **Export** writes into the folder you pick.
+
+Details: [docs/slides-page.md](docs/slides-page.md).
 
 ## 🚪 Gate (Export for Sharing)
 
@@ -339,7 +348,7 @@ The same check runs before every commit through the pre-commit hook:
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.15.0
+    rev: v2.16.0
     hooks:
       - id: sieve-check
 ```
@@ -347,7 +356,7 @@ repos:
 and inside a workflow:
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.15.0
+- uses: neguseatama/sieve-tray@v2.16.0
   with:
     paths: docs
 ```
@@ -761,7 +770,7 @@ The same check runs before every commit through the pre-commit hook:
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.15.0
+    rev: v2.16.0
     hooks:
       - id: sieve-check
 ```
@@ -769,7 +778,7 @@ repos:
 and inside a workflow:
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.15.0
+- uses: neguseatama/sieve-tray@v2.16.0
   with:
     paths: docs
 ```

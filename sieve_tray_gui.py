@@ -93,6 +93,7 @@ from sieve_tray_notes import (
 import sieve_tray_rename as rename_model
 import sieve_tray_convert as convert_model
 import sieve_tray_export_site as export_site_model
+import sieve_tray_export_slides as slides_model
 # v2.15.0 (the math render and the table of contents): the two
 # checkboxes' engine arguments, the math count rows and the browser
 # check folder.  The reason words ride the engine's own constant.
@@ -324,6 +325,15 @@ PAGE_DEFS = (
      "tip_key": "export_site_tip",
      "folder_input": True, "folder_delivers": True,
      "file_exts": frozenset({".md"}), "file_delivers": False},
+    # v2.16.0 (the slides page): the one-note slide deck walks the vault
+    # folder, so the folder drop delivers (the notes shape); the file
+    # lane carries {".md"} - a matched note fills the page's note input
+    # (the one-note selection, the same relative-path writing the
+    # materials page's starting notes use).
+    {"kind": "page", "key": "slides", "name_key": "slides_tab",
+     "tip_key": "slides_tip",
+     "folder_input": True, "folder_delivers": True,
+     "file_exts": frozenset({".md"}), "file_delivers": True},
     # 2.14.0 (the attachments page): the attachments observation walks
     # the vault folder, so the folder drop delivers (the notes shape);
     # the file lane carries {".md"} like notes - a matched file only
@@ -365,9 +375,11 @@ START_CARDS = (
     # 2.8.0: the notes card carries the editor page ahead of the
     # browse page.  2.11.0: the pack pages join after them.  2.13.0:
     # the export page rides after the pack pages.  2.14.0: the
-    # attachments page rides after the export page.
+    # attachments page rides after the export page.  v2.16.0: the
+    # slides page rides between the export page and the attachments
+    # page.
     ("start_card_notes", ("editor", "notes", "pack", "reply_check",
-                          "export_site", "attachments")),
+                          "export_site", "slides", "attachments")),
     ("start_card_records", ("manifest", "draw")),
 )
 
@@ -3681,6 +3693,45 @@ class ExportWorker(QObject):
             self.failed.emit(f"{type(e).__name__}: {e}")
 
 
+class SlidesWorker(QObject):
+    """The 2.16.0 slide-deck export on a worker thread (the ExportWorker
+    pattern: export_slides renders one note as a slide deck, which can
+    take a moment, so the page never runs it on the UI thread).  The
+    arguments are captured at start - the worker reads none of the
+    widgets.  The writes are the engine's own: the browser check writes
+    into the tray's own store folder, the export writes into the folder
+    the page picked."""
+
+    progress = Signal(str)
+    finished = Signal(object)   # (job, engine return dict)
+    failed = Signal(str)
+
+    def __init__(self, vault, job, *, note, out_dir,
+                 split="hr", lang="ja", copy_attachments=True,
+                 on_exists="error"):
+        super().__init__()
+        self.vault = vault
+        self.job = job  # "browser_check" | "export"
+        self.note = note
+        self.out_dir = out_dir
+        self.split = split
+        self.lang = lang
+        self.copy_attachments = copy_attachments
+        self.on_exists = on_exists
+
+    def run(self):
+        try:
+            self.progress.emit(self.job)
+            result = sieve_notes.export_slides(
+                self.vault, self.note, self.out_dir,
+                split=self.split, lang=self.lang,
+                copy_attachments=self.copy_attachments,
+                on_exists=self.on_exists)
+            self.finished.emit((self.job, result))
+        except Exception as e:
+            self.failed.emit(f"{type(e).__name__}: {e}")
+
+
 class AttachmentsWorker(QObject):
     """The 2.14.0 attachments observation on a worker thread (the
     NotesWorker pattern: attachments_vault walks the vault and hashes
@@ -4926,6 +4977,13 @@ class ExportSitePage(QScrollArea):
         params.addWidget(self.export_site_toc_cb, 2, 3, 1, 3)
         self.export_site_math_cb.toggled.connect(self._invalidate_preview)
         self.export_site_toc_cb.toggled.connect(self._invalidate_preview)
+        # v2.16.0: the note-embed expansion (default off - the engine's
+        # own default keeps the output byte-identical; on carries
+        # embeds='expand' and the return gains the expand-state counts)
+        self.export_site_embeds_cb = QCheckBox(
+            self._("export_site_embeds_cb"))
+        params.addWidget(self.export_site_embeds_cb, 3, 0, 1, 6)
+        self.export_site_embeds_cb.toggled.connect(self._invalidate_preview)
         params.setColumnStretch(5, 1)
         layout.addLayout(params)
 
@@ -5095,7 +5153,8 @@ class ExportSitePage(QScrollArea):
             copy_attachments=self.export_site_attachments_cb.isChecked(),
             extra=export_html_model.call_args(
                 self.export_site_math_cb.isChecked(),
-                self.export_site_toc_cb.isChecked())))
+                self.export_site_toc_cb.isChecked(),
+                self.export_site_embeds_cb.isChecked())))
 
     def _start_worker(self, worker: ExportWorker):
         """The common thread wiring (the pack page's shape): one run at
@@ -5234,7 +5293,8 @@ class ExportSitePage(QScrollArea):
             copy_attachments=self.export_site_attachments_cb.isChecked(),
             extra=export_html_model.call_args(
                 self.export_site_math_cb.isChecked(),
-                self.export_site_toc_cb.isChecked()),
+                self.export_site_toc_cb.isChecked(),
+                self.export_site_embeds_cb.isChecked()),
             on_exists="overwrite"
             if self.export_site_overwrite_cb.isChecked() else "error"))
 
@@ -5270,6 +5330,384 @@ class ExportSitePage(QScrollArea):
             self._export_thread.quit()
             self._export_thread.wait(5000)
         self._remove_preview_temp()
+
+
+class SlidesPage(QScrollArea):
+    """The 2.16.0 slides page: one note as a browser-presented slide
+    deck (sieve_notes.export_slides).  The vault folder and the one
+    note ride the same relative-path writing the materials page's
+    starting notes use; the split mode, the language and the
+    attachment-copy flag ride the engine's own constants.  The browser
+    check writes into the tray's own store (one fixed place per note,
+    swept at startup) and opens the default browser, on its own click
+    only.  The export writes into the folder you pick, on its own click
+    only.  The tables carry the counts and the digest only - no note
+    body leaves the screen."""
+
+    def __init__(self, lang: str, storage=None, parent=None):
+        super().__init__(parent)
+        self.lang = lang
+        self._ = lambda key, **kw: tr(lang, key, **kw)
+        self.setFrameShape(QScrollArea.Shape.NoFrame)
+        self.setWidgetResizable(True)
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
+        try:
+            db_path = getattr(storage, "db_path", None)
+        except Exception:
+            db_path = None
+        self._settings_dir = (Path(db_path).resolve().parent
+                              if db_path is not None
+                              else Path.home() / ".sieve_tray")
+        content = QWidget(self)
+        layout = QVBoxLayout(content)
+
+        # -- the vault input row (the notes shape: the drop delivery
+        # fills slides_vault_edit through _FOLDER_INPUT_FIELDS)
+        grid = QGridLayout()
+        grid.addWidget(QLabel(self._("slides_vault_label")), 0, 0)
+        self.slides_vault_edit = QLineEdit()
+        self.slides_vault_edit.setReadOnly(True)
+        self.slides_vault_edit.setPlaceholderText(
+            self._("slides_vault_placeholder"))
+        self.slides_vault_edit.setToolTip(
+            self._("slides_vault_tooltip"))
+        vault_browse = QPushButton(self._("browse_folder"))
+        vault_browse.clicked.connect(self.choose_vault)
+        grid.addWidget(self.slides_vault_edit, 0, 1)
+        grid.addWidget(vault_browse, 0, 2)
+        layout.addLayout(grid)
+
+        # -- the note input row (one note, the same relative-path
+        # writing the materials page's starting notes use)
+        grid2 = QGridLayout()
+        grid2.addWidget(QLabel(self._("slides_note_label")), 0, 0)
+        self.slides_note_edit = QLineEdit()
+        self.slides_note_edit.setPlaceholderText(
+            self._("slides_note_placeholder"))
+        self.slides_note_edit.setToolTip(
+            self._("slides_note_tooltip"))
+        grid2.addWidget(self.slides_note_edit, 0, 1)
+        layout.addLayout(grid2)
+
+        # -- the parameters: the split mode, the language and the
+        # attachment-copy flag (the engine's own constants - Tray adds
+        # no word)
+        params = QGridLayout()
+        params.addWidget(QLabel(self._("slides_split_label")), 0, 0)
+        self.slides_split_combo = QComboBox()
+        self.slides_split_combo.addItems(list(slides_model.split_words()))
+        self.slides_split_combo.setToolTip(self._("slides_split_tooltip"))
+        params.addWidget(self.slides_split_combo, 0, 1)
+        params.addWidget(QLabel(self._("slides_lang_label")), 0, 2)
+        self.slides_lang_combo = QComboBox()
+        self.slides_lang_combo.addItems(list(SUPPORTED_LANGUAGES))
+        self.slides_lang_combo.setCurrentText(normalize_language(lang))
+        self.slides_lang_combo.setToolTip(self._("slides_lang_tooltip"))
+        params.addWidget(self.slides_lang_combo, 0, 3)
+        self.slides_attachments_cb = QCheckBox(
+            self._("slides_attachments_cb"))
+        self.slides_attachments_cb.setChecked(True)
+        params.addWidget(self.slides_attachments_cb, 0, 4)
+        params.setColumnStretch(5, 1)
+        layout.addLayout(params)
+
+        # -- the browser check row: the preview opens the default
+        # browser, on this click only
+        check_row = QHBoxLayout()
+        self.slides_browser_button = QPushButton(
+            self._("slides_browser_button"))
+        self.slides_browser_button.setToolTip(
+            self._("slides_browser_tooltip"))
+        self.slides_browser_button.clicked.connect(self.run_browser_check)
+        check_row.addWidget(self.slides_browser_button)
+        self.slides_status_label = QLabel("")
+        self.slides_status_label.setWordWrap(True)
+        check_row.addWidget(self.slides_status_label, stretch=1)
+        layout.addLayout(check_row)
+        self.slides_progress = QProgressBar()
+        self.slides_progress.setRange(0, 0)  # busy: no percent
+        self.slides_progress.setVisible(False)
+        layout.addWidget(self.slides_progress)
+
+        # -- the result table (the counts and the digest only)
+        layout.addWidget(QLabel(self._("slides_section_result")))
+        self.slides_result_table = self._make_pairs_table()
+        layout.addWidget(self.slides_result_table)
+
+        # -- the export row: the destination, the alias choice and the
+        # write button (the export runs on its own click only)
+        out_row = QHBoxLayout()
+        out_row.addWidget(QLabel(self._("slides_outdir_label")))
+        self.slides_outdir_edit = QLineEdit()
+        self.slides_outdir_edit.setReadOnly(True)
+        self.slides_outdir_edit.setPlaceholderText(
+            self._("slides_outdir_placeholder"))
+        out_row.addWidget(self.slides_outdir_edit, stretch=1)
+        self.slides_outdir_button = QPushButton(self._("browse_folder"))
+        self.slides_outdir_button.clicked.connect(self.choose_out_dir)
+        out_row.addWidget(self.slides_outdir_button)
+        self.slides_alias_cb = QCheckBox(self._("slides_alias_cb"))
+        out_row.addWidget(self.slides_alias_cb)
+        layout.addLayout(out_row)
+
+        actions = QHBoxLayout()
+        self.slides_run_button = QPushButton(
+            self._("slides_run_button"))
+        self.slides_run_button.setToolTip(self._("slides_run_tooltip"))
+        self.slides_run_button.setEnabled(False)
+        self.slides_run_button.clicked.connect(self.run_export)
+        self.slides_open_out_button = QPushButton(
+            self._("slides_open_out_button"))
+        self.slides_open_out_button.setToolTip(
+            self._("slides_open_out_tooltip"))
+        self.slides_open_out_button.setEnabled(False)
+        self.slides_open_out_button.clicked.connect(self.open_out_dir)
+        self.slides_open_slides_button = QPushButton(
+            self._("slides_open_slides_button"))
+        self.slides_open_slides_button.setToolTip(
+            self._("slides_open_slides_tooltip"))
+        self.slides_open_slides_button.setEnabled(False)
+        self.slides_open_slides_button.clicked.connect(self.open_slides)
+        actions.addWidget(self.slides_run_button)
+        actions.addWidget(self.slides_open_out_button)
+        actions.addWidget(self.slides_open_slides_button)
+        actions.addStretch(1)
+        layout.addLayout(actions)
+
+        self._last_out_dir: Path | None = None
+        self._last_slides_path: Path | None = None
+        self._browser_check_out: Path | None = None
+        self._slides_thread: QThread | None = None
+        self._slides_worker: SlidesWorker | None = None
+        # the export button lights when vault, note and out-dir are set
+        self.slides_note_edit.textChanged.connect(self._update_run_enabled)
+        self.slides_outdir_edit.textChanged.connect(self._update_run_enabled)
+        self.slides_vault_edit.textChanged.connect(self._update_run_enabled)
+        self.setWidget(content)
+
+    # ------------------------------------------------------------------
+    # the widget helpers
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _make_pairs_table() -> QTableWidget:
+        table = QTableWidget(0, 2)
+        table.setHorizontalHeaderLabels([])
+        table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        table.setEditTriggers(QTableWidget.NoEditTriggers)
+        table.setSelectionBehavior(QTableWidget.SelectRows)
+        return table
+
+    def _fill_pairs(self, rows) -> None:
+        table = self.slides_result_table
+        table.setRowCount(len(rows))
+        for r, (key, value) in enumerate(rows):
+            item_cell = QTableWidgetItem(self._(key))
+            value_cell = QTableWidgetItem(str(value))
+            for cell in (item_cell, value_cell):
+                cell.setFlags(cell.flags()
+                              & ~Qt.ItemFlag.ItemIsEditable)
+            table.setItem(r, 0, item_cell)
+            table.setItem(r, 1, value_cell)
+
+    # ------------------------------------------------------------------
+    # the input rows
+    # ------------------------------------------------------------------
+
+    def choose_vault(self):
+        from PySide6.QtWidgets import QFileDialog
+        d = QFileDialog.getExistingDirectory(
+            self, self._("slides_vault_label"))
+        if d:
+            self.slides_vault_edit.setText(d)
+
+    def choose_out_dir(self):
+        from PySide6.QtWidgets import QFileDialog
+        d = QFileDialog.getExistingDirectory(
+            self, self._("slides_outdir_label"))
+        if d:
+            self.slides_outdir_edit.setText(d)
+            self._update_run_enabled()
+
+    def fill_note_from_path(self, path):
+        """A dropped .md note fills the note input with the note's
+        relative path - the path relative to the vault when the vault
+        is set, the full path otherwise (the same relative-path
+        writing the materials page's starting notes use)."""
+        vault = self.slides_vault_edit.text().strip()
+        try:
+            rel = Path(path).relative_to(vault)
+            note = rel.as_posix()
+        except (ValueError, OSError):
+            note = str(path)
+        # the engine accepts the note path with or without the .md
+        # suffix; strip it for the display (the materials page's
+        # convention)
+        if note.endswith(".md"):
+            note = note[:-3]
+        self.slides_note_edit.setText(note)
+
+    # ------------------------------------------------------------------
+    # the run (the browser check and the export ride one worker lane)
+    # ------------------------------------------------------------------
+
+    def _vault_path(self):
+        text = self.slides_vault_edit.text().strip()
+        return Path(text) if text else None
+
+    def _note_text(self):
+        return self.slides_note_edit.text().strip()
+
+    def _note_for_engine(self):
+        """The note path the engine receives: the relative path with
+        the ``.md`` suffix (the engine looks for the file by the path
+        as written; the page's input carries the path without the
+        suffix - the same convention the materials page's starting
+        notes use - so the suffix rides the call here)."""
+        note = self._note_text()
+        if note and not note.endswith(".md"):
+            note = note + ".md"
+        return note
+
+    def _update_run_enabled(self):
+        self.slides_run_button.setEnabled(
+            bool(self.slides_vault_edit.text().strip())
+            and bool(self.slides_note_edit.text().strip())
+            and bool(self.slides_outdir_edit.text().strip()))
+
+    def run_browser_check(self):
+        """The browser check: the note renders to one slide-deck HTML
+        file in the tray's own store (one fixed folder per note,
+        reused with overwrite, the vault never written) and the
+        default browser opens it - on this click only, never
+        automatically."""
+        vault = self._vault_path()
+        note = self._note_for_engine()
+        if vault is None or not note:
+            return
+        self.slides_browser_button.setEnabled(False)
+        check_out = slides_model.browser_check_note_dir(
+            self._settings_dir, self._note_text())
+        self._browser_check_out = check_out
+        started = self._start_worker(SlidesWorker(
+            vault, "browser_check", note=note,
+            out_dir=str(check_out),
+            split=self.slides_split_combo.currentText(),
+            lang=self.slides_lang_combo.currentText(),
+            copy_attachments=self.slides_attachments_cb.isChecked(),
+            on_exists="overwrite"))
+        if not started:
+            self.slides_browser_button.setEnabled(True)
+
+    def run_export(self):
+        """The export writes the slide deck into the picked folder, on
+        this click only - the result fills the table on success, the
+        refusal guidance shows on a failure."""
+        vault = self._vault_path()
+        note = self._note_for_engine()
+        out_dir = self.slides_outdir_edit.text().strip()
+        if vault is None or not note or not out_dir:
+            return
+        on_exists = ("alias" if self.slides_alias_cb.isChecked()
+                     else "error")
+        self._start_worker(SlidesWorker(
+            vault, "export", note=note, out_dir=out_dir,
+            split=self.slides_split_combo.currentText(),
+            lang=self.slides_lang_combo.currentText(),
+            copy_attachments=self.slides_attachments_cb.isChecked(),
+            on_exists=on_exists))
+
+    def _start_worker(self, worker: SlidesWorker):
+        try:
+            running = self._slides_thread is not None \
+                and self._slides_thread.isRunning()
+        except RuntimeError:
+            running = False
+        if running:
+            self._slides_thread.quit()
+            if not self._slides_thread.wait(5000):
+                return False
+        self._set_running(True)
+        self._slides_thread = QThread(self)
+        self._slides_worker = worker
+        worker.moveToThread(self._slides_thread)
+        self._slides_thread.started.connect(worker.run)
+        worker.progress.connect(self._on_progress)
+        worker.finished.connect(self._on_finished)
+        worker.failed.connect(self._on_failed)
+        worker.finished.connect(self._slides_thread.quit)
+        worker.failed.connect(self._slides_thread.quit)
+        self._slides_thread.finished.connect(
+            self._slides_thread.deleteLater)
+        self._slides_thread.start()
+        return True
+
+    def _set_running(self, running: bool):
+        self.slides_browser_button.setEnabled(not running)
+        self.slides_run_button.setEnabled(not running)
+        self.slides_progress.setVisible(running)
+
+    def _on_progress(self, step: str):
+        self.slides_status_label.setText(step)
+
+    def _on_failed(self, message: str):
+        self._set_running(False)
+        self.slides_status_label.setText(message)
+
+    def _on_finished(self, payload):
+        job, result = payload
+        self._set_running(False)
+        if result.get("error"):
+            self._fill_pairs([])
+            self.slides_status_label.setText(self._(
+                slides_model.error_key(result["error"])))
+            return
+        self._fill_pairs(slides_model.result_rows(result))
+        if job == "browser_check":
+            self.slides_status_label.setText(
+                self._("slides_status_browser_done"))
+            if self._browser_check_out:
+                from PySide6.QtGui import QDesktopServices
+                from PySide6.QtCore import QUrl
+                QDesktopServices.openUrl(QUrl.fromLocalFile(
+                    str(self._browser_check_out / result["path"])))
+            return
+        self.slides_status_label.setText(self._("slides_status_exported"))
+        out_dir = Path(self.slides_outdir_edit.text())
+        self._last_out_dir = out_dir
+        self._last_slides_path = out_dir / result["path"]
+        self.slides_open_out_button.setEnabled(True)
+        self.slides_open_slides_button.setEnabled(True)
+
+    # ------------------------------------------------------------------
+    # the two opens
+    # ------------------------------------------------------------------
+
+    def open_out_dir(self):
+        if self._last_out_dir is None:
+            return
+        from PySide6.QtGui import QDesktopServices
+        from PySide6.QtCore import QUrl
+        QDesktopServices.openUrl(
+            QUrl.fromLocalFile(str(self._last_out_dir)))
+
+    def open_slides(self):
+        if self._last_slides_path is None:
+            return
+        from PySide6.QtGui import QDesktopServices
+        from PySide6.QtCore import QUrl
+        QDesktopServices.openUrl(
+            QUrl.fromLocalFile(str(self._last_slides_path)))
+
+    def shutdown_thread(self):
+        try:
+            running = self._slides_thread is not None \
+                and self._slides_thread.isRunning()
+        except RuntimeError:
+            return
+        if running:
+            self._slides_thread.quit()
+            self._slides_thread.wait(5000)
 
 
 class AttachmentsPage(QScrollArea):
@@ -5975,6 +6413,8 @@ class EditorPage(QScrollArea):
         # startup - the sweep rides the tray's own store, outside every
         # vault, and the tray starts with the folder empty
         export_html_model.clear_browser_checks(self._settings_dir)
+        # v2.16.0: the slides browser check folder rides the same sweep
+        slides_model.clear_browser_checks(self._settings_dir)
 
         self.setFrameShape(QScrollArea.Shape.NoFrame)
         self.setWidgetResizable(True)
@@ -7339,6 +7779,11 @@ class EditorPage(QScrollArea):
         row.addWidget(self.html_math_cb)
         self.html_toc_cb = QCheckBox(self._("editor_html_toc_cb"))
         row.addWidget(self.html_toc_cb)
+        # v2.16.0: the note-embed expansion (default off - the engine's
+        # own default keeps the output byte-identical; on carries
+        # embeds='expand' to the export and the browser check)
+        self.html_embeds_cb = QCheckBox(self._("editor_html_embeds_cb"))
+        row.addWidget(self.html_embeds_cb)
         self.html_export_button = QPushButton(
             self._("editor_html_export_button"))
         self.html_export_button.setEnabled(False)
@@ -7793,7 +8238,8 @@ class EditorPage(QScrollArea):
             out_dir=str(self._html_dir), on_exists=on_exists,
             extra=export_html_model.call_args(
                 self.html_math_cb.isChecked(),
-                self.html_toc_cb.isChecked())))
+                self.html_toc_cb.isChecked(),
+                self.html_embeds_cb.isChecked())))
         if not started:
             self.html_export_button.setEnabled(True)
 
@@ -7813,10 +8259,15 @@ class EditorPage(QScrollArea):
         check_out = export_html_model.browser_check_note_dir(
             self._settings_dir, widget.relpath)
         self._browser_check_out = check_out
+        # v2.16.0: the embeds choice rides the browser check too - the
+        # preview matches the export's embed expansion
+        extra = {"math": "mathml"}
+        if self.html_embeds_cb.isChecked():
+            extra["embeds"] = "expand"
         started = self._start_html_worker(RenameWorker(
             self._vault, "browser_check", note=widget.relpath,
             out_dir=str(check_out),
-            on_exists="overwrite", extra={"math": "mathml"}))
+            on_exists="overwrite", extra=extra))
         if not started:
             self.html_browser_button.setEnabled(True)
 
@@ -7831,6 +8282,13 @@ class EditorPage(QScrollArea):
         # math value, or an all-zero one, adds no line)
         for row_key, count in export_html_model.math_rows(
                 result.get("math")):
+            text += "\n" + self._(row_key) + ": " + str(count)
+        # v2.16.0: the embed expansion counts ride the status too - the
+        # function reads the return as-is, so a return without the
+        # embeds value adds no line (the engine's export_html return
+        # does not yet carry the embeds value, so the rows stay empty
+        # until the engine adds them)
+        for row_key, count in export_html_model.embed_expand_rows(result):
             text += "\n" + self._(row_key) + ": " + str(count)
         self.html_status_label.setText(text)
         if job == "browser_check":
@@ -9804,6 +10262,14 @@ class MainWindow(QMainWindow):
         self.export_site_page = ExportSitePage(self.lang, self.storage)
         self._register_page("export_site", self.export_site_page)
 
+        # v2.16.0 (the slides page): one note as a browser-presented
+        # slide deck.  The export leaves the UI thread (the export
+        # pattern) and writes the slide-deck HTML; the browser check
+        # writes into the tray's own store and opens the default
+        # browser, both on their own clicks only.
+        self.slides_page = SlidesPage(self.lang, self.storage)
+        self._register_page("slides", self.slides_page)
+
         # 2.14.0 (the attachments page): the read-only attachments
         # observation.  The observation leaves the UI thread (the
         # notes pattern) and writes nothing to disk; the filter, the
@@ -10182,6 +10648,9 @@ class MainWindow(QMainWindow):
         # 2.13.0: the export page keeps its own folder field too
         # (the notes shape)
         "export_site": "export_site_vault_edit",
+        # v2.16.0: the slides page keeps its own folder field too
+        # (the notes shape)
+        "slides": "slides_vault_edit",
         # 2.14.0: the attachments page keeps its own folder field too
         # (the notes shape)
         "attachments": "attachments_vault_edit",
@@ -10220,6 +10689,15 @@ class MainWindow(QMainWindow):
             for p in (Path(p) for p in paths):
                 if p.is_file() and p.suffix.lower() == ".png":
                     self.mask_page.run_image_masking(image_path=p)
+                    return
+        if key == "slides":
+            # v2.16.0: a dropped .md note fills the page's note input
+            # with the note's relative path (the same relative-path
+            # writing the materials page's starting notes use); a
+            # dropped folder falls through to the input-field fill below
+            for p in (Path(p) for p in paths):
+                if p.is_file() and p.suffix.lower() == ".md":
+                    self.slides_page.fill_note_from_path(p)
                     return
         attr = self._FOLDER_INPUT_FIELDS.get(key)
         if attr is None:
@@ -10365,6 +10843,9 @@ class MainWindow(QMainWindow):
         # 2.14.0: the attachments observation winds down the same way.
         if getattr(self, "attachments_page", None) is not None:
             self.attachments_page.shutdown_thread()
+        # v2.16.0: the slides export winds down the same way.
+        if getattr(self, "slides_page", None) is not None:
+            self.slides_page.shutdown_thread()
         # 2.11.0: the pack pages wind down the same way.
         if getattr(self, "pack_page", None) is not None:
             self.pack_page.shutdown_thread()

@@ -1,6 +1,6 @@
 # ページの登録（PAGE_DEFS）
 
-Sieve Tray 2.15.0。サイドバーの 29 行（ページ 23 + 見出し 6）は、
+Sieve Tray 2.16.0。サイドバーの 30 行（ページ 24 + 見出し 6）は、
 `sieve_tray_gui.py` のモジュール層にある **1 か所の登録表 `PAGE_DEFS`** だけで定義される。
 サイドバーの行・「はじめに」のカード・`Ctrl/Cmd+1〜9`・`last_page` の復元・
 ドロップの候補（純関数 `drop_candidates`）は、すべてこの表から作られる。
@@ -32,6 +32,13 @@ Sieve Tray 2.15.0。サイドバーの 29 行（ページ 23 + 見出し 6）は
 `{".md"}`、`file_delivers` は偽（notes・pack と同じ発想：一致したファイルは
 ページを開くだけ）。「はじめに」のカード `start_card_notes` は
 `export_site` を `reply_check` の後に載せる。
+
+2.16.0（スライドのページ）：`slides` は `grp_notes` の見出しの下、
+`export_site` の後に 1 行足る。`folder_input` と `folder_delivers` は真
+（フォルダを落とすと、そのフォルダがこのページ専用の入力欄に入る）。
+`file_exts` は `{".md"}`、`file_delivers` は真（一致した .md ファイルは
+ノートの入力欄に入る。ノート 1 つの選択）。「はじめに」のカード
+`start_card_notes` は `slides` を `export_site` の後に載せる。
 
 2.11.0（材料のページ）：`pack` は `grp_notes` の見出しの下、`notes` の
 後に 1 行足る（行 26・ページ 20）。`folder_input` と `folder_delivers`
