@@ -79,6 +79,8 @@ from sieve_canon import CN_CLEAN_EXTS, CN_TEXT_EXTS
 # module - Tray never carries a copy (NO-T09).
 import sieve_notes
 from sieve_tray_notes import (
+    notes_check_words,
+    notes_finding_name_cell,
     notes_findings_model,
     notes_graph_output,
     notes_overview_note_rows,
@@ -650,7 +652,7 @@ class NotesWorker(QObject):
 
     def __init__(self, vault: Path, job: str, *, include_hidden_dirs=False,
                  view="links", fmt="svg", rules_text=None, order=None,
-                 checks=(), require_keys=()):
+                 checks=(), require_keys=(), aliases=False):
         super().__init__()
         self.vault = vault
         self.job = job                # "observe" | "graph" | "plan"
@@ -662,9 +664,15 @@ class NotesWorker(QObject):
         # 2.12.0: the markdown checks ride the page's own checkbox
         self.checks = tuple(checks)
         self.require_keys = tuple(require_keys)
+        # v2.18.0: the aliases resolution rides the page's own checkbox
+        self.aliases = bool(aliases)
 
     def run(self):
         try:
+            # v2.18.0: the aliases resolution rides the page's own
+            # checkbox - off hands no argument at all (the engine's own
+            # default keeps the plain run)
+            alias_kwargs = {"aliases": True} if self.aliases else {}
             if self.job == "observe":
                 # one explain=True call serves the overview and the
                 # candidates join: its totals/notes equal the plain
@@ -672,12 +680,14 @@ class NotesWorker(QObject):
                 # the broken-links rows carry reason/candidates
                 index = sieve_notes.index_vault(
                     self.vault, explain=True,
-                    include_hidden_dirs=self.include_hidden_dirs)
+                    include_hidden_dirs=self.include_hidden_dirs,
+                    **alias_kwargs)
                 self.progress.emit("index")
                 diagnose = sieve_notes.diagnose_vault(
                     self.vault,
                     include_hidden_dirs=self.include_hidden_dirs,
-                    checks=self.checks, require_keys=self.require_keys)
+                    checks=self.checks, require_keys=self.require_keys,
+                    **alias_kwargs)
                 self.progress.emit("diagnose")
                 tags = sieve_notes.tags_vault(
                     self.vault,
@@ -697,7 +707,8 @@ class NotesWorker(QObject):
             elif self.job == "graph":
                 result = sieve_notes.graph_vault(
                     self.vault, view=self.view, fmt=self.fmt,
-                    include_hidden_dirs=self.include_hidden_dirs)
+                    include_hidden_dirs=self.include_hidden_dirs,
+                    **alias_kwargs)
                 self.finished.emit(("graph", result))
             elif self.job == "plan":
                 if self.rules_text is not None and self.order is None:
@@ -740,7 +751,7 @@ class PackWorker(QObject):
     def __init__(self, vault, job, *, roots=None, hops=0, direction="out",
                  granularity="full", template=None, values=None,
                  goal=None, constraints=None, budget_tokens=None,
-                 diet=False, reply=None, receipt=None):
+                 diet=False, reply=None, receipt=None, aliases=False):
         super().__init__()
         self.vault = vault
         self.job = job                # "pack" | "reply" | "verify"
@@ -756,10 +767,17 @@ class PackWorker(QObject):
         self.diet = diet
         self.reply = reply
         self.receipt = receipt
+        # v2.18.0: the aliases resolution rides the page's own checkbox
+        self.aliases = bool(aliases)
 
     def run(self):
         try:
             if self.job == "pack":
+                # v2.18.0: the aliases resolution rides the checkbox -
+                # off hands no argument at all (the engine's own
+                # default); the return's receipt carries the selection
+                # as the engine wrote it and Tray copies it unchanged
+                alias_kwargs = {"aliases": True} if self.aliases else {}
                 result = sieve_notes.pack_vault(
                     self.vault,
                     roots=self.roots or [],
@@ -771,7 +789,8 @@ class PackWorker(QObject):
                     goal=self.goal,
                     constraints=self.constraints,
                     budget_tokens=self.budget_tokens,
-                    diet=self.diet)
+                    diet=self.diet,
+                    **alias_kwargs)
                 self.progress.emit("pack")
                 self.finished.emit(("pack", result))
             elif self.job == "reply":
@@ -2738,9 +2757,10 @@ class NotesPage(QScrollArea):
     # vault rides along for the editor with none set yet
     open_note_requested = Signal(str, str, int)
 
-    def __init__(self, lang: str, parent=None):
+    def __init__(self, lang: str, storage=None, parent=None):
         super().__init__(parent)
         self.lang = lang
+        self.storage = storage
         self._ = lambda key, **kw: tr(lang, key, **kw)
         # the same page shape as CohortPage (§3.1 ruling ③b): a scroll
         # area with the Ignored policy so the layout's minimum height
@@ -2790,10 +2810,38 @@ class NotesPage(QScrollArea):
         # 2.12.0: the markdown checks (default off) and the required
         # frontmatter keys - both ride the engine's own parameters, so
         # the plain run stays the plain run (the seven findings rows).
+        # v2.18.0: the diagnose checks ride one checkbox per engine
+        # word (the engine's own DIAGNOSE_CHECKS list): the words the
+        # runs carry are read off the same list at run time - Tray
+        # carries no copy of them - and the choices ride the settings
+        # (the editor page's way; the 2.12.0 first check keeps the
+        # attribute the 2.12.0 tests click).
         checks_row = QHBoxLayout()
-        self.notes_markdown_cb = QCheckBox(self._("notes_markdown_cb"))
-        self.notes_markdown_cb.setToolTip(self._("notes_markdown_tooltip"))
-        checks_row.addWidget(self.notes_markdown_cb)
+        self._notes_check_cbs = {}
+        for word in sieve_notes.DIAGNOSE_CHECKS:
+            if self._notes_check_cbs:
+                cb = QCheckBox(self._("notes_check_" + word))
+                cb.setToolTip(self._("notes_check_" + word
+                                     + "_tooltip"))
+            else:
+                cb = QCheckBox(self._("notes_check_markdown"))
+                cb.setToolTip(self._("notes_check_markdown_tooltip"))
+                self.notes_markdown_cb = cb
+            setting = "notes_check_" + word
+            cb.setChecked(self._stored_flag(setting))
+            cb.toggled.connect(
+                lambda on, key=setting: self._store_flag(key, on))
+            checks_row.addWidget(cb)
+            self._notes_check_cbs[word] = cb
+        # v2.18.0: the aliases resolution (default off) - the argument
+        # rides the observe and the graph runs alike
+        self.notes_aliases_cb = QCheckBox(self._("aliases_resolve_cb"))
+        self.notes_aliases_cb.setToolTip(self._("aliases_resolve_tooltip"))
+        self.notes_aliases_cb.setChecked(
+            self._stored_flag("notes_aliases"))
+        self.notes_aliases_cb.toggled.connect(
+            lambda on: self._store_flag("notes_aliases", on))
+        checks_row.addWidget(self.notes_aliases_cb)
         checks_row.addWidget(QLabel(self._("notes_require_keys_label")))
         self.notes_require_keys_edit = QLineEdit()
         self.notes_require_keys_edit.setPlaceholderText(
@@ -2832,6 +2880,23 @@ class NotesPage(QScrollArea):
         self._notes_graph_output_text = None
         self._notes_graph_error = None
         self.setWidget(content)
+
+    # ------------------------------------------------------------------
+    # the stored choices (the editor page's way: "1" / "0"; a missing
+    # key reads as off - the defaults stay the engine's own)
+    # ------------------------------------------------------------------
+
+    def _stored_flag(self, key):
+        if self.storage is None:
+            return False
+        try:
+            return self.storage.get_setting(key) == "1"
+        except Exception:
+            return False
+
+    def _store_flag(self, key, on):
+        if self.storage is not None:
+            self.storage.set_setting(key, "1" if on else "0")
 
     # ------------------------------------------------------------------
     # the tab builders
@@ -3210,11 +3275,15 @@ class NotesPage(QScrollArea):
         vault = self.notes_input_edit.text()
         if not vault:
             return
-        # 2.12.0: the markdown checks ride the checkbox (default off
-        # keeps the plain run); the keys list is the typed text split
-        # on commas, empty items dropped
-        checks = ("markdown",) if self.notes_markdown_cb.isChecked() \
-            else ()
+        # 2.12.0: the diagnose checks ride the checkboxes (default off
+        # keeps the plain run); the words ride the engine's own
+        # DIAGNOSE_CHECKS list at call time (no word copy in Tray).
+        # v2.18.0: the aliases resolution rides its own checkbox.  The
+        # keys list is the typed text split on commas, empty items
+        # dropped
+        checks = notes_check_words({
+            word: cb.isChecked()
+            for word, cb in self._notes_check_cbs.items()})
         require_keys = tuple(
             part.strip() for part in
             self.notes_require_keys_edit.text().split(",")
@@ -3222,7 +3291,8 @@ class NotesPage(QScrollArea):
         self._start_notes_worker(NotesWorker(
             Path(vault), "observe",
             include_hidden_dirs=self.notes_hidden_cb.isChecked(),
-            checks=checks, require_keys=require_keys))
+            checks=checks, require_keys=require_keys,
+            aliases=self.notes_aliases_cb.isChecked()))
 
     def run_graph(self):
         vault = self.notes_input_edit.text()
@@ -3233,7 +3303,8 @@ class NotesPage(QScrollArea):
             Path(vault), "graph",
             include_hidden_dirs=self.notes_hidden_cb.isChecked(),
             view=self.notes_view_combo.currentText(),
-            fmt=self.notes_fmt_combo.currentText()))
+            fmt=self.notes_fmt_combo.currentText(),
+            aliases=self.notes_aliases_cb.isChecked()))
 
     def run_plan(self):
         vault = self.notes_input_edit.text()
@@ -3312,7 +3383,8 @@ class NotesPage(QScrollArea):
         for r, row in enumerate(frows):
             values = [row["note"], str(row["line"] if row["line"]
                                        is not None else ""),
-                      row["kind"], row["name"] or "",
+                      row["kind"],
+                      notes_finding_name_cell(row) or "",
                       ", ".join(row["candidates"])
                       if row["candidates"] else ""]
             for c, value in enumerate(values):
@@ -3710,7 +3782,7 @@ class SlidesWorker(QObject):
 
     def __init__(self, vault, job, *, note, out_dir,
                  split="hr", lang="ja", copy_attachments=True,
-                 on_exists="error"):
+                 on_exists="error", extra=None):
         super().__init__()
         self.vault = vault
         self.job = job  # "browser_check" | "export"
@@ -3720,6 +3792,9 @@ class SlidesWorker(QObject):
         self.lang = lang
         self.copy_attachments = copy_attachments
         self.on_exists = on_exists
+        # v2.18.0: the theme / aliases / speaker-notes arguments,
+        # assembled by the pure layer (the defaults hand no argument)
+        self.extra = dict(extra) if extra else {}
 
     def run(self):
         try:
@@ -3728,7 +3803,7 @@ class SlidesWorker(QObject):
                 self.vault, self.note, self.out_dir,
                 split=self.split, lang=self.lang,
                 copy_attachments=self.copy_attachments,
-                on_exists=self.on_exists)
+                on_exists=self.on_exists, **self.extra)
             self.finished.emit((self.job, result))
         except Exception as e:
             self.failed.emit(f"{type(e).__name__}: {e}")
@@ -4535,6 +4610,11 @@ class PackPage(QScrollArea):
         params.addWidget(self.pack_constraints_edit, 2, 4, 1, 2)
         self.pack_diet_cb = QCheckBox(self._("pack_diet_cb"))
         params.addWidget(self.pack_diet_cb, 3, 0, 1, 3)
+        # v2.18.0: the aliases resolution (default off) - the argument
+        # rides the build only
+        self.pack_aliases_cb = QCheckBox(self._("aliases_resolve_cb"))
+        self.pack_aliases_cb.setToolTip(self._("aliases_resolve_tooltip"))
+        params.addWidget(self.pack_aliases_cb, 3, 3, 1, 3)
         params.setColumnStretch(5, 1)
         layout.addLayout(params)
 
@@ -4724,7 +4804,8 @@ class PackPage(QScrollArea):
             goal=self.pack_goal_edit.text().strip() or None,
             constraints=self.pack_constraints_edit.text().strip() or None,
             budget_tokens=budget or None,
-            diet=self.pack_diet_cb.isChecked()))
+            diet=self.pack_diet_cb.isChecked(),
+            aliases=self.pack_aliases_cb.isChecked()))
 
     def _start_worker(self, worker: PackWorker):
         """The common thread wiring (the notes page's shape): one run
@@ -4949,6 +5030,7 @@ class ExportSitePage(QScrollArea):
     def __init__(self, lang: str, storage=None, parent=None):
         super().__init__(parent)
         self.lang = lang
+        self.storage = storage
         self._ = lambda key, **kw: tr(lang, key, **kw)
         # the same page shape as PackPage: a scroll area with the
         # Ignored policy so the layout can shrink with the sidebar
@@ -5061,6 +5143,53 @@ class ExportSitePage(QScrollArea):
             self._("export_site_embeds_cb"))
         params.addWidget(self.export_site_embeds_cb, 3, 0, 1, 6)
         self.export_site_embeds_cb.toggled.connect(self._invalidate_preview)
+        # v2.18.0: the theme and the alias resolution ride the same
+        # choices the editor's HTML export offers (the theme words ride
+        # the engine's own EXPORT_THEMES, the display names the
+        # per-word keys; both start on the engine's own default and a
+        # changed choice voids the check), and the two new page kinds
+        # join the export page alone.  All four ride the settings.
+        self.export_site_theme_combo = QComboBox()
+        for w in export_html_model.theme_words():
+            self.export_site_theme_combo.addItem(
+                self._(export_html_model.theme_key(w)), w)
+        self.export_site_aliases_cb = QCheckBox(
+            self._("aliases_resolve_cb"))
+        self.export_site_aliases_cb.setToolTip(
+            self._("aliases_resolve_tooltip"))
+        self.export_site_tag_pages_cb = QCheckBox(
+            self._("export_site_tag_pages_cb"))
+        self.export_site_tag_pages_cb.setToolTip(
+            self._("export_site_tag_pages_tooltip"))
+        self.export_site_date_pages_cb = QCheckBox(
+            self._("export_site_date_pages_cb"))
+        self.export_site_date_pages_cb.setToolTip(
+            self._("export_site_date_pages_tooltip"))
+        params.addWidget(QLabel(self._("export_theme_label")), 4, 0)
+        params.addWidget(self.export_site_theme_combo, 4, 1)
+        params.addWidget(self.export_site_aliases_cb, 4, 2, 1, 2)
+        params.addWidget(self.export_site_tag_pages_cb, 4, 4, 1, 2)
+        params.addWidget(self.export_site_date_pages_cb, 5, 0, 1, 3)
+        self._restore_theme_combo(self.export_site_theme_combo,
+                                  "export_site_theme")
+        self._restore_flag(self.export_site_aliases_cb,
+                           "export_site_aliases")
+        self._restore_flag(self.export_site_tag_pages_cb,
+                           "export_site_tag_pages")
+        self._restore_flag(self.export_site_date_pages_cb,
+                           "export_site_date_pages")
+        for cb, key in (
+                (self.export_site_aliases_cb, "export_site_aliases"),
+                (self.export_site_tag_pages_cb, "export_site_tag_pages"),
+                (self.export_site_date_pages_cb,
+                 "export_site_date_pages")):
+            cb.toggled.connect(self._invalidate_preview)
+            cb.toggled.connect(lambda on, k=key: self._store_flag(k, on))
+        self.export_site_theme_combo.currentIndexChanged.connect(
+            self._invalidate_preview)
+        self.export_site_theme_combo.currentIndexChanged.connect(
+            lambda _i: self._store_combo_word(
+                self.export_site_theme_combo, "export_site_theme"))
         params.setColumnStretch(5, 1)
         layout.addLayout(params)
 
@@ -5150,6 +5279,43 @@ class ExportSitePage(QScrollArea):
         table.setSelectionBehavior(QTableWidget.SelectRows)
         return table
 
+    # ------------------------------------------------------------------
+    # the stored choices (the editor page's way: "1" / "0" for the
+    # flags, the engine's own word for the theme; a missing key reads
+    # as the engine's own default - the defaults stay the plain runs)
+    # ------------------------------------------------------------------
+
+    def _restore_flag(self, cb, key):
+        if self.storage is None:
+            return
+        try:
+            cb.setChecked(self.storage.get_setting(key) == "1")
+        except Exception:
+            pass
+
+    def _store_flag(self, key, on):
+        if self.storage is not None:
+            self.storage.set_setting(key, "1" if on else "0")
+
+    def _restore_theme_combo(self, combo, key):
+        if self.storage is None:
+            return
+        try:
+            word = self.storage.get_setting(key) or None
+        except Exception:
+            word = None
+        words = [combo.itemData(i) for i in range(combo.count())]
+        if word not in words:
+            word = export_html_model.theme_default_word()
+        if word in words:
+            combo.setCurrentIndex(words.index(word))
+
+    def _store_combo_word(self, combo, key):
+        if self.storage is not None:
+            word = combo.currentData()
+            if word is not None:
+                self.storage.set_setting(key, str(word))
+
     def _fill_pairs(self, rows) -> None:
         table = self.export_site_result_table
         table.setRowCount(len(rows))
@@ -5231,7 +5397,11 @@ class ExportSitePage(QScrollArea):
             extra=export_html_model.call_args(
                 self.export_site_math_cb.isChecked(),
                 self.export_site_toc_cb.isChecked(),
-                self.export_site_embeds_cb.isChecked())))
+                self.export_site_embeds_cb.isChecked(),
+                theme=self.export_site_theme_combo.currentData(),
+                aliases=self.export_site_aliases_cb.isChecked(),
+                tag_pages=self.export_site_tag_pages_cb.isChecked(),
+                date_pages=self.export_site_date_pages_cb.isChecked())))
 
     def _start_worker(self, worker: ExportWorker):
         """The common thread wiring (the pack page's shape): one run at
@@ -5371,7 +5541,11 @@ class ExportSitePage(QScrollArea):
             extra=export_html_model.call_args(
                 self.export_site_math_cb.isChecked(),
                 self.export_site_toc_cb.isChecked(),
-                self.export_site_embeds_cb.isChecked()),
+                self.export_site_embeds_cb.isChecked(),
+                theme=self.export_site_theme_combo.currentData(),
+                aliases=self.export_site_aliases_cb.isChecked(),
+                tag_pages=self.export_site_tag_pages_cb.isChecked(),
+                date_pages=self.export_site_date_pages_cb.isChecked()),
             on_exists="overwrite"
             if self.export_site_overwrite_cb.isChecked() else "error"))
 
@@ -5424,6 +5598,7 @@ class SlidesPage(QScrollArea):
     def __init__(self, lang: str, storage=None, parent=None):
         super().__init__(parent)
         self.lang = lang
+        self.storage = storage
         self._ = lambda key, **kw: tr(lang, key, **kw)
         self.setFrameShape(QScrollArea.Shape.NoFrame)
         self.setWidgetResizable(True)
@@ -5486,7 +5661,43 @@ class SlidesPage(QScrollArea):
         self.slides_attachments_cb.setChecked(True)
         params.addWidget(self.slides_attachments_cb, 0, 4)
         params.setColumnStretch(5, 1)
+        # v2.18.0: the theme, the alias resolution and the speaker-notes
+        # handling (the words ride the engine's own EXPORT_THEMES and
+        # EXPORT_SLIDES_SPEAKER_NOTES, the display names the per-word
+        # keys; all start on the engine's own default).  All three ride
+        # the settings, and the browser check carries the same choices
+        # the export does.
+        self.slides_theme_combo = QComboBox()
+        for w in export_html_model.theme_words():
+            self.slides_theme_combo.addItem(
+                self._(export_html_model.theme_key(w)), w)
+        self.slides_aliases_cb = QCheckBox(self._("aliases_resolve_cb"))
+        self.slides_aliases_cb.setToolTip(self._("aliases_resolve_tooltip"))
+        self.slides_speaker_combo = QComboBox()
+        for w in export_html_model.speaker_notes_words():
+            self.slides_speaker_combo.addItem(
+                self._(export_html_model.speaker_notes_key(w)), w)
+        params.addWidget(QLabel(self._("export_theme_label")), 1, 0)
+        params.addWidget(self.slides_theme_combo, 1, 1)
+        params.addWidget(self.slides_aliases_cb, 1, 2)
+        params.addWidget(QLabel(self._("slides_speaker_label")), 1, 3)
+        params.addWidget(self.slides_speaker_combo, 1, 4)
+        self.slides_theme_combo.setToolTip(
+            self._("export_theme_tooltip"))
+        self.slides_speaker_combo.setToolTip(
+            self._("slides_speaker_tooltip"))
         layout.addLayout(params)
+        self._restore_theme_combo(self.slides_theme_combo, "slides_theme")
+        self.slides_aliases_cb.setChecked(self._stored_flag("slides_aliases"))
+        self._restore_speaker_combo()
+        self.slides_theme_combo.currentIndexChanged.connect(
+            lambda _i: self._store_combo_word(self.slides_theme_combo,
+                                              "slides_theme"))
+        self.slides_aliases_cb.toggled.connect(
+            lambda on: self._store_flag("slides_aliases", on))
+        self.slides_speaker_combo.currentIndexChanged.connect(
+            lambda _i: self._store_combo_word(self.slides_speaker_combo,
+                                              "slides_speaker_notes"))
 
         # -- the browser check row: the preview opens the default
         # browser, on this click only
@@ -5545,14 +5756,26 @@ class SlidesPage(QScrollArea):
             self._("slides_open_slides_tooltip"))
         self.slides_open_slides_button.setEnabled(False)
         self.slides_open_slides_button.clicked.connect(self.open_slides)
+        # v2.18.0: the speaker-notes open - the same on-its-own-click
+        # shape the two opens above ride; it lights when the last
+        # export's return carries the notes file (the split choice's)
+        self.slides_open_notes_button = QPushButton(
+            self._("slides_open_notes_button"))
+        self.slides_open_notes_button.setToolTip(
+            self._("slides_open_notes_tooltip"))
+        self.slides_open_notes_button.setEnabled(False)
+        self.slides_open_notes_button.clicked.connect(
+            self.open_speaker_notes)
         actions.addWidget(self.slides_run_button)
         actions.addWidget(self.slides_open_out_button)
         actions.addWidget(self.slides_open_slides_button)
+        actions.addWidget(self.slides_open_notes_button)
         actions.addStretch(1)
         layout.addLayout(actions)
 
         self._last_out_dir: Path | None = None
         self._last_slides_path: Path | None = None
+        self._last_notes_path: Path | None = None
         self._browser_check_out: Path | None = None
         self._slides_thread: QThread | None = None
         self._slides_worker: SlidesWorker | None = None
@@ -5586,6 +5809,57 @@ class SlidesPage(QScrollArea):
                               & ~Qt.ItemFlag.ItemIsEditable)
             table.setItem(r, 0, item_cell)
             table.setItem(r, 1, value_cell)
+
+    # ------------------------------------------------------------------
+    # the stored choices (the editor page's way: "1" / "0" for the
+    # flags, the engine's own word for the combos; a missing key reads
+    # as the engine's own default - the defaults stay the plain runs)
+    # ------------------------------------------------------------------
+
+    def _stored_flag(self, key):
+        if self.storage is None:
+            return False
+        try:
+            return self.storage.get_setting(key) == "1"
+        except Exception:
+            return False
+
+    def _store_flag(self, key, on):
+        if self.storage is not None:
+            self.storage.set_setting(key, "1" if on else "0")
+
+    def _restore_theme_combo(self, combo, key):
+        if self.storage is None:
+            return
+        try:
+            word = self.storage.get_setting(key) or None
+        except Exception:
+            word = None
+        words = [combo.itemData(i) for i in range(combo.count())]
+        if word not in words:
+            word = export_html_model.theme_default_word()
+        if word in words:
+            combo.setCurrentIndex(words.index(word))
+
+    def _restore_speaker_combo(self):
+        combo = self.slides_speaker_combo
+        if self.storage is None:
+            return
+        try:
+            word = self.storage.get_setting("slides_speaker_notes") or None
+        except Exception:
+            word = None
+        words = [combo.itemData(i) for i in range(combo.count())]
+        if word not in words:
+            word = export_html_model.speaker_notes_default_word()
+        if word in words:
+            combo.setCurrentIndex(words.index(word))
+
+    def _store_combo_word(self, combo, key):
+        if self.storage is not None:
+            word = combo.currentData()
+            if word is not None:
+                self.storage.set_setting(key, str(word))
 
     # ------------------------------------------------------------------
     # the input rows
@@ -5652,6 +5926,17 @@ class SlidesPage(QScrollArea):
             and bool(self.slides_note_edit.text().strip())
             and bool(self.slides_outdir_edit.text().strip()))
 
+    def _speaker_extra(self):
+        """The engine call arguments of the theme, the alias resolution
+        and the speaker-notes handling - one assembly for the browser
+        check and the export (the pure layer suppresses the engine's
+        own defaults)."""
+        return export_html_model.call_args(
+            math_on=False, toc_on=False,
+            theme=self.slides_theme_combo.currentData(),
+            aliases=self.slides_aliases_cb.isChecked(),
+            speaker_notes=self.slides_speaker_combo.currentData())
+
     def run_browser_check(self):
         """The browser check: the note renders to one slide-deck HTML
         file in the tray's own store (one fixed folder per note,
@@ -5672,7 +5957,7 @@ class SlidesPage(QScrollArea):
             split=self.slides_split_combo.currentText(),
             lang=self.slides_lang_combo.currentText(),
             copy_attachments=self.slides_attachments_cb.isChecked(),
-            on_exists="overwrite"))
+            on_exists="overwrite", extra=self._speaker_extra()))
         if not started:
             self.slides_browser_button.setEnabled(True)
 
@@ -5692,7 +5977,7 @@ class SlidesPage(QScrollArea):
             split=self.slides_split_combo.currentText(),
             lang=self.slides_lang_combo.currentText(),
             copy_attachments=self.slides_attachments_cb.isChecked(),
-            on_exists=on_exists))
+            on_exists=on_exists, extra=self._speaker_extra()))
 
     def _start_worker(self, worker: SlidesWorker):
         try:
@@ -5755,6 +6040,15 @@ class SlidesPage(QScrollArea):
         self._last_slides_path = out_dir / result["path"]
         self.slides_open_out_button.setEnabled(True)
         self.slides_open_slides_button.setEnabled(True)
+        # v2.18.0: the speaker-notes file lights its own open button -
+        # only when the return carries one (the split choice's)
+        notes_path = result.get("notes_path")
+        if notes_path:
+            self._last_notes_path = out_dir / notes_path
+            self.slides_open_notes_button.setEnabled(True)
+        else:
+            self._last_notes_path = None
+            self.slides_open_notes_button.setEnabled(False)
 
     # ------------------------------------------------------------------
     # the two opens
@@ -5775,6 +6069,16 @@ class SlidesPage(QScrollArea):
         from PySide6.QtCore import QUrl
         QDesktopServices.openUrl(
             QUrl.fromLocalFile(str(self._last_slides_path)))
+
+    def open_speaker_notes(self):
+        """Open the written speaker notes file with the default app -
+        on this click only, never on the export itself."""
+        if self._last_notes_path is None:
+            return
+        from PySide6.QtGui import QDesktopServices
+        from PySide6.QtCore import QUrl
+        QDesktopServices.openUrl(
+            QUrl.fromLocalFile(str(self._last_notes_path)))
 
     def shutdown_thread(self):
         try:
@@ -7893,6 +8197,30 @@ class EditorPage(QScrollArea):
         # embeds='expand' to the export and the browser check)
         self.html_embeds_cb = QCheckBox(self._("editor_html_embeds_cb"))
         row.addWidget(self.html_embeds_cb)
+        # v2.18.0: the theme and the alias resolution (the theme words
+        # ride the engine's own EXPORT_THEMES, the display names the
+        # per-word keys; both start on the engine's own default and
+        # both ride the settings; the browser check carries the same
+        # choices the export does)
+        self.html_theme_combo = QComboBox()
+        for w in export_html_model.theme_words():
+            self.html_theme_combo.addItem(
+                self._(export_html_model.theme_key(w)), w)
+        self.html_theme_combo.setToolTip(self._("export_theme_tooltip"))
+        row.addWidget(QLabel(self._("export_theme_label")))
+        row.addWidget(self.html_theme_combo)
+        self.html_aliases_cb = QCheckBox(self._("aliases_resolve_cb"))
+        self.html_aliases_cb.setToolTip(self._("aliases_resolve_tooltip"))
+        row.addWidget(self.html_aliases_cb)
+        self._restore_theme_combo(self.html_theme_combo,
+                                  "editor_html_theme")
+        self.html_aliases_cb.setChecked(
+            self._stored_flag("editor_html_aliases"))
+        self.html_theme_combo.currentIndexChanged.connect(
+            lambda _i: self._store_combo_word(self.html_theme_combo,
+                                              "editor_html_theme"))
+        self.html_aliases_cb.toggled.connect(
+            lambda on: self._store_flag("editor_html_aliases", on))
         self.html_export_button = QPushButton(
             self._("editor_html_export_button"))
         self.html_export_button.setEnabled(False)
@@ -7929,6 +8257,43 @@ class EditorPage(QScrollArea):
         self._html_thread = None
         self._html_worker = None
         return panel
+
+    # ------------------------------------------------------------------
+    # the stored choices of the export panel (the editor page's way:
+    # "1" / "0" for the flags, the engine's own word for the theme; a
+    # missing key reads as the engine's own default)
+    # ------------------------------------------------------------------
+
+    def _stored_flag(self, key):
+        if self.storage is None:
+            return False
+        try:
+            return self.storage.get_setting(key) == "1"
+        except Exception:
+            return False
+
+    def _store_flag(self, key, on):
+        if self.storage is not None:
+            self.storage.set_setting(key, "1" if on else "0")
+
+    def _restore_theme_combo(self, combo, key):
+        if self.storage is None:
+            return
+        try:
+            word = self.storage.get_setting(key) or None
+        except Exception:
+            word = None
+        words = [combo.itemData(i) for i in range(combo.count())]
+        if word not in words:
+            word = export_html_model.theme_default_word()
+        if word in words:
+            combo.setCurrentIndex(words.index(word))
+
+    def _store_combo_word(self, combo, key):
+        if self.storage is not None:
+            word = combo.currentData()
+            if word is not None:
+                self.storage.set_setting(key, str(word))
 
     def _build_convert_panel(self):
         """The 2.13.0 conversion panel: the two conversion buttons
@@ -8348,7 +8713,9 @@ class EditorPage(QScrollArea):
             extra=export_html_model.call_args(
                 self.html_math_cb.isChecked(),
                 self.html_toc_cb.isChecked(),
-                self.html_embeds_cb.isChecked())))
+                self.html_embeds_cb.isChecked(),
+                theme=self.html_theme_combo.currentData(),
+                aliases=self.html_aliases_cb.isChecked())))
         if not started:
             self.html_export_button.setEnabled(True)
 
@@ -8369,10 +8736,13 @@ class EditorPage(QScrollArea):
             self._settings_dir, widget.relpath)
         self._browser_check_out = check_out
         # v2.16.0: the embeds choice rides the browser check too - the
-        # preview matches the export's embed expansion
-        extra = {"math": "mathml"}
-        if self.html_embeds_cb.isChecked():
-            extra["embeds"] = "expand"
+        # preview matches the export's embed expansion.  v2.18.0: the
+        # theme and the alias resolution ride the same choices the
+        # export does
+        extra = export_html_model.call_args(
+            True, False, self.html_embeds_cb.isChecked(),
+            theme=self.html_theme_combo.currentData(),
+            aliases=self.html_aliases_cb.isChecked())
         started = self._start_html_worker(RenameWorker(
             self._vault, "browser_check", note=widget.relpath,
             out_dir=str(check_out),
@@ -9788,7 +10158,7 @@ class StandaloneNotesWindow(QMainWindow):
         self.lang = lang
         self.storage = storage
         self._closing = False
-        self.page = NotesPage(lang)
+        self.page = NotesPage(lang, storage)
         self.page.open_window_requested.connect(self._request_another)
         self._open_another = None  # wired by the main window
         self.setCentralWidget(self.page)
@@ -10343,7 +10713,7 @@ class MainWindow(QMainWindow):
         # sieve_notes public return value; the observations leave the
         # UI thread (the same pattern as the Cohort page) and the
         # observation writes nothing to disk.
-        self.notes_page = NotesPage(self.lang)
+        self.notes_page = NotesPage(self.lang, self.storage)
         self._register_page("notes", self.notes_page)
         # 2.12.0: the findings and task rows open the note in the
         # editor - the container switches the page and jumps to the line

@@ -89,7 +89,19 @@ requires-python = ">=3.10"
 # note answers rendered 3 / not_rendered 1 / unsupported_command 1
 # with both MathML fragments in the body, and the call without the
 # math argument stays byte-identical to the 2.14.0 output.
-dependencies = ["sieve-lens[pdf,html-css-full]>=0.24.0", "sieve-scope>=1.5.0", "sieve-referee>=1.6.0", "sieve-notes>=0.17.0"]
+# v2.18.0 (the export choices and the new observations): the floor
+# moves to the published 0.18.0 - the first release whose
+# export_html / export_vault / export_slides answer the theme /
+# aliases / tag_pages / date_pages / speaker_notes calls, whose
+# diagnose_vault carries the attachments and duplicates checks (the
+# closed DIAGNOSE_CHECKS list), and whose index totals carry the
+# alias_resolved count.  Measured in a fresh venv: the PyPI 0.18.0
+# wheel installs, the request's chapter-5 values all reproduce (the
+# alias-resolved totals, the 7-finding diagnosis, the tag and date
+# page counts, the speaker-notes split return and the theme style
+# override), and the call without the new arguments stays
+# byte-identical to the 2.17.0 output.
+dependencies = ["sieve-lens[pdf,html-css-full]>=0.24.0", "sieve-scope>=1.5.0", "sieve-referee>=1.6.0", "sieve-notes>=0.18.0"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",

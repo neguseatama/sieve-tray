@@ -697,11 +697,31 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "notes_plan_state_unmatched": "Unmatched (unmatched)",
         "notes_plan_state_blocked_collision": "Blocked collision "
                                               "(blocked_collision)",
-        # 2.12.0: the markdown checks and the tasks (the notes page)
-        "notes_markdown_cb": "Markdown checks",
-        "notes_markdown_tooltip": "Adds the heading-jump, the fence "
+        # 2.12.0: the markdown checks and the tasks (the notes page).
+        # v2.18.0: the diagnose checks ride one checkbox per engine word
+        # (the engine's own DIAGNOSE_CHECKS list) - the per-word keys
+        # below are complete against it, and the aliases resolution
+        # carries one shared pair of strings for every page that offers
+        # it.
+        "notes_check_markdown": "Markdown checks",
+        "notes_check_markdown_tooltip": "Adds the heading-jump, the fence "
                                   "and the required-key checks to the "
                                   "diagnosis.",
+        "notes_check_attachments": "Look for unreferenced attachments",
+        "notes_check_attachments_tooltip": "Adds the check for "
+                                  "attachments no note references "
+                                  "(unreferenced_attachment) to the "
+                                  "diagnosis.",
+        "notes_check_duplicates": "Look for notes with the same content",
+        "notes_check_duplicates_tooltip": "Adds the check for note "
+                                  "groups that carry the same content "
+                                  "(duplicate_note_content) to the "
+                                  "diagnosis.",
+        "notes_alias_resolved": "Resolved through aliases (alias_resolved)",
+        "aliases_resolve_cb": "Resolve links through aliases (aliases)",
+        "aliases_resolve_tooltip": "Also resolves a link that names one "
+                                   "of a note's frontmatter aliases to "
+                                   "the note that carries it.",
         "notes_require_keys_label": "Required keys",
         "notes_require_keys_placeholder": "comma separated - empty "
                                           "turns it off",
@@ -1313,6 +1333,24 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "export_site_math_cb": "Render the math (MathML)",
         "export_site_toc_cb": "Add a table of contents",
         "export_site_embeds_cb": "Expand note embeds",
+        # v2.18.0: the theme names serve every export lane; the tag and
+        # date page kinds ride the export page alone
+        "export_theme_label": "Theme",
+        "export_theme_tooltip": "The look of the written pages (the "
+                                "engine's own themes).",
+        "export_theme_default": "Standard",
+        "export_theme_dark": "Dark",
+        "export_theme_print": "Print",
+        "export_site_tag_pages_cb": "Build the tag pages",
+        "export_site_tag_pages_tooltip": "Writes one page per tag, "
+                                         "listing the notes that carry "
+                                         "it.",
+        "export_site_date_pages_cb": "Build the date pages",
+        "export_site_date_pages_tooltip": "Writes one page per date, "
+                                          "listing the notes of that "
+                                          "day.",
+        "export_site_tag_pages": "Tag pages",
+        "export_site_date_pages": "Date pages",
         "export_site_preview_stale": "The selection changed - run the "
                                      "check again to confirm the "
                                      "export.",
@@ -1412,6 +1450,27 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "slides_embed_unresolved": "Unresolved embeds (unresolved)",
         "slides_path": "File",
         "slides_sha256": "sha256",
+        # v2.18.0: the speaker-notes words ride the engine's own
+        # EXPORT_SLIDES_SPEAKER_NOTES; the result rows carry the counts
+        # and the notes file only when the return provides them
+        "slides_speaker_label": "Speaker notes",
+        "slides_speaker_tooltip": "How the slide's speaker callouts are "
+                                  "treated: keep (they stay in the "
+                                  "slides), hide (they leave the "
+                                  "slides), split (the deck and the "
+                                  "speaker notes come out as two "
+                                  "files).",
+        "slides_speaker_keep": "Keep",
+        "slides_speaker_hide": "Hide",
+        "slides_speaker_split": "Split into a notes file",
+        "slides_speaker_with_notes": "Slides with speaker notes",
+        "slides_speaker_notes": "Speaker notes",
+        "slides_notes_path": "Speaker notes file",
+        "slides_notes_sha256": "Speaker notes sha256",
+        "slides_open_notes_button": "Open speaker notes",
+        "slides_open_notes_tooltip": "Opens the written speaker notes "
+                                     "file with the default app - on "
+                                     "this click only.",
         "slides_error_input_not_found": "The notes folder or the note is "
                                         "not there.",
         "slides_error_not_a_directory": "The destination is not a "
@@ -2131,10 +2190,24 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "notes_plan_state_stay": "そのまま (stay)",
         "notes_plan_state_unmatched": "規則なし (unmatched)",
         "notes_plan_state_blocked_collision": "衝突で中止 (blocked_collision)",
-        # 2.12.0: Markdown の検査とタスク（観察のページ）
-        "notes_markdown_cb": "Markdown の検査",
-        "notes_markdown_tooltip": "診断に見出しの飛び・フェンス・"
+        # 2.12.0: Markdown の検査とタスク（観察のページ）。2.18.0: 診断の
+        # 検査はエンジンの DIAGNOSE_CHECKS の語ごとに 1 つのチェック。
+        "notes_check_markdown": "Markdown の検査",
+        "notes_check_markdown_tooltip": "診断に見出しの飛び・フェンス・"
                                   "必須キーの検査を加えます。",
+        "notes_check_attachments": "使われていない添付を調べる",
+        "notes_check_attachments_tooltip": "診断に、どのノートからも"
+                                  "参照されていない添付の検査を加えます"
+                                  "（unreferenced_attachment）。",
+        "notes_check_duplicates": "中身が同じノートを調べる",
+        "notes_check_duplicates_tooltip": "診断に、中身が同じノートの"
+                                  "グループの検査を加えます"
+                                  "（duplicate_note_content）。",
+        "notes_alias_resolved": "別名で解決 (alias_resolved)",
+        "aliases_resolve_cb": "別名（aliases）でリンクを解決する",
+        "aliases_resolve_tooltip": "別名（frontmatter の aliases）を"
+                                   "名指すリンクも、その別名をもつ"
+                                   "ノートへ解決します。",
         "notes_require_keys_label": "必須のキー",
         "notes_require_keys_placeholder": "カンマ区切り・空欄なら使わない",
         "notes_require_keys_tooltip": "frontmatter に無いキーがあるノートを"
@@ -2687,6 +2760,23 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "export_site_math_cb": "数式を描画する（MathML）",
         "export_site_toc_cb": "目次を付ける",
         "export_site_embeds_cb": "ノートの埋め込みを展開する",
+        # v2.18.0: テーマの表示名は書き出しの 3 か所で共通。タグ・日付の
+        # ページの種類は書き出しのページだけ
+        "export_theme_label": "テーマ",
+        "export_theme_tooltip": "書き出すページの見た目のテーマ"
+                                "（エンジンの語のとおり）。",
+        "export_theme_default": "標準",
+        "export_theme_dark": "暗い",
+        "export_theme_print": "印刷向け",
+        "export_site_tag_pages_cb": "タグのページを作る",
+        "export_site_tag_pages_tooltip": "タグごとに、そのタグをもつ"
+                                         "ノートの一覧のページを"
+                                         "書き出します。",
+        "export_site_date_pages_cb": "日付のページを作る",
+        "export_site_date_pages_tooltip": "日付ごとに、その日のノートの"
+                                          "一覧のページを書き出します。",
+        "export_site_tag_pages": "タグのページ",
+        "export_site_date_pages": "日付のページ",
         "export_site_preview_stale": "選択が変わりました。書き出しの前に、"
                                      "もう一度「確認」を行ってください。",
         "export_site_run_button": "書き出す",
@@ -2772,6 +2862,25 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "slides_embed_unresolved": "未解決の埋め込み (unresolved)",
         "slides_path": "ファイル",
         "slides_sha256": "sha256",
+        # v2.18.0: 発表者ノートの語はエンジンの EXPORT_SLIDES_SPEAKER_NOTES
+        # のとおり。結果の行は返り値が値をもつときだけ出る
+        "slides_speaker_label": "発表者ノート",
+        "slides_speaker_tooltip": "スライドの発表者コールアウトの扱い: "
+                                  "残す（スライドに残る）・隠す"
+                                  "（スライドから外す）・分けて書き出す"
+                                  "（スライドと発表者ノートの 2 つの"
+                                  "ファイル）。",
+        "slides_speaker_keep": "残す",
+        "slides_speaker_hide": "隠す",
+        "slides_speaker_split": "分けて書き出す",
+        "slides_speaker_with_notes": "発表者ノートのあるスライド",
+        "slides_speaker_notes": "発表者ノート",
+        "slides_notes_path": "発表者ノートのファイル",
+        "slides_notes_sha256": "発表者ノートの sha256",
+        "slides_open_notes_button": "発表者ノートを開く",
+        "slides_open_notes_tooltip": "書き出した発表者ノートのファイルを"
+                                     "既定のアプリで開きます。押した"
+                                     "ときだけです。",
         "slides_error_input_not_found": "ノートのフォルダまたはノートが"
                                         "ありません。",
         "slides_error_not_a_directory": "書き出し先がフォルダではありません。",

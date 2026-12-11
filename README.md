@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve Tray v2.17.0
+# Sieve Tray v2.18.0
 
 **A desktop app for everyday notes and for the checks you run before handing things over**
 
@@ -94,7 +94,9 @@ shape changes counted — and **Save as a new note** writes it to a fresh
 **Check in browser** opens the saved note as MathML-rendered HTML in
 your default browser on its own click, and the export panel and the
 export page carry two checkboxes (off by default) for the MathML
-rendering and a table of contents.
+rendering and a table of contents. The export panel also picks the
+theme of the written pages and resolves links through the notes'
+frontmatter aliases.
 
 ![The write-notes page](docs/screenshots/editor-page-en.png)
 
@@ -110,7 +112,10 @@ names every broken link — a note that does not exist, an ambiguous name, a
 missing heading — with the note and the line it sits on. The optional
 Markdown checks add the heading jumps, the code fences without a
 language and the required frontmatter keys to the findings (off by
-default keeps the seven findings), and the tasks view counts the open,
+default keeps the seven findings), the alias check resolves links that
+name a note's frontmatter aliases, and the two new checks report the
+attachments no note references and the notes that carry the same
+content. The tasks view counts the open,
 done and other items per note — the task text never leaves the engine.
 A findings or tasks row opens its note in the editor at the line on a
 double-click. Nothing is
@@ -129,8 +134,10 @@ site — the whole vault, or a walk that follows from the starting notes.
 The **Check** runs the export into a temporary folder, shows the counts
 and the manifest digest, and always removes the folder; the **Export**
 writes into the folder you pick, and the manifest digest says whether the
-written site still matches the check. The tables carry the counts and
-the digest only — no note body leaves the screen.
+written site still matches the check. The pages take a theme (standard,
+dark, print) and resolve links through the notes' frontmatter aliases,
+and two checkboxes add one page per tag and one page per month. The tables
+carry the counts and the digest only — no note body leaves the screen.
 
 Details: [docs/export-page.md](docs/export-page.md).
 
@@ -139,7 +146,10 @@ Details: [docs/export-page.md](docs/export-page.md).
 The slides page turns one note into a slide deck that scrolls one slide at
 a time in the browser — split by horizontal rules, headings 2 or headings 1.
 The **Check in browser** writes into the tray's own store and opens the
-default browser; the **Export** writes into the folder you pick.
+default browser; the **Export** writes into the folder you pick. The deck
+takes a theme and resolves links through the notes' frontmatter aliases,
+and the speaker callouts can stay, leave the slides, or come out as their
+own notes file with an open button of its own.
 
 Details: [docs/slides-page.md](docs/slides-page.md).
 
@@ -228,7 +238,8 @@ reference outside the materials, a broken link, an unfilled blank, a
 note over the budget). Copy and Save run on their buttons only - a
 save writes the text plus a receipt file next to it, and the reproduce
 check re-reads that receipt to tell whether the saved file is still
-the same materials. The reply check page takes the receipt of the last
+the same materials. A checkbox resolves links through the notes'
+frontmatter aliases while the materials are built. The reply check page takes the receipt of the last
 build and a pasted reply, and reports which quotes really come from
 your notes and which links resolve inside the materials - the reply
 stays in the paste field and is never written anywhere. The vault is
@@ -349,7 +360,7 @@ The same check runs before every commit through the pre-commit hook:
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.17.0
+    rev: v2.18.0
     hooks:
       - id: sieve-check
 ```
@@ -357,7 +368,7 @@ repos:
 and inside a workflow:
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.17.0
+- uses: neguseatama/sieve-tray@v2.18.0
   with:
     paths: docs
 ```
@@ -754,36 +765,3 @@ Copyright (c) 2026 Kai IWASAKI
 ## 👤 Author
 
 * **Kai IWASAKI**
-
-## Check files and folders
-
-`sieve-tray check PATH...` observes files and folders the same way the
-Gate does and reports, per file, the hidden text (with the kind word
-and the page number) and the invisible characters. Nothing is written
-out, and the exit code reads 0 (nothing found) / 1 (found) / 2 (cannot
-run). `--format text|json|github` picks the output shape; `--exclude`,
-`--only-hidden` and `--strict` tune the run. Folder targets skip the
-`.obsidian/` and `.trash/` folders by default
-(`--include-hidden-dirs` keeps them).
-
-The same check runs before every commit through the pre-commit hook:
-
-```yaml
-repos:
-  - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.17.0
-    hooks:
-      - id: sieve-check
-```
-
-and inside a workflow:
-
-```yaml
-- uses: neguseatama/sieve-tray@v2.17.0
-  with:
-    paths: docs
-```
-
-The Gate's export can mask repeated values with the same symbol
-("Same value, same symbol", off by default - the numbered
-order-of-appearance labels stay as they are).
