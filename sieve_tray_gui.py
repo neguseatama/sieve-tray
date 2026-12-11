@@ -30,7 +30,7 @@ import secrets
 import tempfile
 
 from PySide6.QtCore import (Qt, QThread, Signal, QObject, QByteArray,
-                            QTimer, QRegularExpression, QRect)
+                            QTimer, QRegularExpression, QRect, QUrl)
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QPushButton, QLabel, QLineEdit, QTableWidget, QTableWidgetItem,
@@ -3567,16 +3567,18 @@ class PreviewWorker(QObject):
     finished = Signal(object)   # (relpath, text, result, thread ident)
     failed = Signal(str)
 
-    def __init__(self, relpath, text, link_states):
+    def __init__(self, relpath, text, link_states, *, math=False):
         super().__init__()
         self.relpath = relpath
         self.text = text
         self.link_states = link_states
+        self.math = bool(math)
 
     def run(self):
         try:
             self.progress.emit("preview")
-            out = editor.render_preview(self.text, self.link_states)
+            out = editor.render_preview(self.text, self.link_states,
+                                        math=self.math)
             self.finished.emit((self.relpath, self.text, out,
                                 threading.get_ident()))
         except Exception as e:
@@ -4305,21 +4307,36 @@ class _LinkCompletion:
 
 
 class _PreviewPane(QWidget):
-    """The read-only preview pane (2.10.0): the header (the title, the
-    one-line notice, the update button, the back button in the switch
-    mode) and the browser.  The browser loads nothing on its own: the
-    rendered html never carries an image or an outside address, and a
-    resolved link reports itself through anchorClicked with the link's
-    own entry (the ambiguous and the broken states are no anchors)."""
+    """The read-only preview pane (2.10.0; the math renders since
+    2.17.0): the header (the title, the one-line notice, the update
+    button, the back button in the switch mode) and the display
+    surface.  The surface is the offline viewer when QtWebEngine works
+    here, and it is built on the first render - the application startup
+    builds nothing.  Without QtWebEngine the surface is the previous
+    QTextBrowser and the scroll rides over the same way.  The surface
+    loads nothing on its own: the rendered html never carries an image
+    or an outside address, and a resolved link reports itself with the
+    link's own entry (the ambiguous and the broken states are no
+    anchors)."""
 
     link_activated = Signal(dict)
     refresh_requested = Signal()
     back_requested = Signal()
 
+    # the offline viewer's own scheme name; the link target rides the
+    # url's path (and the fragment), percent-decoded by the QUrl parse
+    _VIEWER_SCHEME = "sieve-viewer"
+
     def __init__(self, tr_fn, parent=None):
         super().__init__(parent)
         self._tr = tr_fn
         self._links = []
+        self._surface = None   # the display widget, on the first show
+        self._viewer = None    # the offline viewer (QtWebEngine here)
+        self.browser = None    # the QTextBrowser fallback
+        # the splitter can collapse a fresh pane to zero width; the
+        # preview keeps a readable floor (the header needs one too)
+        self.setMinimumWidth(280)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         header = QHBoxLayout()
@@ -4337,15 +4354,50 @@ class _PreviewPane(QWidget):
             lambda: self.back_requested.emit())
         header.addWidget(self.back_button)
         layout.addLayout(header)
-        self.browser = QTextBrowser(self)
-        self.browser.setOpenLinks(False)
-        self.browser.setOpenExternalLinks(False)
-        layout.addWidget(self.browser, stretch=1)
-        self.browser.anchorClicked.connect(self._on_anchor)
+
+    def showEvent(self, event):
+        """The pane's first display builds the display surface - the
+        application startup builds nothing."""
+        super().showEvent(event)
+        self._build_surface()
+
+    def _build_surface(self):
+        """The display surface, built on the first show (never at
+        startup): the offline viewer when QtWebEngine works here, the
+        QTextBrowser it never reaches otherwise."""
+        if self._surface is not None:
+            return
+        import sieve_tray_viewer
+        if sieve_tray_viewer.available():
+            self._viewer = sieve_tray_viewer.OfflineViewer(self)
+            self._viewer.link_activated.connect(self._on_viewer_link)
+            self._surface = self._viewer
+        else:
+            self.browser = QTextBrowser(self)
+            self.browser.setOpenLinks(False)
+            self.browser.setOpenExternalLinks(False)
+            self.browser.anchorClicked.connect(self._on_anchor)
+            self._surface = self.browser
+        self.layout().addWidget(self._surface, 1)
 
     def set_result(self, out):
         self._links = list(out.get("links") or [])
-        self.browser.setHtml(out.get("html") or "")
+        self._build_surface()
+        html = out.get("html") or ""
+        if self._viewer is not None:
+            self._viewer.set_html(html)
+            return
+        bar = self.browser.verticalScrollBar()
+        keep = bar.value()
+        self.browser.setHtml(html)
+        bar.setValue(keep)
+
+    def renders_math(self):
+        """True when this render carries the engine's MathML: the math
+        renders on the offline viewer only - the QTextBrowser fallback
+        shows the formulas verbatim."""
+        import sieve_tray_viewer
+        return sieve_tray_viewer.available()
 
     def set_notice(self, text):
         self.notice.setText(text)
@@ -4361,6 +4413,31 @@ class _PreviewPane(QWidget):
                 self.link_activated.emit(dict(link))
                 return
         # an anchor the link list does not hold is not navigable
+
+    def _on_viewer_link(self, url_text):
+        """The offline viewer's link signal: the scheme rides off and
+        the percent-encoding is decoded (the Japanese names and the #
+        fragments ride the target; the browser may canonicalize the
+        viewer's own load path into the host form, the QUrl parse reads
+        both), then the target matches the rendered link list - one
+        resolved match emits the same entry the anchor path emits,
+        anything else stays."""
+        url = QUrl(url_text)
+        if url.scheme() != self._VIEWER_SCHEME:
+            return
+        target = url.path()
+        if target.startswith("/"):
+            target = target[1:]
+        if url.query():
+            target = target + "?" + url.query()
+        if url.fragment():
+            target = target + "#" + url.fragment()
+        for link in self._links:
+            if link.get("target") == target \
+                    and link.get("state") == STATE_RESOLVED:
+                self.link_activated.emit(dict(link))
+                return
+        # a target the link list does not hold is not navigable
 
 
 class PackPage(QScrollArea):
@@ -6401,6 +6478,9 @@ class EditorPage(QScrollArea):
         self._preview_timer.timeout.connect(self._on_preview_timeout)
         self._preview_last_ms = 0
         self._preview_mode = "off"
+        # 2.17.0: the preview's math rendering (the check, default on;
+        # the value rides the settings in _load_settings)
+        self._preview_math = True
         self._preview_thread = None
         self._preview_worker = None
         self._heading_cache = {}
@@ -6653,6 +6733,11 @@ class EditorPage(QScrollArea):
             if self.storage is not None else None
         self._preview_mode = mode if mode in ("off", "side", "tab") \
             else "off"
+        # 2.17.0: the math rendering choice (missing reads as on; the
+        # only off value is the stored "0")
+        render = self.storage.get_setting("editor_preview_render_math") \
+            if self.storage is not None else None
+        self._preview_math = render != "0"
         self.side_panel.setVisible(self._side_panel_on)
         if self._act_wrap is not None:
             self._act_wrap.setChecked(self._wrap_on)
@@ -6660,6 +6745,8 @@ class EditorPage(QScrollArea):
             self._act_side.setChecked(self._side_panel_on)
         if self._act_numbers is not None:
             self._act_numbers.setChecked(self._line_numbers_on)
+        if self._act_preview_math is not None:
+            self._act_preview_math.setChecked(self._preview_math)
         self._sync_preview_mode_actions()
         self._apply_preview_mode()
 
@@ -6755,6 +6842,13 @@ class EditorPage(QScrollArea):
                     self._act_preview_tab):
             preview_group.addAction(act)
         self._act_preview_off.setChecked(True)
+        # 2.17.0: the math rendering check rides the same menu, one
+        # check (default on) beside the mode radio group
+        preview_menu.addSeparator()
+        self._act_preview_math = add_action(
+            preview_menu, "editor_preview_render_math", checkable=True,
+            handler=self._preview_render_math)
+        self._act_preview_math.setChecked(self._preview_math)
 
     # ------------------------------------------------------------------
     # the vault (choose / sample / worker index)
@@ -7345,6 +7439,19 @@ class EditorPage(QScrollArea):
     def _preview_mode_tab(self):
         self._set_preview_mode("tab")
 
+    def _preview_render_math(self, checked):
+        """The 数式を描画する check (2.17.0): the choice rides the
+        settings and the visible preview re-renders - off shows the
+        math verbatim and keeps the offline viewer."""
+        self._preview_math = bool(checked)
+        if self.storage is not None:
+            self.storage.set_setting("editor_preview_render_math",
+                                     "1" if checked else "0")
+        widget = self._current_editor()
+        if self._preview_mode != "off" and widget is not None \
+                and self._index is not None:
+            self._run_preview_update(widget)
+
     def _set_preview_mode(self, mode):
         """One mode at a time (the radio menu); the choice rides the
         settings and the pane shows or hides right away."""
@@ -7448,7 +7555,9 @@ class EditorPage(QScrollArea):
         link_states = self._index.resolve_note(widget.relpath, text)
         widget.link_states = link_states
         self._start_preview_worker(
-            PreviewWorker(widget.relpath, text, link_states))
+            PreviewWorker(widget.relpath, text, link_states,
+                          math=self._preview_math
+                          and self.preview_pane.renders_math()))
 
     def _start_preview_worker(self, worker):
         """One render at a time, the index thread's guard (a still
@@ -9841,16 +9950,6 @@ class MainWindow(QMainWindow):
         about_action.triggered.connect(self.open_about)
         help_menu.addAction(about_action)
 
-        # The offline viewer trial: a development dialog outside the
-        # public menus, present only with the trial environment
-        # variable set; the pages and the page registry stay untouched.
-        if os.environ.get("SIEVE_TRAY_VIEWER_TRIAL") == "1":
-            trial_menu = self.menuBar().addMenu("Trial")
-            trial_action = QAction("Offline viewer", self)
-            trial_action.setMenuRole(QAction.NoRole)
-            trial_action.triggered.connect(self.open_trial_viewer)
-            trial_menu.addAction(trial_action)
-
         self._thread: QThread | None = None
         self._worker: ScanWorker | None = None
         self._last_result: ScanResult | None = None
@@ -10992,11 +11091,6 @@ class MainWindow(QMainWindow):
     def open_about(self):
         AboutDialog(self.lang, self).exec()
 
-    def open_trial_viewer(self):
-        """Open the offline viewer trial dialog (development only)."""
-        from sieve_tray_viewer import TrialViewerDialog
-        TrialViewerDialog(self).exec()
-
     def start_scan(self):
         input_dir = Path(self.path_edit.text())
         if not input_dir.is_dir():
@@ -11980,6 +12074,12 @@ def main():
             sys.stderr = open(os.devnull, "w", encoding="utf-8")
         from sieve_tray import _gate_main
         sys.exit(_gate_main(sys.argv[1:]))
+    # 2.17.0: the offline viewer's scheme registration precedes the
+    # application object - a late registration leaves the viewer's
+    # links silent (the module import registers it too; this call keeps
+    # the order explicit on the real startup path)
+    import sieve_tray_viewer
+    sieve_tray_viewer.register_scheme()
     app = QApplication(sys.argv)
     icon_path = resource_path("assets/icon.png")
     if icon_path.exists():

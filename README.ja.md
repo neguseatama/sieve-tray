@@ -1,6 +1,6 @@
 [English](README.md) | **日本語**
 
-# Sieve Tray v2.16.0
+# Sieve Tray v2.17.0
 
 **毎日のノートと、渡す前の確認を 1 つにまとめたデスクトップアプリ**
 
@@ -69,7 +69,8 @@ Crowdへ、マスキングのページはフォルダのファイルと PNG 画�
 本文に `[[` を打つとノート名の候補が出て、リンクは Ctrl+クリックか
 右クリックの「リンク先へ移動」でそのノートを開きます。表示メニューの
 「プレビュー」は、整形された見た目を読み取り専用の別ペインに出します
-（右に並べるか、入力欄と切り替えるか。リンクの状態も色で分かります）。
+（右に並べるか、入力欄と切り替えるか。リンクの状態も色で分かり、数式は
+描画した形で出ます。既定オンの「数式を描画する」チェックで切り替えます）。
 
 左の「名前を変更」は、開いているノートの名前を変え、そのノートを指している
 リンクをすべて同じ行き先のまま書き換えます。プレビューは何かを書く前に、
@@ -330,7 +331,7 @@ python3 sieve_tray.py table-diff <A.csv> <B.csv> --key id -o <出力先>
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.16.0
+    rev: v2.17.0
     hooks:
       - id: sieve-check
 ```
@@ -338,7 +339,7 @@ repos:
 ワークフローでは次のように呼びます。
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.16.0
+- uses: neguseatama/sieve-tray@v2.17.0
   with:
     paths: docs
 ```
@@ -713,7 +714,7 @@ Copyright (c) 2026 Kai IWASAKI
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.16.0
+    rev: v2.17.0
     hooks:
       - id: sieve-check
 ```
@@ -721,7 +722,7 @@ repos:
 ワークフローでは次のように呼びます。
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.16.0
+- uses: neguseatama/sieve-tray@v2.17.0
   with:
     paths: docs
 ```

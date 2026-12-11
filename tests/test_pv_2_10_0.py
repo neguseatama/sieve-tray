@@ -18,11 +18,22 @@ import pytest
 
 import sieve_notes
 import sieve_tray_editor as editor
+import sieve_tray_viewer
 from sieve_tray_storage import Storage
 from test_v1_4_scan import _require_qt
 from test_editor_page_gui import _pump, _shell_gone
 
 REPO_ROOT = __import__("pathlib").Path(__file__).resolve().parent.parent
+
+
+@pytest.fixture(autouse=True)
+def _plain_preview_surface(monkeypatch):
+    """This suite pins the QTextBrowser preview - the surface the
+    preview keeps where QtWebEngine is unusable (2.17.0 renders the
+    math on the offline viewer) - so the viewer path stays out of
+    these tests."""
+    monkeypatch.setattr(sieve_tray_viewer, "available", lambda: False)
+    yield
 
 SAMPLE_PATHS = ["はじめに.md", "使い方.md", "日記/2026-12-05.md", "用語.md"]
 
@@ -659,9 +670,9 @@ def test_pv_t06_update_decision(tmp_path, monkeypatch):
     ran_in = []
     real_render = editor.render_preview
 
-    def _recording_render(text, states):
+    def _recording_render(text, states, *, math=False):
         ran_in.append(threading.get_ident())
-        return real_render(text, states)
+        return real_render(text, states, math=math)
 
     monkeypatch.setattr(editor, "render_preview", _recording_render)
     main_ident = threading.get_ident()
@@ -785,9 +796,9 @@ def test_pv_t07_preview_never_writes(tmp_path, monkeypatch):
 def test_pv_t08_release_surface():
     import sieve_tray
     from tools.check_public_text import scan_repository
-    assert sieve_tray.__version__ == "2.16.0"
+    assert sieve_tray.__version__ == "2.17.0"
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert changelog.startswith("# Changelog\n\n## [2.16.0]")
+    assert changelog.startswith("# Changelog\n\n## [2.17.0]")
     section = changelog.split("\n## [", 1)[1]
     section = section.split("\n## [", 1)[0] if "\n## [" in section \
         else section
@@ -801,7 +812,7 @@ def test_pv_t08_release_surface():
     assert "editor_preview_mode" in editor_doc
     for name in ("README.md", "README.ja.md"):
         text = (REPO_ROOT / name).read_text(encoding="utf-8")
-        assert "# Sieve Tray v2.16.0" in text, name
+        assert "# Sieve Tray v2.17.0" in text, name
         assert "docs/screenshots/editor-preview-" + \
             ("ja" if name.endswith("ja.md") else "en") + ".png" in text
         assert "プレビュー" in text or "preview" in text.lower(), name

@@ -1,8 +1,8 @@
-"""The fixed sample page of the offline viewer trial.
+"""The fixed sample page of the offline viewer.
 
-One file shared by the trial tests and the trial dialog: the inline
-formula, the block fraction and the relative note link the trial
-measures, in the exact form the engine's MathML conversion emits.
+One file shared by the viewer tests: the inline formula, the block
+fraction and the relative note link, in the exact form the engine's
+MathML conversion emits.
 """
 
 FIXED_HTML = (

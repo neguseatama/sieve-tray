@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve Tray v2.16.0
+# Sieve Tray v2.17.0
 
 **A desktop app for everyday notes and for the checks you run before handing things over**
 
@@ -75,7 +75,8 @@ the recovery drafts. Typing `[[` in the body offers the note-name
 candidates, and a link opens its note with Ctrl+click or the context
 menu's Go to Link Target. The View menu's Preview shows the rendered
 note in a read-only pane beside the editor (or in its place), with the
-link states visible at a glance.
+link states visible at a glance and math formulas rendered in their
+drawn shape (the view menu's Render Math check switches that off).
 
 The left column's **Rename Note** renames the open note and rewrites
 every link that points at it, so they keep landing on the same note: the
@@ -348,7 +349,7 @@ The same check runs before every commit through the pre-commit hook:
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.16.0
+    rev: v2.17.0
     hooks:
       - id: sieve-check
 ```
@@ -356,7 +357,7 @@ repos:
 and inside a workflow:
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.16.0
+- uses: neguseatama/sieve-tray@v2.17.0
   with:
     paths: docs
 ```
@@ -770,7 +771,7 @@ The same check runs before every commit through the pre-commit hook:
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.16.0
+    rev: v2.17.0
     hooks:
       - id: sieve-check
 ```
@@ -778,7 +779,7 @@ repos:
 and inside a workflow:
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.16.0
+- uses: neguseatama/sieve-tray@v2.17.0
   with:
     paths: docs
 ```
