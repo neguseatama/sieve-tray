@@ -23,6 +23,8 @@ from urllib.parse import quote
 
 import sieve_notes
 
+from sieve_tray_selection import call_args as selection_call_args
+
 # the browser check folder under the tray's own store (outside every
 # vault): one fixed place per note, reused with overwrite, swept at
 # startup
@@ -143,14 +145,18 @@ def speaker_notes_key(word):
 
 def call_args(math_on, toc_on, embeds_expand=False, *, theme=None,
               aliases=False, tag_pages=False, date_pages=False,
-              speaker_notes=None):
+              speaker_notes=None, component=False, where_lines=(),
+              exclude_lines=()):
     """The engine call arguments of the checkboxes and the combos: all
     off and on the defaults hands no argument at all (the engine's own
     defaults keep the output byte-identical to the previous version),
     each on one carries its own value.  The theme and speaker-notes
     words are the engine's own; the word the engine itself starts on
     (its signature default, read at call time) rides no argument, so
-    the pages can hand the combo's current word as it is."""
+    the pages can hand the combo's current word as it is.  The 2.20.0
+    selection parts (the connected component, the where predicates and
+    the exclude paths) ride the same rule through the shared selection
+    layer - every off or empty choice hands no argument at all."""
     kwargs = {}
     if math_on:
         kwargs["math"] = "mathml"
@@ -169,6 +175,7 @@ def call_args(math_on, toc_on, embeds_expand=False, *, theme=None,
     if speaker_notes is not None and \
             speaker_notes != speaker_notes_default_word():
         kwargs["speaker_notes"] = speaker_notes
+    kwargs.update(selection_call_args(component, where_lines, exclude_lines))
     return kwargs
 
 

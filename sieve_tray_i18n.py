@@ -1302,6 +1302,21 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                     "labels.",
         "export_site_frontmatter_cb": "Include the frontmatter",
         "export_site_attachments_cb": "Copy attachments",
+        # v2.20.0: the shared selection parts (the connected component,
+        # the where predicates and the exclude paths) - the same parts
+        # the export epub lane and the pack page use
+        "selection_component_cb": "Connected component only",
+        "selection_component_tooltip": "Keep only the notes reachable "
+                                       "from the roots through links.",
+        "selection_where_label": "Conditions (one per line)",
+        "selection_where_placeholder": "tag:t",
+        "selection_where_tooltip": "One predicate per line. Every line "
+                                   "must hold the engine's own form.",
+        "selection_where_hint": "Available predicates: {words}.",
+        "selection_exclude_label": "Exclude (one relative path per line)",
+        "selection_exclude_placeholder": "dup1.md",
+        "selection_exclude_tooltip": "One relative path per line. The "
+                                      "listed notes leave the selection.",
         "export_site_confirm_button": "Check",
         "export_site_confirm_tooltip": "Runs the export into a "
                                        "temporary folder, shows the "
@@ -2793,6 +2808,18 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "export_site_lang_tooltip": "サイト内の案内の言葉です。",
         "export_site_frontmatter_cb": "フロントマターも出す",
         "export_site_attachments_cb": "添付をコピーする",
+        "selection_component_cb": "連結成分だけに絞る",
+        "selection_component_tooltip": "ルートからリンクで届くノートだけを"
+                                       "残します。",
+        "selection_where_label": "条件（1 行に 1 つ）",
+        "selection_where_placeholder": "tag:t",
+        "selection_where_tooltip": "1 行に 1 つの述語を書きます。"
+                                   "エンジンの書式のまま書いてください。",
+        "selection_where_hint": "使える語: {words}。",
+        "selection_exclude_label": "除外（1 行に 1 つの相対パス）",
+        "selection_exclude_placeholder": "dup1.md",
+        "selection_exclude_tooltip": "1 行に 1 つの相対パスを書きます。"
+                                     "書いたノートは選択から外れます。",
         "export_site_confirm_button": "確認",
         "export_site_confirm_tooltip": "一時フォルダで書き出しを実行して"
                                        "件数を表に出し、一時フォルダを"

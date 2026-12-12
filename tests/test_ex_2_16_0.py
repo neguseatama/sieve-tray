@@ -557,8 +557,8 @@ def test_sl_t05_registration_i18n_public_text():
     assert "2.16.0（スライドのページ）" in registry
 
     # the version in the README and the CHANGELOG
-    assert "v2.19.0" in (REPO_ROOT / "README.md").read_text(encoding="utf-8")
-    assert "v2.19.0" in (REPO_ROOT / "README.ja.md").read_text(encoding="utf-8")
+    assert "v2.20.0" in (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "v2.20.0" in (REPO_ROOT / "README.ja.md").read_text(encoding="utf-8")
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert "## [2.19.0]" in changelog
 

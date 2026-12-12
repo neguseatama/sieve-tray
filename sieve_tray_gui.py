@@ -110,6 +110,11 @@ import sieve_tray_attachments as attachments_model
 # error words, the verify words and causes) are read from the engine
 # module at call time - Tray never carries a copy (the NO-T09 rule).
 import sieve_tray_pack as pack_model
+# 2.20.0 (the shared selection parts): the connected component, the
+# where predicates and the exclude paths - the same parts the export
+# site lane, the export epub lane and the pack page use.  The
+# predicate words ride the engine's own PLAN_PREDICATES at call time.
+import sieve_tray_selection as selection_model
 # 2.8.0 (the editor page): the pure decision layer of the writing
 # screen.  The writes go through the sieve_notes save core only
 # (save_note / save_note_as / create_note) and the recovery drafts
@@ -752,7 +757,8 @@ class PackWorker(QObject):
     def __init__(self, vault, job, *, roots=None, hops=0, direction="out",
                  granularity="full", template=None, values=None,
                  goal=None, constraints=None, budget_tokens=None,
-                 diet=False, reply=None, receipt=None, aliases=False):
+                 diet=False, reply=None, receipt=None, aliases=False,
+                 component=False, where=(), exclude=()):
         super().__init__()
         self.vault = vault
         self.job = job                # "pack" | "reply" | "verify"
@@ -770,6 +776,11 @@ class PackWorker(QObject):
         self.receipt = receipt
         # v2.18.0: the aliases resolution rides the page's own checkbox
         self.aliases = bool(aliases)
+        # v2.20.0: the shared selection parts (the connected component,
+        # the where predicates and the exclude paths) - the same parts
+        # the export lanes use, assembled by the shared selection layer
+        self.selection_kwargs = pack_model.call_args(
+            bool(component), list(where), list(exclude))
 
     def run(self):
         try:
@@ -777,7 +788,9 @@ class PackWorker(QObject):
                 # v2.18.0: the aliases resolution rides the checkbox -
                 # off hands no argument at all (the engine's own
                 # default); the return's receipt carries the selection
-                # as the engine wrote it and Tray copies it unchanged
+                # as the engine wrote it and Tray copies it unchanged.
+                # v2.20.0: the selection parts ride the same rule -
+                # every off or empty choice hands no argument at all
                 alias_kwargs = {"aliases": True} if self.aliases else {}
                 result = sieve_notes.pack_vault(
                     self.vault,
@@ -791,7 +804,8 @@ class PackWorker(QObject):
                     constraints=self.constraints,
                     budget_tokens=self.budget_tokens,
                     diet=self.diet,
-                    **alias_kwargs)
+                    **alias_kwargs,
+                    **self.selection_kwargs)
                 self.progress.emit("pack")
                 self.finished.emit(("pack", result))
             elif self.job == "reply":
@@ -4585,9 +4599,10 @@ class PackPage(QScrollArea):
     # reply check reads the receipt of the pack made just before it)
     receipt_ready = Signal(str, object)
 
-    def __init__(self, lang: str, parent=None):
+    def __init__(self, lang: str, storage=None, parent=None):
         super().__init__(parent)
         self.lang = lang
+        self.storage = storage
         self._ = lambda key, **kw: tr(lang, key, **kw)
         # the same page shape as NotesPage: a scroll area with the
         # Ignored policy so the layout can shrink with the sidebar
@@ -4673,6 +4688,49 @@ class PackPage(QScrollArea):
         params.addWidget(self.pack_aliases_cb, 3, 3, 1, 3)
         params.setColumnStretch(5, 1)
         layout.addLayout(params)
+
+        # -- v2.20.0: the shared selection parts (the connected
+        # component, the where predicates and the exclude paths) - the
+        # same parts the export page uses.  The choices ride the
+        # settings (the pack page's own keys, separate from the export
+        # page's).  The where hint carries the engine's own
+        # PLAN_PREDICATES word list in one sentence.
+        self.pack_component_cb = QCheckBox(
+            self._("selection_component_cb"))
+        self.pack_component_cb.setToolTip(
+            self._("selection_component_tooltip"))
+        layout.addWidget(self.pack_component_cb)
+        layout.addWidget(QLabel(self._("selection_where_label")))
+        self.pack_where_edit = QPlainTextEdit()
+        self.pack_where_edit.setPlaceholderText(
+            self._("selection_where_placeholder"))
+        self.pack_where_edit.setToolTip(self._("selection_where_tooltip"))
+        self.pack_where_edit.setMaximumHeight(72)
+        layout.addWidget(self.pack_where_edit)
+        self.pack_where_hint_label = QLabel(
+            self._("selection_where_hint",
+                   words=", ".join(selection_model.predicate_words())))
+        self.pack_where_hint_label.setWordWrap(True)
+        self.pack_where_hint_label.setForegroundRole(
+            QPalette.ColorRole.PlaceholderText)
+        layout.addWidget(self.pack_where_hint_label)
+        layout.addWidget(QLabel(self._("selection_exclude_label")))
+        self.pack_exclude_edit = QPlainTextEdit()
+        self.pack_exclude_edit.setPlaceholderText(
+            self._("selection_exclude_placeholder"))
+        self.pack_exclude_edit.setToolTip(
+            self._("selection_exclude_tooltip"))
+        self.pack_exclude_edit.setMaximumHeight(72)
+        layout.addWidget(self.pack_exclude_edit)
+        self._restore_flag(self.pack_component_cb, "pack_component")
+        self._restore_text(self.pack_where_edit, "pack_where")
+        self._restore_text(self.pack_exclude_edit, "pack_exclude")
+        self.pack_component_cb.toggled.connect(
+            lambda on: self._store_flag("pack_component", on))
+        self.pack_where_edit.textChanged.connect(
+            lambda: self._store_text("pack_where", self.pack_where_edit))
+        self.pack_exclude_edit.textChanged.connect(
+            lambda: self._store_text("pack_exclude", self.pack_exclude_edit))
 
         # -- the template blanks (rebuilt on every template choice)
         layout.addWidget(QLabel(self._("pack_asks_label")))
@@ -4802,6 +4860,37 @@ class PackPage(QScrollArea):
             self.pack_vault_edit.setText(d)
 
     # ------------------------------------------------------------------
+    # the stored choices (the 2.20.0 selection parts ride the same
+    # settings store the export page uses - the pack page's own keys)
+    # ------------------------------------------------------------------
+
+    def _restore_flag(self, cb, key):
+        if self.storage is None:
+            return
+        try:
+            cb.setChecked(self.storage.get_setting(key) == "1")
+        except Exception:
+            pass
+
+    def _store_flag(self, key, on):
+        if self.storage is not None:
+            self.storage.set_setting(key, "1" if on else "0")
+
+    def _restore_text(self, edit, key):
+        if self.storage is None:
+            return
+        try:
+            text = self.storage.get_setting(key) or ""
+        except Exception:
+            text = ""
+        if text:
+            edit.setPlainText(text)
+
+    def _store_text(self, key, edit):
+        if self.storage is not None:
+            self.storage.set_setting(key, edit.toPlainText())
+
+    # ------------------------------------------------------------------
     # the template blanks
     # ------------------------------------------------------------------
 
@@ -4847,6 +4936,10 @@ class PackPage(QScrollArea):
         roots = [line.strip() for line in
                  self.pack_roots_edit.toPlainText().splitlines()
                  if line.strip()]
+        where_lines = selection_model.lines_to_list(
+            self.pack_where_edit.toPlainText())
+        exclude_lines = selection_model.lines_to_list(
+            self.pack_exclude_edit.toPlainText())
         budget = self.pack_budget_spin.value()
         template = self.pack_template_combo.currentData() or None
         self._start_worker(PackWorker(
@@ -4861,7 +4954,10 @@ class PackPage(QScrollArea):
             constraints=self.pack_constraints_edit.text().strip() or None,
             budget_tokens=budget or None,
             diet=self.pack_diet_cb.isChecked(),
-            aliases=self.pack_aliases_cb.isChecked()))
+            aliases=self.pack_aliases_cb.isChecked(),
+            component=self.pack_component_cb.isChecked(),
+            where=where_lines,
+            exclude=exclude_lines))
 
     def _start_worker(self, worker: PackWorker):
         """The common thread wiring (the notes page's shape): one run
@@ -5276,6 +5372,65 @@ class ExportSitePage(QScrollArea):
         params.setColumnStretch(5, 1)
         layout.addLayout(params)
 
+        # -- v2.20.0: the shared selection parts (the connected
+        # component, the where predicates and the exclude paths) - the
+        # same parts the pack page uses.  The component checkbox rides
+        # the params row shape; the where and exclude inputs are
+        # multi-line (one predicate or one relative path per line).
+        # The choices ride the settings (the export site and the export
+        # epub share the same keys and widgets), and a changed choice
+        # voids the check like every other choice.  The where hint
+        # carries the engine's own PLAN_PREDICATES word list in one
+        # sentence - Tray carries no copy of the words.
+        self.export_site_component_cb = QCheckBox(
+            self._("selection_component_cb"))
+        self.export_site_component_cb.setToolTip(
+            self._("selection_component_tooltip"))
+        layout.addWidget(self.export_site_component_cb)
+        layout.addWidget(QLabel(self._("selection_where_label")))
+        self.export_site_where_edit = QPlainTextEdit()
+        self.export_site_where_edit.setPlaceholderText(
+            self._("selection_where_placeholder"))
+        self.export_site_where_edit.setToolTip(
+            self._("selection_where_tooltip"))
+        self.export_site_where_edit.setMaximumHeight(72)
+        layout.addWidget(self.export_site_where_edit)
+        self.export_site_where_hint_label = QLabel(
+            self._("selection_where_hint",
+                   words=", ".join(selection_model.predicate_words())))
+        self.export_site_where_hint_label.setWordWrap(True)
+        self.export_site_where_hint_label.setForegroundRole(
+            QPalette.ColorRole.PlaceholderText)
+        layout.addWidget(self.export_site_where_hint_label)
+        layout.addWidget(QLabel(self._("selection_exclude_label")))
+        self.export_site_exclude_edit = QPlainTextEdit()
+        self.export_site_exclude_edit.setPlaceholderText(
+            self._("selection_exclude_placeholder"))
+        self.export_site_exclude_edit.setToolTip(
+            self._("selection_exclude_tooltip"))
+        self.export_site_exclude_edit.setMaximumHeight(72)
+        layout.addWidget(self.export_site_exclude_edit)
+        self._restore_flag(self.export_site_component_cb,
+                           "export_site_component")
+        self._restore_text(self.export_site_where_edit,
+                           "export_site_where")
+        self._restore_text(self.export_site_exclude_edit,
+                           "export_site_exclude")
+        self.export_site_component_cb.toggled.connect(
+            self._invalidate_preview)
+        self.export_site_component_cb.toggled.connect(
+            lambda on: self._store_flag("export_site_component", on))
+        self.export_site_where_edit.textChanged.connect(
+            self._invalidate_preview)
+        self.export_site_where_edit.textChanged.connect(
+            lambda: self._store_text("export_site_where",
+                                     self.export_site_where_edit))
+        self.export_site_exclude_edit.textChanged.connect(
+            self._invalidate_preview)
+        self.export_site_exclude_edit.textChanged.connect(
+            lambda: self._store_text("export_site_exclude",
+                                     self.export_site_exclude_edit))
+
         # -- v2.19.0: the book title row (the book's own choice, shown
         # in the book mode only).  An empty field hands the engine no
         # title, and a changed title voids the check like every other
@@ -5435,6 +5590,23 @@ class ExportSitePage(QScrollArea):
             if word is not None:
                 self.storage.set_setting(key, str(word))
 
+    def _restore_text(self, edit, key):
+        """The multi-line text choices (the 2.20.0 where and exclude
+        inputs) ride the same settings store as the flags - a missing
+        key reads as the empty text (the engine gets no argument)."""
+        if self.storage is None:
+            return
+        try:
+            text = self.storage.get_setting(key) or ""
+        except Exception:
+            text = ""
+        if text:
+            edit.setPlainText(text)
+
+    def _store_text(self, key, edit):
+        if self.storage is not None:
+            self.storage.set_setting(key, edit.toPlainText())
+
     def _fill_pairs(self, rows) -> None:
         table = self.export_site_result_table
         table.setRowCount(len(rows))
@@ -5501,6 +5673,17 @@ class ExportSitePage(QScrollArea):
     # the run (the check and the export ride one worker lane at a time)
     # ------------------------------------------------------------------
 
+    def _selection_extra(self):
+        """The 2.20.0 selection parts' parsed values (the connected
+        component flag, the where predicate list and the exclude path
+        list) - read off the widgets once, shared by the check and the
+        export and by the site and the book lanes."""
+        return (self.export_site_component_cb.isChecked(),
+                selection_model.lines_to_list(
+                    self.export_site_where_edit.toPlainText()),
+                selection_model.lines_to_list(
+                    self.export_site_exclude_edit.toPlainText()))
+
     def run_preview(self):
         """The check: the site lane runs export_vault into a temporary
         folder, the book lane runs export_epub into a temporary .epub
@@ -5509,11 +5692,15 @@ class ExportSitePage(QScrollArea):
         afterwards - on a failure too.  Nothing lands in the vault or
         in any chosen destination.  The math and the table of contents
         ride the checkboxes' own choice; the book carries its own
-        title, math render and alias resolution only."""
+        title, math render and alias resolution only.  The 2.20.0
+        selection parts (the connected component, the where predicates
+        and the exclude paths) ride both lanes through the shared
+        selection layer."""
         sel = self._selection_args()
         if sel is None:
             return
         vault, roots = sel
+        component, where_lines, exclude_lines = self._selection_extra()
         if self._epub_mode():
             if self._preview_temp is None:
                 self._preview_temp = Path(tempfile.mkdtemp(
@@ -5530,7 +5717,10 @@ class ExportSitePage(QScrollArea):
                 extra=epub_model.call_args(
                     self.export_site_math_cb.isChecked(),
                     self.export_site_aliases_cb.isChecked(),
-                    self.export_epub_title_edit.text())))
+                    self.export_epub_title_edit.text(),
+                    component=component,
+                    where_lines=where_lines,
+                    exclude_lines=exclude_lines)))
             return
         if self._preview_temp is None:
             self._preview_temp = Path(tempfile.mkdtemp(
@@ -5550,7 +5740,10 @@ class ExportSitePage(QScrollArea):
                 theme=self.export_site_theme_combo.currentData(),
                 aliases=self.export_site_aliases_cb.isChecked(),
                 tag_pages=self.export_site_tag_pages_cb.isChecked(),
-                date_pages=self.export_site_date_pages_cb.isChecked())))
+                date_pages=self.export_site_date_pages_cb.isChecked(),
+                component=component,
+                where_lines=where_lines,
+                exclude_lines=exclude_lines)))
 
     def _start_worker(self, worker: ExportWorker):
         """The common thread wiring (the pack page's shape): one run at
@@ -5774,6 +5967,7 @@ class ExportSitePage(QScrollArea):
         if sel is None:
             return
         vault, roots = sel
+        component, where_lines, exclude_lines = self._selection_extra()
         on_exists = ("overwrite"
                      if self.export_site_overwrite_cb.isChecked()
                      else "error")
@@ -5788,7 +5982,10 @@ class ExportSitePage(QScrollArea):
                 extra=epub_model.call_args(
                     self.export_site_math_cb.isChecked(),
                     self.export_site_aliases_cb.isChecked(),
-                    self.export_epub_title_edit.text()),
+                    self.export_epub_title_edit.text(),
+                    component=component,
+                    where_lines=where_lines,
+                    exclude_lines=exclude_lines),
                 on_exists=on_exists))
             return
         self._start_worker(ExportWorker(
@@ -5805,7 +6002,10 @@ class ExportSitePage(QScrollArea):
                 theme=self.export_site_theme_combo.currentData(),
                 aliases=self.export_site_aliases_cb.isChecked(),
                 tag_pages=self.export_site_tag_pages_cb.isChecked(),
-                date_pages=self.export_site_date_pages_cb.isChecked()),
+                date_pages=self.export_site_date_pages_cb.isChecked(),
+                component=component,
+                where_lines=where_lines,
+                exclude_lines=exclude_lines),
             on_exists=on_exists))
 
     def open_out_dir(self):
@@ -10985,7 +11185,7 @@ class MainWindow(QMainWindow):
         # on their pressed button only.  The reply check reads the
         # receipt of the last build (receipt_ready) and never writes
         # the pasted reply anywhere.
-        self.pack_page = PackPage(self.lang)
+        self.pack_page = PackPage(self.lang, self.storage)
         self._register_page("pack", self.pack_page)
         self.reply_page = ReplyPage(self.lang)
         self._register_page("reply_check", self.reply_page)

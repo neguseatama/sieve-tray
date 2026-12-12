@@ -390,7 +390,7 @@ def test_ma_t04_registration_i18n_public_text():
     assert keys.index("attachments") == keys.index("export_site") + 2
     registry = (REPO_ROOT / "docs" / "page-registry.md") \
         .read_text(encoding="utf-8")
-    assert "Sieve Tray 2.19.0" in registry
+    assert "Sieve Tray 2.20.0" in registry
     assert "30 行（ページ 24 + 見出し 6）" in registry
 
     # the i18n keys: both languages carry the same set
