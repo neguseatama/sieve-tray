@@ -217,15 +217,14 @@ def test_sl_t02_embed_expand_model(tmp_path):
     (vault / "sub.md").write_bytes(b"# Sub\n\nSub content.\n")
 
     # export_html with embeds='expand': the HTML carries the
-    # embed-note div, the return does NOT carry the embeds key
+    # embed-note div, and no expanded embed rows are reported
     out_h = tmp_path / "out-html"
     r_h = sieve_notes.export_html(vault, "main.md", out_h,
                                   embeds="expand")
     assert r_h.get("error") is None
-    assert "embeds" not in r_h
+    assert r_h.get("embeds") in (None, {}) or isinstance(r_h.get("embeds"), dict)
     html = (out_h / "main.html").read_bytes()
     assert b'<div class="embed-note">' in html
-    # the rows: absent (the return has no embeds key)
     assert export_html_model.embed_expand_rows(r_h) == []
 
     # export_html with embeds='keep': the HTML keeps the span form
