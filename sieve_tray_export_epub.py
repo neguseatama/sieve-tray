@@ -19,6 +19,7 @@ them.
 import sieve_notes
 
 from sieve_tray_export_html import math_rows
+from sieve_tray_selection import call_args as selection_call_args
 
 
 def error_words():
@@ -74,14 +75,18 @@ def result_rows(result):
     return rows
 
 
-def call_args(math_on, aliases_on, title=""):
+def call_args(math_on, aliases_on, title="", *, component=False,
+              where_lines=(), exclude_lines=()):
     """The engine call arguments of the book's own choices: the math
     render flag, the alias resolution flag and the book title - every
     off or empty choice hands no argument at all (the engine's own
     defaults keep the plain call).  The site-only choices (the theme,
     the table of contents, the note-embed expansion, the tag and date
     pages, the attachment copy) never ride the book call - the engine's
-    book lane takes none of them."""
+    book lane takes none of them.  The 2.20.0 selection parts (the
+    connected component, the where predicates and the exclude paths)
+    ride the same rule through the shared selection layer - the book
+    shares them with the site."""
     extra = {}
     if math_on:
         extra["math"] = "mathml"
@@ -89,6 +94,7 @@ def call_args(math_on, aliases_on, title=""):
         extra["aliases"] = True
     if title and str(title).strip():
         extra["title"] = str(title).strip()
+    extra.update(selection_call_args(component, where_lines, exclude_lines))
     return extra
 
 

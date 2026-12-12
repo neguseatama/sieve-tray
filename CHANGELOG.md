@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.20.0] - 2026-12-12
+
+### Added
+- **The export and materials pages take three more selection parts**:
+  the connected component, the conditions (where predicates) and the
+  exclude paths. Every off or empty choice hands the engine no
+  argument, so the plain output stays byte-identical.
+- **The three parts are the same shared part across the site, the
+  electronic book and the materials**: the export site and the export
+  epub share one set of values, the materials page keeps its own, and
+  both ride the settings.
+- **The where input shows the engine's own predicate words** in one
+  line under the field, read from the engine at call time.
+
 ## [2.19.0] - 2026-12-12
 
 ### Added

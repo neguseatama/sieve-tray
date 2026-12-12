@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve Tray v2.19.0
+# Sieve Tray v2.20.0
 
 **A desktop app for everyday notes and for the checks you run before handing things over**
 
@@ -139,7 +139,10 @@ dark, print) and resolve links through the notes' frontmatter aliases,
 and two checkboxes add one page per tag and one page per month. A
 format choice also writes the selection as one electronic book (EPUB)
 file — the book shares the selection and takes a title of its own, and
-the site-only choices gray out while the book is chosen. The tables
+the site-only choices gray out while the book is chosen. The selection
+also takes a connected-component flag, a list of where predicates and a
+list of exclude paths, so the walk can stay inside one linked group,
+filter by predicate and drop notes by path. The tables
 carry the counts and the digest only — no note body leaves the screen.
 
 Details: [docs/export-page.md](docs/export-page.md).
@@ -242,7 +245,9 @@ note over the budget). Copy and Save run on their buttons only - a
 save writes the text plus a receipt file next to it, and the reproduce
 check re-reads that receipt to tell whether the saved file is still
 the same materials. A checkbox resolves links through the notes'
-frontmatter aliases while the materials are built. The reply check page takes the receipt of the last
+frontmatter aliases while the materials are built. The selection also
+takes a connected-component flag, a list of where predicates and a list
+of exclude paths. The reply check page takes the receipt of the last
 build and a pasted reply, and reports which quotes really come from
 your notes and which links resolve inside the materials - the reply
 stays in the paste field and is never written anywhere. The vault is
@@ -363,7 +368,7 @@ The same check runs before every commit through the pre-commit hook:
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.19.0
+    rev: v2.20.0
     hooks:
       - id: sieve-check
 ```
@@ -371,7 +376,7 @@ repos:
 and inside a workflow:
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.19.0
+- uses: neguseatama/sieve-tray@v2.20.0
   with:
     paths: docs
 ```

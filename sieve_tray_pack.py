@@ -28,6 +28,8 @@ import re
 
 import sieve_notes
 
+from sieve_tray_selection import call_args as selection_call_args
+
 # The template blank labels ride the engine's own {{ask:...}} field
 # format.  Tray reads the labels out of the body only to build the
 # input fields and to name the empty ones on the screen; the format
@@ -100,6 +102,18 @@ def pack_error_guidance_key(word: str) -> str:
     """The one mapping from the engine's error word to the guidance
     string key: the wording itself lives in sieve_tray_i18n."""
     return "pack_error_" + word
+
+
+def call_args(component, where_lines, exclude_lines):
+    """The engine call arguments of the 2.20.0 selection parts on the
+    pack lane: the connected component, the where predicates and the
+    exclude paths - the same shared parts the export site and epub
+    lanes use.  Every off or empty choice hands no argument at all
+    (the engine's own defaults keep the materials byte-identical to
+    the previous version).  The pack lane's own choices (the template,
+    the goal, the budget and so on) stay where they were - this layer
+    carries the three selection parts only."""
+    return selection_call_args(component, where_lines, exclude_lines)
 
 
 def pack_verify_rows(verify_result):
