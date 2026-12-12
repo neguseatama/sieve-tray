@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.21.0] - 2026-12-12
+
+### Added
+- **The 新規ノート dialog carries six LaTeX math templates**: the
+  basics, the reference card, the equations, the matrices and
+  vectors, the statistics and the logic. The six originals keep
+  their places and their behavior, so the dialog lists twelve.
+- **Every LaTeX template is one file that rides the wheel, the sdist
+  and the release build unchanged**, and its note is born from one
+  pass of ``{{title}}`` replacement, byte for byte.
+
 ## [2.20.0] - 2026-12-12
 
 ### Added

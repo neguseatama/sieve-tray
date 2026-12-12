@@ -9717,6 +9717,14 @@ class EditorPage(QScrollArea):
         ("release_notes.md", "editor_template_release"),
         ("writing_draft.md", "editor_template_writing"),
         ("rules_checklist.md", "editor_template_rules"),
+        # 2.21.0: the six LaTeX math templates ride after the six
+        # originals; the originals keep their places and their keys
+        ("latex_basic.md", "editor_template_latex_basic"),
+        ("latex_reference.md", "editor_template_latex_reference"),
+        ("latex_equations.md", "editor_template_latex_equations"),
+        ("latex_matrix.md", "editor_template_latex_matrix"),
+        ("latex_statistics.md", "editor_template_latex_statistics"),
+        ("latex_logic.md", "editor_template_latex_logic"),
     )
 
     def _load_templates(self):

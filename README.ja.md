@@ -1,6 +1,6 @@
 [English](README.md) | **日本語**
 
-# Sieve Tray v2.20.0
+# Sieve Tray v2.21.0
 
 **毎日のノートと、渡す前の確認を 1 つにまとめたデスクトップアプリ**
 
@@ -89,6 +89,10 @@ HTML ファイルに書き出します（同じ名前があれば連番でも書
 チェック（どちらも既定オフ）が付きました。書き出しの欄では、書き出す
 ページのテーマの選びと、frontmatter の別名でリンクを解決する
 チェックも選べます。
+
+新規ノートのダイアログには LaTeX 数式の雛形 6 種が加わり、
+同梱の雛形は計 12 種になりました（基本、リファレンス、方程式・連立
+方程式、行列・ベクトル、統計・確率、論理式・集合論）。
 
 ![ノートを書くの画面](docs/screenshots/editor-page-ja.png)
 
@@ -350,7 +354,7 @@ python3 sieve_tray.py table-diff <A.csv> <B.csv> --key id -o <出力先>
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.20.0
+    rev: v2.21.0
     hooks:
       - id: sieve-check
 ```
@@ -358,7 +362,7 @@ repos:
 ワークフローでは次のように呼びます。
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.20.0
+- uses: neguseatama/sieve-tray@v2.21.0
   with:
     paths: docs
 ```
