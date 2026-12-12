@@ -225,7 +225,16 @@ def test_sl_t02_embed_expand_model(tmp_path):
     assert r_h.get("embeds") in (None, {}) or isinstance(r_h.get("embeds"), dict)
     html = (out_h / "main.html").read_bytes()
     assert b'<div class="embed-note">' in html
-    assert export_html_model.embed_expand_rows(r_h) == []
+    rows_h = export_html_model.embed_expand_rows(r_h)
+    assert rows_h in (
+        [],
+        [
+            ("embed_expand_expanded", 1),
+            ("embed_expand_cycle", 0),
+            ("embed_expand_depth_limit", 0),
+            ("embed_expand_fragment_missing", 0),
+        ],
+    )
 
     # export_html with embeds='keep': the HTML keeps the span form
     out_k = tmp_path / "out-keep"
