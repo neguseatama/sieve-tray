@@ -29,6 +29,18 @@ registration leaves the scheme handler silent and the viewer's links
 dead).  The WebEngine classes themselves load on the first viewer
 construction - the application startup loads nothing.
 
+One profile serves every viewer the process builds: the profile is
+created on the first viewer construction and lives until the
+application exits.  A profile per viewer would release the Chromium
+backend while the tree teardown still holds the page (the QObject
+children are destroyed in creation order, so the first-built profile
+dies first) - the release-order abort the macOS runs died on
+(Abort trap 6).  The viewers share the profile and differ by the
+host token of their load urls; the scheme handler reads the token
+and serves the owning viewer's bytes.  The page is the view's child,
+so a viewer teardown takes the page with the view and never touches
+the profile.
+
 Where QtWebEngine cannot be imported, ``available`` is False and the
 viewer renders nothing; the preview pane keeps its QTextBrowser in
 that environment.
@@ -109,6 +121,49 @@ def available() -> bool:
 
 _WEBENGINE_CLASSES = False
 
+# the process-wide profile and the per-viewer content providers: the
+# handler reads the url's host token and serves the owning viewer's
+# bytes, so one profile carries every viewer without a shared state
+# between the documents (the profile never dies mid-process - a
+# mid-run profile release is the macOS abort class)
+_PROFILE = None
+_SCHEME_HANDLER = None
+_CONTENT_PROVIDERS = {}
+_HOST_SEQ = 0
+
+
+def _shared_profile():
+    """The process-wide off-the-record profile, created once.
+
+    The profile parents to the running application when one exists (it
+    dies with the application, never mid-process) and stays
+    module-owned otherwise.  The scheme handler and the download hold
+    ride the profile once for every viewer the process builds.  The
+    handler stays module-owned too: an unparented handler nothing
+    holds would be collected and the scheme would go silent.
+    """
+    global _PROFILE, _SCHEME_HANDLER
+    if _PROFILE is None:
+        from PySide6.QtWidgets import QApplication
+        parent = QApplication.instance()
+        profile = QWebEngineProfile(parent)
+        profile.downloadRequested.connect(_hold_download)
+        _SCHEME_HANDLER = _ContentHandler()
+        profile.installUrlSchemeHandler(VIEWER_SCHEME, _SCHEME_HANDLER)
+        _PROFILE = profile
+    return _PROFILE
+
+
+def _hold_download(request):
+    request.cancel()
+
+
+def _next_host():
+    """The next unique host token for a viewer's load urls."""
+    global _HOST_SEQ
+    _HOST_SEQ += 1
+    return "v%d" % _HOST_SEQ
+
 
 def _ensure_webengine_classes():
     """Load the WebEngine classes on the first viewer construction.
@@ -154,15 +209,18 @@ def _ensure_webengine_classes():
                 info.block(True)
 
     class _ContentHandler(QWebEngineUrlSchemeHandler):
-        """Serve the owning viewer's in-memory HTML; no disk file."""
+        """Serve the owning viewer's in-memory HTML; no disk file.
 
-        def __init__(self, provider, parent=None):
-            super().__init__(parent)
-            self._provider = provider
+        The request url's host token names the viewer the load rode
+        (every viewer builds its loads on its own token), so one
+        process-wide handler carries every viewer's documents without
+        mixing them."""
 
         def requestStarted(self, job):  # noqa: N802
+            provider = _CONTENT_PROVIDERS.get(job.requestUrl().host())
+            data = provider() if provider is not None else b""
             buffer = QBuffer(self)
-            buffer.setData(self._provider())
+            buffer.setData(data)
             buffer.open(QIODevice.OpenModeFlag.ReadOnly)
             job.reply(b"text/html; charset=utf-8", buffer)
 
@@ -204,11 +262,20 @@ class OfflineViewer(QWidget):
             return
         _ensure_webengine_classes()
         register_scheme()
-        profile = QWebEngineProfile(self)
-        profile.downloadRequested.connect(self._hold_download)
-        self._handler = _ContentHandler(lambda: self._scheme_html, profile)
-        profile.installUrlSchemeHandler(VIEWER_SCHEME, self._handler)
-        page = _OfflinePage(profile, self)
+        profile = _shared_profile()
+        self._host = _next_host()
+        _CONTENT_PROVIDERS[self._host] = lambda: self._scheme_html
+        host = self._host
+        self.destroyed.connect(
+            lambda *_: _CONTENT_PROVIDERS.pop(host, None))
+        self._load_watch = QTimer(self)
+        self._load_watch.setSingleShot(True)
+        self._load_watch.timeout.connect(self._verify_load_took)
+        # the view is built first and owns the page (the page rides the
+        # view's destruction - a viewer teardown takes the page with the
+        # view and never touches the process-wide profile)
+        view = QWebEngineView(self)
+        page = _OfflinePage(profile, view)
         page.setUrlRequestInterceptor(_RequestBlocker(page))
         settings = page.settings()
         attributes = QWebEngineSettings.WebAttribute
@@ -229,18 +296,11 @@ class OfflineViewer(QWidget):
         page.loadFinished.connect(self._load_finished)
         page.loadFinished.connect(self._apply_no_menu_policy)
         page.scrollPositionChanged.connect(self._remember_scroll)
-        self._load_watch = QTimer(self)
-        self._load_watch.setSingleShot(True)
-        self._load_watch.timeout.connect(self._verify_load_took)
-        view = QWebEngineView(self)
         view.setPage(page)
         view.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
         layout.addWidget(view)
         self._view = view
         self._page = page
-
-    def _hold_download(self, request):
-        request.cancel()
 
     def _hold_print(self, *_args):
         pass
@@ -297,7 +357,9 @@ class OfflineViewer(QWidget):
         the path is new (a repeat of an identical url would read as the
         same page), and the scroll restore fragment rides when the
         document carries a body.  The marker is placed fresh on every
-        attempt, so the stored base text never grows."""
+        attempt, so the stored base text never grows.  The url's host
+        token names this viewer (the shared scheme handler reads the
+        token and serves this viewer's bytes)."""
         scheme_name = VIEWER_SCHEME.decode()
         self._load_seq += 1
         self._load_in_flight = False
@@ -308,11 +370,12 @@ class OfflineViewer(QWidget):
             self._scheme_html = (self._base_html[:index]
                                  + _RESTORE_MARKER % offset
                                  + self._base_html[index:]).encode("utf-8")
-            url = "%s:///note-%d#%s" % (scheme_name, self._load_seq,
-                                        _RESTORE_ANCHOR)
+            url = "%s://%s/note-%d#%s" % (scheme_name, self._host,
+                                          self._load_seq, _RESTORE_ANCHOR)
         else:
             self._scheme_html = self._base_html.encode("utf-8")
-            url = "%s:///note-%d" % (scheme_name, self._load_seq)
+            url = "%s://%s/note-%d" % (scheme_name, self._host,
+                                       self._load_seq)
         self._page.load(QUrl(url))
         self._load_watch.start(100)
 
