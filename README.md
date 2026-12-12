@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve Tray v2.20.0
+# Sieve Tray v2.21.0
 
 **A desktop app for everyday notes and for the checks you run before handing things over**
 
@@ -97,6 +97,11 @@ export page carry two checkboxes (off by default) for the MathML
 rendering and a table of contents. The export panel also picks the
 theme of the written pages and resolves links through the notes'
 frontmatter aliases.
+
+The New Note dialog carries six LaTeX math templates — the basics,
+the reference card, the equations, the matrices and vectors, the
+statistics and the logic — twelve bundled templates in total, with
+the six originals in their places.
 
 ![The write-notes page](docs/screenshots/editor-page-en.png)
 
@@ -368,7 +373,7 @@ The same check runs before every commit through the pre-commit hook:
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.20.0
+    rev: v2.21.0
     hooks:
       - id: sieve-check
 ```
@@ -376,7 +381,7 @@ repos:
 and inside a workflow:
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.20.0
+- uses: neguseatama/sieve-tray@v2.21.0
   with:
     paths: docs
 ```

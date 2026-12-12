@@ -148,9 +148,11 @@ py-modules = ["sieve_tray", "sieve_tray_gui", "sieve_tray_viewer", "sieve_tray_s
 
 [tool.setuptools.package-data]
 sieve_crowd = ["*.json", "*.txt", "*.csv"]
-# 2.8.0: the sample notes (one nested folder) and the six note
+# 2.8.0: the sample notes (one nested folder) and the note
 # templates ride in the wheel too - the editor seeds the sample
-# copy and reads the templates from the bundled files.
+# copy and reads the templates from the bundled files.  2.21.0:
+# the templates are twelve (the six originals and the six LaTeX
+# math ones); the one pattern still carries them all.
 "samples" = ["gate/*", "cohort/*", "notes_sample/*",
              "notes_sample/日記/*", "note_templates/*"]
 

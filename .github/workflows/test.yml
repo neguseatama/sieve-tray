@@ -42,7 +42,7 @@ jobs:
           # backend must exist here (PR #1 CI red: no module named setuptools)
           pip install setuptools
           pip install ".[gui]"
-          pip install pytest pypdf tinycss2 cssselect2
+          pip install build pytest pypdf tinycss2 cssselect2
 
       - name: Verify vendored sieve_redact matches the published release
         shell: python

@@ -437,7 +437,7 @@ def test_ed_t06_new_note(tmp_path, monkeypatch):
     _inject_index(page, vault)
     templates = page._load_templates()
     assert set(templates) == {name for name, _k in page.TEMPLATE_SPECS}
-    assert len(templates) == 6
+    assert len(templates) == 12
     # the hole sets of the six templates
     assert editor.template_asks(templates["empty.md"]) == []
     assert "{{title}}" in templates["empty.md"]
@@ -993,7 +993,7 @@ def test_ed_t14_writes_through_the_engine(tmp_path):
 def test_ed_t15_release_surface():
     import sieve_tray
     # -- the version reads from the module (single-sourced)
-    assert sieve_tray.__version__ == "2.20.0"
+    assert sieve_tray.__version__ == "2.21.0"
     pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert '"sieve-notes>=0.18.0"' in pyproject
     assert 'version = { attr = "sieve_tray.__version__" }' in pyproject
@@ -1017,17 +1017,17 @@ def test_ed_t15_release_surface():
         assert hasattr(sieve_notes.VaultIndex, name), name
     # -- the CHANGELOG and the registry
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert changelog.startswith("# Changelog\n\n## [2.20.0] - 2026-12-12")
+    assert changelog.startswith("# Changelog\n\n## [2.21.0] - 2026-12-12")
     registry = (REPO_ROOT / "docs" / "page-registry.md").read_text(
         encoding="utf-8")
-    assert "Sieve Tray 2.20.0" in registry
+    assert "Sieve Tray 2.21.0" in registry
     assert "30 行（ページ 24 + 見出し 6）" in registry
     assert (REPO_ROOT / "docs" / "editor-page.md").is_file()
     # -- the bundled sample and the templates travel with the tree
     for name in ("はじめに.md", "使い方.md", "用語.md", "日記/2026-12-05.md"):
         assert (REPO_ROOT / "samples" / "notes_sample" / name).is_file()
     assert len(list((REPO_ROOT / "samples" / "note_templates")
-                    .glob("*.md"))) == 6
+                    .glob("*.md"))) == 12
     # -- the release build bundles both folders (Windows and macOS
     # alike; the 2.8.0 device report had them missing)
     release = (REPO_ROOT / ".github" / "workflows" / "release.yml").read_text(
