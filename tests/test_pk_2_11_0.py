@@ -624,7 +624,8 @@ def test_pk_t09_vault_bytes_unchanged(tmp_path):
 
 SMOKE_MODULES = (
     "sieve_lens", "sieve_lens_ext", "sieve_scope", "sieve_referee",
-    "sieve_notes", "tinycss2", "cssselect2", "webencodings", "pypdf",
+    "sieve_notes", "sieve_probe", "tinycss2", "cssselect2",
+    "webencodings", "pypdf",
 )
 
 
@@ -691,7 +692,7 @@ def test_pk_t10_wheel_page_list(tmp_path):
         env=dict(os.environ, PYTHONPATH=str(staging)))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
-    assert out["rows"] == 30
+    assert out["rows"] == 31
     assert out["has_pack"] is True
     assert out["has_reply_check"] is True
     assert out["pages_registered"] is True

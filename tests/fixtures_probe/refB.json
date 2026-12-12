@@ -1,0 +1,158 @@
+{
+ "probe_obs_version": 1,
+ "meta": {
+  "label": "refB"
+ },
+ "samples": [
+  {
+   "cell": "p01",
+   "sample": 0,
+   "answer": "three"
+  },
+  {
+   "cell": "p01",
+   "sample": 1,
+   "answer": "three"
+  },
+  {
+   "cell": "p01",
+   "sample": 2,
+   "answer": "three"
+  },
+  {
+   "cell": "p01",
+   "sample": 3,
+   "answer": "three"
+  },
+  {
+   "cell": "p01",
+   "sample": 4,
+   "answer": "three"
+  },
+  {
+   "cell": "p01",
+   "sample": 5,
+   "answer": "three"
+  },
+  {
+   "cell": "p01",
+   "sample": 6,
+   "answer": "seven"
+  },
+  {
+   "cell": "p01",
+   "sample": 7,
+   "answer": "seven"
+  },
+  {
+   "cell": "p01",
+   "sample": 8,
+   "answer": "five"
+  },
+  {
+   "cell": "p01",
+   "sample": 9,
+   "answer": "five"
+  },
+  {
+   "cell": "p02",
+   "sample": 0,
+   "answer": "red"
+  },
+  {
+   "cell": "p02",
+   "sample": 1,
+   "answer": "red"
+  },
+  {
+   "cell": "p02",
+   "sample": 2,
+   "answer": "red"
+  },
+  {
+   "cell": "p02",
+   "sample": 3,
+   "answer": "red"
+  },
+  {
+   "cell": "p02",
+   "sample": 4,
+   "answer": "red"
+  },
+  {
+   "cell": "p02",
+   "sample": 5,
+   "answer": "red"
+  },
+  {
+   "cell": "p02",
+   "sample": 6,
+   "answer": "blue"
+  },
+  {
+   "cell": "p02",
+   "sample": 7,
+   "answer": "blue"
+  },
+  {
+   "cell": "p02",
+   "sample": 8,
+   "answer": "blue"
+  },
+  {
+   "cell": "p02",
+   "sample": 9,
+   "answer": "blue"
+  },
+  {
+   "cell": "p03",
+   "sample": 0,
+   "answer": "banana"
+  },
+  {
+   "cell": "p03",
+   "sample": 1,
+   "answer": "banana"
+  },
+  {
+   "cell": "p03",
+   "sample": 2,
+   "answer": "banana"
+  },
+  {
+   "cell": "p03",
+   "sample": 3,
+   "answer": "banana"
+  },
+  {
+   "cell": "p03",
+   "sample": 4,
+   "answer": "banana"
+  },
+  {
+   "cell": "p03",
+   "sample": 5,
+   "answer": "banana"
+  },
+  {
+   "cell": "p03",
+   "sample": 6,
+   "answer": "banana"
+  },
+  {
+   "cell": "p03",
+   "sample": 7,
+   "answer": "apple"
+  },
+  {
+   "cell": "p03",
+   "sample": 8,
+   "answer": "apple"
+  },
+  {
+   "cell": "p03",
+   "sample": 9,
+   "answer": "apple"
+  }
+ ]
+}

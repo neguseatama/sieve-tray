@@ -1,6 +1,6 @@
 [English](README.md) | **日本語**
 
-# Sieve Tray v2.21.0
+# Sieve Tray v2.22.0
 
 **毎日のノートと、渡す前の確認を 1 つにまとめたデスクトップアプリ**
 
@@ -187,6 +187,18 @@ python3 sieve_tray.py verify <出力先>/handoff/gate-receipt.json
 
 ---
 
+## 📊 Probe
+
+Probe のページは、集めた 1 語回答の観測ファイル（JSON）を読み、宣言した
+参照の分布にどれだけ近いかを表で示します。比べるは最近傍の参照と余裕を、
+ゆらぎはセルごとの回答のゆらぎを、未観測の回答は観測で一度も出なかった
+回答の割合を、時系列は複数の観測を順に 1 行ずつ並べます。ページは読むだけ
+で、何も書かず、収集もしません。
+
+詳しいことは [docs/probe-page.md](docs/probe-page.md) にあります。
+
+---
+
 ## 👥 Cohort（提出物の比較）
 
 フォルダに集めた提出物を総当たりで比べて、似ているペアを見つけます。
@@ -354,7 +366,7 @@ python3 sieve_tray.py table-diff <A.csv> <B.csv> --key id -o <出力先>
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.21.0
+    rev: v2.22.0
     hooks:
       - id: sieve-check
 ```
@@ -362,7 +374,7 @@ repos:
 ワークフローでは次のように呼びます。
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.21.0
+- uses: neguseatama/sieve-tray@v2.22.0
   with:
     paths: docs
 ```

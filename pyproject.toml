@@ -101,7 +101,17 @@ requires-python = ">=3.10"
 # page counts, the speaker-notes split return and the theme style
 # override), and the call without the new arguments stays
 # byte-identical to the 2.17.0 output.
-dependencies = ["sieve-lens[pdf,html-css-full]>=0.24.0", "sieve-scope>=1.5.0", "sieve-referee>=1.6.0", "sieve-notes>=0.18.0"]
+# v2.22.0 (the Probe page): sieve-probe>=0.6.0,<1 joins the
+# dependencies - the read-only observation reader is a hard
+# dependency of the new page, not a gui-extra item (the same ruling
+# the notes page made for sieve-notes).  The floor is the published
+# 0.6.0: standard library only, no network, no keys.  Measured in a
+# fresh venv: the PyPI wheel installs, the command line entry
+# (sieve_probe.cli.main) answers the four read commands in-process,
+# and every value the page shows was re-pinned against it (the
+# compare, the stability, the coverage and the series values, the
+# exit codes and the error words, all match).
+dependencies = ["sieve-lens[pdf,html-css-full]>=0.24.0", "sieve-scope>=1.5.0", "sieve-referee>=1.6.0", "sieve-notes>=0.18.0", "sieve-probe>=0.6.0,<1"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -135,7 +145,7 @@ sieve-tray-gui = "sieve_tray_gui:main"
 # must stay byte-identical to the generator's output), the files ride
 # as package-data.
 packages = ["sieve_crowd", "sieve_order", "samples"]
-py-modules = ["sieve_tray", "sieve_tray_gui", "sieve_tray_viewer", "sieve_tray_storage", "sieve_tray_i18n", "sieve_tray_notes", "sieve_tray_pack", "sieve_tray_rename", "sieve_tray_editor", "sieve_tray_convert", "sieve_tray_export_site", "sieve_tray_export_slides", "sieve_tray_export_epub", "sieve_tray_export_html", "sieve_tray_attachments", "sieve_tray_selection", "sieve_redact", "sieve_canon"]
+py-modules = ["sieve_tray", "sieve_tray_gui", "sieve_tray_viewer", "sieve_tray_storage", "sieve_tray_i18n", "sieve_tray_notes", "sieve_tray_pack", "sieve_tray_rename", "sieve_tray_editor", "sieve_tray_convert", "sieve_tray_export_site", "sieve_tray_export_slides", "sieve_tray_export_epub", "sieve_tray_export_html", "sieve_tray_attachments", "sieve_tray_selection", "sieve_tray_probe", "sieve_redact", "sieve_canon"]
 # v1.1.0: the vendored sieve_crowd may carry data files
 # (.json etc.) in a future vendor update (v1.2.0). Declaring the patterns
 # now keeps such files from silently dropping out of wheels/sdists; with

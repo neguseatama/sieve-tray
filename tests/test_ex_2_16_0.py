@@ -530,7 +530,7 @@ def test_sl_t05_registration_i18n_public_text():
     # the sidebar carries the slides page between export_site and
     # attachments
     keys = [d["key"] for d in gui.PAGE_DEFS]
-    assert len(keys) == 30
+    assert len(keys) == 31
     assert keys.index("slides") == keys.index("export_site") + 1
     assert keys.index("attachments") == keys.index("slides") + 1
 
@@ -557,8 +557,8 @@ def test_sl_t05_registration_i18n_public_text():
     assert "2.16.0（スライドのページ）" in registry
 
     # the version in the README and the CHANGELOG
-    assert "v2.21.0" in (REPO_ROOT / "README.md").read_text(encoding="utf-8")
-    assert "v2.21.0" in (REPO_ROOT / "README.ja.md").read_text(encoding="utf-8")
+    assert "v2.22.0" in (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "v2.22.0" in (REPO_ROOT / "README.ja.md").read_text(encoding="utf-8")
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert "## [2.19.0]" in changelog
 
@@ -635,7 +635,7 @@ def test_sl_t06_wheel_new_page(tmp_path):
         env=dict(os.environ, PYTHONPATH=str(staging)))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
-    assert out["rows"] == 30
+    assert out["rows"] == 31
     assert out["has_slides"] is True
     assert out["slides_page"] is True
     assert out["slides_browser_button"] is True

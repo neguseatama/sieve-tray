@@ -770,7 +770,7 @@ def test_gui_pack_aliases(tmp_path):
 def test_registration_i18n_word_completeness():
     # the page registration stays the 30-row table
     import sieve_tray_gui as gui
-    assert len(gui.PAGE_DEFS) == 30
+    assert len(gui.PAGE_DEFS) == 31
     keys = [d["key"] for d in gui.PAGE_DEFS]
     for key in ("notes", "editor", "pack", "export_site", "slides"):
         assert key in keys
@@ -882,7 +882,7 @@ def test_wheel_carries_new_controls(tmp_path):
         env=dict(os.environ, PYTHONPATH=str(staging)))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
-    assert out["rows"] == 30
+    assert out["rows"] == 31
     assert out["notes_aliases_cb"] is True
     assert out["notes_check_cbs"] == len(sieve_notes.DIAGNOSE_CHECKS)
     assert out["site_theme_combo"] is True

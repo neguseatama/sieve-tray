@@ -115,6 +115,12 @@ import sieve_tray_pack as pack_model
 # site lane, the export epub lane and the pack page use.  The
 # predicate words ride the engine's own PLAN_PREDICATES at call time.
 import sieve_tray_selection as selection_model
+# 2.22.0 (the Probe page): the argument building, the in-process
+# engine call and the JSON-to-table shaping of the read-only
+# observation reader.  The closed words (the status, the nearest, the
+# margin, the format reasons and the usage reasons) ride the probe
+# module's own constants at call time - Tray never carries a copy.
+import sieve_tray_probe as probe_model
 # 2.8.0 (the editor page): the pure decision layer of the writing
 # screen.  The writes go through the sieve_notes save core only
 # (save_note / save_note_as / create_note) and the recovery drafts
@@ -358,6 +364,18 @@ PAGE_DEFS = (
      "file_exts": None, "file_delivers": False},
     {"kind": "page", "key": "draw", "name_key": "draw_tab",
      "tip_key": "draw_tip"},
+    # 2.22.0 (the Probe page): the read-only observation reader walks
+    # no folder - the inputs are the observation and reference files
+    # themselves, so the folder drop does not match.  The file lane
+    # carries {".json"} - the observation files are JSON files and the
+    # engine has no extension constant (the table_diff ruling: the
+    # registered type is what the files actually are) - and a matched
+    # file only opens the page (the notes ruling): the page fills its
+    # own fields through its own buttons.
+    {"kind": "page", "key": "probe", "name_key": "probe_tab",
+     "tip_key": "probe_tip",
+     "folder_input": False,
+     "file_exts": frozenset({".json"}), "file_delivers": False},
     {"kind": "head", "key": "grp_history", "name_key": "grp_history_tab",
      "tip_key": "grp_history_tip"},
     {"kind": "page", "key": "history", "name_key": "history_tab",
@@ -388,7 +406,7 @@ START_CARDS = (
     # page.
     ("start_card_notes", ("editor", "notes", "pack", "reply_check",
                           "export_site", "slides", "attachments")),
-    ("start_card_records", ("manifest", "draw")),
+    ("start_card_records", ("manifest", "draw", "probe")),
 )
 
 
@@ -6968,6 +6986,485 @@ class AttachmentsPage(QScrollArea):
             self._attachments_thread.wait(5000)
 
 
+class ProbeWorker(QObject):
+    """Runs one probe command on a background thread (the notes
+    pattern: the call can take up to seconds, so the page never runs
+    it on the UI thread).  The argument list is captured at start -
+    the worker reads none of the widgets.  The call is the engine's
+    own command line entry, run in this process, with both output
+    channels captured; the result is the pure layer's own dict (the
+    exit code, the two channel texts, the parsed JSON and the closed
+    error word).  Nothing here writes to disk, and the raw JSON never
+    leaves the worker: the page renders the shaped tables only."""
+
+    progress = Signal(str)
+    finished = Signal(object)   # (job, result dict)
+    failed = Signal(str)
+
+    def __init__(self, job, argv):
+        super().__init__()
+        self.job = job
+        self.argv = list(argv)
+
+    def run(self):
+        try:
+            result = probe_model.call_probe(self.argv)
+            self.progress.emit(self.job)
+            self.finished.emit((self.job, result))
+        except Exception as e:  # noqa: BLE001 - the page never crashes
+            self.failed.emit(f"{type(e).__name__}: {e}")
+
+
+class ProbePage(QScrollArea):
+    """The 2.22.0 Probe page: a read-only look at collected one-word
+    answer files - how close the observation's distribution stays to
+    the declared reference distributions, as tables.  Four runs (the
+    compare, the stability, the coverage and the series) ride the
+    engine's own command line entry, called in this process on a
+    background thread.  Every value shown is a verbatim piece of the
+    engine's JSON: numbers arrive as strings and stay strings, a
+    ``null`` becomes the empty cell, and the page computes nothing,
+    rounds nothing and writes nothing to disk.  The answer strings
+    never reach the page - the engine's JSON carries counts and closed
+    words only, and the raw JSON is never shown or saved.  The error
+    results show the reason word's own guide sentence; the closed
+    words ride the probe module's constants (Tray carries no copy)."""
+
+    def __init__(self, lang: str, parent=None):
+        super().__init__(parent)
+        self.lang = lang
+        self._ = lambda key, **kw: tr(lang, key, **kw)
+        self.setFrameShape(QScrollArea.Shape.NoFrame)
+        self.setWidgetResizable(True)
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
+        content = QWidget(self)
+        layout = QVBoxLayout(content)
+
+        self.desc_label = QLabel(self._("probe_desc"))
+        self.desc_label.setWordWrap(True)
+        layout.addWidget(self.desc_label)
+
+        # -- the two file inputs: the ordered observation files (one
+        # file per line) and the reference rows (name=file, or a bare
+        # path whose name is the file's stem).  The picks append; the
+        # clear empties; both fields are the page's own and share
+        # nothing with the other pages' inputs.
+        grid = QGridLayout()
+        grid.addWidget(QLabel(self._("probe_obs_label")), 0, 0,
+                       QtCore.Qt.AlignmentFlag.AlignTop)
+        self.probe_obs_edit = QPlainTextEdit()
+        self.probe_obs_edit.setReadOnly(True)
+        self.probe_obs_edit.setPlaceholderText(self._("probe_obs_label"))
+        self.probe_obs_edit.setToolTip(self._("probe_obs_tooltip"))
+        self.probe_obs_edit.setMaximumHeight(72)
+        grid.addWidget(self.probe_obs_edit, 0, 1)
+        grid.addLayout(self._pick_buttons("probe_obs_pick",
+                                          "probe_obs_clear",
+                                          self.choose_obs_files,
+                                          self.clear_obs_files,
+                                          "probe_obs_pick_button"), 0, 2)
+        grid.addWidget(QLabel(self._("probe_refs_label")), 1, 0,
+                       QtCore.Qt.AlignmentFlag.AlignTop)
+        self.probe_refs_edit = QPlainTextEdit()
+        self.probe_refs_edit.setPlaceholderText(self._("probe_refs_label"))
+        self.probe_refs_edit.setToolTip(self._("probe_refs_tooltip"))
+        self.probe_refs_edit.setMaximumHeight(72)
+        # the declared-reference combo rides the reference rows: a
+        # name edit or a pick refreshes the choices, keeping the
+        # current one when it survives
+        self.probe_refs_edit.textChanged.connect(self._refresh_declare)
+        grid.addWidget(self.probe_refs_edit, 1, 1)
+        grid.addLayout(self._pick_buttons("probe_refs_pick",
+                                          "probe_refs_clear",
+                                          self.choose_ref_files,
+                                          self.clear_ref_files,
+                                          "probe_refs_pick_button"), 1, 2)
+        grid.addWidget(QLabel(self._("probe_declare_label")), 2, 0)
+        self.probe_declare_combo = QComboBox()
+        self.probe_declare_combo.setToolTip(self._("probe_declare_tooltip"))
+        grid.addWidget(self.probe_declare_combo, 2, 1)
+        thr_row = QHBoxLayout()
+        self.probe_min_samples_edit = QLineEdit()
+        self.probe_min_samples_edit.setToolTip(
+            self._("probe_min_samples_tooltip"))
+        self.probe_min_cells_edit = QLineEdit()
+        self.probe_min_cells_edit.setToolTip(self._("probe_min_cells_tooltip"))
+        self.probe_top_edit = QLineEdit()
+        self.probe_top_edit.setToolTip(self._("probe_top_tooltip"))
+        thr_row.addWidget(QLabel(self._("probe_min_samples_label")))
+        thr_row.addWidget(self.probe_min_samples_edit)
+        thr_row.addWidget(QLabel(self._("probe_min_cells_label")))
+        thr_row.addWidget(self.probe_min_cells_edit)
+        thr_row.addWidget(QLabel(self._("probe_top_label")))
+        thr_row.addWidget(self.probe_top_edit)
+        self.probe_gaps_cb = QCheckBox(self._("probe_gaps_cb"))
+        self.probe_gaps_cb.setToolTip(self._("probe_gaps_tooltip"))
+        thr_row.addWidget(self.probe_gaps_cb)
+        thr_row.addStretch(1)
+        grid.addLayout(thr_row, 3, 1)
+        layout.addLayout(grid)
+
+        run_row = QHBoxLayout()
+        self.probe_run_compare_button = QPushButton(
+            self._("probe_run_compare"))
+        self.probe_run_compare_button.setToolTip(
+            self._("probe_run_compare_tooltip"))
+        self.probe_run_compare_button.clicked.connect(self.run_compare)
+        self.probe_run_stability_button = QPushButton(
+            self._("probe_run_stability"))
+        self.probe_run_stability_button.setToolTip(
+            self._("probe_run_stability_tooltip"))
+        self.probe_run_stability_button.clicked.connect(self.run_stability)
+        self.probe_run_coverage_button = QPushButton(
+            self._("probe_run_coverage"))
+        self.probe_run_coverage_button.setToolTip(
+            self._("probe_run_coverage_tooltip"))
+        self.probe_run_coverage_button.clicked.connect(self.run_coverage)
+        self.probe_run_series_button = QPushButton(self._("probe_run_series"))
+        self.probe_run_series_button.setToolTip(
+            self._("probe_run_series_tooltip"))
+        self.probe_run_series_button.clicked.connect(self.run_series)
+        self.probe_status_label = QLabel("")
+        for button in (self.probe_run_compare_button,
+                       self.probe_run_stability_button,
+                       self.probe_run_coverage_button,
+                       self.probe_run_series_button):
+            run_row.addWidget(button)
+        run_row.addWidget(self.probe_status_label, stretch=1)
+        layout.addLayout(run_row)
+
+        self.probe_progress = QProgressBar()
+        self.probe_progress.setRange(0, 0)  # busy: the engine gives no %
+        self.probe_progress.setVisible(False)
+        layout.addWidget(self.probe_progress)
+
+        self.probe_notice_label = QLabel("")
+        self.probe_notice_label.setWordWrap(True)
+        layout.addWidget(self.probe_notice_label)
+
+        # -- the results area: rebuilt per run - the summary table
+        # first, then one table per engine table, in the engine's own
+        # order.  The widgets carry no object names: the tests read
+        # the page's own list (probe_result_tables).
+        self.probe_results_area = QWidget(self)
+        self._results_layout = QVBoxLayout(self.probe_results_area)
+        self._results_layout.setContentsMargins(0, 0, 0, 0)
+        self.probe_result_tables = []
+        layout.addWidget(self.probe_results_area)
+        layout.addStretch(1)
+
+        self._probe_thread: QThread | None = None
+        self._probe_worker: ProbeWorker | None = None
+        self.setWidget(content)
+
+    # ------------------------------------------------------------------
+    # the small builders and the display
+    # ------------------------------------------------------------------
+
+    def _pick_buttons(self, pick_key, clear_key, pick_slot, clear_slot,
+                      attr):
+        """The pick and the clear column of one file input.  The pick
+        button stays on the page under ``attr`` (the tests click it
+        for real)."""
+        box = QVBoxLayout()
+        pick = QPushButton(self._(pick_key))
+        pick.clicked.connect(pick_slot)
+        clear = QPushButton(self._(clear_key))
+        clear.clicked.connect(clear_slot)
+        setattr(self, attr, pick)
+        box.addWidget(pick)
+        box.addWidget(clear)
+        box.addStretch(1)
+        return box
+
+    @staticmethod
+    def _result_table(headers):
+        """One read-only table with the engine's own column order."""
+        table = QTableWidget(0, len(headers))
+        table.setHorizontalHeaderLabels(headers)
+        table.horizontalHeader().setSectionResizeMode(
+            QHeaderView.ResizeToContents)
+        table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        return table
+
+    def _display(self, cell):
+        """One table cell: a ``key`` cell resolves through i18n (the
+        closed words ride their own keys), a ``text`` cell shows as it
+        arrived."""
+        kind, value = cell
+        if kind == "key":
+            return self._(value)
+        return value
+
+    # ------------------------------------------------------------------
+    # the inputs
+    # ------------------------------------------------------------------
+
+    def choose_obs_files(self):
+        files, _filter = QFileDialog.getOpenFileNames(
+            self, self._("probe_obs_label"))
+        if not files:
+            return
+        lines = [line for line in self.probe_obs_edit.toPlainText()
+                 .splitlines() if line.strip()]
+        self.probe_obs_edit.setPlainText("\n".join(lines + list(files)))
+
+    def clear_obs_files(self):
+        self.probe_obs_edit.setPlainText("")
+
+    def choose_ref_files(self):
+        files, _filter = QFileDialog.getOpenFileNames(
+            self, self._("probe_refs_label"))
+        if not files:
+            return
+        lines = [line for line in self.probe_refs_edit.toPlainText()
+                 .splitlines() if line.strip()]
+        self.probe_refs_edit.setPlainText("\n".join(lines + list(files)))
+
+    def clear_ref_files(self):
+        self.probe_refs_edit.setPlainText("")
+
+    def _refresh_declare(self):
+        """The declared-reference choices ride the reference rows (the
+        duplicate names never reach the combo - the parse hands the
+        error back before any row is kept)."""
+        refs, _error = probe_model.parse_reference_lines(
+            self.probe_refs_edit.toPlainText())
+        names = [name for name, _path in refs]
+        current = self.probe_declare_combo.currentText()
+        self.probe_declare_combo.clear()
+        self.probe_declare_combo.addItems(names)
+        if current in names:
+            self.probe_declare_combo.setCurrentText(current)
+
+    def _obs_paths(self):
+        return probe_model.obs_paths(self.probe_obs_edit.toPlainText())
+
+    def _threshold(self, name):
+        """One threshold as typed (stripped); an empty value hands
+        ``None`` back, so the call carries no argument at all."""
+        edit = getattr(self, "probe_" + name + "_edit")
+        text = edit.text().strip()
+        return text or None
+
+    # ------------------------------------------------------------------
+    # the runs (one call at a time, the page never blocks)
+    # ------------------------------------------------------------------
+
+    def _prepare(self, *, need_refs=False, need_declare=False,
+                 series=False):
+        """The shared pre-checks of the four runs: the observation
+        files, the reference rows and the declared name.  A refused
+        run shows its own guide and hands ``None`` back (no call)."""
+        paths = self._obs_paths()
+        if not paths:
+            self.probe_notice_label.setText(
+                self._("probe_need_observation"))
+            return None
+        if series and len(paths) < 2:
+            self.probe_notice_label.setText(self._("probe_need_series"))
+            return None
+        refs, error = probe_model.parse_reference_lines(
+            self.probe_refs_edit.toPlainText())
+        if error:
+            self.probe_notice_label.setText(
+                self._guide_for_word(error))
+            return None
+        if need_refs and not refs:
+            self.probe_notice_label.setText(
+                self._guide_for_word(
+                    probe_model.missing_reference_word()))
+            return None
+        declare = self.probe_declare_combo.currentText().strip()
+        if need_declare and not declare:
+            self.probe_notice_label.setText(self._("probe_need_declare"))
+            return None
+        self.probe_notice_label.setText("")
+        return paths, refs, declare
+
+    def _guide_for_word(self, word):
+        """One closed reason word's own guide sentence, read off the
+        probe module's word map; a word outside the map (a future
+        engine's) keeps the generic guide."""
+        key = probe_model.word_display_key(word)
+        return self._(key) if key else self._("probe_usage_error")
+
+    def run_compare(self):
+        got = self._prepare(need_refs=True, need_declare=True)
+        if not got:
+            return
+        paths, refs, declare = got
+        argv = probe_model.compare_argv(
+            paths[0], refs, declare,
+            self._threshold("min_samples"), self._threshold("min_cells"),
+            self._threshold("top"))
+        self._start_probe_worker("compare", argv)
+
+    def run_stability(self):
+        got = self._prepare()
+        if not got:
+            return
+        paths, _refs, _declare = got
+        argv = probe_model.stability_argv(
+            paths[0], self._threshold("min_samples"),
+            self._threshold("min_cells"))
+        self._start_probe_worker("stability", argv)
+
+    def run_coverage(self):
+        got = self._prepare(need_refs=True)
+        if not got:
+            return
+        paths, refs, _declare = got
+        argv = probe_model.coverage_argv(paths[0], refs)
+        self._start_probe_worker("coverage", argv)
+
+    def run_series(self):
+        got = self._prepare(need_refs=True, need_declare=True, series=True)
+        if not got:
+            return
+        paths, refs, declare = got
+        argv = probe_model.series_argv(
+            paths, refs, declare, self._threshold("min_samples"),
+            self._threshold("min_cells"), self.probe_gaps_cb.isChecked())
+        self._start_probe_worker("series", argv)
+
+    def _start_probe_worker(self, job, argv):
+        """The common thread wiring (the notes shape): one call at a
+        time, the page never blocks."""
+        try:
+            running = self._probe_thread is not None \
+                and self._probe_thread.isRunning()
+        except RuntimeError:
+            running = False  # the wrapper's object is already gone
+        if running:
+            self._probe_thread.quit()
+            if not self._probe_thread.wait(5000):
+                return
+        self._set_running(True)
+        self._probe_thread = QThread(self)
+        self._probe_worker = ProbeWorker(job, argv)
+        self._probe_worker.moveToThread(self._probe_thread)
+        self._probe_thread.started.connect(self._probe_worker.run)
+        self._probe_worker.progress.connect(self._on_probe_progress)
+        self._probe_worker.finished.connect(self._on_probe_finished)
+        self._probe_worker.failed.connect(self._on_probe_failed)
+        self._probe_worker.finished.connect(self._probe_thread.quit)
+        self._probe_worker.failed.connect(self._probe_thread.quit)
+        self._probe_thread.finished.connect(self._probe_thread.deleteLater)
+        self._probe_thread.start()
+
+    def _set_running(self, running: bool):
+        for button in (self.probe_run_compare_button,
+                       self.probe_run_stability_button,
+                       self.probe_run_coverage_button,
+                       self.probe_run_series_button):
+            button.setEnabled(not running)
+        self.probe_progress.setVisible(running)
+
+    def _on_probe_progress(self, _step: str):
+        pass  # the call carries no intermediate steps
+
+    def _on_probe_failed(self, message: str):
+        self._set_running(False)
+        self.probe_notice_label.setText(message)
+
+    def _on_probe_finished(self, payload):
+        job, result = payload
+        self._set_running(False)
+        self.probe_status_label.setText(self._(
+            "probe_run_status", command=self._("probe_run_" + job),
+            n=result.get("exit_code")))
+        doc = result.get("json")
+        if doc is None:
+            # an error result: the reason word's own guide (or the
+            # generic one), and the old tables stay cleared
+            self._clear_results()
+            self.probe_notice_label.setText(
+                self._guide_for_word(result.get("error_word")))
+            return
+        self.probe_notice_label.setText("")
+        view = probe_model.view(doc, job)
+        if view is None:
+            self._clear_results()
+            return
+        self._fill_view(view)
+        # the too-few result keeps its tables and adds its own guide
+        if view.get("status_word") == probe_model.too_few_word():
+            self.probe_notice_label.setText(self._("probe_notice_too_few"))
+
+    # ------------------------------------------------------------------
+    # the fills (every value a verbatim piece of the engine's JSON)
+    # ------------------------------------------------------------------
+
+    def _clear_results(self):
+        while self._results_layout.count():
+            item = self._results_layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+            inner = item.layout()
+            if inner is not None:
+                self._drop_layout(inner)
+        self.probe_result_tables = []
+
+    def _drop_layout(self, inner):
+        """The nested layouts (none today) would leave child widgets
+        behind - the helper exists so the clear stays complete."""
+        while inner.count():
+            item = inner.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+
+    def _fill_view(self, view):
+        self._clear_results()
+        if view.get("summary"):
+            table = self._result_table([self._("probe_col_item"),
+                                        self._("probe_col_value")])
+            rows = view["summary"]
+            table.setRowCount(len(rows))
+            for r, (label_key, cell) in enumerate(rows):
+                table.setItem(r, 0, QTableWidgetItem(self._(label_key)))
+                table.setItem(r, 1, QTableWidgetItem(self._display(cell)))
+            self._fit_height(table)
+            self._results_layout.addWidget(table)
+            self.probe_result_tables.append(table)
+        for t in view.get("tables") or []:
+            title = QLabel(self._display(t["title"]))
+            self._results_layout.addWidget(title)
+            headers = [self._display(h) for h in t["headers"]]
+            table = self._result_table(headers)
+            rows = t["rows"]
+            table.setRowCount(len(rows))
+            for r, row in enumerate(rows):
+                for c, cell in enumerate(row):
+                    table.setItem(r, c, QTableWidgetItem(self._display(cell)))
+            self._fit_height(table)
+            self._results_layout.addWidget(table)
+            self.probe_result_tables.append(table)
+
+    def _fit_height(self, table):
+        """One result table rides its own rows: a short table shows
+        whole (no inner scrollbar), a long one keeps a bounded
+        viewport of its own."""
+        body = table.verticalHeader().length()
+        header = table.horizontalHeader().height()
+        table.setFixedHeight(min(max(body + header + 16, 72), 460))
+
+    def shutdown_thread(self):
+        """closeEvent help: wind the background call down before the
+        window tears the thread reference apart (the notes pattern)."""
+        try:
+            running = self._probe_thread is not None \
+                and self._probe_thread.isRunning()
+        except RuntimeError:
+            return
+        if running:
+            self._probe_thread.quit()
+            self._probe_thread.wait(5000)
+
+
 class ReplyPage(QScrollArea):
     """The 2.11.0 reply-check page: takes the receipt of the pack made
     just before it and a pasted reply, resolves the receipt's note
@@ -11161,6 +11658,14 @@ class MainWindow(QMainWindow):
         self._register_page("rename", self.rename_page)
         self.draw_page = DrawPage(self.lang)
         self._register_page("draw", self.draw_page)
+
+        # 2.22.0 (the Probe page): the read-only observation reader.
+        # The four runs leave the UI thread (the notes pattern) and
+        # write nothing to disk; the closed words ride the probe
+        # module's own constants and the tables show the engine's JSON
+        # values verbatim.
+        self.probe_page = ProbePage(self.lang)
+        self._register_page("probe", self.probe_page)
 
         # Canon 2.3 (request §3.7): the three new pages join at the
         # end of the existing order - the metadata clean, the

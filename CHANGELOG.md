@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.22.0] - 2026-12-12
+
+### Added
+- **The Probe page reads observation files and shows the results as
+  tables**: the compare run picks the nearest declared reference and
+  the margin, the stability run measures each cell's answer noise,
+  the coverage run lists the answers an observation never produced,
+  and the series run arranges several observations in order. The page
+  only reads: it writes nothing and collects nothing.
+- **The page shows the engine's own values verbatim**: numbers stay
+  the strings the engine wrote, a ``null`` becomes the empty cell,
+  and the status, nearest, margin and error words carry their own
+  display names in both languages.
+
+### Changed
+- ``sieve-probe>=0.6.0,<1`` joins the dependencies: the read-only
+  reader of the new page needs it, so it installs with the package.
+
 ## [2.21.0] - 2026-12-12
 
 ### Added
