@@ -750,12 +750,12 @@ def test_no_t11_release_pack():
     assert '"sieve_tray_attachments"' in pyproject
     registry = (REPO_ROOT / "docs" / "page-registry.md").read_text(
         encoding="utf-8")
-    assert "Sieve Tray 2.18.0" in registry
+    assert "Sieve Tray 2.19.0" in registry
     assert "30 行（ページ 24 + 見出し 6）" in registry
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert "## [2.10.0]" in changelog
     for name in ("README.md", "README.ja.md"):
-        assert "# Sieve Tray v2.18.0" in \
+        assert "# Sieve Tray v2.19.0" in \
             (REPO_ROOT / name).read_text(encoding="utf-8")
 
 
@@ -797,7 +797,10 @@ ENGINE_CALLS = {"index_vault", "diagnose_vault", "graph_vault",
                 "attachments_vault",
                 # 2.16.0: the slides page touches the slides lane from
                 # the same module
-                "export_slides"}
+                "export_slides",
+                # 2.19.0: the export page's book lane touches the
+                # engine's epub call from the same module
+                "export_epub"}
 ENGINE_CONSTANTS = {"FINDING_KINDS", "LINK_STATES", "LINK_TYPES",
                     "SKIP_REASONS", "PLAN_STATES", "PLAN_ORDER_KEYS",
                     "GRAPH_VIEWS", "GRAPH_FORMATS",
