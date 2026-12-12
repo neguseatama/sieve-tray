@@ -96,6 +96,7 @@ import sieve_tray_rename as rename_model
 import sieve_tray_convert as convert_model
 import sieve_tray_export_site as export_site_model
 import sieve_tray_export_slides as slides_model
+import sieve_tray_export_epub as epub_model
 # v2.15.0 (the math render and the table of contents): the two
 # checkboxes' engine arguments, the math count rows and the browser
 # check folder.  The reason words ride the engine's own constant.
@@ -3809,6 +3810,61 @@ class SlidesWorker(QObject):
             self.failed.emit(f"{type(e).__name__}: {e}")
 
 
+class EpubWorker(QObject):
+    """The 2.19.0 electronic book export on a worker thread (the
+    ExportWorker pattern: export_epub renders the selection into one
+    .epub book, which can take seconds, so the page never runs it on
+    the UI thread).  The arguments are captured at start - the worker
+    reads none of the widgets.  The writes are the engine's own: the
+    check writes into the temporary folder the page hands over, the
+    export writes into the file the page picked.  The whole-vault
+    selection hands the engine no roots (the engine's own default hop
+    and direction)."""
+
+    progress = Signal(str)
+    finished = Signal(object)   # (job, engine return dict)
+    failed = Signal(str)
+
+    def __init__(self, vault, job, *, out_path, roots=None, hops=1,
+                 direction="both", lang="ja",
+                 include_frontmatter=False, on_exists="error",
+                 extra=None):
+        super().__init__()
+        self.vault = vault
+        self.job = job  # "epub_preview" | "epub_export"
+        self.out_path = out_path
+        self.roots = roots
+        self.hops = hops
+        self.direction = direction
+        self.lang = lang
+        self.include_frontmatter = include_frontmatter
+        self.on_exists = on_exists
+        # v2.19.0: the book's own choices (the math render, the alias
+        # resolution, the title), assembled by the pure layer - every
+        # off or empty choice hands no argument, the site-only choices
+        # never ride the book call
+        self.extra = dict(extra) if extra else {}
+
+    def run(self):
+        try:
+            self.progress.emit(self.job)
+            if self.roots is None:
+                result = sieve_notes.export_epub(
+                    self.vault, self.out_path, lang=self.lang,
+                    include_frontmatter=self.include_frontmatter,
+                    on_exists=self.on_exists, **self.extra)
+            else:
+                result = sieve_notes.export_epub(
+                    self.vault, self.out_path, roots=self.roots,
+                    hops=self.hops, direction=self.direction,
+                    lang=self.lang,
+                    include_frontmatter=self.include_frontmatter,
+                    on_exists=self.on_exists, **self.extra)
+            self.finished.emit((self.job, result))
+        except Exception as e:
+            self.failed.emit(f"{type(e).__name__}: {e}")
+
+
 class AttachmentsWorker(QObject):
     """The 2.14.0 attachments observation on a worker thread (the
     NotesWorker pattern: attachments_vault walks the vault and hashes
@@ -5025,7 +5081,17 @@ class ExportSitePage(QScrollArea):
     own click only, after a check ran, into the folder the page picked,
     and the written digest is compared against the check's.  The table
     carries the counts, the paths and the digest only - no note body
-    ever shows on the screen."""
+    ever shows on the screen.
+
+    v2.19.0: the format choice at the top picks what the page writes -
+    the site, or one electronic book (sieve_notes.export_epub) saved
+    to a single .epub file.  The book shares the vault, the selection,
+    the language, the frontmatter, the math render and the alias
+    resolution with the site, takes a book title of its own, and the
+    site-only choices gray out while the book is chosen (their values
+    stay and come back with the site).  The check writes the book into
+    a temporary folder and the export into the file the page picked;
+    the written book's sha256 is compared against the check's."""
 
     def __init__(self, lang: str, storage=None, parent=None):
         super().__init__(parent)
@@ -5048,6 +5114,23 @@ class ExportSitePage(QScrollArea):
                               else Path.home() / ".sieve_tray")
         content = QWidget(self)
         layout = QVBoxLayout(content)
+
+        # -- v2.19.0: the format row.  The combo's items carry the
+        # format words as data ("site" / "epub") with the display
+        # names; the choice rides the settings and the page's shape
+        # follows it (_apply_export_format)
+        fmt_row = QHBoxLayout()
+        fmt_row.addWidget(QLabel(self._("export_format_label")))
+        self.export_format_combo = QComboBox()
+        self.export_format_combo.addItem(
+            self._("export_format_site"), "site")
+        self.export_format_combo.addItem(
+            self._("export_format_epub"), "epub")
+        self.export_format_combo.setToolTip(
+            self._("export_format_tooltip"))
+        fmt_row.addWidget(self.export_format_combo)
+        fmt_row.addStretch(1)
+        layout.addLayout(fmt_row)
 
         # -- the vault input row (the notes shape: the drop delivery
         # fills export_site_vault_edit through _FOLDER_INPUT_FIELDS)
@@ -5193,6 +5276,24 @@ class ExportSitePage(QScrollArea):
         params.setColumnStretch(5, 1)
         layout.addLayout(params)
 
+        # -- v2.19.0: the book title row (the book's own choice, shown
+        # in the book mode only).  An empty field hands the engine no
+        # title, and a changed title voids the check like every other
+        # choice
+        self.export_epub_title_label = QLabel(
+            self._("export_epub_title_label"))
+        self.export_epub_title_edit = QLineEdit()
+        self.export_epub_title_edit.setPlaceholderText(
+            self._("export_epub_title_placeholder"))
+        self.export_epub_title_edit.setToolTip(
+            self._("export_epub_title_tooltip"))
+        title_row = QHBoxLayout()
+        title_row.addWidget(self.export_epub_title_label)
+        title_row.addWidget(self.export_epub_title_edit, stretch=1)
+        layout.addLayout(title_row)
+        self.export_epub_title_edit.textChanged.connect(
+            self._invalidate_preview)
+
         # -- the check row: the preview runs on this click only
         run_row = QHBoxLayout()
         self.export_site_confirm_button = QPushButton(
@@ -5219,7 +5320,9 @@ class ExportSitePage(QScrollArea):
         # the write button (the export runs after a check ran, on its
         # own click only)
         out_row = QHBoxLayout()
-        out_row.addWidget(QLabel(self._("export_site_outdir_label")))
+        self.export_site_outdir_label = QLabel(
+            self._("export_site_outdir_label"))
+        out_row.addWidget(self.export_site_outdir_label)
         self.export_site_outdir_edit = QLineEdit()
         self.export_site_outdir_edit.setReadOnly(True)
         self.export_site_outdir_edit.setPlaceholderText(
@@ -5261,9 +5364,25 @@ class ExportSitePage(QScrollArea):
 
         self._preview_sha256: str | None = None
         self._last_out_dir: Path | None = None
+        self._last_export_was_site = False
         self._preview_temp: Path | None = None
         self._export_thread: QThread | None = None
         self._export_worker: ExportWorker | None = None
+        # v2.19.0: the format choice rides the settings (a missing key
+        # reads as the site); the shape follows before the signal is
+        # connected, so the restore fires no voiding
+        fmt = "site"
+        if self.storage is not None:
+            try:
+                if self.storage.get_setting("export_format") == "epub":
+                    fmt = "epub"
+            except Exception:
+                pass
+        self.export_format_combo.setCurrentIndex(
+            1 if fmt == "epub" else 0)
+        self._apply_export_format(fmt)
+        self.export_format_combo.currentIndexChanged.connect(
+            self._on_format_changed)
         self.setWidget(content)
 
     # ------------------------------------------------------------------
@@ -5337,6 +5456,16 @@ class ExportSitePage(QScrollArea):
 
     def choose_out_dir(self):
         from PySide6.QtWidgets import QFileDialog
+        if self._epub_mode():
+            # v2.19.0: the book saves to one .epub file - a save
+            # dialog with the default name
+            f, _ = QFileDialog.getSaveFileName(
+                self, self._("export_epub_outfile_label"),
+                "notes.epub", "EPUB (*.epub)")
+            if f:
+                self.export_site_outdir_edit.setText(f)
+                self._update_run_enabled()
+            return
         d = QFileDialog.getExistingDirectory(
             self, self._("export_site_outdir_label"))
         if d:
@@ -5373,16 +5502,36 @@ class ExportSitePage(QScrollArea):
     # ------------------------------------------------------------------
 
     def run_preview(self):
-        """The check: export_vault runs into a temporary folder inside
-        the tray's own store (outside every vault), the result fills
-        the table, and the folder is removed afterwards - on a failure
-        too.  Nothing lands in the vault or in any chosen folder.  The
-        math and the table of contents ride the two checkboxes' own
-        choice."""
+        """The check: the site lane runs export_vault into a temporary
+        folder, the book lane runs export_epub into a temporary .epub
+        file - both inside the tray's own store (outside every vault).
+        The result fills the table, and the temporary place is removed
+        afterwards - on a failure too.  Nothing lands in the vault or
+        in any chosen destination.  The math and the table of contents
+        ride the checkboxes' own choice; the book carries its own
+        title, math render and alias resolution only."""
         sel = self._selection_args()
         if sel is None:
             return
         vault, roots = sel
+        if self._epub_mode():
+            if self._preview_temp is None:
+                self._preview_temp = Path(tempfile.mkdtemp(
+                    prefix="export-preview-", dir=self._settings_dir))
+            self._start_worker(EpubWorker(
+                vault, "epub_preview",
+                out_path=str(self._preview_temp / "notes.epub"),
+                roots=roots,
+                hops=self.export_site_hops_spin.value(),
+                direction=self.export_site_direction_combo.currentText(),
+                lang=self.export_site_lang_combo.currentText(),
+                include_frontmatter=(
+                    self.export_site_frontmatter_cb.isChecked()),
+                extra=epub_model.call_args(
+                    self.export_site_math_cb.isChecked(),
+                    self.export_site_aliases_cb.isChecked(),
+                    self.export_epub_title_edit.text())))
+            return
         if self._preview_temp is None:
             self._preview_temp = Path(tempfile.mkdtemp(
                 prefix="export-preview-", dir=self._settings_dir))
@@ -5449,21 +5598,52 @@ class ExportSitePage(QScrollArea):
         self._remove_preview_temp()
         if result.get("error"):
             # a closed-vocabulary refusal: the one guidance string the
-            # word maps to (the mapping lives in the i18n layer).  A
-            # refused check leaves nothing to export on; a refused
-            # export keeps the check's digest, so the retry after a
-            # changed folder or a turned-on overwrite can compare.
-            if job == "preview":
+            # word maps to (the mapping lives in the i18n layer, the
+            # book's table maps the book's words).  A refused check
+            # leaves nothing to export on; a refused export keeps the
+            # check's digest, so the retry after a changed destination
+            # or a turned-on overwrite can compare.
+            if job in ("preview", "epub_preview"):
                 self._preview_sha256 = None
                 self._fill_pairs([])
             self._update_run_enabled()
-            self.export_site_status_label.setText(self._(
-                export_site_model.error_key(result["error"])))
+            if job.startswith("epub"):
+                self.export_site_status_label.setText(self._(
+                    epub_model.error_key(result["error"])))
+            else:
+                self.export_site_status_label.setText(self._(
+                    export_site_model.error_key(result["error"])))
             return
         if job == "preview":
             self._on_preview_done(result)
+        elif job == "epub_preview":
+            self._on_epub_preview_done(result)
+        elif job == "epub_export":
+            self._on_epub_export_done(result)
         else:
             self._on_export_done(result)
+
+    def _on_epub_preview_done(self, result: dict):
+        self._preview_sha256 = result.get("sha256")
+        self._fill_pairs(epub_model.result_rows(result))
+        self.export_site_status_label.setText(
+            self._("export_site_status_preview_done"))
+        self._update_run_enabled()
+
+    def _on_epub_export_done(self, result: dict):
+        matches = epub_model.sha_matches(
+            self._preview_sha256, result.get("sha256"))
+        if matches:
+            self.export_site_status_label.setText(
+                self._("export_epub_sha_same"))
+        else:
+            self.export_site_status_label.setText(
+                self._("export_epub_sha_differs") + " "
+                + self._("export_site_hint_vault_changed"))
+        self._last_out_dir = Path(
+            self.export_site_outdir_edit.text().strip()).parent
+        self.export_site_open_out_button.setEnabled(True)
+        self._last_export_was_site = False
 
     def _on_preview_done(self, result: dict):
         self._preview_sha256 = result.get("manifest_sha256")
@@ -5485,6 +5665,7 @@ class ExportSitePage(QScrollArea):
         self._last_out_dir = Path(self.export_site_outdir_edit.text())
         self.export_site_open_out_button.setEnabled(True)
         self.export_site_open_sitemap_button.setEnabled(True)
+        self._last_export_was_site = True
 
     def _remove_preview_temp(self):
         """The check's temporary folder is always removed - after the
@@ -5518,26 +5699,100 @@ class ExportSitePage(QScrollArea):
         self._update_run_enabled()
 
     # ------------------------------------------------------------------
+    # v2.19.0: the format choice
+    # ------------------------------------------------------------------
+
+    def _epub_mode(self):
+        """Whether the page currently writes the electronic book."""
+        return self.export_format_combo.currentData() == "epub"
+
+    def _on_format_changed(self):
+        """A changed format: the choice rides the settings, the shown
+        check result dies with it (the rows belong to the other lane's
+        check), and the destination row starts empty again - a folder
+        and a book file are different kinds of place."""
+        fmt = self.export_format_combo.currentData()
+        if self.storage is not None:
+            try:
+                self.storage.set_setting("export_format", str(fmt))
+            except Exception:
+                pass
+        self.export_site_outdir_edit.clear()
+        self._apply_export_format(fmt)
+        self._invalidate_preview()
+
+    def _apply_export_format(self, fmt):
+        """The page's shape follows the format: the site-only choices
+        gray out for the book (their values stay as they are and come
+        back with the site), the book's title row shows for the book,
+        the destination row switches between the folder and the file
+        wordings, and the sitemap opens for the site only."""
+        epub = (fmt == "epub")
+        for widget in (self.export_site_theme_combo,
+                       self.export_site_embeds_cb,
+                       self.export_site_toc_cb,
+                       self.export_site_tag_pages_cb,
+                       self.export_site_date_pages_cb,
+                       self.export_site_attachments_cb):
+            widget.setEnabled(not epub)
+        self.export_epub_title_label.setVisible(epub)
+        self.export_epub_title_edit.setVisible(epub)
+        if epub:
+            self.export_site_outdir_label.setText(
+                self._("export_epub_outfile_label"))
+            self.export_site_outdir_edit.setPlaceholderText(
+                self._("export_epub_outfile_placeholder"))
+            self.export_site_outdir_button.setText(
+                self._("export_epub_browse_file"))
+        else:
+            self.export_site_outdir_label.setText(
+                self._("export_site_outdir_label"))
+            self.export_site_outdir_edit.setPlaceholderText(
+                self._("export_site_outdir_placeholder"))
+            self.export_site_outdir_button.setText(
+                self._("browse_folder"))
+        self.export_site_open_sitemap_button.setEnabled(
+            not epub and self._last_export_was_site)
+
+    # ------------------------------------------------------------------
     # the explicit write and the two opens
     # ------------------------------------------------------------------
 
     def run_export(self):
         """The export runs on this click only, after a check ran: the
-        site writes into the picked folder, and the written manifest
-        digest is compared against the check's - a mismatch warns that
-        the vault changed after the check.  The math and the table of
-        contents ride the same choice the check ran with."""
+        site writes into the picked folder and the written manifest
+        digest is compared against the check's, the book writes into
+        the picked file and the written sha256 is compared the same
+        way - a mismatch warns that the vault changed after the check.
+        The choices ride the same values the check ran with."""
         if self._preview_sha256 is None:
             return
-        out_dir = self.export_site_outdir_edit.text().strip()
-        if not out_dir:
+        out_place = self.export_site_outdir_edit.text().strip()
+        if not out_place:
             return
         sel = self._selection_args()
         if sel is None:
             return
         vault, roots = sel
+        on_exists = ("overwrite"
+                     if self.export_site_overwrite_cb.isChecked()
+                     else "error")
+        if self._epub_mode():
+            self._start_worker(EpubWorker(
+                vault, "epub_export", out_path=out_place, roots=roots,
+                hops=self.export_site_hops_spin.value(),
+                direction=self.export_site_direction_combo.currentText(),
+                lang=self.export_site_lang_combo.currentText(),
+                include_frontmatter=(
+                    self.export_site_frontmatter_cb.isChecked()),
+                extra=epub_model.call_args(
+                    self.export_site_math_cb.isChecked(),
+                    self.export_site_aliases_cb.isChecked(),
+                    self.export_epub_title_edit.text()),
+                on_exists=on_exists))
+            return
         self._start_worker(ExportWorker(
-            vault, "export", out_dir=out_dir, roots=roots,
+            vault, "export", out_dir=out_place, roots=roots,
             hops=self.export_site_hops_spin.value(),
             direction=self.export_site_direction_combo.currentText(),
             lang=self.export_site_lang_combo.currentText(),
@@ -5551,8 +5806,7 @@ class ExportSitePage(QScrollArea):
                 aliases=self.export_site_aliases_cb.isChecked(),
                 tag_pages=self.export_site_tag_pages_cb.isChecked(),
                 date_pages=self.export_site_date_pages_cb.isChecked()),
-            on_exists="overwrite"
-            if self.export_site_overwrite_cb.isChecked() else "error"))
+            on_exists=on_exists))
 
     def open_out_dir(self):
         """Open the destination folder with the default app - on this

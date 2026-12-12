@@ -312,3 +312,9 @@ jobs:
           pip install pytest setuptools wheel
       - name: Wheel smoke (fresh folder, the new pages in the page list)
         run: python -m pytest tests/test_pk_2_11_0.py -k wheel_page_list -v
+      - name: Wheel gate (every Requires-Dist parses)
+        run: |
+          # 2.19.0: the release gate - one broken Requires-Dist line in
+          # the built wheel's METADATA fails the release here, before
+          # anything ships
+          python -m pytest tests/test_ex_2_19_0.py -k wheel_requires_dist -v

@@ -1,6 +1,6 @@
 [English](README.md) | **日本語**
 
-# Sieve Tray v2.18.0
+# Sieve Tray v2.19.0
 
 **毎日のノートと、渡す前の確認を 1 つにまとめたデスクトップアプリ**
 
@@ -125,7 +125,10 @@ HTML ファイルに書き出します（同じ名前があれば連番でも書
 見せ、一時フォルダを必ず消します。「書き出す」は選んだフォルダに書き、
 manifest のダイジェストが確認と同じかを画面に出します。書き出すページは
 テーマ（標準・暗い・印刷向け）を選べ、frontmatter の別名でリンクを
-解決でき、タグごとのページと月ごとのページも作れます。表に出るのは
+解決でき、タグごとのページと月ごとのページも作れます。書式の切り替えで、
+選択を電子書籍（EPUB）のファイル 1 つとして書けます。本は選択をサイトと
+共有して書名を付けられ、本のあいだはテーマなどサイト専用の選び方が
+灰色になります。表に出るのは
 件数とダイジェストだけで、ノートの本文は画面に出ません。
 
 詳しいことは [docs/export-page.md](docs/export-page.md) にあります。
@@ -342,7 +345,7 @@ python3 sieve_tray.py table-diff <A.csv> <B.csv> --key id -o <出力先>
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.18.0
+    rev: v2.19.0
     hooks:
       - id: sieve-check
 ```
@@ -350,7 +353,7 @@ repos:
 ワークフローでは次のように呼びます。
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.18.0
+- uses: neguseatama/sieve-tray@v2.19.0
   with:
     paths: docs
 ```

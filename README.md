@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve Tray v2.18.0
+# Sieve Tray v2.19.0
 
 **A desktop app for everyday notes and for the checks you run before handing things over**
 
@@ -136,7 +136,10 @@ and the manifest digest, and always removes the folder; the **Export**
 writes into the folder you pick, and the manifest digest says whether the
 written site still matches the check. The pages take a theme (standard,
 dark, print) and resolve links through the notes' frontmatter aliases,
-and two checkboxes add one page per tag and one page per month. The tables
+and two checkboxes add one page per tag and one page per month. A
+format choice also writes the selection as one electronic book (EPUB)
+file — the book shares the selection and takes a title of its own, and
+the site-only choices gray out while the book is chosen. The tables
 carry the counts and the digest only — no note body leaves the screen.
 
 Details: [docs/export-page.md](docs/export-page.md).
@@ -360,7 +363,7 @@ The same check runs before every commit through the pre-commit hook:
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.18.0
+    rev: v2.19.0
     hooks:
       - id: sieve-check
 ```
@@ -368,7 +371,7 @@ repos:
 and inside a workflow:
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.18.0
+- uses: neguseatama/sieve-tray@v2.19.0
   with:
     paths: docs
 ```

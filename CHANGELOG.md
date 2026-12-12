@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.19.0] - 2026-12-12
+
+### Added
+- **The export page writes the selection as one electronic book
+  (EPUB)**: the format choice at the top of the page picks the site or
+  the book and rides the settings. The book shares the vault, the
+  selection, the language, the frontmatter, the math render and the
+  alias resolution with the site, takes a book title of its own, and
+  saves to one .epub file; the site-only choices gray out while the
+  book is chosen and come back with the site.
+- **The book's check and export follow the site's manners**: the check
+  renders the book into a temporary folder and the table shows the
+  chapter, link, embed and sha256 values, the export writes the picked
+  file and compares the written sha256 with the check's (a mismatch
+  hints at a vault changed after the check), the open button opens the
+  folder the file went into, and the sitemap button belongs to the
+  site.
+
 ## [2.18.0] - 2026-12-11
 
 ### Added

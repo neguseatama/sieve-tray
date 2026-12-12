@@ -1393,6 +1393,65 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                         "check's.",
         "export_site_hint_vault_changed": "One likely reason: the vault "
                                           "changed after the check.",
+        # v2.19.0: the export page's second format - the electronic
+        # book (EPUB).  The vault, the selection, the language, the
+        # frontmatter, the math render and the alias resolution are
+        # the site's own words; the keys below carry the format row,
+        # the book's title, the file destination, the book's result
+        # rows and the refusal guidance only.
+        "export_format_label": "Format",
+        "export_format_tooltip": "What the page writes: the interlinked "
+                                 "HTML site, or one electronic book "
+                                 "(EPUB) file.",
+        "export_format_site": "Site (HTML)",
+        "export_format_epub": "Electronic book (EPUB)",
+        "export_epub_title_label": "Book title",
+        "export_epub_title_placeholder": "Empty keeps the engine's "
+                                         "default",
+        "export_epub_title_tooltip": "The book's title. An empty field "
+                                     "hands the engine no title at "
+                                     "all.",
+        "export_epub_outfile_label": "Output file",
+        "export_epub_outfile_placeholder": "notes.epub",
+        "export_epub_browse_file": "Choose Output File...",
+        "export_epub_chapters": "Chapters",
+        "export_epub_attachments": "Attachments in the book",
+        "export_epub_attachments_skipped": "Attachments left out",
+        "export_epub_link_resolved": "Resolved links (resolved)",
+        "export_epub_link_outside": "Links outside the selection "
+                                    "(outside)",
+        "export_epub_link_broken": "Broken links (broken)",
+        "export_epub_link_ambiguous": "Ambiguous links (ambiguous)",
+        "export_epub_link_fragment_missing": "Missing headings "
+                                             "(fragment_missing)",
+        "export_epub_embed_attached": "Attached embeds (attached)",
+        "export_epub_embed_unresolved": "Unresolved embeds "
+                                        "(unresolved)",
+        "export_epub_sha256": "sha256",
+        "export_epub_sha_same": "Exported. The book's sha256 matches "
+                                "the check's.",
+        "export_epub_sha_differs": "Exported, but the book's sha256 "
+                                   "differs from the check's.",
+        "export_epub_error_input_not_found": "The notes folder is not "
+                                             "there anymore.",
+        "export_epub_error_not_a_directory": "The vault to export is "
+                                             "not a folder.",
+        "export_epub_error_output_exists": "The output file already "
+                                           "exists. Nothing was "
+                                           "written - turn on the "
+                                           "overwrite or pick another "
+                                           "name.",
+        "export_epub_error_output_inside_vault": "The output file "
+                                                 "must stay outside "
+                                                 "the vault.",
+        "export_epub_error_output_collision": "Two chapters would "
+                                              "land on the same "
+                                              "name. Nothing was "
+                                              "written.",
+        "export_epub_error_invalid_arguments": "The export request "
+                                               "is not valid.",
+        "export_epub_error_invalid_option": "The export request is "
+                                            "not valid.",
         # v2.16.0 (the slides page): the slide-deck export's words ride
         # the engine's own return values; the keys below carry the
         # page's own display strings and the refusal guidance only.
@@ -2812,6 +2871,60 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                         "確認と違います。",
         "export_site_hint_vault_changed": "考えられる理由: vault が確認の"
                                           "あとに変わりました。",
+        # v2.19.0（書き出しの形式）: ページはサイトと電子書籍の 2 つの
+        # 形式を書けます。vault・選択・言語・フロントマター・数式・
+        # 別名の解決はサイトと共通で、下のキーは書式の行、書名、
+        # 保存先のファイル、電子書籍の結果の行と拒否の案内だけ。
+        "export_format_label": "書式",
+        "export_format_tooltip": "このページが書くもの: リンクの通じる"
+                                 "HTML のサイトか、電子書籍（EPUB）の"
+                                 "ファイル 1 つ。",
+        "export_format_site": "サイト（HTML）",
+        "export_format_epub": "電子書籍（EPUB）",
+        "export_epub_title_label": "書名",
+        "export_epub_title_placeholder": "空欄ならエンジンの既定の書名",
+        "export_epub_title_tooltip": "電子書籍の書名です。空欄のときは、"
+                                     "書名を渡しません（エンジンの既定の"
+                                     "まま）。",
+        "export_epub_outfile_label": "保存先のファイル",
+        "export_epub_outfile_placeholder": "notes.epub",
+        "export_epub_browse_file": "保存ファイルを選択...",
+        "export_epub_chapters": "章の数",
+        "export_epub_attachments": "本に入った添付の数",
+        "export_epub_attachments_skipped": "本に入らなかった添付の数",
+        "export_epub_link_resolved": "解決したリンク (resolved)",
+        "export_epub_link_outside": "選択の外へのリンク (outside)",
+        "export_epub_link_broken": "壊れたリンク (broken)",
+        "export_epub_link_ambiguous": "曖昧なリンク (ambiguous)",
+        "export_epub_link_fragment_missing": "先の見出しがないリンク "
+                                             "(fragment_missing)",
+        "export_epub_embed_attached": "添付がある埋め込み (attached)",
+        "export_epub_embed_unresolved": "未解決の埋め込み (unresolved)",
+        "export_epub_sha256": "sha256",
+        "export_epub_sha_same": "書き出しました。sha256 は確認と"
+                                "同じです。",
+        "export_epub_sha_differs": "書き出しましたが、sha256 が確認と"
+                                   "違います。",
+        "export_epub_error_input_not_found": "ノートのフォルダが"
+                                             "ありません。",
+        "export_epub_error_not_a_directory": "書き出す vault が"
+                                             "フォルダではありません。",
+        "export_epub_error_output_exists": "保存先のファイルがすでに"
+                                           "あります。何も書かれて"
+                                           "いません。上書きをオンに"
+                                           "するか、別の名前を選んで"
+                                           "ください。",
+        "export_epub_error_output_inside_vault": "保存先のファイルは"
+                                                 "ノートのフォルダ"
+                                                 "（vault）の外に"
+                                                 "してください。",
+        "export_epub_error_output_collision": "複数の章が同じ名前に"
+                                              "なります。何も書かれて"
+                                              "いません。",
+        "export_epub_error_invalid_arguments": "書き出しの指定が正しく"
+                                               "ありません。",
+        "export_epub_error_invalid_option": "書き出しの指定が正しく"
+                                            "ありません。",
         # v2.16.0（スライドのページ）: スライド書き出しの語はエンジンの
         # 返り値に乗る。下のキーはページ自身の表示文と拒否の案内だけ。
         "slides_tab": "スライド",
