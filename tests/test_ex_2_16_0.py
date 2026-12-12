@@ -204,8 +204,11 @@ def test_sl_t01_slides_model(tmp_path):
 
 # ---------------------------------------------------------------------------
 # SL-T02: the embed expansion model - the export-site lane's return
-# carries the expand states, the export-html lane's return does not, and
-# the rows appear only when the return has the embeds key.
+# carries the expand states, the export-html lane's return carries the
+# attach/unresolved counts alone (the 0.19.0 engine answer; older
+# engines answer without the embeds key there), and the rows appear
+# only for the expand states the return actually carries - the keep
+# lane never produces rows on either shape.
 # ---------------------------------------------------------------------------
 
 def test_sl_t02_embed_expand_model(tmp_path):
@@ -236,12 +239,20 @@ def test_sl_t02_embed_expand_model(tmp_path):
         ],
     )
 
-    # export_html with embeds='keep': the HTML keeps the span form
+    # export_html with embeds='keep': the HTML keeps the span form.
+    # the return may carry the embeds key (the 0.19.0 engine: the
+    # attach/unresolved counts) or not (the older engine) - the keep
+    # lane never carries an expand state on either shape, so the model
+    # yields no rows and the display stays quiet
     out_k = tmp_path / "out-keep"
     r_k = sieve_notes.export_html(vault, "main.md", out_k,
                                   embeds="keep")
     assert r_k.get("error") is None
-    assert "embeds" not in r_k
+    embeds_k = r_k.get("embeds")
+    if embeds_k is not None:
+        assert isinstance(embeds_k, dict)
+        assert not set(embeds_k) & set(
+            export_html_model.embed_expand_words())
     html_k = (out_k / "main.html").read_bytes()
     assert b'<div class="embed-note">' not in html_k
     assert export_html_model.embed_expand_rows(r_k) == []
