@@ -47,6 +47,10 @@ STATUS_DEBOUNCE_MS = 250
 # longer breath than the status line: the rendered pane is heavier)
 PREVIEW_DEBOUNCE_MS = 400
 
+# the width of the 2.25.0 fold-mark column beside the line numbers
+# (the marks sit on the heading lines only)
+FOLD_MARK_WIDTH = 16
+
 # above this many characters the preview stops updating itself: the
 # pane keeps the last rendering, a one-line notice names the reason
 # (文書が大きいため、手動で更新します) and the pane's update button
@@ -162,6 +166,157 @@ def heading_rows(text):
         raw = lines[no - 1] if 0 <= no - 1 < len(lines) else ""
         rows.append((no, raw.lstrip("#").strip()))
     return rows
+
+
+def heading_sections(text):
+    """The outline's sections: ``[(level, title, line, end_line)]`` -
+    the level is the heading's own 1..6, the line is the heading's own
+    line and the end_line is the section's last line, both 0-based
+    (the line before the next heading of the same or a higher level;
+    the buffer's last line when no such heading follows).  The engine's
+    block tree does the judgment - the frontmatter, the code fences,
+    the blank after ``#`` and the level cap are the engine's own words.
+    The title shaves the leading ``#`` marks and the trailing closing
+    ones (the buffer's own text, no new words)."""
+    lines = text.split("\n")
+    sections = []
+    tree = sieve_notes.block_tree(text)
+    for block in tree.get("blocks", []):
+        if block.get("type") != "heading":
+            continue
+        no = block["lines"][0]  # the engine's line numbers are 1-based
+        if not 1 <= no <= len(lines):
+            continue
+        raw = lines[no - 1]
+        level = len(raw) - len(raw.lstrip("#"))
+        sections.append((level, heading_title(raw), no - 1))
+    spans = []
+    for i, (level, title, line) in enumerate(sections):
+        end_line = len(lines) - 1
+        for later_level, _later_title, later_line in sections[i + 1:]:
+            if later_level <= level:
+                end_line = later_line - 1
+                break
+        spans.append((level, title, line, end_line))
+    return spans
+
+
+def heading_title(raw):
+    """One heading's display text: the leading ``#`` marks and blanks
+    shave, and the closing ``#`` sequence at the end goes too (a
+    trailing run of ``#`` with nothing but blanks before it - the
+    Markdown closing shape; a ``#`` glued to the last word stays)."""
+    body = raw.strip()
+    while body.startswith("#"):
+        body = body[1:]
+    body = body.strip()
+    end = len(body)
+    while end > 0 and body[end - 1] == "#":
+        end -= 1
+    if end == len(body):
+        return body          # no trailing hashes at all
+    if end == 0 or body[end - 1].isspace():
+        return body[:end].rstrip()
+    return body              # the run is glued to a word (C#) - it stays
+
+
+def line_at(text, pos):
+    """The 0-based line the position ``pos`` sits on.  The positions
+    are the editor's own character positions; a line's ending newline
+    belongs to that line, and the position past the last character
+    sits on the last line."""
+    if not text:
+        return 0
+    return text.count("\n", 0, max(0, min(pos, len(text))))
+
+
+def _touched_lines(text, selection):
+    """The first and the last line the selection touches: the closed
+    position interval names the lines under its two ends and every
+    line between (a selection that ends at a line's first character
+    touches that line too - the line it reaches)."""
+    start, end = selection
+    if start > end:
+        start, end = end, start
+    return line_at(text, start), line_at(text, end)
+
+
+def _line_starts(lines):
+    """The start position of every line (the lines join with the
+    newline each carries)."""
+    starts = []
+    at = 0
+    for line in lines:
+        starts.append(at)
+        at += len(line) + 1
+    return starts
+
+
+def _moved_span(lines, starts, first, last, text_len):
+    """The selection the editor carries after a line move or a
+    duplication: the first moved line's start and the last moved
+    line's own last point (the newline that ends it, or the buffer's
+    end when the block lands at the bottom).  The pair stays inside
+    the moved lines - repeating the same operation touches nothing
+    beyond them."""
+    if last + 1 < len(lines):
+        return starts[first], starts[last + 1] - 1
+    return starts[first], text_len
+
+
+def move_lines(text, selection, direction):
+    """Move the lines the selection touches one line up or down.  The
+    answer is ``(new_text, (start, end))`` - the new selection covers
+    the moved lines at their new place.  A block already at the edge
+    moves nowhere and the answer carries the input unchanged (no undo
+    step on the editor's side)."""
+    if direction not in ("up", "down"):
+        return text, (selection[0], selection[1])
+    lines = text.split("\n")
+    first, last = _touched_lines(text, selection)
+    if direction == "up":
+        if first == 0:
+            return text, (selection[0], selection[1])
+        lines[first - 1:last + 1] = (lines[first:last + 1]
+                                     + [lines[first - 1]])
+        new_first = first - 1
+    else:
+        if last + 1 >= len(lines):
+            return text, (selection[0], selection[1])
+        lines[first:last + 2] = [lines[last + 1]] + lines[first:last + 1]
+        new_first = first + 1
+    new_text = "\n".join(lines)
+    new_last = new_first + (last - first)
+    span = _moved_span(lines, _line_starts(lines), new_first, new_last,
+                       len(new_text))
+    return new_text, span
+
+
+def duplicate_lines(text, selection):
+    """Duplicate the lines the selection touched right below them.
+    The answer is ``(new_text, (start, end))`` - the new selection
+    covers the copy."""
+    lines = text.split("\n")
+    first, last = _touched_lines(text, selection)
+    lines[last + 1:last + 1] = lines[first:last + 1]
+    new_text = "\n".join(lines)
+    span = _moved_span(lines, _line_starts(lines), last + 1,
+                       last + 1 + (last - first), len(new_text))
+    return new_text, span
+
+
+def delete_lines(text, selection):
+    """Delete the lines the selection touched, whole lines only.  The
+    answer is ``(new_text, (caret, caret))`` - the caret lands where
+    the deleted block began (clamped into the shorter buffer)."""
+    lines = text.split("\n")
+    first, _last = _touched_lines(text, selection)
+    starts = _line_starts(lines)
+    at = starts[first]
+    del lines[first:_last + 1]
+    new_text = "\n".join(lines)
+    caret = min(at, len(new_text))
+    return new_text, (caret, caret)
 
 
 def outlink_model(buffer_text, index, relpath):
