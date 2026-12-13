@@ -523,7 +523,7 @@ def test_ol_t08_line_operations(tmp_path):
         # the keys: no Qt standard and no other action here holds them
         assert page._act_line_duplicate.shortcut().toString(
             QKeySequence.NativeText) in ("Ctrl+Shift+D", "Meta+Shift+D",
-                                         "⌘⇧D")
+                                         "⌘⇧D", "⇧⌘D")
         assert page._act_line_up.shortcut().toString(
             QKeySequence.NativeText) in ("Alt+Up", "Alt+↑", "Meta+Up",
                                          "⌥↑")
@@ -532,7 +532,7 @@ def test_ol_t08_line_operations(tmp_path):
                                          "⌥↓")
         assert page._act_line_delete.shortcut().toString(
             QKeySequence.NativeText) in ("Ctrl+Shift+K", "Meta+Shift+K",
-                                         "⌘⇧K")
+                                         "⌘⇧K", "⇧⌘K")
     finally:
         win.close()
 
