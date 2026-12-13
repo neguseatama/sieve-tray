@@ -39,13 +39,14 @@ from PySide6.QtWidgets import (
     QComboBox, QListWidget, QListWidgetItem, QScrollArea, QSizePolicy,
     QStackedWidget, QProgressBar, QGroupBox, QAbstractItemView, QRadioButton,
     QTreeWidget, QTreeWidgetItem, QSplitter, QMenuBar, QFrame,
-    QTextBrowser,
+    QTextBrowser, QMenu, QTextEdit,
 )
 from PySide6.QtSvgWidgets import QSvgWidget
 from PySide6.QtGui import (QColor, QIcon, QAction, QActionGroup, QPainter,
                            QPixmap, QFontDatabase, QShortcut, QKeySequence,
                            QPalette, QFont, QTextCursor, QTextDocument,
-                           QTextCharFormat, QSyntaxHighlighter)
+                           QTextCharFormat, QSyntaxHighlighter,
+                           QTextOption, QGuiApplication)
 
 from PySide6 import QtCore
 
@@ -1102,8 +1103,97 @@ class ImageRegionEditorDialog(QDialog):
         self.canvas.set_regions(self._rects)
 
 
+def _dark_palette():
+    """The 2.24.0 dark palette (the Fusion-style dark set the Qt docs
+    recommend - the one color scheme every platform renders the same
+    way)."""
+    palette = QPalette()
+    text = QColor(215, 221, 229)
+    window = QColor(53, 53, 53)
+    base = QColor(42, 46, 54)
+    button = QColor(53, 58, 66)
+    palette.setColor(QPalette.ColorRole.Window, window)
+    palette.setColor(QPalette.ColorRole.WindowText, text)
+    palette.setColor(QPalette.ColorRole.Base, base)
+    palette.setColor(QPalette.ColorRole.AlternateBase, button)
+    palette.setColor(QPalette.ColorRole.ToolTipBase, base)
+    palette.setColor(QPalette.ColorRole.ToolTipText, text)
+    palette.setColor(QPalette.ColorRole.Text, text)
+    palette.setColor(QPalette.ColorRole.Button, button)
+    palette.setColor(QPalette.ColorRole.ButtonText, text)
+    palette.setColor(QPalette.ColorRole.BrightText, QColor(255, 90, 90))
+    palette.setColor(QPalette.ColorRole.Link, QColor(127, 179, 232))
+    palette.setColor(QPalette.ColorRole.Highlight, QColor(59, 90, 128))
+    palette.setColor(QPalette.ColorRole.HighlightedText,
+                     QColor(255, 255, 255))
+    disabled = QColor(120, 128, 138)
+    palette.setColor(QPalette.ColorGroup.Disabled,
+                     QPalette.ColorRole.WindowText, disabled)
+    palette.setColor(QPalette.ColorGroup.Disabled,
+                     QPalette.ColorRole.Text, disabled)
+    palette.setColor(QPalette.ColorGroup.Disabled,
+                     QPalette.ColorRole.ButtonText, disabled)
+    return palette
+
+
+def apply_appearance(app, choice):
+    """The 2.24.0 appearance of the whole application.  Light and dark
+    ride the Fusion style with an explicit palette (the one style Qt
+    colors identically everywhere, so the words stay honest); システム
+    に合わせる puts the startup style and palette back.  Returns the
+    word the caller reads ("light" / "dark" / "system" as handed in)."""
+    if app is None:
+        return choice or "system"
+    if getattr(app, "_sieve_startup_style", None) is None:
+        app._sieve_startup_style = app.style().objectName()
+        app._sieve_startup_palette = QGuiApplication.palette()
+    scheme = editor.effective_scheme(choice)
+    if scheme == "dark":
+        app.setStyle("Fusion")
+        app.setPalette(_dark_palette())
+    elif scheme == "light":
+        app.setStyle("Fusion")
+        app.setPalette(_light_palette())
+    else:
+        app.setStyle(app._sieve_startup_style)
+        QGuiApplication.setPalette(app._sieve_startup_palette)
+    return choice or "system"
+
+
+def _light_palette():
+    """The explicit light palette (the same roles the dark set names)."""
+    palette = QPalette()
+    text = QColor(26, 32, 41)
+    window = QColor(245, 246, 248)
+    base = QColor(255, 255, 255)
+    palette.setColor(QPalette.ColorRole.Window, window)
+    palette.setColor(QPalette.ColorRole.WindowText, text)
+    palette.setColor(QPalette.ColorRole.Base, base)
+    palette.setColor(QPalette.ColorRole.AlternateBase,
+                     QColor(240, 241, 243))
+    palette.setColor(QPalette.ColorRole.ToolTipBase, base)
+    palette.setColor(QPalette.ColorRole.ToolTipText, text)
+    palette.setColor(QPalette.ColorRole.Text, text)
+    palette.setColor(QPalette.ColorRole.Button, window)
+    palette.setColor(QPalette.ColorRole.ButtonText, text)
+    palette.setColor(QPalette.ColorRole.BrightText, QColor(255, 255, 255))
+    palette.setColor(QPalette.ColorRole.Link, QColor(43, 90, 140))
+    palette.setColor(QPalette.ColorRole.Highlight, QColor(51, 68, 85))
+    palette.setColor(QPalette.ColorRole.HighlightedText,
+                     QColor(255, 255, 255))
+    disabled = QColor(130, 137, 143)
+    palette.setColor(QPalette.ColorGroup.Disabled,
+                     QPalette.ColorRole.WindowText, disabled)
+    palette.setColor(QPalette.ColorGroup.Disabled,
+                     QPalette.ColorRole.Text, disabled)
+    palette.setColor(QPalette.ColorGroup.Disabled,
+                     QPalette.ColorRole.ButtonText, disabled)
+    return palette
+
+
 class SettingsDialog(QDialog):
-    """Default export folder, history retention, and UI language."""
+    """Default export folder, history retention, UI language, and the
+    2.24.0 appearance (system / light / dark)."""
 
     def __init__(self, storage: Storage, lang: str, parent=None):
         super().__init__(parent)
@@ -1134,6 +1224,17 @@ class SettingsDialog(QDialog):
         current_lang = normalize_language(storage.get_setting("language"))
         self.language_combo.setCurrentIndex(SUPPORTED_LANGUAGES.index(current_lang))
 
+        # 2.24.0: the appearance (the tray's own three words; missing
+        # reads as the system)
+        self.appearance_combo = QComboBox()
+        for word, label_key in (("system", "appearance_system"),
+                                ("light", "appearance_light"),
+                                ("dark", "appearance_dark")):
+            self.appearance_combo.addItem(self._(label_key), userData=word)
+        current_appearance = storage.get_setting("appearance") or "system"
+        found = self.appearance_combo.findData(current_appearance)
+        self.appearance_combo.setCurrentIndex(max(0, found))
+
         # v0.8.0: optional override path for the audit lane's modifier
         # vocab. Empty = use the bundled default
         # (sieve_tray.DEFAULT_MODIFIER_VOCAB_PATH).
@@ -1151,6 +1252,7 @@ class SettingsDialog(QDialog):
         form.addRow(
             f"{self._('settings_language')} {self._('settings_language_note')}",
             self.language_combo)
+        form.addRow(self._("settings_appearance"), self.appearance_combo)
         form.addRow(self._("settings_audit_vocab"), audit_row)
 
         buttons = QDialogButtonBox(
@@ -1182,11 +1284,15 @@ class SettingsDialog(QDialog):
     def selected_language(self) -> str:
         return self.language_combo.currentData()
 
+    def selected_appearance(self) -> str:
+        return self.appearance_combo.currentData() or "system"
+
     def save(self):
         self.storage.set_setting("export_dir", self.export_dir_edit.text())
         self.storage.set_setting(
             "history_retention", str(self.retention_spin.value()))
         self.storage.set_setting("language", self.selected_language())
+        self.storage.set_setting("appearance", self.selected_appearance())
         # v0.8.0: persist the audit-vocab override path (empty = default).
         self.storage.set_setting(
             "audit_modifier_vocab_path", self.audit_vocab_edit.text().strip())
@@ -3673,7 +3779,7 @@ class PreviewWorker(QObject):
     failed = Signal(str)
 
     def __init__(self, relpath, text, link_states, *, math=False,
-                 footnotes=False):
+                 footnotes=False, theme=None):
         super().__init__()
         self.relpath = relpath
         self.text = text
@@ -3682,13 +3788,17 @@ class PreviewWorker(QObject):
         # v2.23.0: the footnote draw choice - the pane shows the
         # engine's own footnote HTML, verbatim
         self.footnotes = bool(footnotes)
+        # v2.24.0: the preview theme - the engine's own word (dark when
+        # the application draws dark), None keeps the light bytes
+        self.theme = theme
 
     def run(self):
         try:
             self.progress.emit("preview")
             out = editor.render_preview(self.text, self.link_states,
                                         math=self.math,
-                                        footnotes=self.footnotes)
+                                        footnotes=self.footnotes,
+                                        theme=self.theme)
             self.finished.emit((self.relpath, self.text, out,
                                 threading.get_ident()))
         except Exception as e:
@@ -3963,6 +4073,41 @@ class ConvertWorker(QObject):
             self.failed.emit(f"{type(e).__name__}: {e}")
 
 
+class _InvisibleMarker(QSyntaxHighlighter):
+    """The 2.24.0 full-width-space marks.  Qt's own space and tab
+    symbols do not cover U+3000 (measured on PySide6 6.12.1), so the
+    marker paints the full-width cells with a light wash while the
+    choice is on - a display-only wash over the buffer's own
+    characters, the text never moves."""
+
+    def __init__(self, document):
+        super().__init__(document)
+        self.marked_on = False
+        self._color = "#aab2bd"
+
+    def set_marked(self, on):
+        self.marked_on = bool(on)
+        self.rehighlight()
+
+    def set_color(self, color):
+        self._color = color
+        if self.marked_on:
+            self.rehighlight()
+
+    def highlightBlock(self, text):  # noqa: N802 - Qt naming
+        if not self.marked_on:
+            return
+        fmt = QTextCharFormat()
+        fmt.setBackground(QColor(self._color))
+        start = 0
+        while True:
+            i = text.find("\u3000", start)
+            if i < 0:
+                return
+            self.setFormat(i, 1, fmt)
+            start = i + 1
+
+
 class _NoteEditor(QPlainTextEdit):
     """One tab's editor: the standard QPlainTextEdit (undo, redo, IME,
     find all ride the Qt standard features) plus the optional
@@ -3978,6 +4123,14 @@ class _NoteEditor(QPlainTextEdit):
         self.change_count = 0         # since the last recovery write
         self.last_change_monotonic = 0.0
         self.line_numbers_on = False
+        # 2.24.0: the editor basics (the page wires the stored choices
+        # in; the defaults keep the previous behavior exactly)
+        self.current_line_on = True   # the caret line's band
+        self.invisible_marks_on = False   # the space / newline symbols
+        self.list_continue_on = True  # the Enter continuation
+        self.auto_bracket_on = False  # the auto-close pairs
+        self.editor_scheme = "light"  # the colors the widget draws with
+        self.pending_save = {}        # the save choices waiting for the save
         # 2.10.0: the page wires its completion controller and itself
         # in (the keys, the Ctrl+click and the context menu ride them);
         # the link states cache the page refreshes on every change
@@ -3989,6 +4142,11 @@ class _NoteEditor(QPlainTextEdit):
         self.blockCountChanged.connect(self._update_ln_width)
         self.updateRequest.connect(self._update_ln_area)
         self._update_ln_width(0)
+        # 2.24.0: the caret band and the bracket pair ride
+        # ExtraSelection; the full-width spaces ride their own marker
+        self._invisible_marker = _InvisibleMarker(self.document())
+        self.cursorPositionChanged.connect(self._refresh_extra_selections)
+        self.textChanged.connect(self._refresh_extra_selections)
 
     # -- the line-number area (the Qt standard recipe) ------------------
 
@@ -4049,11 +4207,18 @@ class _NoteEditor(QPlainTextEdit):
         """The IME gate: the completion stays closed while a conversion
         is in flight and reopens after the commit - the preedit string
         tells the two states apart, and the popup closes the moment
-        the conversion starts."""
+        the conversion starts.  The 2.24.0 commit aid: a finished
+        conversion that committed exactly one bracket character still
+        closes the pair (the composing guard covers the in-flight
+        keys; a commit is the conversion's end)."""
         self.composing = bool(event.preeditString())
         if self.composing and self.page_completion is not None:
             self.page_completion.hide(self)
         super().inputMethodEvent(event)
+        if not self.composing and self.auto_bracket_on:
+            commit = event.commitString()
+            if len(commit) == 1:
+                self._aid_committed_bracket(commit)
 
     def link_context(self):
         """The completion context at the caret: ``None`` when the caret
@@ -4101,10 +4266,193 @@ class _NoteEditor(QPlainTextEdit):
         return self.viewport().mapToParent(rect.bottomLeft())
 
     def keyPressEvent(self, event):  # noqa: N802 - Qt naming
+        if self.composing:
+            # the IME owns the keys while a conversion is in flight -
+            # the 2.24.0 aids stay out of the way entirely
+            super().keyPressEvent(event)
+            return
         if self.page_completion is not None \
                 and self.page_completion.handle_key(self, event):
             return
+        if self._input_aid_key(event):
+            return
         super().keyPressEvent(event)
+
+    # ------------------------------------------------------------------
+    # 2.24.0: the typing aids and the caret decorations.  The decisions
+    # ride the pure layer; the keys and the events only carry them, and
+    # every aid edit is one undo step (beginEditBlock / endEditBlock).
+    # ------------------------------------------------------------------
+
+    def _input_aid_key(self, event):
+        """One key against the two aids: the Enter continuation and the
+        auto-close pairs.  True when an aid took the key, False keeps
+        the Qt standard behavior."""
+        key = event.key()
+        modifiers = event.modifiers()
+        if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            if self.list_continue_on \
+                    and not (modifiers & Qt.KeyboardModifier.ShiftModifier) \
+                    and not self.textCursor().hasSelection():
+                return self._continue_list_at_caret()
+            return False
+        if not self.auto_bracket_on:
+            return False
+        text = event.text()
+        if not text or len(text) != 1:
+            return False
+        cursor = self.textCursor()
+        selected = cursor.selectedText().replace("\u2029", "\n") \
+            if cursor.hasSelection() else ""
+        after = ""
+        if not cursor.hasSelection():
+            col = cursor.positionInBlock()
+            block_text = cursor.block().text()
+            after = block_text[col] if col < len(block_text) else ""
+        action = editor.auto_bracket_action(text, selected=selected,
+                                            after=after)
+        if action is None:
+            return False
+        kind = action[0]
+        if kind == "insert":
+            cursor.beginEditBlock()
+            cursor.insertText(action[1])
+            cursor.endEditBlock()
+            back = self.textCursor()
+            back.setPosition(back.position() - 1)
+            self.setTextCursor(back)   # the caret lands between the pair
+            return True
+        if kind == "overtype":
+            cursor.movePosition(QTextCursor.MoveOperation.Right,
+                                QTextCursor.MoveMode.MoveAnchor)
+            self.setTextCursor(cursor)   # over the standing closer
+            return True
+        # the wrap: the selection gains the pair, the inner text stays
+        # selected (one undo step)
+        opener, closer = action[1], action[2]
+        start, end = cursor.selectionStart(), cursor.selectionEnd()
+        cursor.beginEditBlock()
+        cursor.clearSelection()
+        cursor.setPosition(end)
+        cursor.insertText(closer)
+        cursor.setPosition(start)
+        cursor.insertText(opener)
+        cursor.endEditBlock()
+        inner = self.textCursor()
+        inner.setPosition(start + len(opener))
+        inner.setPosition(end + len(opener),
+                          QTextCursor.MoveMode.KeepAnchor)
+        self.setTextCursor(inner)
+        return True
+
+    def _continue_list_at_caret(self):
+        """The Enter continuation: the pure decision rides, the edit is
+        one undo step.  An empty item loses its mark and breaks the
+        line; anything else keeps the Qt newline."""
+        cursor = self.textCursor()
+        decision = editor.continue_list(cursor.block().text(),
+                                        cursor.positionInBlock())
+        if decision is None:
+            return False
+        cursor.beginEditBlock()
+        if decision[0] == "insert":
+            cursor.insertText(decision[1])
+        else:
+            start, end = decision[1]
+            block_start = cursor.block().position()
+            cursor.setPosition(block_start + start)
+            cursor.setPosition(block_start + end,
+                               QTextCursor.MoveMode.KeepAnchor)
+            cursor.removeSelectedText()
+            cursor.insertText("\n")
+        cursor.endEditBlock()
+        return True
+
+    def _aid_committed_bracket(self, ch):
+        """The committed one-character bracket of a finished IME
+        conversion: the same pair decision rides after the commit (the
+        conversion is over - the composing guard never applies).  The
+        closer lands with the caret between, the way the key aid
+        lands it."""
+        cursor = self.textCursor()
+        if ch in editor.BRACKET_PAIRS:
+            cursor.beginEditBlock()
+            cursor.insertText(editor.BRACKET_PAIRS[ch])
+            cursor.endEditBlock()
+            back = self.textCursor()
+            back.setPosition(back.position() - 1)
+            self.setTextCursor(back)
+            return
+        for _opener, closer in editor.BRACKET_PAIRS.items():
+            if closer == ch:
+                col = cursor.positionInBlock()
+                block_text = cursor.block().text()
+                if col < len(block_text) and block_text[col] == ch:
+                    # the committed closer sits before the standing one
+                    # - the pair never doubles (one undo step)
+                    cursor.beginEditBlock()
+                    cursor.movePosition(QTextCursor.MoveOperation.Left,
+                                        QTextCursor.MoveMode.KeepAnchor)
+                    cursor.removeSelectedText()
+                    cursor.movePosition(QTextCursor.MoveOperation.Right,
+                                        QTextCursor.MoveMode.MoveAnchor)
+                    cursor.endEditBlock()
+                    self.setTextCursor(cursor)
+                return
+
+    def _refresh_extra_selections(self):
+        """The 2.24.0 caret band and the bracket pair - both ride
+        ExtraSelection, both read the colors of the widget's own
+        scheme."""
+        colors = editor.editor_theme_colors(self.editor_scheme)
+        sels = []
+        if self.current_line_on:
+            sel = QTextEdit.ExtraSelection()
+            sel.cursor = self.textCursor()
+            sel.cursor.clearSelection()
+            sel.format.setBackground(QColor(colors["current_line"]))
+            sel.format.setProperty(
+                QTextCharFormat.Property.FullWidthSelection, True)
+            sels.append(sel)
+        pair = editor.match_bracket(self.toPlainText(),
+                                    self.textCursor().position())
+        if pair:
+            fmt = QTextCharFormat()
+            fmt.setForeground(QColor(colors["bracket_fg"]))
+            fmt.setBackground(QColor(colors["bracket_bg"]))
+            for pos in pair:
+                sel = QTextEdit.ExtraSelection()
+                cur = self.textCursor()
+                cur.setPosition(pos)
+                cur.setPosition(pos + 1, QTextCursor.MoveMode.KeepAnchor)
+                sel.cursor = cur
+                sel.format = fmt
+                sels.append(sel)
+        self.setExtraSelections(sels)
+
+    def apply_invisible_marks(self, on):
+        """The 2.24.0 space and newline symbols: the document's own
+        text option carries Qt's two flags, the full-width spaces ride
+        the marker highlighter (the flags do not draw them, measured).
+        The buffer's characters never move."""
+        self.invisible_marks_on = bool(on)
+        opt = self.document().defaultTextOption()
+        show = (QTextOption.Flag.ShowTabsAndSpaces
+                | QTextOption.Flag.ShowLineAndParagraphSeparators)
+        opt.setFlags(opt.flags() | show if on else opt.flags() & ~show)
+        self.document().setDefaultTextOption(opt)
+        self._invisible_marker.set_marked(on)
+
+    def set_editor_scheme(self, scheme):
+        """The colors follow the appearance choice: the band, the
+        bracket pair, the marks and the color coding repaint."""
+        self.editor_scheme = scheme
+        colors = editor.editor_theme_colors(scheme)
+        self._invisible_marker.set_color(colors["invisible_mark"])
+        highlighter = getattr(self, "highlighter", None)
+        if highlighter is not None:
+            highlighter.set_scheme(scheme)
+        self._refresh_extra_selections()
 
     def mousePressEvent(self, ev):  # noqa: N802 - Qt naming
         # the Ctrl/Cmd+click on a link moves to its note; every other
@@ -4169,6 +4517,24 @@ class _EditorHighlighter(QSyntaxHighlighter):
 
     def set_spans(self, spans):
         self._spans = list(spans)
+        self.rehighlight()
+
+    def set_scheme(self, scheme):
+        """The 2.24.0 colors of one scheme: the five kinds rebuild
+        their formats from the pure color set and the blocks repaint."""
+        colors = editor.editor_theme_colors(scheme)["kinds"]
+        self._formats = {}
+        for kind, (fg, bold, italic, bg) in colors.items():
+            fmt = QTextCharFormat()
+            if fg:
+                fmt.setForeground(QColor(fg))
+            if bg:
+                fmt.setBackground(QColor(bg))
+            if bold:
+                fmt.setFontWeight(QFont.Weight.Bold)
+            if italic:
+                fmt.setFontItalic(True)
+            self._formats[kind] = fmt
         self.rehighlight()
 
     def kind_of_line(self, line_no):
@@ -7775,6 +8141,13 @@ class EditorPage(QScrollArea):
         # 2.17.0: the preview's math rendering (the check, default on;
         # the value rides the settings in _load_settings)
         self._preview_math = True
+        # 2.24.0: the editor basics (the defaults keep the previous
+        # behavior; _load_settings reads the stored choices)
+        self._current_line_on = True
+        self._invisible_marks_on = False
+        self._list_continue_on = True
+        self._auto_bracket_on = False
+        self._scheme = "light"
         self._preview_thread = None
         self._preview_worker = None
         self._heading_cache = {}
@@ -7978,10 +8351,27 @@ class EditorPage(QScrollArea):
 
         # -- the status line: the engine's own
         # numbers, the selection ahead of the whole buffer, then the
-        # encoding and the newline as the open_note values name them.
+        # encoding and the newline as the open_note values name them -
+        # and, since 2.24.0, each of the two words is a click that
+        # opens its choice menu (a choice waits for the next save;
+        # picking alone never writes a byte).
         self.status_label = QLabel("")
         self.status_label.setToolTip(self._("editor_token_tooltip"))
-        page_layout.addWidget(self.status_label)
+        flat_button_style = (
+            "QPushButton { border: none; background: transparent; }")
+        self.enc_button = QPushButton("")
+        self.enc_button.setFlat(True)
+        self.enc_button.setStyleSheet(flat_button_style)
+        self.enc_button.clicked.connect(self._show_encoding_menu)
+        self.newline_button = QPushButton("")
+        self.newline_button.setFlat(True)
+        self.newline_button.setStyleSheet(flat_button_style)
+        self.newline_button.clicked.connect(self._show_newline_menu)
+        status_row = QHBoxLayout()
+        status_row.addWidget(self.status_label, stretch=1)
+        status_row.addWidget(self.enc_button)
+        status_row.addWidget(self.newline_button)
+        page_layout.addLayout(status_row)
 
         self.setWidget(outer)
         self._load_settings()
@@ -8032,6 +8422,27 @@ class EditorPage(QScrollArea):
         render = self.storage.get_setting("editor_preview_render_math") \
             if self.storage is not None else None
         self._preview_math = render != "0"
+        # 2.24.0: the editor basics ride the same store.  Missing reads
+        # as the previous behavior: the caret band on, the symbols off,
+        # the list continuation on, the auto-close off.
+        cur = self.storage.get_setting("editor_current_line") \
+            if self.storage is not None else None
+        self._current_line_on = cur != "0" if cur else True
+        inv = self.storage.get_setting("editor_invisible_marks") \
+            if self.storage is not None else None
+        self._invisible_marks_on = inv == "1"
+        cont = self.storage.get_setting("editor_list_continue") \
+            if self.storage is not None else None
+        self._list_continue_on = cont != "0" if cont else True
+        auto = self.storage.get_setting("editor_auto_bracket") \
+            if self.storage is not None else None
+        self._auto_bracket_on = auto == "1"
+        # 2.24.0: the scheme the editor draws with (the appearance
+        # choice; システムに合わせる rides the host's own scheme)
+        appearance = self.storage.get_setting("appearance") \
+            if self.storage is not None else None
+        self._scheme = editor.effective_scheme(
+            appearance, self._system_scheme())
         self.side_panel.setVisible(self._side_panel_on)
         if self._act_wrap is not None:
             self._act_wrap.setChecked(self._wrap_on)
@@ -8041,8 +8452,51 @@ class EditorPage(QScrollArea):
             self._act_numbers.setChecked(self._line_numbers_on)
         if self._act_preview_math is not None:
             self._act_preview_math.setChecked(self._preview_math)
+        if self._act_current_line is not None:
+            self._act_current_line.setChecked(self._current_line_on)
+        if self._act_invisible is not None:
+            self._act_invisible.setChecked(self._invisible_marks_on)
+        if self._act_list_continue is not None:
+            self._act_list_continue.setChecked(self._list_continue_on)
+        if self._act_auto_bracket is not None:
+            self._act_auto_bracket.setChecked(self._auto_bracket_on)
         self._sync_preview_mode_actions()
         self._apply_preview_mode()
+        self._apply_editor_basics()
+
+    def _system_scheme(self):
+        """The host's own scheme word (light unless the platform says
+        dark - the read never raises)."""
+        try:
+            scheme = QGuiApplication.styleHints().colorScheme()
+        except Exception:
+            return "light"
+        return "dark" if scheme == Qt.ColorScheme.Dark else "light"
+
+    def refresh_appearance(self):
+        """The 2.24.0 colors follow the settings dialog's choice: the
+        scheme resolves once and every open editor repaints."""
+        appearance = self.storage.get_setting("appearance") \
+            if self.storage is not None else None
+        self._scheme = editor.effective_scheme(
+            appearance, self._system_scheme())
+        for i in range(self.tabs.count()):
+            widget = self.tabs.widget(i)
+            if isinstance(widget, _NoteEditor):
+                widget.set_editor_scheme(self._scheme)
+
+    def _apply_editor_basics(self):
+        """The 2.24.0 per-editor basics ride the page's stored choices:
+        the caret band, the symbols, the two typing aids and the
+        scheme's colors (a newly opened note gets the same shape)."""
+        for i in range(self.tabs.count()):
+            widget = self.tabs.widget(i)
+            if isinstance(widget, _NoteEditor):
+                widget.current_line_on = self._current_line_on
+                widget.list_continue_on = self._list_continue_on
+                widget.auto_bracket_on = self._auto_bracket_on
+                widget.apply_invisible_marks(self._invisible_marks_on)
+                widget.set_editor_scheme(self._scheme)
 
     # ------------------------------------------------------------------
     # the in-page menus and the OS-standard shortcuts
@@ -8094,6 +8548,20 @@ class EditorPage(QScrollArea):
         self._act_replace = add_action(edit_menu, "editor_menu_replace",
                                        QKeySequence.Replace,
                                        handler=self.show_find_bar)
+        # 2.24.0: the matching-bracket jump (the key pair no Qt standard
+        # claims and no other action in this page holds)
+        self._act_bracket_jump = add_action(
+            edit_menu, "editor_menu_bracket_jump", QKeySequence("Ctrl+M"),
+            handler=self._jump_matching_bracket)
+        edit_menu.addSeparator()
+        # 2.24.0: the two typing aids (the checks ride the settings; the
+        # list continuation stays on, the auto-close stays off)
+        self._act_list_continue = add_action(
+            edit_menu, "editor_menu_list_continue", checkable=True,
+            handler=self._toggle_list_continue)
+        self._act_auto_bracket = add_action(
+            edit_menu, "editor_menu_auto_bracket", checkable=True,
+            handler=self._toggle_auto_bracket)
 
         view_menu = menu_bar.addMenu(self._("editor_menu_view"))
         self._act_side = add_action(view_menu, "editor_menu_side_panel",
@@ -8118,6 +8586,14 @@ class EditorPage(QScrollArea):
                                        checkable=True,
                                        handler=self._toggle_line_numbers)
         self._act_numbers.setChecked(False)
+        # 2.24.0: the caret band and the space / newline symbols (the
+        # checks ride the settings)
+        self._act_current_line = add_action(
+            view_menu, "editor_menu_current_line", checkable=True,
+            handler=self._toggle_current_line)
+        self._act_invisible = add_action(
+            view_menu, "editor_menu_invisible_chars", checkable=True,
+            handler=self._toggle_invisible_marks)
         # 2.10.0: the preview modes (the radio group; the zero-argument
         # handlers receive nothing from the triggered signal)
         preview_menu = view_menu.addMenu(self._("editor_preview_menu"))
@@ -8491,6 +8967,13 @@ class EditorPage(QScrollArea):
             widget.document().setModified(False)
         self._attach_highlighter(widget)
         self._wire_editor(widget)
+        # 2.24.0: the new note rides the stored choices (the caret
+        # band, the symbols, the aids, the scheme's colors)
+        widget.current_line_on = self._current_line_on
+        widget.list_continue_on = self._list_continue_on
+        widget.auto_bracket_on = self._auto_bracket_on
+        widget.apply_invisible_marks(self._invisible_marks_on)
+        widget.set_editor_scheme(self._scheme)
         index = self.tabs.addTab(widget, self._tab_title(widget))
         self.tabs.setCurrentIndex(index)
 
@@ -8613,7 +9096,11 @@ class EditorPage(QScrollArea):
         widget = self._current_editor()
         if widget is None or widget.read_only_note:
             self.status_label.setText("")
+            self.enc_button.setVisible(False)
+            self.newline_button.setVisible(False)
             return
+        self.enc_button.setVisible(True)
+        self.newline_button.setVisible(True)
         cursor = widget.textCursor()
         selected = cursor.selectedText().replace("\u2029", "\n")
         if selected:
@@ -8634,16 +9121,89 @@ class EditorPage(QScrollArea):
                       lines=editor.thousands(parts.get("lines") or 0),
                       size=size,
                       tokens=editor.thousands(parts.get("tokens") or 0))
-        encoding = widget.opened.get("encoding")
-        newline = widget.opened.get("newline")
-        enc_label = self._(editor.encoding_key(encoding)) \
-            if encoding else "—"
-        if encoding and widget.opened.get("bom"):
-            enc_label += self._("editor_enc_bom_suffix")
-        nl_label = self._(editor.newline_key(newline)) \
-            if newline else "—"
-        self.status_label.setText(
-            prefix + line + " ｜ " + enc_label + " ｜ " + nl_label)
+        self.status_label.setText(prefix + line)
+        enc_label, nl_label = self._save_word_labels(widget)
+        self.enc_button.setText(enc_label)
+        self.newline_button.setText(nl_label)
+
+    def _save_word_labels(self, widget):
+        """The two status words of one editor, each carrying the pending
+        mark when a choice waits for the next save (the pending BOM is
+        the pair the save itself would carry)."""
+        pending_enc = widget.pending_save.get("encoding")
+        pending_nl = widget.pending_save.get("newline")
+        if pending_enc:
+            enc, bom = editor.encoding_save_pair(
+                pending_enc, widget.opened.get("bom"))
+            enc_label = self._(editor.encoding_key(enc))
+            if bom:
+                enc_label += self._("editor_enc_bom_suffix")
+            enc_label += self._("editor_pending_suffix")
+        else:
+            encoding = widget.opened.get("encoding")
+            enc_label = self._(editor.encoding_key(encoding)) \
+                if encoding else "—"
+            if encoding and widget.opened.get("bom"):
+                enc_label += self._("editor_enc_bom_suffix")
+        if pending_nl:
+            nl_label = self._(editor.newline_key(pending_nl)) \
+                + self._("editor_pending_suffix")
+        else:
+            newline = widget.opened.get("newline")
+            nl_label = self._(editor.newline_key(newline)) \
+                if newline else "—"
+        return enc_label, nl_label
+
+    # ------------------------------------------------------------------
+    # the 2.24.0 save-word choices: the click opens the words the
+    # engine itself names; a choice waits for the next save and shows
+    # as the pending mark on the word (picking alone never writes)
+    # ------------------------------------------------------------------
+
+    def _show_encoding_menu(self):
+        self._show_save_word_menu("encoding")
+
+    def _show_newline_menu(self):
+        self._show_save_word_menu("newline")
+
+    def _show_save_word_menu(self, which):
+        widget = self._current_editor()
+        if widget is None or widget.read_only_note:
+            return
+        menu = QMenu(self)
+        if which == "encoding":
+            words = tuple(sieve_notes.EDITOR_ENCODINGS)
+            current = widget.pending_save.get("encoding") \
+                or widget.opened.get("encoding")
+            key_of = editor.encoding_key
+        else:
+            words = editor.save_newline_kinds()
+            current = widget.pending_save.get("newline") \
+                or widget.opened.get("newline")
+            key_of = editor.newline_key
+        for word in words:
+            action = menu.addAction(self._(key_of(word)))
+            action.setCheckable(True)
+            action.setChecked(word == current)
+            action.triggered.connect(
+                lambda checked=False, w=word: self._choose_save_word(
+                    which, w))
+        button = self.enc_button if which == "encoding" \
+            else self.newline_button
+        menu.exec(button.mapToGlobal(
+            button.rect().bottomLeft()))
+
+    def _choose_save_word(self, which, word):
+        """One save-word choice: the same word clears the pending
+        choice, a new word waits for the next save (nothing writes)."""
+        widget = self._current_editor()
+        if widget is None or widget.read_only_note:
+            return
+        if word == widget.opened.get(which):
+            widget.pending_save.pop(which, None)
+        else:
+            widget.pending_save[which] = word
+        self._refresh_status()
 
     # ------------------------------------------------------------------
     # the side panel (headings / outgoing links / backlinks)
@@ -8853,11 +9413,16 @@ class EditorPage(QScrollArea):
         footnotes = bool(getattr(self, "html_footnotes_cb", None)
                          is not None
                          and self.html_footnotes_cb.isChecked())
+        # v2.24.0: the dark appearance rides the engine's own theme
+        # word - the light render hands no word at all
+        theme = editor.preview_dark_word() if self._scheme == "dark" \
+            else None
         self._start_preview_worker(
             PreviewWorker(widget.relpath, text, link_states,
                           math=self._preview_math
                           and self.preview_pane.renders_math(),
-                          footnotes=footnotes))
+                          footnotes=footnotes,
+                          theme=theme))
 
     def _start_preview_worker(self, worker):
         """One render at a time, the index thread's guard (a still
@@ -10023,28 +10588,34 @@ class EditorPage(QScrollArea):
 
     def _save_widget(self, widget, save_as=False, overwrite=False):
         """One explicit save.  Every verdict comes back from the
-        engine; the page never re-decides."""
+        engine; the page never re-decides.  The 2.24.0 save choices
+        ride the pending values (each chosen word only replaces its
+        opened value; the BOM pair rides the measured options)."""
         text = widget.toPlainText()
+        encoding = widget.pending_save.get("encoding") \
+            or widget.opened.get("encoding")
+        bom = widget.opened.get("bom")
+        if widget.pending_save.get("encoding"):
+            encoding, bom = editor.encoding_save_pair(encoding, bom)
+        newline = widget.pending_save.get("newline") \
+            or widget.opened.get("newline")
         if save_as:
             relpath = self._ask_save_as_name()
             if relpath is None:
                 return
             res = sieve_notes.save_note_as(
                 self._vault, relpath, text,
-                encoding=widget.opened.get("encoding"),
-                bom=widget.opened.get("bom"),
-                newline=widget.opened.get("newline"))
+                encoding=encoding, bom=bom, newline=newline)
         else:
             res = sieve_notes.save_note(
                 self._vault, widget.relpath, text,
                 expected_sha256=widget.sha256,
-                encoding=widget.opened.get("encoding"),
-                bom=widget.opened.get("bom"),
-                newline=widget.opened.get("newline"),
+                encoding=encoding, bom=bom, newline=newline,
                 overwrite=overwrite)
-        self._handle_save_result(widget, res, save_as=save_as)
+        self._handle_save_result(widget, res, save_as=save_as,
+                                 used=(encoding, bom, newline))
 
-    def _handle_save_result(self, widget, res, save_as=False):
+    def _handle_save_result(self, widget, res, save_as=False, used=None):
         if res.get("error") is not None:
             self._set_status(
                 self._("editor_open_error", error=res["error"]))
@@ -10055,10 +10626,18 @@ class EditorPage(QScrollArea):
                 widget.relpath = res["path"]
             widget.sha256 = res.get("sha256")
             widget.opened = dict(widget.opened, sha256=widget.sha256)
+            if used is not None:
+                # the 2.24.0 save choices landed: the saved triple is
+                # what the note now carries (the values the call used,
+                # nothing re-decided)
+                widget.opened = dict(widget.opened, encoding=used[0],
+                                     bom=used[1], newline=used[2])
+            widget.pending_save = {}
             widget.document().setModified(False)
             index = self.tabs.indexOf(widget)
             if index >= 0:
                 self.tabs.setTabText(index, self._tab_title(widget))
+            self._refresh_status()   # the pending mark leaves at once
             if self._index is not None:
                 self._index.update_note(widget.relpath,
                                         widget.toPlainText())
@@ -10107,6 +10686,9 @@ class EditorPage(QScrollArea):
                     widget.setPlainText(opened.get("text") or "")
                     widget.opened = opened
                     widget.sha256 = opened.get("sha256")
+                    # the 2.24.0 save choices waited on the old file -
+                    # the reloaded values replace them
+                    widget.pending_save = {}
                     widget.document().setModified(False)
                     widget.change_count = 0
                     index = self.tabs.indexOf(widget)
@@ -10459,6 +11041,74 @@ class EditorPage(QScrollArea):
                 widget.line_numbers_on = checked
                 widget._update_ln_width(0)
                 widget._ln_area.update()
+
+    def _toggle_current_line(self, checked):
+        """The 2.24.0 caret band (the choice rides the settings)."""
+        self._current_line_on = checked
+        for i in range(self.tabs.count()):
+            widget = self.tabs.widget(i)
+            if isinstance(widget, _NoteEditor):
+                widget.current_line_on = checked
+                widget._refresh_extra_selections()
+        if self.storage is not None:
+            self.storage.set_setting(
+                "editor_current_line", "1" if checked else "0")
+
+    def _toggle_invisible_marks(self, checked):
+        """The 2.24.0 space and newline symbols (the choice rides the
+        settings)."""
+        self._invisible_marks_on = checked
+        for i in range(self.tabs.count()):
+            widget = self.tabs.widget(i)
+            if isinstance(widget, _NoteEditor):
+                widget.apply_invisible_marks(checked)
+        if self.storage is not None:
+            self.storage.set_setting(
+                "editor_invisible_marks", "1" if checked else "0")
+
+    def _toggle_list_continue(self, checked):
+        """The 2.24.0 list continuation (the choice rides the
+        settings)."""
+        self._list_continue_on = checked
+        for i in range(self.tabs.count()):
+            widget = self.tabs.widget(i)
+            if isinstance(widget, _NoteEditor):
+                widget.list_continue_on = checked
+        if self.storage is not None:
+            self.storage.set_setting(
+                "editor_list_continue", "1" if checked else "0")
+
+    def _toggle_auto_bracket(self, checked):
+        """The 2.24.0 auto-close pairs (the choice rides the
+        settings)."""
+        self._auto_bracket_on = checked
+        for i in range(self.tabs.count()):
+            widget = self.tabs.widget(i)
+            if isinstance(widget, _NoteEditor):
+                widget.auto_bracket_on = checked
+        if self.storage is not None:
+            self.storage.set_setting(
+                "editor_auto_bracket", "1" if checked else "0")
+
+    def _jump_matching_bracket(self):
+        """The 2.24.0 jump to the matching bracket: the pure decision
+        names the pair, the caret lands on its far side (after the
+        closer coming from the opener, before the opener coming from
+        the closer); a caret without a bracket beside it stays put."""
+        widget = self._current_editor()
+        if widget is None:
+            return
+        cursor = widget.textCursor()
+        pair = editor.match_bracket(widget.toPlainText(),
+                                    cursor.position())
+        if not pair:
+            return
+        pos = cursor.position()
+        target = pair[1] + 1 if pos <= pair[0] + 1 else pair[0]
+        moved = widget.textCursor()
+        moved.setPosition(target)
+        widget.setTextCursor(moved)
+        widget.centerCursor()
 
     def _font_step(self, direction):
         if direction == 0:
@@ -11313,6 +11963,10 @@ class MainWindow(QMainWindow):
                      if lang else normalize_language(
                          self.storage.get_setting("language")))
         self._ = lambda key, **kw: tr(self.lang, key, **kw)
+        # 2.24.0: the appearance rides the stored choice before the
+        # pages build (the widgets pick the palette up as they come)
+        apply_appearance(QApplication.instance(),
+                         self.storage.get_setting("appearance"))
 
         self.setWindowTitle(self._("window_title"))
         self._pending_geometry = None
@@ -12490,6 +13144,11 @@ class MainWindow(QMainWindow):
         if dialog.exec() == QDialog.Accepted:
             dialog.save()
             self._refresh_history_table()
+            # 2.24.0: the appearance follows the choice immediately
+            apply_appearance(QApplication.instance(),
+                             self.storage.get_setting("appearance"))
+            if hasattr(self, "editor_page"):
+                self.editor_page.refresh_appearance()
 
     def open_about(self):
         AboutDialog(self.lang, self).exec()

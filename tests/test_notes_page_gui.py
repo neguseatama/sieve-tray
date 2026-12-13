@@ -750,12 +750,12 @@ def test_no_t11_release_pack():
     assert '"sieve_tray_attachments"' in pyproject
     registry = (REPO_ROOT / "docs" / "page-registry.md").read_text(
         encoding="utf-8")
-    assert "Sieve Tray 2.23.0" in registry
+    assert "Sieve Tray 2.24.0" in registry
     assert "31 行（ページ 25 + 見出し 6）" in registry
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert "## [2.10.0]" in changelog
     for name in ("README.md", "README.ja.md"):
-        assert "# Sieve Tray v2.23.0" in \
+        assert "# Sieve Tray v2.24.0" in \
             (REPO_ROOT / name).read_text(encoding="utf-8")
 
 
@@ -811,7 +811,10 @@ ENGINE_CONSTANTS = {"FINDING_KINDS", "LINK_STATES", "LINK_TYPES",
                     "TASK_KINDS",
                     # 2.18.0: the diagnose checks ride one checkbox per
                     # engine word
-                    "DIAGNOSE_CHECKS"}
+                    "DIAGNOSE_CHECKS",
+                    # 2.24.0: the save-encoding choice reads the
+                    # engine's own words
+                    "EDITOR_ENCODINGS"}
 MUTATORS = {"open", "remove", "unlink", "mkdir", "makedirs", "rmdir",
             "rmtree", "rename", "replace", "move", "copy", "copytree",
             "touch", "write_bytes", "write_text"}

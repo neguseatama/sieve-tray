@@ -1,5 +1,27 @@
 # Changelog
 
+## [2.24.0] - 2026-12-13
+
+### Added
+- **The editor's writing basics**: the caret line's band, the matching
+  bracket highlight with a jump to its pair (Ctrl+M), and the space,
+  tab, full-width-space and newline marks. Every decoration is
+  display-only - the note's own characters never move.
+- **The typing aids**: Enter continues lists (the number grows, a task
+  reopens, an empty item loses its mark) and quotes, and the optional
+  auto-close completes the half-width and the full-width bracket pairs
+  (over a selection it wraps, before the standing closer it overtakes).
+  During an IME conversion the aids stay out of the way, and every aid
+  edit reverts in one undo step.
+- **The save encoding and newline become explicit choices**: the two
+  words on the status line open their own menus (the engine's own
+  words), the choice waits for the next save and shows its pending
+  mark, and picking alone never writes a byte.
+- **The appearance (system / light / dark)**: the whole window and the
+  editor's own colors draw readable on both schemes, and the in-app
+  preview renders with the engine's own dark theme word when the
+  application is dark.
+
 ## [2.23.0] - 2026-12-13
 
 ### Added

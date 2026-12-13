@@ -304,7 +304,10 @@ def test_ed_t04_save_roundtrips(tmp_path):
     page._refresh_status()
     status = page.status_label.text()
     assert "3文字 ｜ 1行 ｜ 10 B ｜ 約3トークン（目安）" in status
-    assert "UTF-8（BOM）" in status and "CRLF" in status
+    # 2.24.0: the encoding and the newline moved onto their own
+    # choosers in the status row (the words the save carries)
+    assert "UTF-8（BOM）" in page.enc_button.text()
+    assert "CRLF" in page.newline_button.text()
 
     # -- cp932 + 😀: unencodable, the file keeps its bytes, the cursor
     # moves to the engine's own line/column pair
@@ -796,12 +799,16 @@ def test_ed_t11_status_line(tmp_path):
     _inject_index(page, vault)
     widget = _open(page, "ja.md")
     page._refresh_status()
+    # 2.24.0: the numbers ride the label, the two words ride their own
+    # choosers beside it
     assert page.status_label.text() == \
-        "5文字 ｜ 1行 ｜ 15 B ｜ 約8トークン（目安） ｜ UTF-8 ｜ 改行なし"
+        "5文字 ｜ 1行 ｜ 15 B ｜ 約8トークン（目安）"
+    assert page.enc_button.text() == "UTF-8"
+    assert page.newline_button.text() == "改行なし"
     widget = _open(page, "en.md")
     page._refresh_status()
     assert page.status_label.text() == \
-        "11文字 ｜ 1行 ｜ 11 B ｜ 約3トークン（目安） ｜ UTF-8 ｜ 改行なし"
+        "11文字 ｜ 1行 ｜ 11 B ｜ 約3トークン（目安）"
     widget = _open(page, "empty.md")
     page._refresh_status()
     assert page.status_label.text().startswith(
@@ -814,7 +821,9 @@ def test_ed_t11_status_line(tmp_path):
     widget.setTextCursor(cursor)
     page._refresh_status()
     assert page.status_label.text() == \
-        "[選択中] 2文字 ｜ 1行 ｜ 6 B ｜ 約3トークン（目安） ｜ UTF-8 ｜ 改行なし"
+        "[選択中] 2文字 ｜ 1行 ｜ 6 B ｜ 約3トークン（目安）"
+    assert page.enc_button.text() == "UTF-8"
+    assert page.newline_button.text() == "改行なし"
     # -- the unencodable size turns into the one-line report
     parts = editor.status_parts("あ\U0001f600", "cp932", False, "lf")
     assert parts["bytes"] is None
@@ -993,7 +1002,7 @@ def test_ed_t14_writes_through_the_engine(tmp_path):
 def test_ed_t15_release_surface():
     import sieve_tray
     # -- the version reads from the module (single-sourced)
-    assert sieve_tray.__version__ == "2.23.0"
+    assert sieve_tray.__version__ == "2.24.0"
     pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert '"sieve-notes>=0.19.1"' in pyproject
     assert 'version = { attr = "sieve_tray.__version__" }' in pyproject
@@ -1017,10 +1026,10 @@ def test_ed_t15_release_surface():
         assert hasattr(sieve_notes.VaultIndex, name), name
     # -- the CHANGELOG and the registry
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert changelog.startswith("# Changelog\n\n## [2.23.0] - 2026-12-13")
+    assert changelog.startswith("# Changelog\n\n## [2.24.0] - 2026-12-13")
     registry = (REPO_ROOT / "docs" / "page-registry.md").read_text(
         encoding="utf-8")
-    assert "Sieve Tray 2.23.0" in registry
+    assert "Sieve Tray 2.24.0" in registry
     assert "31 行（ページ 25 + 見出し 6）" in registry
     assert (REPO_ROOT / "docs" / "editor-page.md").is_file()
     # -- the bundled sample and the templates travel with the tree
