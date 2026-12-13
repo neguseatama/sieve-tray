@@ -134,6 +134,7 @@ import sieve_tray_editor as editor
 from sieve_tray_editor import (
     EDITOR_HIGHLIGHT_LIMIT,
     STATUS_DEBOUNCE_MS,
+    FOLD_MARK_WIDTH,
     PREVIEW_AUTO_LIMIT_CHARS,
     PREVIEW_DEBOUNCE_MS,
     STATE_RESOLVED,
@@ -4108,6 +4109,62 @@ class _InvisibleMarker(QSyntaxHighlighter):
             start = i + 1
 
 
+class _FoldGutter(QWidget):
+    """The 2.25.0 fold marks: a narrow column beside the line numbers
+    that shows a mark on every heading line - ▸ above a section that
+    can fold, ▾ above a folded one.  A click on the mark folds or
+    unfolds that section; the display only, the note's own characters
+    never move."""
+
+    def __init__(self, editor_widget):
+        super().__init__(editor_widget)
+        self._editor = editor_widget
+        self.setFixedWidth(FOLD_MARK_WIDTH)
+
+    def mousePressEvent(self, event):  # noqa: N802 - Qt naming
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._editor.toggle_fold_at(event.position().y())
+
+    def paintEvent(self, event):  # noqa: N802 - Qt naming
+        painter = QPainter(self)
+        painter.fillRect(event.rect(), QColor("#f5f6f8"))
+        sections = self._editor.fold_sections
+        if not sections:
+            return
+        own = {line for line, _end in sections}
+        folded = self._editor.folded_lines
+        editor_widget = self._editor
+        block = editor_widget.firstVisibleBlock()
+        top = round(editor_widget.blockBoundingGeometry(block)
+                    .translated(editor_widget.contentOffset()).top())
+        while block.isValid() and top <= event.rect().bottom():
+            height = round(editor_widget.blockBoundingRect(block).height())
+            if block.isVisible() and block.blockNumber() in own:
+                mark = "\u25be" if block.blockNumber() in folded \
+                    else "\u25b8"
+                painter.drawText(0, top, self.width(), height,
+                                 Qt.AlignmentFlag.AlignCenter, mark)
+            block = block.next()
+            top += height
+
+
+class _SplitEditor(QPlainTextEdit):
+    """The split pane's editor: the very document the chosen tab holds
+    (the typing lands in both panes, the undo stack stays one), its
+    own cursor and its own scroll.  The composing flag keeps the
+    2.25.0 line operations out of the way during an IME conversion -
+    the same gate the tab editors carry."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.composing = False
+        self.page = None
+
+    def inputMethodEvent(self, event):  # noqa: N802 - Qt naming
+        self.composing = bool(event.preeditString())
+        super().inputMethodEvent(event)
+
+
 class _NoteEditor(QPlainTextEdit):
     """One tab's editor: the standard QPlainTextEdit (undo, redo, IME,
     find all ride the Qt standard features) plus the optional
@@ -4138,9 +4195,17 @@ class _NoteEditor(QPlainTextEdit):
         self.page_completion = None
         self.composing = False        # an IME conversion is in flight
         self.link_states = None       # the resolve_note result, verbatim
+        # 2.25.0: the heading folds (the display only - the sections
+        # ride the pure layer, the folded set holds the heading lines,
+        # and a reopened note starts fully expanded)
+        self.fold_sections = []       # [(line, end_line)] of the headings
+        self.folded_lines = set()     # the folded headings' own lines
+        self._fold_gutter = _FoldGutter(self)
+        self._fold_gutter.setVisible(False)
         self._ln_area = QWidget(self)
         self.blockCountChanged.connect(self._update_ln_width)
         self.updateRequest.connect(self._update_ln_area)
+        self.updateRequest.connect(self._update_fold_area)
         self._update_ln_width(0)
         # 2.24.0: the caret band and the bracket pair ride
         # ExtraSelection; the full-width spaces ride their own marker
@@ -4155,8 +4220,11 @@ class _NoteEditor(QPlainTextEdit):
         return 8 + self.fontMetrics().horizontalAdvance("9") * digits
 
     def _update_ln_width(self, _count):
-        if self.line_numbers_on:
-            self.setViewportMargins(self._ln_area_width(), 0, 0, 0)
+        """The left margins ride one calculation: the line numbers and
+        the 2.25.0 fold gutter share the viewport's left edge."""
+        ln = self._ln_area_width() if self.line_numbers_on else 0
+        fold = FOLD_MARK_WIDTH if self.fold_sections else 0
+        self.setViewportMargins(ln + fold, 0, 0, 0)
 
     def _update_ln_area(self, rect, dy):
         if self.line_numbers_on:
@@ -4168,11 +4236,65 @@ class _NoteEditor(QPlainTextEdit):
             if rect.contains(self.viewport().rect()):
                 self._update_ln_width(0)
 
+    def _update_fold_area(self, rect, dy):
+        """The fold marks follow the scroll the same way the line
+        numbers do (no marks when the note has no headings)."""
+        if self.fold_sections:
+            if dy:
+                self._fold_gutter.scroll(0, dy)
+            else:
+                self._fold_gutter.update(
+                    0, rect.y(), self._fold_gutter.width(), rect.height())
+
+    def _sync_fold_gutter(self):
+        """The gutter's geometry and visibility follow the sections and
+        the line numbers (the gutter sits beside the numbers, at the
+        viewport's left edge when the numbers are off)."""
+        cr = self.contentsRect()
+        ln = self._ln_area_width() if self.line_numbers_on else 0
+        has = bool(self.fold_sections)
+        self._fold_gutter.setVisible(has)
+        self._fold_gutter.setGeometry(
+            cr.left() + ln, cr.top(), FOLD_MARK_WIDTH, cr.height())
+        self._update_ln_width(0)
+
+    def toggle_fold_at(self, y):
+        """A click on the mark: fold or unfold the section the mark's
+        line owns (the heading's line stays; the body to the end_line
+        hides or shows)."""
+        block = self._block_at(y)
+        if block is None:
+            return
+        no = block.blockNumber()
+        if any(line == no for line, _end in self.fold_sections):
+            if no in self.folded_lines:
+                self.folded_lines.discard(no)
+            else:
+                self.folded_lines.add(no)
+            if self.page is not None:
+                self.page._apply_folds(self)
+
+    def _block_at(self, y):
+        """The block that owns the viewport-relative ``y``, or None."""
+        block = self.firstVisibleBlock()
+        top = round(self.blockBoundingGeometry(block)
+                    .translated(self.contentOffset()).top())
+        while block.isValid() and top <= y:
+            height = round(self.blockBoundingRect(block).height())
+            if block.isVisible() and top <= y < top + height:
+                return block
+            block = block.next()
+            top += height
+        return None
+
     def resizeEvent(self, event):  # noqa: N802 - Qt naming
         super().resizeEvent(event)
         cr = self.contentsRect()
+        ln = self._ln_area_width() if self.line_numbers_on else 0
         self._ln_area.setGeometry(
-            cr.left(), cr.top(), self._ln_area_width(), cr.height())
+            cr.left(), cr.top(),
+            ln if self.line_numbers_on else 0, cr.height())
+        self._sync_fold_gutter()
 
     def paint_ln_area(self, event):
         painter = QPainter(self._ln_area)
@@ -8310,6 +8432,32 @@ class EditorPage(QScrollArea):
         self.preview_pane.setVisible(False)
         self.body_split.addWidget(self.preview_pane)
 
+        # -- the split pane (2.25.0): one open tab's document beside
+        # the editor - the same note shares the very QTextDocument, so
+        # both panes show and take the same words while the scroll and
+        # the caret stay separate.  The pane carries the tab combo and
+        # the scroll-sync check; the split itself is never saved.
+        self.split_pane = QWidget()
+        split_layout = QVBoxLayout(self.split_pane)
+        split_layout.setContentsMargins(0, 0, 0, 0)
+        split_row = QHBoxLayout()
+        self.split_combo = QComboBox()
+        self.split_combo.currentIndexChanged.connect(
+            self._on_split_combo_changed)
+        split_row.addWidget(self.split_combo, stretch=1)
+        self.split_sync_cb = QCheckBox(self._("editor_split_sync"))
+        split_row.addWidget(self.split_sync_cb)
+        split_layout.addLayout(split_row)
+        self.split_editor = _SplitEditor()
+        self.split_editor.setFrameShape(QPlainTextEdit.Shape.NoFrame)
+        self.split_editor.setReadOnly(True)
+        split_layout.addWidget(self.split_editor, stretch=1)
+        self.split_pane.setVisible(False)
+        self.body_split.insertWidget(2, self.split_pane)
+        self._split_scroll_lock = False
+        self.split_editor.verticalScrollBar().valueChanged.connect(
+            self._on_split_scroll_moved)
+
         # -- the right side panel: the headings, the
         # outgoing links of the buffer, the backlinks count; shown and
         # hidden from the view menu.
@@ -8326,6 +8474,14 @@ class EditorPage(QScrollArea):
         self.refresh_button.clicked.connect(self.rebuild_index)
         side_top.addWidget(self.refresh_button)
         side_layout.addLayout(side_top)
+        # 2.25.0: the outline rides the same panel, ahead of the flat
+        # headings list - the headings' nested tree, a click moves the
+        # caret, the section under the caret carries the highlight
+        side_layout.addWidget(QLabel(self._("editor_outline_title")))
+        self.outline_tree = QTreeWidget()
+        self.outline_tree.setHeaderHidden(True)
+        self.outline_tree.itemClicked.connect(self._on_outline_clicked)
+        side_layout.addWidget(self.outline_tree, stretch=2)
         side_layout.addWidget(QLabel(self._("editor_headings_title")))
         self.headings_list = QListWidget()
         self.headings_list.itemDoubleClicked.connect(
@@ -8343,7 +8499,11 @@ class EditorPage(QScrollArea):
 
         self.body_split.setStretchFactor(0, 1)
         self.body_split.setStretchFactor(1, 3)
-        self.body_split.setStretchFactor(2, 1)
+        # 2.25.0: the split pane joins between the editor and the
+        # preview (hidden until the 表示 menu asks for it)
+        self.body_split.setStretchFactor(2, 2)
+        self.body_split.setStretchFactor(3, 1)
+        self.body_split.setStretchFactor(4, 1)
         page_layout.addWidget(self.body_split, stretch=1)
 
         # -- the in-page find bar (below the body, above the status)
@@ -8554,6 +8714,21 @@ class EditorPage(QScrollArea):
             edit_menu, "editor_menu_bracket_jump", QKeySequence("Ctrl+M"),
             handler=self._jump_matching_bracket)
         edit_menu.addSeparator()
+        # 2.25.0: the line operations (the keys no Qt standard claims
+        # and no other action in this page holds - the measured lanes)
+        self._act_line_duplicate = add_action(
+            edit_menu, "editor_menu_duplicate_line",
+            QKeySequence("Ctrl+Shift+D"), handler=self._duplicate_line)
+        self._act_line_up = add_action(
+            edit_menu, "editor_menu_move_line_up", QKeySequence("Alt+Up"),
+            handler=self._move_line_up)
+        self._act_line_down = add_action(
+            edit_menu, "editor_menu_move_line_down",
+            QKeySequence("Alt+Down"), handler=self._move_line_down)
+        self._act_line_delete = add_action(
+            edit_menu, "editor_menu_delete_line",
+            QKeySequence("Ctrl+Shift+K"), handler=self._delete_line)
+        edit_menu.addSeparator()
         # 2.24.0: the two typing aids (the checks ride the settings; the
         # list continuation stays on, the auto-close stays off)
         self._act_list_continue = add_action(
@@ -8594,6 +8769,19 @@ class EditorPage(QScrollArea):
         self._act_invisible = add_action(
             view_menu, "editor_menu_invisible_chars", checkable=True,
             handler=self._toggle_invisible_marks)
+        # 2.25.0: the heading folds and the split (the fold pair acts
+        # on the open tab; the split pair shows or removes the second
+        # pane - the choices are never saved)
+        view_menu.addSeparator()
+        self._act_fold_all = add_action(view_menu, "editor_menu_fold_all",
+                                        handler=self._fold_all)
+        self._act_expand_all = add_action(
+            view_menu, "editor_menu_expand_all", handler=self._expand_all)
+        view_menu.addSeparator()
+        self._act_split = add_action(view_menu, "editor_menu_split",
+                                     handler=self._split_view)
+        self._act_unsplit = add_action(view_menu, "editor_menu_unsplit",
+                                       handler=self._unsplit_view)
         # 2.10.0: the preview modes (the radio group; the zero-argument
         # handlers receive nothing from the triggered signal)
         preview_menu = view_menu.addMenu(self._("editor_preview_menu"))
@@ -9004,10 +9192,15 @@ class EditorPage(QScrollArea):
             lambda w=widget: self._on_selection_changed(w))
         widget.cursorPositionChanged.connect(
             lambda w=widget: self._on_selection_changed(w))
-        # 2.10.0: the completion follows the caret - the context is
-        # recomputed on every move, the popup glues to it or closes
+        # 2.25.0: the outline's highlight and the fold reveal follow
+        # the caret (the same signal, one extra hop)
+        widget.cursorPositionChanged.connect(
+            lambda w=widget: self._on_cursor_for_outline(w))
         widget.cursorPositionChanged.connect(
             lambda w=widget: self._completion.refresh(w))
+        # 2.25.0: the split pane's scroll sync follows the open tabs
+        widget.verticalScrollBar().valueChanged.connect(
+            lambda _v, w=widget: self._on_main_scroll_moved(w))
 
     def _tab_title(self, widget):
         title = widget.relpath
@@ -9038,13 +9231,22 @@ class EditorPage(QScrollArea):
         widget.last_change_monotonic = time.monotonic()
         widget.change_count += 1
         widget.link_states = None   # the states follow the buffer
+        # 2.25.0: the folds are a display of the old shape - the
+        # buffer's change clears them before anything else reads them
+        self._reset_folds_on_change(widget)
         index = self.tabs.indexOf(widget)
         if index >= 0:
             self.tabs.setTabText(index, self._tab_title(widget))
         self._maybe_write_recovery(widget)
         self._status_timer.start(STATUS_DEBOUNCE_MS)
         # 2.10.0: the completion popup and the preview follow the text
-        self._completion.refresh(widget)
+        # (the popup belongs to the tab editors - a split pane's
+        # keystroke never floats it over the other pane)
+        if self.split_pane.isVisible() \
+                and QApplication.focusWidget() is self.split_editor:
+            self._completion.hide(widget)
+        else:
+            self._completion.refresh(widget)
         self._schedule_preview(widget)
         # 2.12.0: the export panel's hint follows the buffer
         if not self.export_panel.isHidden():
@@ -9062,6 +9264,8 @@ class EditorPage(QScrollArea):
             self.read_only_band.setVisible(False)
             self._fill_side_panel(None)
             self._completion.hide()
+            self._refresh_split_combo()
+            self._sync_split_check()
             return
         if widget.read_only_note:
             reason = widget.opened.get("reason")
@@ -9073,6 +9277,11 @@ class EditorPage(QScrollArea):
             self.read_only_band.setVisible(False)
         self._refresh_status()
         self._fill_side_panel(widget)
+        # 2.25.0: the split pane follows the tab switch (the combo
+        # keeps its own choice, the sync check follows the same-note
+        # state)
+        self._refresh_split_combo()
+        self._sync_split_check()
         # 2.10.0: the preview follows the tab (an immediate render, no
         # debounce - a tab switch is not a keystroke)
         if self._preview_mode != "off" and self._index is not None:
@@ -9212,6 +9421,8 @@ class EditorPage(QScrollArea):
     def _fill_side_panel(self, widget):
         self.headings_list.clear()
         self.outlinks_list.clear()
+        self._fill_outline(widget)
+        self._refresh_fold_sections(widget)
         if widget is None or widget.read_only_note or self._index is None:
             self.backlinks_label.setText("")
             return
@@ -9279,6 +9490,317 @@ class EditorPage(QScrollArea):
         widget.setTextCursor(cursor)
         widget.centerCursor()
         widget.setFocus()
+
+    # ------------------------------------------------------------------
+    # 2.25.0: the outline (the headings' nested tree in the side
+    # panel), the current-section highlight, and the fold marks.
+    # The sections ride the pure layer; the tree and the marks only
+    # carry them, and every update lands on the debounced stop.
+    # ------------------------------------------------------------------
+
+    def _fill_outline(self, widget):
+        self.outline_tree.clear()
+        self._outline_items = []
+        if widget is None:
+            return
+        sections = editor.heading_sections(widget.toPlainText())
+        if not sections:
+            none_item = QTreeWidgetItem([self._("editor_headings_none")])
+            none_item.setFlags(none_item.flags()
+                               & ~Qt.ItemFlag.ItemIsEnabled)
+            self.outline_tree.addTopLevelItem(none_item)
+            return
+        parents = {0: self.outline_tree.invisibleRootItem()}
+        for level, title, line, _end_line in sections:
+            parent = None
+            for lv in range(level - 1, 0, -1):
+                if lv in parents:
+                    parent = parents[lv]
+                    break
+            if parent is None:
+                parent = self.outline_tree.invisibleRootItem()
+            item = QTreeWidgetItem([title])
+            item.setData(0, Qt.ItemDataRole.UserRole, line)
+            parent.addChild(item)
+            self._outline_items.append(item)
+            parents[level] = item
+            for lv in range(level + 1, 7):
+                parents.pop(lv, None)
+        self.outline_tree.expandAll()
+        self._highlight_outline(widget)
+
+    def _on_outline_clicked(self, item, _column=0):
+        line = item.data(0, Qt.ItemDataRole.UserRole)
+        widget = self._current_editor()
+        if line is not None and widget is not None:
+            # the outline's lines are 0-based, the move lane takes the
+            # engine's 1-based one
+            self._move_to_line(widget, int(line) + 1)
+
+    def _on_cursor_for_outline(self, widget):
+        """The caret moves: the outline's highlight follows and a caret
+        that lands inside a folded section unfolds it (the outline
+        clicks and the search hits take the same road)."""
+        if widget is not self._current_editor():
+            return
+        self._highlight_outline(widget)
+        self._reveal_folded_cursor(widget)
+
+    def _highlight_outline(self, widget):
+        items = getattr(self, "_outline_items", None)
+        if items is None or widget is None:
+            return
+        no = widget.textCursor().blockNumber()
+        best, best_line = None, -1
+        for item in items:
+            line = item.data(0, Qt.ItemDataRole.UserRole)
+            if line is not None and line <= no and line > best_line:
+                best, best_line = item, line
+        bold = QFont()
+        bold.setBold(True)
+        plain = QFont()
+        plain.setBold(False)
+        colors = editor.editor_theme_colors(self._scheme)
+        for item in items:
+            current = item is best
+            item.setFont(0, bold if current else plain)
+            item.setBackground(0, QColor(colors["current_line"])
+                               if current else QColor("#f5f6f8"))
+
+    # ------------------------------------------------------------------
+    # 2.25.0: the heading folds.  The fold is a display state: the
+    # heading's line stays, the body to the section's end_line hides,
+    # the buffer's own characters never move, and a reopened note
+    # starts fully expanded.
+    # ------------------------------------------------------------------
+
+    def _refresh_fold_sections(self, widget):
+        if widget is None:
+            return
+        widget.fold_sections = [(line, end_line)
+                                for _lv, _t, line, end_line
+                                in editor.heading_sections(
+                                    widget.toPlainText())]
+        widget._sync_fold_gutter()
+
+    def _apply_folds(self, widget):
+        """One visibility pass: a block hides when any folded section
+        covers it (a folded parent hides its nested headings and
+        their bodies; unfolding the parent leaves the child's own
+        fold in charge).  The heading lines always show."""
+        doc = widget.document()
+        hidden = set()
+        for line, end_line in widget.fold_sections:
+            if line in widget.folded_lines:
+                hidden.update(range(line + 1, end_line + 1))
+        block = doc.firstBlock()
+        while block.isValid():
+            if block.isVisible() == (block.blockNumber() in hidden):
+                block.setVisible(block.blockNumber() not in hidden)
+            block = block.next()
+        widget._sync_fold_gutter()
+
+    def _reset_folds_on_change(self, widget):
+        """The buffer changed: the old ranges no longer match, so the
+        folds clear and every block shows again (the display only -
+        the undo history and the saved bytes carry no fold)."""
+        if not widget.folded_lines:
+            return
+        widget.folded_lines = set()
+        block = widget.document().firstBlock()
+        while block.isValid():
+            if not block.isVisible():
+                block.setVisible(True)
+            block = block.next()
+        widget._sync_fold_gutter()
+
+    def _reveal_folded_cursor(self, widget):
+        """The caret sits on a hidden line: the section that hides it
+        unfolds (the outline clicks and the search hits land here)."""
+        if widget is None or not widget.folded_lines:
+            return
+        block = widget.textCursor().block()
+        if not block.isValid() or block.isVisible():
+            return
+        no = block.blockNumber()
+        for line, end_line in widget.fold_sections:
+            if line < no <= end_line and line in widget.folded_lines:
+                widget.folded_lines.discard(line)
+        self._apply_folds(widget)
+
+    def _fold_all(self):
+        focused = QApplication.focusWidget()
+        if getattr(focused, "composing", False):
+            return
+        widget = self._current_editor()
+        if widget is None or widget.read_only_note:
+            return
+        widget.fold_sections = [(line, end_line)
+                                for _lv, _t, line, end_line
+                                in editor.heading_sections(
+                                    widget.toPlainText())]
+        widget.folded_lines = {line for line, _end in widget.fold_sections}
+        self._apply_folds(widget)
+
+    def _expand_all(self):
+        focused = QApplication.focusWidget()
+        if getattr(focused, "composing", False):
+            return
+        widget = self._current_editor()
+        if widget is None:
+            return
+        widget.folded_lines = set()
+        self._apply_folds(widget)
+
+    # ------------------------------------------------------------------
+    # 2.25.0: the split view.  The pane shows one open tab's document -
+    # the same note shares the very QTextDocument (one typing, one
+    # modified flag, one undo stack), another note's tab shares that
+    # tab's document.  The scroll sync rides a check (default off,
+    # same-note only, by ratio).  Removing the split closes nothing
+    # and the state is never saved.
+    # ------------------------------------------------------------------
+
+    def _split_view(self):
+        widget = self._current_editor()
+        if widget is None:
+            return
+        self.split_pane.setVisible(True)
+        self._refresh_split_combo()
+        self._split_show_tab(widget)
+        self._sync_split_check()
+
+    def _unsplit_view(self):
+        # the pane hides with the document it holds (the tabs keep
+        # their own documents; nothing closes, nothing clears) - the
+        # next split points it at the open tab again
+        self.split_pane.setVisible(False)
+
+    def _refresh_split_combo(self):
+        """The combo lists the open tabs; the pane's own choice stays
+        when that tab still exists."""
+        if not self.split_pane.isVisible():
+            return
+        keep = self.split_combo.currentData()
+        self.split_combo.blockSignals(True)
+        self.split_combo.clear()
+        keep_widget = None
+        for i in range(self.tabs.count()):
+            widget = self.tabs.widget(i)
+            if isinstance(widget, _NoteEditor):
+                self.split_combo.addItem(widget.relpath, widget)
+                if widget is keep:
+                    keep_widget = widget
+        self.split_combo.blockSignals(False)
+        if keep_widget is not None:
+            self.split_combo.setCurrentIndex(
+                self.split_combo.findData(keep_widget))
+        elif self.split_combo.count():
+            self.split_combo.setCurrentIndex(0)
+
+    def _on_split_combo_changed(self, _index):
+        if not self.split_pane.isVisible():
+            return
+        widget = self.split_combo.currentData()
+        if isinstance(widget, _NoteEditor):
+            self._split_show_tab(widget)
+        self._sync_split_check()
+
+    def _split_show_tab(self, widget):
+        """One tab's document into the pane (the same document - the
+        words, the modified flag and the undo stack stay one)."""
+        if self.split_editor.document() is not widget.document():
+            self.split_editor.setDocument(widget.document())
+        self.split_editor.setReadOnly(widget.read_only_note)
+        self.split_editor.setFont(self._editor_font())
+        self.split_editor.setLineWrapMode(
+            QPlainTextEdit.LineWrapMode.WidgetWidth if self._wrap_on
+            else QPlainTextEdit.LineWrapMode.NoWrap)
+        index = self.split_combo.findData(widget)
+        if index >= 0:
+            self.split_combo.blockSignals(True)
+            self.split_combo.setCurrentIndex(index)
+            self.split_combo.blockSignals(False)
+
+    def _split_same_note(self):
+        """The pane shows the current tab's own document (the sync's
+        one valid state)."""
+        widget = self._current_editor()
+        return (widget is not None and self.split_pane.isVisible()
+                and self.split_editor.document() is widget.document())
+
+    def _sync_split_check(self):
+        """The check answers the same-note state (a different note in
+        the pane greys it out; the choice itself never saved)."""
+        self.split_sync_cb.setEnabled(self._split_same_note())
+
+    def _sync_scroll_ratio(self, source, target):
+        if source.maximum() <= 0 or target.maximum() <= 0:
+            return
+        self._split_scroll_lock = True
+        try:
+            target.setValue(round(source.value() / source.maximum()
+                                  * target.maximum()))
+        finally:
+            self._split_scroll_lock = False
+
+    def _on_main_scroll_moved(self, widget):
+        if self._split_scroll_lock or not self.split_sync_cb.isChecked():
+            return
+        if widget is not self._current_editor() or not self._split_same_note():
+            return
+        self._sync_scroll_ratio(widget.verticalScrollBar(),
+                                self.split_editor.verticalScrollBar())
+
+    def _on_split_scroll_moved(self):
+        if self._split_scroll_lock or not self.split_sync_cb.isChecked():
+            return
+        widget = self._current_editor()
+        if widget is None or not self._split_same_note():
+            return
+        self._sync_scroll_ratio(self.split_editor.verticalScrollBar(),
+                                widget.verticalScrollBar())
+
+    # ------------------------------------------------------------------
+    # 2.25.0: the line operations.  The pure layer returns the new
+    # text and the new selection; the editor applies it as one undo
+    # step (beginEditBlock / endEditBlock).  An IME conversion keeps
+    # every operation out, and a read-only note never takes one.
+    # ------------------------------------------------------------------
+
+    def _apply_line_op(self, fn, *args):
+        target = self._active_editor()
+        if target is None or getattr(target, "composing", False) \
+                or target.isReadOnly():
+            return
+        cursor = target.textCursor()
+        old_text = target.toPlainText()
+        old_selection = (cursor.selectionStart(), cursor.selectionEnd())
+        new_text, (ns, ne) = fn(old_text, old_selection, *args)
+        if new_text == old_text and (ns, ne) == old_selection:
+            return   # 変化なし - no edit, no undo step
+        cursor.beginEditBlock()
+        cursor.select(QTextCursor.SelectionType.Document)
+        cursor.insertText(new_text)
+        cursor.endEditBlock()
+        moved = QTextCursor(target.document())
+        moved.setPosition(min(ns, len(new_text)))
+        moved.setPosition(min(ne, len(new_text)),
+                          QTextCursor.MoveMode.KeepAnchor)
+        target.setTextCursor(moved)
+        target.ensureCursorVisible()
+
+    def _duplicate_line(self):
+        self._apply_line_op(editor.duplicate_lines)
+
+    def _move_line_up(self):
+        self._apply_line_op(editor.move_lines, "up")
+
+    def _move_line_down(self):
+        self._apply_line_op(editor.move_lines, "down")
+
+    def _delete_line(self):
+        self._apply_line_op(editor.delete_lines)
 
     # ------------------------------------------------------------------
     # 2.10.0: the preview (the modes, the debounced refresh, the worker)
@@ -10971,7 +11493,23 @@ class EditorPage(QScrollArea):
         if key is not None and self.note_registry is not None \
                 and self.window_owner is not None:
             self.note_registry.release(key, self.window_owner)
+        closed_doc = widget.document()
         self.tabs.removeTab(index)
+        # 2.25.0: the split pane keeps a view of an open tab - a closed
+        # tab's document moves the pane to the current one (no tab
+        # closes because the split goes)
+        if self.split_pane.isVisible() \
+                and self.split_editor.document() is closed_doc:
+            current = self._current_editor()
+            if current is not None:
+                self._split_show_tab(current)
+            else:
+                # no tab left: the pane shows nothing (the closed
+                # buffer's last shape never stays on screen)
+                self.split_editor.setReadOnly(True)
+                self.split_editor.setPlainText("")
+        self._refresh_split_combo()
+        self._sync_split_check()
 
     def _close_current_tab(self):
         index = self.tabs.currentIndex()
@@ -11001,14 +11539,24 @@ class EditorPage(QScrollArea):
     # undo / redo / find / view toggles
     # ------------------------------------------------------------------
 
+    def _active_editor(self):
+        """The editor the 2.25.0 edits act on: the pane that holds the
+        caret when an editor holds it (a tab or the split pane), else
+        the current tab (the offscreen tests and the menus keep the
+        same shape)."""
+        focused = QApplication.focusWidget()
+        if isinstance(focused, QPlainTextEdit):
+            return focused
+        return self._current_editor()
+
     def undo_current(self):
-        widget = self._current_editor()
-        if widget is not None and not widget.read_only_note:
+        widget = self._active_editor()
+        if widget is not None and not widget.isReadOnly():
             widget.undo()
 
     def redo_current(self):
-        widget = self._current_editor()
-        if widget is not None and not widget.read_only_note:
+        widget = self._active_editor()
+        if widget is not None and not widget.isReadOnly():
             widget.redo()
 
     def show_find_bar(self):
@@ -11029,6 +11577,10 @@ class EditorPage(QScrollArea):
                 widget.setLineWrapMode(
                     QPlainTextEdit.LineWrapMode.WidgetWidth if checked
                     else QPlainTextEdit.LineWrapMode.NoWrap)
+        # 2.25.0: the split pane carries the same wrap
+        self.split_editor.setLineWrapMode(
+            QPlainTextEdit.LineWrapMode.WidgetWidth if checked
+            else QPlainTextEdit.LineWrapMode.NoWrap)
         if self.storage is not None:
             self.storage.set_setting("editor_wrap",
                                      "1" if checked else "0")

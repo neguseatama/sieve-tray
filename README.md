@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve Tray v2.24.0
+# Sieve Tray v2.25.0
 
 **A desktop app for everyday notes and for the checks you run before handing things over**
 
@@ -109,7 +109,9 @@ The write-notes page also carries the caret line's band,
 the matching-bracket highlight and jump (Ctrl+M), the space and
 newline marks, the list continuation and the auto-close brackets
 (idle during an IME conversion), the save encoding and newline choices
-on the status line, and the appearance (system / light / dark).
+on the status line, the appearance (system / light / dark), and the
+heading outline with the fold marks, the split view and the four line
+operations (duplicate, move up and down, delete) in the edit menu.
 
 ![The write-notes page](docs/screenshots/editor-page-en.png)
 
@@ -399,7 +401,7 @@ The same check runs before every commit through the pre-commit hook:
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.24.0
+    rev: v2.25.0
     hooks:
       - id: sieve-check
 ```
@@ -407,7 +409,7 @@ repos:
 and inside a workflow:
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.24.0
+- uses: neguseatama/sieve-tray@v2.25.0
   with:
     paths: docs
 ```

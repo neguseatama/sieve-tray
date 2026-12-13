@@ -1,5 +1,27 @@
 # Changelog
 
+## [2.25.0] - 2026-12-13
+
+### Added
+- **The heading outline joins the details panel**: the headings' own
+  nested tree above the flat list, a click moves the caret, the
+  section under the caret carries the highlight, and the tree follows
+  the typing once the keystrokes stop.
+- **The heading folds**: a mark beside the line numbers folds or
+  unfolds a section on the click (the heading's line stays), the view
+  menu folds or expands everything, a caret or a search hit inside a
+  folded section opens it, and the fold is a display state only - the
+  note's characters, the saves and the undo history never carry it.
+- **The split view**: the view menu puts one open tab's document beside
+  the editor (the same note shares the very document, so the typing,
+  the modified marker and the undo stack stay one), the pane carries
+  the tab picker and the scroll-sync check (off by default, same-note
+  only), and removing the split closes nothing.
+- **The line operations**: the edit menu duplicates, moves up or down
+  and deletes the lines the selection touches (a selection that ends
+  on a line touches that line), each operation reverts in one undo
+  step, and an IME conversion keeps every operation out.
+
 ## [2.24.0] - 2026-12-13
 
 ### Added
