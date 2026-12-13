@@ -383,6 +383,245 @@ class NoteWindowRegistry:
 
 
 # ---------------------------------------------------------------------------
+# 2.24.0: the editor basics.  The bracket pair, the list continuation,
+# the auto-close pairs and the color scheme are pure decisions: no Qt,
+# no clock, the same arguments always produce the same answer.  The
+# engine's words ride the engine's own constants - the save-option
+# constants below only name the measured refusals of the save core,
+# and the tests re-pin every one of them against the installed engine
+# on every run.
+# ---------------------------------------------------------------------------
+
+# the bracket search walks at most this many characters in each
+# direction (a longer document never waits on a cursor move)
+BRACKET_SEARCH_LIMIT = 10_000
+
+_BRACKET_OPENERS = {"(": ")", "[": "]", "{": "}"}
+_BRACKET_CLOSERS = {v: k for k, v in _BRACKET_OPENERS.items()}
+
+# the auto-close pairs: the three half-width pairs and the three
+# full-width pairs the choice covers
+BRACKET_PAIRS = {"(": ")", "[": "]", "{": "}",
+                 "（": "）", "「": "」", "『": "』"}
+
+
+def match_bracket(text, pos):
+    """``(open, close)`` for the bracket the caret sits beside, or
+    ``None``.  The character before the caret wins over the one after
+    it (the one a hand just typed); an opener scans forward, a closer
+    scans backward, and the walk counts its own pair only - strings
+    and code stay out (the simple nesting the page pins).  The walk
+    never crosses ``BRACKET_SEARCH_LIMIT`` characters, so a huge note
+    never stalls the caret."""
+    text = str(text)
+    pos = int(pos)
+    if pos < 0 or pos > len(text):
+        return None
+    before = text[pos - 1] if pos >= 1 else ""
+    after = text[pos] if pos < len(text) else ""
+    ch = ""
+    if before in _BRACKET_OPENERS or before in _BRACKET_CLOSERS:
+        ch = before
+    elif after in _BRACKET_OPENERS or after in _BRACKET_CLOSERS:
+        ch = after
+    if not ch:
+        return None
+    if ch in _BRACKET_OPENERS:
+        opener, closer = ch, _BRACKET_OPENERS[ch]
+        start = pos - 1 if ch == before else pos
+        stop = min(len(text), start + BRACKET_SEARCH_LIMIT)
+        depth = 0
+        for i in range(start, stop):
+            if text[i] == opener:
+                depth += 1
+            elif text[i] == closer:
+                depth -= 1
+                if depth == 0:
+                    return (start, i)
+        return None
+    closer, opener = ch, _BRACKET_CLOSERS[ch]
+    start = pos - 1 if ch == before else pos
+    stop = max(-1, start - BRACKET_SEARCH_LIMIT)
+    depth = 0
+    for i in range(start, stop, -1):
+        if text[i] == closer:
+            depth += 1
+        elif text[i] == opener:
+            depth -= 1
+            if depth == 0:
+                return (i, start)
+    return None
+
+
+# the list marks the continuation keeps: the three bullets, the
+# ordered number and the task box
+_LIST_ITEM = re.compile(
+    r"(?P<indent>\s*)(?:(?P<bullet>[-*+])|(?P<num>\d+)(?P<dot>\.))"
+    r"(?P<gap>\s+)(?P<task>\[[ xX]\](?P<task_gap>\s+))?")
+_QUOTE_PREFIX = re.compile(r"(?:\s*> ?)+")
+
+
+def continue_list(line, col):
+    """The Enter decision on one list or quote line, taken at the line
+    end only (any other column answers ``None`` and the key stays the
+    Qt standard newline): ``("insert", text)`` puts the next item's
+    own mark on the new line (the number grows by one, a task box
+    reopens as ``[ ]``, the indent and the quote marks ride along),
+    ``("clear", (start, end))`` says the mark itself leaves the line
+    (an empty item turns back into a plain line - the key then also
+    breaks the line), and ``None`` keeps the plain newline.  The text
+    is a pure reshape of the line's own characters; no word is
+    invented here."""
+    line = str(line)
+    col = int(col)
+    if col < 0 or col != len(line):
+        return None
+    quote = _QUOTE_PREFIX.match(line).group(0) \
+        if _QUOTE_PREFIX.match(line) else ""
+    rest = line[len(quote):]
+    item = _LIST_ITEM.match(rest)
+    if item:
+        content = rest[item.end():]
+        if not content:
+            return ("clear", (0, len(quote) + item.end()))
+        indent = item.group("indent")
+        if item.group("bullet") is not None:
+            mark = item.group("bullet") + " "
+        else:
+            mark = str(int(item.group("num")) + 1) + ". "
+        task = "[ ] " if item.group("task") else ""
+        return ("insert", "\n" + quote + indent + mark + task)
+    if quote and rest:
+        return ("insert", "\n" + quote)
+    if quote:
+        return ("clear", (0, len(quote)))
+    return None
+
+
+def auto_bracket_action(ch, selected="", after=""):
+    """The auto-close decision for one typed character: an opener
+    inserts its pair (``("insert", pair)``, the caret lands between),
+    an opener over a selection wraps it (``("wrap", opener, closer)``),
+    and a closer typed right before the same closer overtypes it
+    (``("overtype",)``) instead of doubling.  Everything else answers
+    ``None`` and the key keeps the standard behavior."""
+    ch = str(ch)
+    selected = "" if selected is None else str(selected)
+    after = "" if after is None else str(after)
+    if ch in BRACKET_PAIRS:
+        if selected:
+            return ("wrap", ch, BRACKET_PAIRS[ch])
+        return ("insert", ch + BRACKET_PAIRS[ch])
+    for _opener, closer in BRACKET_PAIRS.items():
+        if closer == ch and after == ch:
+            return ("overtype",)
+    return None
+
+
+# ---------------------------------------------------------------------------
+# 2.24.0: the save options.  The words ride the engine's own
+# EDITOR_ENCODINGS and NEWLINE_KINDS; the two constants below hold only
+# the measured refusals and the choice's own exclusions (sieve-notes
+# 0.20.0, re-pinned against the installed engine on every test run):
+# cp932 refuses a BOM, the save core refuses ``mixed`` (invalid_option),
+# and the choice keeps ``none`` out (a note's own state, not a choice).
+# ---------------------------------------------------------------------------
+
+ENCODINGS_WITHOUT_BOM = ("cp932",)
+NEWLINE_KINDS_NOT_OFFERED = ("none", "mixed")
+
+
+def encoding_save_pair(encoding, bom):
+    """The ``(encoding, bom)`` one save carries for a chosen encoding
+    word: the BOM rides utf-8 only (the engine refuses cp932 with a
+    BOM - the choice drops it instead of handing the engine a call it
+    always refuses)."""
+    encoding = str(encoding)
+    if bool(bom) and encoding in ENCODINGS_WITHOUT_BOM:
+        bom = False
+    return (encoding, bom)
+
+
+def save_newline_kinds():
+    """The newline kinds the choice offers - the engine's own
+    ``NEWLINE_KINDS`` without the kinds the choice keeps out: ``mixed``
+    the save core refuses (``invalid_option``, measured), and ``none``
+    is a note's own state, not a choice (the picker keeps the two the
+    save family writes).  The tests re-pin the refusal against the
+    installed engine on every run."""
+    return tuple(w for w in sieve_notes.NEWLINE_KINDS
+                 if w not in NEWLINE_KINDS_NOT_OFFERED)
+
+
+# ---------------------------------------------------------------------------
+# 2.24.0: the editor colors.  The light set keeps the 2.8.0 colors
+# verbatim; the dark set names the same roles.  The scheme word is the
+# tray's own (light / dark); the engine's theme words ride the engine
+# only in the preview pass below.
+# ---------------------------------------------------------------------------
+
+EDITOR_THEME_LIGHT = {
+    "current_line": "#fdf6dc",
+    "bracket_fg": "#1a3c61",
+    "bracket_bg": "#dbe7f3",
+    "invisible_mark": "#aab2bd",
+    "kinds": {
+        "heading": (None, True, False, None),
+        "code": ("#44506a", False, False, "#f3f4f6"),
+        "quote": ("#5c6673", False, True, None),
+        "list_item": ("#33517a", False, False, None),
+        "frontmatter": ("#8a9099", False, False, None),
+    },
+}
+
+EDITOR_THEME_DARK = {
+    "current_line": "#313b48",
+    "bracket_fg": "#9fc6f2",
+    "bracket_bg": "#2c3a4d",
+    "invisible_mark": "#5f6b7a",
+    "kinds": {
+        "heading": (None, True, False, None),
+        "code": ("#a8b6cc", False, False, "#2c3340"),
+        "quote": ("#9aa5b1", False, True, None),
+        "list_item": ("#8fb8e8", False, False, None),
+        "frontmatter": ("#78808a", False, False, None),
+    },
+}
+
+
+def editor_theme_colors(scheme):
+    """The color set of one scheme (``light`` or ``dark`` - anything
+    else reads as light, the colors the page has always shown)."""
+    return EDITOR_THEME_DARK if scheme == "dark" else EDITOR_THEME_LIGHT
+
+
+def effective_scheme(setting, system_scheme="light"):
+    """The scheme the editor draws with: an explicit light / dark
+    choice wins, システムに合わせる rides the host's own scheme (light
+    when the host says nothing)."""
+    if setting in ("light", "dark"):
+        return setting
+    return "dark" if system_scheme == "dark" else "light"
+
+
+# ---------------------------------------------------------------------------
+# 2.24.0: the preview's dark pass.  The theme word is the engine's own
+# EXPORT_THEMES entry (the unpack names the shape loudly if the engine
+# ever changes it); the light stylesheet keeps the previous bytes.
+# ---------------------------------------------------------------------------
+
+(_PREVIEW_THEME_DEFAULT, _PREVIEW_THEME_DARK,
+ _PREVIEW_THEME_PRINT) = sieve_notes.EXPORT_THEMES
+
+
+def preview_dark_word():
+    """The engine's own theme word that names the dark scheme - the
+    word the dark preview hands the renderer (Tray carries no copy of
+    the word)."""
+    return _PREVIEW_THEME_DARK
+
+
+# ---------------------------------------------------------------------------
 # 2.10.0: write-while-linking.  The completion candidates, the confirm
 # text, the mechanical mapping from a link target back to a note file,
 # and the read-only preview renderer.  All Qt-free and deterministic:
@@ -713,6 +952,36 @@ PREVIEW_CSS = (
 PREVIEW_MATH_CSS = (".preview-math-block { text-align: center;"
                     " margin: 0.6em 0; }")
 
+# the 2.24.0 dark sheet - the same selectors with the dark palette's
+# own colors; the light preview never carries it, so its bytes stay
+# the ones above
+PREVIEW_DARK_CSS = (
+    "body { color: #d7dde5; margin: 12px 16px; }"
+    "h1, h2, h3, h4, h5, h6 { margin: 0.8em 0 0.35em; }"
+    "p { margin: 0.35em 0; }"
+    "pre.preview-frontmatter { background-color: #262c35;"
+    " color: #8a9099; padding: 6px 10px; }"
+    "pre.preview-code { background-color: #262c35; color: #a8b6cc;"
+    " padding: 6px 10px; }"
+    "pre.preview-math { background-color: #262c35; color: #a8b6cc;"
+    " padding: 6px 10px; }"
+    "code { background-color: #262c35; color: #a8b6cc; }"
+    "code.preview-math-inline { background-color: #262c35; }"
+    "blockquote { color: #9aa5b1; margin: 0.4em 0; padding-left: 10px; }"
+    ".preview-callout { background-color: #262c35; padding: 6px 10px;"
+    " margin: 0.5em 0; }"
+    ".preview-callout-label { color: #8fb8e8; }"
+    "table { border-collapse: collapse; }"
+    "th, td { border: 1px solid #4a5563; padding: 2px 8px; }"
+    "a.link-resolved { color: #7fb3e8; }"
+    ".link-broken { color: #e08a8a; }"
+    ".link-ambiguous { color: #d8b45a; }"
+    ".link-fragment_missing { color: #d8b45a; }"
+    ".preview-embed, .preview-url { color: #82898f; }"
+    ".preview-comment { color: #82898f; font-size: small; }"
+    ".preview-raw { color: #9aa5b1; }"
+)
+
 # the state words ride the engine's own LINK_STATES (derived above,
 # no re-typed set): the css classes and the symbols are the pane's own
 # display wording, keyed by the class the renderer emits
@@ -835,7 +1104,8 @@ def _replace_math(doc):
     return _MATH_BLOCK_RE.sub(_block_math_substitute, doc)
 
 
-def render_preview(text, link_states, *, math=False, footnotes=False):
+def render_preview(text, link_states, *, math=False, footnotes=False,
+                   theme=None):
     """The read-only preview of one buffer: ``{"html", "links",
     "headings"}``.  ``html`` is a full document built from the
     engine's block tree (headings, paragraphs, lists, code, quotes,
@@ -852,9 +1122,15 @@ def render_preview(text, link_states, *, math=False, footnotes=False):
     numbers and links, and the referenced definitions gather into the
     engine's own ``<section class="footnotes">`` at the end; the
     engine's HTML is used verbatim, Tray draws no footnote of its own.
-    The same arguments always produce the same bytes; nothing here
-    writes."""
+    ``theme`` carries the engine's own theme word (an entry of the
+    engine's ``EXPORT_THEMES`` - any other word raises); the engine's
+    dark word swaps the sheet for the dark one, the default and
+    ``None`` keep the light bytes.  The same arguments always produce
+    the same bytes; nothing here writes."""
     text = str(text)
+    if theme is not None and theme not in sieve_notes.EXPORT_THEMES:
+        raise ValueError("the preview theme must be one of the engine's "
+                         "own words, got %r" % (theme,))
     rows = _wikilink_rows(link_states)
     pending = _pending_by_line(rows)
     tree = sieve_notes.block_tree(text)
@@ -988,9 +1264,14 @@ def render_preview(text, link_states, *, math=False, footnotes=False):
         rendered, _counts = sieve_notes._footnote_render_pass(joined)
         body = rendered.split("\n")
 
+    # the 2.24.0 dark pass: the engine's dark word swaps the sheet -
+    # the light bytes stay exactly the ones the page has always drawn
+    sheet = PREVIEW_CSS
+    if theme is not None and theme == _PREVIEW_THEME_DARK:
+        sheet = PREVIEW_DARK_CSS
     doc = ('<!doctype html><html><head><meta charset="utf-8">'
            "<style>%s</style></head><body>%s</body></html>"
-           % (PREVIEW_CSS + PREVIEW_MATH_CSS if math else PREVIEW_CSS,
+           % (sheet + PREVIEW_MATH_CSS if math else sheet,
               "".join(body)))
     if math:
         doc = _replace_math(doc)
