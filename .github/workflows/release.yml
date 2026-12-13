@@ -50,7 +50,7 @@ jobs:
         run: >
           pyinstaller --noconfirm --onefile --windowed
           --name SieveTray --collect-all PySide6
-          --collect-all sieve_lens_ext \
+          --collect-all sieve_lens_ext
           --collect-all sieve_probe
           --icon assets/icon.ico
           --add-data "assets/icon.png;assets"
@@ -65,7 +65,7 @@ jobs:
         run: >
           pyinstaller --noconfirm --windowed
           --name SieveTray --icon=assets/icon.icns --collect-all PySide6
-          --collect-all sieve_lens_ext \
+          --collect-all sieve_lens_ext
           --collect-all sieve_probe
           --add-data "assets/icon.png:assets"
           --add-data "samples/gate:samples/gate"
