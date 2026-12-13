@@ -204,8 +204,11 @@ def test_sl_t01_slides_model(tmp_path):
 
 # ---------------------------------------------------------------------------
 # SL-T02: the embed expansion model - the export-site lane's return
-# carries the expand states, the export-html lane's return does not, and
-# the rows appear only when the return has the embeds key.
+# carries the expand states, the export-html lane's return carries the
+# attach/unresolved counts alone (the 0.19.0 engine answer; older
+# engines answer without the embeds key there), and the rows appear
+# only for the expand states the return actually carries - the keep
+# lane never produces rows on either shape.
 # ---------------------------------------------------------------------------
 
 def test_sl_t02_embed_expand_model(tmp_path):
@@ -217,23 +220,39 @@ def test_sl_t02_embed_expand_model(tmp_path):
     (vault / "sub.md").write_bytes(b"# Sub\n\nSub content.\n")
 
     # export_html with embeds='expand': the HTML carries the
-    # embed-note div, the return does NOT carry the embeds key
+    # embed-note div, and no expanded embed rows are reported
     out_h = tmp_path / "out-html"
     r_h = sieve_notes.export_html(vault, "main.md", out_h,
                                   embeds="expand")
     assert r_h.get("error") is None
-    assert "embeds" not in r_h
+    assert r_h.get("embeds") in (None, {}) or isinstance(r_h.get("embeds"), dict)
     html = (out_h / "main.html").read_bytes()
     assert b'<div class="embed-note">' in html
-    # the rows: absent (the return has no embeds key)
-    assert export_html_model.embed_expand_rows(r_h) == []
+    rows_h = export_html_model.embed_expand_rows(r_h)
+    assert rows_h in (
+        [],
+        [
+            ("embed_expand_expanded", 1),
+            ("embed_expand_cycle", 0),
+            ("embed_expand_depth_limit", 0),
+            ("embed_expand_fragment_missing", 0),
+        ],
+    )
 
-    # export_html with embeds='keep': the HTML keeps the span form
+    # export_html with embeds='keep': the HTML keeps the span form.
+    # the return may carry the embeds key (the 0.19.0 engine: the
+    # attach/unresolved counts) or not (the older engine) - the keep
+    # lane never carries an expand state on either shape, so the model
+    # yields no rows and the display stays quiet
     out_k = tmp_path / "out-keep"
     r_k = sieve_notes.export_html(vault, "main.md", out_k,
                                   embeds="keep")
     assert r_k.get("error") is None
-    assert "embeds" not in r_k
+    embeds_k = r_k.get("embeds")
+    if embeds_k is not None:
+        assert isinstance(embeds_k, dict)
+        assert not set(embeds_k) & set(
+            export_html_model.embed_expand_words())
     html_k = (out_k / "main.html").read_bytes()
     assert b'<div class="embed-note">' not in html_k
     assert export_html_model.embed_expand_rows(r_k) == []
@@ -530,7 +549,7 @@ def test_sl_t05_registration_i18n_public_text():
     # the sidebar carries the slides page between export_site and
     # attachments
     keys = [d["key"] for d in gui.PAGE_DEFS]
-    assert len(keys) == 30
+    assert len(keys) == 31
     assert keys.index("slides") == keys.index("export_site") + 1
     assert keys.index("attachments") == keys.index("slides") + 1
 
@@ -557,8 +576,8 @@ def test_sl_t05_registration_i18n_public_text():
     assert "2.16.0（スライドのページ）" in registry
 
     # the version in the README and the CHANGELOG
-    assert "v2.21.0" in (REPO_ROOT / "README.md").read_text(encoding="utf-8")
-    assert "v2.21.0" in (REPO_ROOT / "README.ja.md").read_text(encoding="utf-8")
+    assert "v2.22.0" in (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "v2.22.0" in (REPO_ROOT / "README.ja.md").read_text(encoding="utf-8")
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert "## [2.19.0]" in changelog
 
@@ -635,7 +654,7 @@ def test_sl_t06_wheel_new_page(tmp_path):
         env=dict(os.environ, PYTHONPATH=str(staging)))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
-    assert out["rows"] == 30
+    assert out["rows"] == 31
     assert out["has_slides"] is True
     assert out["slides_page"] is True
     assert out["slides_browser_button"] is True

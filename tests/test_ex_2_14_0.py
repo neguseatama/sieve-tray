@@ -509,8 +509,8 @@ def test_ex_t04_registration_i18n_public_text():
     # the registry document agrees with the table
     registry = (REPO_ROOT / "docs" / "page-registry.md") \
         .read_text(encoding="utf-8")
-    assert "Sieve Tray 2.21.0" in registry
-    assert "30 行（ページ 24 + 見出し 6）" in registry
+    assert "Sieve Tray 2.22.0" in registry
+    assert "31 行（ページ 25 + 見出し 6）" in registry
     assert "`attachments` は `grp_notes` の見出しの下、\n`export_site` の後" \
         in registry
 
@@ -585,7 +585,7 @@ def test_ex_t05_wheel_new_screens(tmp_path):
         env=dict(os.environ, PYTHONPATH=str(staging)))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
-    assert out["rows"] == 30
+    assert out["rows"] == 31
     assert out["attachments_row"] is True
     assert out["attachments_page"] is True
     assert out["attachments_table"] is True

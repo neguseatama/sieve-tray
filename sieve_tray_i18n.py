@@ -1623,6 +1623,170 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                       "with this vault in its input - "
                                       "the observation runs on its own "
                                       "click there.",
+        # 2.22.0 (the Probe page): the read-only observation reader.
+        # The closed words ride the engine's own constants (the
+        # word_display_key map builds these keys from them); the
+        # completeness test pins both sides against the same constants.
+        "probe_tab": "Probe",
+        "probe_tip": "Read observation files and see, as tables, how "
+                     "close they stay to the declared references.",
+        "probe_desc": "Pick observation files and read, as tables, how "
+                      "close the collected one-word answers stay to the "
+                      "declared reference distributions. This page only "
+                      "reads: it writes nothing and collects nothing.",
+        "probe_obs_label": "Observation files",
+        "probe_obs_tooltip": "One file per line. Compare, stability and "
+                             "coverage use the first one; the series "
+                             "takes every line in order.",
+        "probe_obs_pick": "Pick files...",
+        "probe_obs_clear": "Clear",
+        "probe_refs_label": "Reference files",
+        "probe_refs_tooltip": "One per line: name=file, or a bare path "
+                              "whose name is the file's stem. Duplicate "
+                              "names cannot run.",
+        "probe_refs_pick": "Pick files...",
+        "probe_refs_clear": "Clear",
+        "probe_declare_label": "Declared reference",
+        "probe_declare_tooltip": "The reference name declared as the "
+                                 "comparison target in compare and "
+                                 "series.",
+        "probe_min_samples_label": "min_samples",
+        "probe_min_samples_tooltip": "Empty keeps the engine's own "
+                                     "default (no argument).",
+        "probe_min_cells_label": "min_cells",
+        "probe_min_cells_tooltip": "Empty keeps the engine's own "
+                                   "default (no argument).",
+        "probe_top_label": "top",
+        "probe_top_tooltip": "Compare only: lists the cells with the "
+                             "largest distance to the declared "
+                             "reference. Empty passes nothing.",
+        "probe_gaps_cb": "Add the room and the change",
+        "probe_gaps_tooltip": "Series only: adds the room and its "
+                              "change columns to the rows.",
+        "probe_run_compare": "Compare",
+        "probe_run_compare_tooltip": "Compares the observation with "
+                                     "every reference and shows the "
+                                     "nearest and the margin as tables.",
+        "probe_run_stability": "Stability",
+        "probe_run_stability_tooltip": "Measures each cell's answer "
+                                       "noise without references.",
+        "probe_run_coverage": "Unseen answers",
+        "probe_run_coverage_tooltip": "Shows the share of each "
+                                      "reference's answers the "
+                                      "observation never produced.",
+        "probe_run_series": "Series",
+        "probe_run_series_tooltip": "Arranges several observations in "
+                                    "order, one row each with the "
+                                    "distance and the margin.",
+        "probe_run_status": "{command}: exit code {n}",
+        "probe_notice_too_few": "Too few samples to measure. Lowering "
+                                "min_samples or min_cells may allow a "
+                                "measurement.",
+        "probe_need_observation": "Pick at least one observation file.",
+        "probe_need_declare": "Pick the declared reference.",
+        "probe_need_series": "The series needs two or more observation "
+                             "files.",
+        "probe_usage_error": "The call's shape is not valid. Check the "
+                             "inputs.",
+        "probe_summary_status": "Status",
+        "probe_summary_nearest": "Nearest",
+        "probe_summary_margin": "Margin word",
+        "probe_summary_margin_value": "Margin value",
+        "probe_summary_next": "Next reference",
+        "probe_summary_next_distance": "Next distance",
+        "probe_summary_s_obs": "s_obs",
+        "probe_summary_common_cells": "Common cells",
+        "probe_summary_noise": "Noise",
+        "probe_table_references": "Per reference",
+        "probe_table_per_cell": "Per cell",
+        "probe_table_top_cells": "Cells with the largest distance",
+        "probe_table_rows": "Series rows",
+        "probe_col_item": "Item",
+        "probe_col_value": "Value",
+        "probe_col_name": "Name",
+        "probe_col_rank": "Rank",
+        "probe_col_distance": "Distance",
+        "probe_col_s_ref": "s_ref",
+        "probe_col_cell": "Cell",
+        "probe_col_noise_obs": "noise_obs",
+        "probe_col_contribution": "Contribution",
+        "probe_col_samples": "Samples",
+        "probe_col_distinct": "Distinct",
+        "probe_col_mode_share": "Mode share",
+        "probe_col_noise": "Noise",
+        "probe_col_unseen_samples": "Unseen answers",
+        "probe_col_unseen_share": "Unseen share",
+        "probe_col_unseen": "Unseen",
+        "probe_col_share": "Share",
+        "probe_col_index": "Index",
+        "probe_col_file": "File",
+        "probe_col_label": "Label",
+        "probe_col_collected_on": "Collected on",
+        "probe_col_status": "Status",
+        "probe_col_nearest": "Nearest",
+        "probe_col_margin": "Margin word",
+        "probe_col_margin_value": "Margin value",
+        "probe_col_s_obs": "s_obs",
+        "probe_col_room": "Room",
+        "probe_col_room_change": "Room change",
+        "probe_status_within_noise_allowance": "Within the noise "
+                                               "allowance",
+        "probe_status_beyond_noise_allowance": "Beyond the noise "
+                                               "allowance",
+        "probe_status_measured": "Measured",
+        "probe_status_too_few_samples": "Too few samples",
+        "probe_nearest_nearest_is_declared": "The declared reference "
+                                             "is the nearest",
+        "probe_nearest_nearest_is_other": "Another reference is the "
+                                          "nearest",
+        "probe_margin_declared_separated": "Separated from the "
+                                           "declared reference",
+        "probe_margin_confusable": "Confusable",
+        "probe_margin_other_separated": "Separated from another "
+                                        "reference",
+        "probe_error_unreadable_file": "The file could not be read. "
+                                       "Check the path.",
+        "probe_error_not_json": "Not JSON. Check the file's format.",
+        "probe_error_not_object": "The JSON shape is wrong (not an "
+                                  "object).",
+        "probe_error_probe_version_mismatch": "The file's "
+                                              "probe_obs_version does "
+                                              "not match.",
+        "probe_error_unknown_top_key": "The file carries an unknown "
+                                       "top-level key.",
+        "probe_error_missing_top_key": "A required top-level key is "
+                                       "missing.",
+        "probe_error_meta_not_object": "meta is not an object.",
+        "probe_error_unknown_meta_key": "meta carries an unknown key.",
+        "probe_error_meta_value_not_string": "A meta value is not a "
+                                             "string.",
+        "probe_error_samples_not_list": "samples is not a list.",
+        "probe_error_sample_entry_not_object": "A samples entry is not "
+                                               "an object.",
+        "probe_error_unknown_sample_key": "A samples entry carries an "
+                                          "unknown key.",
+        "probe_error_cell_not_string": "A cell name is not a string.",
+        "probe_error_sample_not_integer": "A sample number is not an "
+                                          "integer.",
+        "probe_error_answer_not_string": "An answer is not a string.",
+        "probe_error_sample_sequence_duplicate": "A sample number is "
+                                                 "duplicated.",
+        "probe_error_sample_sequence_gap": "The sample numbers have a "
+                                           "gap.",
+        "probe_error_missing_reference": "No reference file. Write at "
+                                         "least one line.",
+        "probe_error_duplicate_reference_name": "A reference name is "
+                                                "duplicated. Give the "
+                                                "names different "
+                                                "values.",
+        "probe_error_invalid_reference_spec": "A reference line's "
+                                              "shape is wrong "
+                                              "(name=file).",
+        "probe_error_declared_not_in_references": "The declared name "
+                                                  "is not among the "
+                                                  "references.",
+        "probe_error_invalid_threshold": "A threshold value is not "
+                                         "valid.",
     },
     "ja": {
         "window_title": "Sieve Tray",
@@ -3096,6 +3260,142 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "editor_attachments_tooltip": "添付のページへ移り、この vault を入力欄に"
                                       "入れます。観測は向こうのボタンを押した"
                                       "ときに走ります。",
+        "probe_tab": "Probe",
+        "probe_tip": "観測ファイルを読み、宣言した参照との近さを表で見ます。",
+        "probe_desc": "観測ファイルを選ぶと、集まった 1 語回答の分布が宣言した"
+                      "参照の分布にどれだけ近いかを表で読めます。このページは"
+                      "読むだけで、何も書きません。収集もしません。",
+        "probe_obs_label": "観測ファイル",
+        "probe_obs_tooltip": "1 行に 1 つのファイル。比べる・ゆらぎ・未観測は"
+                             "最初の 1 つを、時系列は上から順にすべてを"
+                             "使います。",
+        "probe_obs_pick": "ファイルを選ぶ...",
+        "probe_obs_clear": "空にする",
+        "probe_refs_label": "参照ファイル",
+        "probe_refs_tooltip": "1 行に 1 つ。「名前=ファイル」か、名前を省いて"
+                              "ファイルだけ（名前はファイルの語幹）。名前が"
+                              "重複すると実行できません。",
+        "probe_refs_pick": "ファイルを選ぶ...",
+        "probe_refs_clear": "空にする",
+        "probe_declare_label": "宣言する参照",
+        "probe_declare_tooltip": "比べる・時系列で、近さを測る相手として"
+                                 "宣言する参照の名前。",
+        "probe_min_samples_label": "min_samples",
+        "probe_min_samples_tooltip": "空欄ならエンジンの既定（引数を渡しません）。",
+        "probe_min_cells_label": "min_cells",
+        "probe_min_cells_tooltip": "空欄ならエンジンの既定（引数を渡しません）。",
+        "probe_top_label": "top",
+        "probe_top_tooltip": "比べるのみ。宣言した参照との距離が大きいセルを"
+                             "上からこの数だけ出します。空欄なら渡しません。",
+        "probe_gaps_cb": "余裕と変化を付ける",
+        "probe_gaps_tooltip": "時系列のみ。行に余裕（room）とその変化"
+                              "（room_change）の列を加えます。",
+        "probe_run_compare": "比べる",
+        "probe_run_compare_tooltip": "観測の分布を参照ごとに比べ、最近傍と"
+                                     "余裕を表で出します。",
+        "probe_run_stability": "ゆらぎ",
+        "probe_run_stability_tooltip": "参照なしで、セルごとの回答のゆらぎを"
+                                       "測ります。",
+        "probe_run_coverage": "未観測の回答",
+        "probe_run_coverage_tooltip": "参照の回答のうち、観測で一度も出なかった"
+                                      "割合を見ます。",
+        "probe_run_series": "時系列",
+        "probe_run_series_tooltip": "複数の観測を順に並べ、行ごとに距離と余裕を"
+                                    "見ます。",
+        "probe_run_status": "{command}: 終了符号 {n}",
+        "probe_notice_too_few": "サンプルの数が足りず、測れていません。"
+                                "min_samples・min_cells を下げると測れる"
+                                "ことがあります。",
+        "probe_need_observation": "観測ファイルを 1 つ以上選んでください。",
+        "probe_need_declare": "宣言する参照を選んでください。",
+        "probe_need_series": "時系列は観測ファイルを 2 つ以上使います。",
+        "probe_usage_error": "呼び出しの形が正しくありません。入力を"
+                             "確かめてください。",
+        "probe_summary_status": "状態",
+        "probe_summary_nearest": "最近傍",
+        "probe_summary_margin": "余裕の語",
+        "probe_summary_margin_value": "余裕の値",
+        "probe_summary_next": "次点の参照",
+        "probe_summary_next_distance": "次点との距離",
+        "probe_summary_s_obs": "s_obs",
+        "probe_summary_common_cells": "共通のセル数",
+        "probe_summary_noise": "ゆらぎ",
+        "probe_table_references": "参照ごと",
+        "probe_table_per_cell": "セルごと",
+        "probe_table_top_cells": "距離が大きいセル",
+        "probe_table_rows": "時系列の行",
+        "probe_col_item": "項目",
+        "probe_col_value": "値",
+        "probe_col_name": "名前",
+        "probe_col_rank": "順位",
+        "probe_col_distance": "距離",
+        "probe_col_s_ref": "s_ref",
+        "probe_col_cell": "セル",
+        "probe_col_noise_obs": "noise_obs",
+        "probe_col_contribution": "寄与",
+        "probe_col_samples": "サンプル数",
+        "probe_col_distinct": "違う回答の数",
+        "probe_col_mode_share": "最頻の割合",
+        "probe_col_noise": "ゆらぎ",
+        "probe_col_unseen_samples": "未観測の回答数",
+        "probe_col_unseen_share": "未観測の割合",
+        "probe_col_unseen": "未観測",
+        "probe_col_share": "割合",
+        "probe_col_index": "番号",
+        "probe_col_file": "ファイル",
+        "probe_col_label": "ラベル",
+        "probe_col_collected_on": "収集日",
+        "probe_col_status": "状態",
+        "probe_col_nearest": "最近傍",
+        "probe_col_margin": "余裕の語",
+        "probe_col_margin_value": "余裕の値",
+        "probe_col_s_obs": "s_obs",
+        "probe_col_room": "余裕",
+        "probe_col_room_change": "余裕の変化",
+        "probe_status_within_noise_allowance": "ゆらぎの範囲内",
+        "probe_status_beyond_noise_allowance": "ゆらぎの範囲を超える",
+        "probe_status_measured": "測れた",
+        "probe_status_too_few_samples": "サンプルが足りない",
+        "probe_nearest_nearest_is_declared": "宣言した参照が最近傍",
+        "probe_nearest_nearest_is_other": "別の参照が最近傍",
+        "probe_margin_declared_separated": "宣言した参照と余裕がある",
+        "probe_margin_confusable": "混同のおそれ",
+        "probe_margin_other_separated": "別の参照と余裕がある",
+        "probe_error_unreadable_file": "ファイルを読めませんでした。パスを"
+                                       "確かめてください。",
+        "probe_error_not_json": "JSON ではありません。ファイルの形式を"
+                                "確かめてください。",
+        "probe_error_not_object": "JSON の形が違います（オブジェクトでは"
+                                  "ありません）。",
+        "probe_error_probe_version_mismatch": "ファイルの probe_obs_version "
+                                              "が一致しません。",
+        "probe_error_unknown_top_key": "使えない一番上の項目があります。",
+        "probe_error_missing_top_key": "必要な一番上の項目がありません。",
+        "probe_error_meta_not_object": "meta がオブジェクトではありません。",
+        "probe_error_unknown_meta_key": "meta に使えない項目があります。",
+        "probe_error_meta_value_not_string": "meta の値が文字列では"
+                                             "ありません。",
+        "probe_error_samples_not_list": "samples が配列ではありません。",
+        "probe_error_sample_entry_not_object": "samples の 1 件が"
+                                               "オブジェクトではありません。",
+        "probe_error_unknown_sample_key": "samples の 1 件に使えない項目が"
+                                          "あります。",
+        "probe_error_cell_not_string": "セルの名前が文字列ではありません。",
+        "probe_error_sample_not_integer": "sample が整数ではありません。",
+        "probe_error_answer_not_string": "answer が文字列ではありません。",
+        "probe_error_sample_sequence_duplicate": "sample の番号が"
+                                                 "重複しています。",
+        "probe_error_sample_sequence_gap": "sample の番号に抜けが"
+                                           "あります。",
+        "probe_error_missing_reference": "参照ファイルがありません。"
+                                         "1 行以上書いてください。",
+        "probe_error_duplicate_reference_name": "参照の名前が重複しています。"
+                                                "名前を変えてください。",
+        "probe_error_invalid_reference_spec": "参照の行の形が違います"
+                                              "（名前=ファイル）。",
+        "probe_error_declared_not_in_references": "宣言した名前が参照に"
+                                                  "ありません。",
+        "probe_error_invalid_threshold": "閾値の値が正しくありません。",
     },
 }
 

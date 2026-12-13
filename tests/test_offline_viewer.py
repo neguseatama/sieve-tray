@@ -189,8 +189,10 @@ def viewer():
     v.show()
     yield v
     v.close()
-    if v._page is not None:
-        v._page.deleteLater()
+    # the page rides the view's destruction (the viewer widget's own
+    # deleteLater takes both together) - an explicit page deleteLater
+    # first would leave the view holding a dead page through its own
+    # destructor
     v.deleteLater()
     app = QApplication.instance()
     app.processEvents()

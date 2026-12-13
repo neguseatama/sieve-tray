@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve Tray v2.21.0
+# Sieve Tray v2.22.0
 
 **A desktop app for everyday notes and for the checks you run before handing things over**
 
@@ -206,6 +206,20 @@ Details: [docs/attachments-page.md](docs/attachments-page.md).
 
 ---
 
+## 📊 Probe
+
+The Probe page reads collected one-word answer files (observation
+JSON) and shows, as tables, how close each recording stays to the
+reference distributions you declare: the compare run picks the nearest
+reference and the margin, the stability run measures each cell's
+answer noise, the coverage run lists the answers an observation never
+produced, and the series run arranges several observations in order.
+The page only reads: it writes nothing and collects nothing.
+
+Details: [docs/probe-page.md](docs/probe-page.md).
+
+---
+
 ## 👥 Cohort (Compare Submissions)
 
 Cohort compares every submission in a folder against every other and finds pairs that look alike.
@@ -373,7 +387,7 @@ The same check runs before every commit through the pre-commit hook:
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.21.0
+    rev: v2.22.0
     hooks:
       - id: sieve-check
 ```
@@ -381,7 +395,7 @@ repos:
 and inside a workflow:
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.21.0
+- uses: neguseatama/sieve-tray@v2.22.0
   with:
     paths: docs
 ```
