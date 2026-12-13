@@ -379,7 +379,7 @@ def test_eb_t08_bracket_jump_key(tmp_path):
         # the key pair rides the action (no Qt standard and no other
         # action here claims Ctrl+M)
         assert jump.shortcut().toString(QKeySequence.NativeText) \
-            in ("Ctrl+M", "Meta+M")
+            in ("Ctrl+M", "Meta+M", "⌘M")
     finally:
         win.close()
 
