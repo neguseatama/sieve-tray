@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve Tray v2.22.0
+# Sieve Tray v2.23.0
 
 **A desktop app for everyday notes and for the checks you run before handing things over**
 
@@ -96,7 +96,9 @@ your default browser on its own click, and the export panel and the
 export page carry two checkboxes (off by default) for the MathML
 rendering and a table of contents. The export panel also picks the
 theme of the written pages and resolves links through the notes'
-frontmatter aliases.
+frontmatter aliases, and a draw-the-footnotes checkbox numbers the
+`[^id]` footnotes in the written file, the browser check and the
+preview, with the counts in the status.
 
 The New Note dialog carries six LaTeX math templates — the basics,
 the reference card, the equations, the matrices and vectors, the
@@ -147,7 +149,9 @@ file — the book shares the selection and takes a title of its own, and
 the site-only choices gray out while the book is chosen. The selection
 also takes a connected-component flag, a list of where predicates and a
 list of exclude paths, so the walk can stay inside one linked group,
-filter by predicate and drop notes by path. The tables
+filter by predicate and drop notes by path. The draw-the-footnotes
+choice numbers the `[^id]` footnotes on every lane and adds their
+counts to the results. The tables
 carry the counts and the digest only — no note body leaves the screen.
 
 Details: [docs/export-page.md](docs/export-page.md).
@@ -160,7 +164,9 @@ The **Check in browser** writes into the tray's own store and opens the
 default browser; the **Export** writes into the folder you pick. The deck
 takes a theme and resolves links through the notes' frontmatter aliases,
 and the speaker callouts can stay, leave the slides, or come out as their
-own notes file with an open button of its own.
+own notes file with an open button of its own. A draw-the-footnotes
+choice numbers the `[^id]` footnotes per slide and adds their counts
+to the result.
 
 Details: [docs/slides-page.md](docs/slides-page.md).
 
@@ -387,7 +393,7 @@ The same check runs before every commit through the pre-commit hook:
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.22.0
+    rev: v2.23.0
     hooks:
       - id: sieve-check
 ```
@@ -395,7 +401,7 @@ repos:
 and inside a workflow:
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.22.0
+- uses: neguseatama/sieve-tray@v2.23.0
   with:
     paths: docs
 ```

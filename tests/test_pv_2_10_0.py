@@ -670,9 +670,9 @@ def test_pv_t06_update_decision(tmp_path, monkeypatch):
     ran_in = []
     real_render = editor.render_preview
 
-    def _recording_render(text, states, *, math=False):
+    def _recording_render(text, states, *, math=False, footnotes=False):
         ran_in.append(threading.get_ident())
-        return real_render(text, states, math=math)
+        return real_render(text, states, math=math, footnotes=footnotes)
 
     monkeypatch.setattr(editor, "render_preview", _recording_render)
     main_ident = threading.get_ident()
@@ -796,9 +796,9 @@ def test_pv_t07_preview_never_writes(tmp_path, monkeypatch):
 def test_pv_t08_release_surface():
     import sieve_tray
     from tools.check_public_text import scan_repository
-    assert sieve_tray.__version__ == "2.22.0"
+    assert sieve_tray.__version__ == "2.23.0"
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert changelog.startswith("# Changelog\n\n## [2.22.0]")
+    assert changelog.startswith("# Changelog\n\n## [2.23.0]")
     section = changelog.split("\n## [", 1)[1]
     section = section.split("\n## [", 1)[0] if "\n## [" in section \
         else section
@@ -812,7 +812,7 @@ def test_pv_t08_release_surface():
     assert "editor_preview_mode" in editor_doc
     for name in ("README.md", "README.ja.md"):
         text = (REPO_ROOT / name).read_text(encoding="utf-8")
-        assert "# Sieve Tray v2.22.0" in text, name
+        assert "# Sieve Tray v2.23.0" in text, name
         assert "docs/screenshots/editor-preview-" + \
             ("ja" if name.endswith("ja.md") else "en") + ".png" in text
         assert "プレビュー" in text or "preview" in text.lower(), name

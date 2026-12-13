@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.23.0] - 2026-12-13
+
+### Added
+- **The draw-the-footnotes choice joins every export lane**: a
+  checkbox on the editor's export panel (with the browser check and
+  the in-app preview), the export page (the site and the book share
+  one saved value), and the slides page. Off — the default — hands
+  the engine no argument and the output stays the same bytes.
+- **The footnote counts ride the results**: the drawn, undefined and
+  unused counts appear in the editor's status and in the export
+  tables only when the engine's return carries them.
+
 ## [2.22.0] - 2026-12-12
 
 ### Added

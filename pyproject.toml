@@ -111,7 +111,17 @@ requires-python = ">=3.10"
 # and every value the page shows was re-pinned against it (the
 # compare, the stability, the coverage and the series values, the
 # exit codes and the error words, all match).
-dependencies = ["sieve-lens[pdf,html-css-full]>=0.24.0", "sieve-scope>=1.5.0", "sieve-referee>=1.6.0", "sieve-notes>=0.18.0", "sieve-probe>=0.6.0,<1"]
+# v2.23.0 (the footnote draw choice): sieve-notes>=0.19.1 - the
+# published 0.19.1 carries EXPORT_FOOTNOTES (raw, render) and the
+# footnotes keyword on all four export lanes (export_html,
+# export_vault, export_slides, export_epub), whose returns gain the
+# footnotes counts (rendered, undefined, unused) when the choice rides
+# the call.  Measured in a fresh venv against the PyPI 0.19.1 wheel:
+# the chapter-5 values reproduce (the n1 note renders 2 / 1 / 1, the
+# three-note vault and the book 5 / 1 / 1, the two-slide deck 2 / 1 /
+# 0), and the calls without the keyword stay byte-identical (the
+# default output carries no footnotes key).
+dependencies = ["sieve-lens[pdf,html-css-full]>=0.24.0", "sieve-scope>=1.5.0", "sieve-referee>=1.6.0", "sieve-notes>=0.19.1", "sieve-probe>=0.6.0,<1"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
