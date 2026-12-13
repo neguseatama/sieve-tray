@@ -1,5 +1,26 @@
 # Changelog
 
+## [2.26.0] - 2026-12-14
+
+### Added
+- **The editor's bookmarks**: the edit menu attaches a mark to the
+  caret's line (Ctrl+F2), the mark column beside the line numbers
+  shows every marked line, F2 and Shift+F2 walk to the next and the
+  previous one (the ends wrap), and the marks follow the lines when
+  the note gains or loses lines. The marks are the tab's own state -
+  never saved, gone when the tab closes or the note reopens.
+- **The snippets**: the edit menu (Ctrl+Shift+I) opens a filtered
+  list of the eight built-ins (date, time, heading, table, callout,
+  code block, footnote, math block) and the user's own ones, and the
+  chosen snippet inserts at the caret with the cursor where the body
+  put it. The add and the delete ride the same list; the names stay
+  unique (a duplicate is refused) and the user's snippets ride the
+  settings store.
+- **The word completion**: Ctrl+Space offers the open note's own
+  words that match the typed fragment (never on its own), the keys
+  choose, Enter replaces the fragment, Esc closes, and the list
+  follows the typing.
+
 ## [2.25.0] - 2026-12-13
 
 ### Added

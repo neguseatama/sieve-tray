@@ -750,12 +750,12 @@ def test_no_t11_release_pack():
     assert '"sieve_tray_attachments"' in pyproject
     registry = (REPO_ROOT / "docs" / "page-registry.md").read_text(
         encoding="utf-8")
-    assert "Sieve Tray 2.25.0" in registry
+    assert "Sieve Tray 2.26.0" in registry
     assert "31 行（ページ 25 + 見出し 6）" in registry
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert "## [2.10.0]" in changelog
     for name in ("README.md", "README.ja.md"):
-        assert "# Sieve Tray v2.25.0" in \
+        assert "# Sieve Tray v2.26.0" in \
             (REPO_ROOT / name).read_text(encoding="utf-8")
 
 

@@ -4148,6 +4148,40 @@ class _FoldGutter(QWidget):
             top += height
 
 
+class _BookmarkGutter(QWidget):
+    """The 2.26.0 bookmark marks: a narrow column left of the line
+    numbers that shows a filled round mark on every bookmarked line.
+    The marks live in the tab's own state (never saved, gone when the
+    tab closes or the note reopens), the column exists while the tab
+    holds marks and the note's characters never move."""
+
+    def __init__(self, editor_widget):
+        super().__init__(editor_widget)
+        self._editor = editor_widget
+        self.setFixedWidth(editor.BOOKMARK_MARK_WIDTH)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt naming
+        painter = QPainter(self)
+        painter.fillRect(event.rect(), QColor("#f5f6f8"))
+        marks = self._editor.bookmarks
+        if not marks:
+            return
+        color = editor.editor_theme_colors(
+            self._editor.editor_scheme)["bookmark_mark"]
+        painter.setPen(QColor(color))
+        editor_widget = self._editor
+        block = editor_widget.firstVisibleBlock()
+        top = round(editor_widget.blockBoundingGeometry(block)
+                    .translated(editor_widget.contentOffset()).top())
+        while block.isValid() and top <= event.rect().bottom():
+            height = round(editor_widget.blockBoundingRect(block).height())
+            if block.isVisible() and (block.blockNumber() + 1) in marks:
+                painter.drawText(0, top, self.width(), height,
+                                 Qt.AlignmentFlag.AlignCenter, "\u25cf")
+            block = block.next()
+            top += height
+
+
 class _SplitEditor(QPlainTextEdit):
     """The split pane's editor: the very document the chosen tab holds
     (the typing lands in both panes, the undo stack stays one), its
@@ -4202,10 +4236,19 @@ class _NoteEditor(QPlainTextEdit):
         self.folded_lines = set()     # the folded headings' own lines
         self._fold_gutter = _FoldGutter(self)
         self._fold_gutter.setVisible(False)
+        # 2.26.0: the bookmarks (the tab's own display state - an
+        # ascending tuple of 1-based line numbers, never saved, and a
+        # reopened note starts without them; the column shows a mark
+        # per marked line while the set is not empty)
+        self.bookmarks = ()
+        self._bookmark_prev_text = None   # the line-shift diff reads it
+        self._bookmark_gutter = _BookmarkGutter(self)
+        self._bookmark_gutter.setVisible(False)
         self._ln_area = QWidget(self)
         self.blockCountChanged.connect(self._update_ln_width)
         self.updateRequest.connect(self._update_ln_area)
         self.updateRequest.connect(self._update_fold_area)
+        self.updateRequest.connect(self._update_bookmark_area)
         self._update_ln_width(0)
         # 2.24.0: the caret band and the bracket pair ride
         # ExtraSelection; the full-width spaces ride their own marker
@@ -4220,11 +4263,13 @@ class _NoteEditor(QPlainTextEdit):
         return 8 + self.fontMetrics().horizontalAdvance("9") * digits
 
     def _update_ln_width(self, _count):
-        """The left margins ride one calculation: the line numbers and
-        the 2.25.0 fold gutter share the viewport's left edge."""
+        """The left margins ride one calculation: the line numbers, the
+        2.25.0 fold gutter and the 2.26.0 bookmark column share the
+        viewport's left edge."""
         ln = self._ln_area_width() if self.line_numbers_on else 0
         fold = FOLD_MARK_WIDTH if self.fold_sections else 0
-        self.setViewportMargins(ln + fold, 0, 0, 0)
+        bm = editor.BOOKMARK_MARK_WIDTH if self.bookmarks else 0
+        self.setViewportMargins(ln + fold + bm, 0, 0, 0)
 
     def _update_ln_area(self, rect, dy):
         if self.line_numbers_on:
@@ -4246,16 +4291,46 @@ class _NoteEditor(QPlainTextEdit):
                 self._fold_gutter.update(
                     0, rect.y(), self._fold_gutter.width(), rect.height())
 
+    def _update_bookmark_area(self, rect, dy):
+        """The bookmark marks follow the scroll the same way the line
+        numbers and the fold marks do (no marks, no column)."""
+        if self.bookmarks:
+            if dy:
+                self._bookmark_gutter.scroll(0, dy)
+            else:
+                self._bookmark_gutter.update(
+                    0, rect.y(), self._bookmark_gutter.width(),
+                    rect.height())
+
     def _sync_fold_gutter(self):
         """The gutter's geometry and visibility follow the sections and
-        the line numbers (the gutter sits beside the numbers, at the
-        viewport's left edge when the numbers are off)."""
+        the line numbers (the gutter sits beside the numbers, right of
+        the 2.26.0 bookmark column, at the viewport's left edge when
+        both are empty)."""
         cr = self.contentsRect()
+        bm = editor.BOOKMARK_MARK_WIDTH if self.bookmarks else 0
         ln = self._ln_area_width() if self.line_numbers_on else 0
         has = bool(self.fold_sections)
         self._fold_gutter.setVisible(has)
         self._fold_gutter.setGeometry(
-            cr.left() + ln, cr.top(), FOLD_MARK_WIDTH, cr.height())
+            cr.left() + bm + ln, cr.top(), FOLD_MARK_WIDTH, cr.height())
+        self._update_ln_width(0)
+
+    def _sync_bookmark_gutter(self):
+        """The bookmark column's geometry and visibility follow the
+        tab's marks: the column sits left of the line numbers (which
+        shift right while the column is on) and an empty set leaves
+        the layout exactly as it was."""
+        has = bool(self.bookmarks)
+        self._bookmark_gutter.setVisible(has)
+        cr = self.contentsRect()
+        bm = editor.BOOKMARK_MARK_WIDTH if has else 0
+        self._bookmark_gutter.setGeometry(
+            cr.left(), cr.top(), editor.BOOKMARK_MARK_WIDTH, cr.height())
+        ln = self._ln_area_width() if self.line_numbers_on else 0
+        self._ln_area.setGeometry(
+            cr.left() + bm, cr.top(), ln, cr.height())
+        self._sync_fold_gutter()
         self._update_ln_width(0)
 
     def toggle_fold_at(self, y):
@@ -4290,9 +4365,10 @@ class _NoteEditor(QPlainTextEdit):
     def resizeEvent(self, event):  # noqa: N802 - Qt naming
         super().resizeEvent(event)
         cr = self.contentsRect()
+        bm = editor.BOOKMARK_MARK_WIDTH if self.bookmarks else 0
         ln = self._ln_area_width() if self.line_numbers_on else 0
         self._ln_area.setGeometry(
-            cr.left(), cr.top(),
+            cr.left() + bm, cr.top(),
             ln if self.line_numbers_on else 0, cr.height())
         self._sync_fold_gutter()
 
@@ -4334,8 +4410,12 @@ class _NoteEditor(QPlainTextEdit):
         closes the pair (the composing guard covers the in-flight
         keys; a commit is the conversion's end)."""
         self.composing = bool(event.preeditString())
-        if self.composing and self.page_completion is not None:
-            self.page_completion.hide(self)
+        if self.composing:
+            if self.page_completion is not None:
+                self.page_completion.hide(self)
+            word_completion = getattr(self, "page_word_completion", None)
+            if word_completion is not None:
+                word_completion.hide(self)
         super().inputMethodEvent(event)
         if not self.composing and self.auto_bracket_on:
             commit = event.commitString()
@@ -4392,6 +4472,10 @@ class _NoteEditor(QPlainTextEdit):
             # the IME owns the keys while a conversion is in flight -
             # the 2.24.0 aids stay out of the way entirely
             super().keyPressEvent(event)
+            return
+        word_completion = getattr(self, "page_word_completion", None)
+        if word_completion is not None \
+                and word_completion.handle_key(self, event):
             return
         if self.page_completion is not None \
                 and self.page_completion.handle_key(self, event):
@@ -4808,6 +4892,169 @@ class _NewNoteDialog(QDialog):
                 self._ask_edits.items()}
 
 
+class _SnippetAddDialog(QDialog):
+    """The 2.26.0 add-a-snippet form: the name and the body (the name
+    joins the list only when it is new - a name the built-ins or the
+    user's own snippets already carry is refused and the form stays
+    open)."""
+
+    def __init__(self, taken_names, tr_fn, parent=None):
+        super().__init__(parent)
+        self._tr = tr_fn
+        self._taken = set(taken_names)
+        self.setWindowTitle(tr_fn("editor_snippet_add_title"))
+        form = QFormLayout(self)
+        self.name_edit = QLineEdit()
+        form.addRow(tr_fn("editor_snippet_name_label"), self.name_edit)
+        self.body_edit = QPlainTextEdit()
+        form.addRow(tr_fn("editor_snippet_body_label"), self.body_edit)
+        hint = QLabel(tr_fn("editor_snippet_symbols_hint"))
+        hint.setWordWrap(True)
+        hint.setStyleSheet("color: #6b7480;")
+        form.addRow(hint)
+        self.message_label = QLabel("")
+        self.message_label.setWordWrap(True)
+        self.message_label.setStyleSheet("color: #a03030;")
+        form.addRow(self.message_label)
+        buttons = QDialogButtonBox()
+        ok_btn = buttons.addButton(QDialogButtonBox.Ok)
+        buttons.addButton(QDialogButtonBox.Cancel)
+        ok_btn.setDefault(True)
+        buttons.accepted.connect(self._on_accept)
+        buttons.rejected.connect(self.reject)
+        form.addRow(buttons)
+
+    def _on_accept(self):
+        name = self.name_edit.text().strip()
+        if not name:
+            self.message_label.setText(self._tr("editor_snippet_name_needed"))
+            return
+        if name in self._taken:
+            self.message_label.setText(self._tr("editor_snippet_duplicate"))
+            return
+        self.accept()
+
+    def values(self):
+        return {"name": self.name_edit.text().strip(),
+                "body": self.body_edit.toPlainText()}
+
+
+class _SnippetDialog(QDialog):
+    """The 2.26.0 snippet list: the built-ins first, then the user's
+    own (name and body pairs in the settings store), the filter box
+    keeps the partial case-insensitive matches in the list's own
+    order, and the chosen snippet inserts at the caret.  The add and
+    the delete ride this dialog; the built-ins never leave."""
+
+    def __init__(self, page, parent=None):
+        super().__init__(parent)
+        self._page = page
+        self.setWindowTitle(page._("editor_snippet_title"))
+        self.chosen_body = None
+        layout = QVBoxLayout(self)
+        self.filter_edit = QLineEdit()
+        self.filter_edit.setPlaceholderText(
+            page._("editor_snippet_filter"))
+        self.filter_edit.setClearButtonEnabled(True)
+        layout.addWidget(self.filter_edit)
+        self.list = QListWidget(self)
+        self.list.itemDoubleClicked.connect(
+            lambda _item: self._accept_choice())
+        layout.addWidget(self.list, 1)
+        self.message_label = QLabel("")
+        self.message_label.setStyleSheet("color: #a03030;")
+        layout.addWidget(self.message_label)
+        buttons = QDialogButtonBox()
+        self.add_btn = buttons.addButton(page._("editor_snippet_add"),
+                                         QDialogButtonBox.ActionRole)
+        self.delete_btn = buttons.addButton(page._("editor_snippet_delete"),
+                                            QDialogButtonBox.ActionRole)
+        insert_btn = buttons.addButton(page._("editor_snippet_insert"),
+                                       QDialogButtonBox.AcceptRole)
+        buttons.addButton(QDialogButtonBox.Close)
+        insert_btn.setDefault(True)
+        buttons.accepted.connect(self._accept_choice)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+        self.add_btn.clicked.connect(self._add_snippet)
+        self.delete_btn.clicked.connect(self._delete_snippet)
+        self.filter_edit.textChanged.connect(lambda _t: self._fill_list())
+        self.list.itemSelectionChanged.connect(self._sync_buttons)
+        self._fill_list()
+
+    # -- the rows -------------------------------------------------------
+
+    def _all_rows(self):
+        """``[(display_name, body, is_user)]`` in the list's own order:
+        the built-ins in their preset order, then the user's own in
+        the stored order."""
+        rows = []
+        for key, body in editor.SNIPPET_PRESETS:
+            rows.append((self._page._("editor_snippet_name_" + key),
+                         body, False))
+        for row in self._page._user_snippets:
+            rows.append((row["name"], row["body"], True))
+        return rows
+
+    def _fill_list(self):
+        query = self.filter_edit.text()
+        rows = self._all_rows()
+        kept = editor.filter_snippets([r[0] for r in rows], query)
+        self.list.clear()
+        for name, body, is_user in rows:
+            if name not in kept:
+                continue
+            item = QListWidgetItem(name)
+            item.setData(Qt.ItemDataRole.UserRole, body)
+            item.setData(Qt.ItemDataRole.UserRole + 1, is_user)
+            preview = body.split("\n")[0]
+            if len(preview) > 120:
+                preview = preview[:120] + "..."
+            item.setToolTip(preview)
+            self.list.addItem(item)
+        if self.list.count():
+            self.list.setCurrentRow(0)
+        self._sync_buttons()
+
+    def _sync_buttons(self):
+        item = self.list.currentItem()
+        self.delete_btn.setEnabled(
+            item is not None
+            and item.data(Qt.ItemDataRole.UserRole + 1) is True)
+
+    def _accept_choice(self):
+        item = self.list.currentItem()
+        if item is None:
+            return
+        self.chosen_body = item.data(Qt.ItemDataRole.UserRole)
+        self.accept()
+
+    # -- the add and the delete (the user's own rows only) --------------
+
+    def _add_snippet(self):
+        taken = {name for name, _body, is_user in self._all_rows()
+                 if not is_user}
+        taken |= {row["name"] for row in self._page._user_snippets}
+        dialog = _SnippetAddDialog(taken, self._page._, self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        self._page._user_snippets.append(dialog.values())
+        self._page._save_user_snippets()
+        self._fill_list()
+
+    def _delete_snippet(self):
+        item = self.list.currentItem()
+        if item is None \
+                or item.data(Qt.ItemDataRole.UserRole + 1) is not True:
+            return
+        name = item.text()
+        self._page._user_snippets = [
+            row for row in self._page._user_snippets
+            if row["name"] != name]
+        self._page._save_user_snippets()
+        self._fill_list()
+
+
 class _CompletionPopup(QWidget):
     """The completion candidate list: a frameless child of the editor
     that never takes the focus, so the keys keep flowing into the
@@ -4938,6 +5185,115 @@ class _LinkCompletion:
         cursor.setPosition(editor_widget.textCursor().position(),
                            cursor.MoveMode.KeepAnchor)
         cursor.insertText(payload)
+
+    def handle_key(self, editor_widget, event):
+        popup = self._popups.get(editor_widget)
+        if popup is None or not popup.isVisible():
+            return False
+        key = event.key()
+        if key == Qt.Key.Key_Down:
+            row = min(popup.list.currentRow() + 1,
+                      popup.list.count() - 1)
+            popup.list.setCurrentRow(row)
+            return True
+        if key == Qt.Key.Key_Up:
+            row = max(popup.list.currentRow() - 1, 0)
+            popup.list.setCurrentRow(row)
+            return True
+        if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            self.confirm(editor_widget)
+            return True
+        if key == Qt.Key.Key_Escape:
+            popup.hide()
+            return True
+        return False
+
+
+class _WordCompletion:
+    """The 2.26.0 word completion: the Ctrl/Cmd+Space action opens the
+    note's own word candidates at the caret (the list never opens on
+    its own), the keys choose, Enter replaces the typed fragment with
+    the word and Esc closes.  The candidates ride the pure layer; the
+    typing goes on while the list is open and the list follows it."""
+
+    def __init__(self, page):
+        self._page = page
+        self._popups = {}
+
+    def popup_for(self, editor_widget):
+        popup = self._popups.get(editor_widget)
+        if popup is None:
+            popup = _CompletionPopup(editor_widget)
+            popup.list.itemClicked.connect(
+                lambda _item, w=editor_widget: self.confirm(w))
+            self._popups[editor_widget] = popup
+        return popup
+
+    def hide(self, editor_widget=None):
+        if editor_widget is not None:
+            popup = self._popups.get(editor_widget)
+            if popup is not None:
+                popup.hide()
+            return
+        for popup in self._popups.values():
+            popup.hide()
+
+    def open(self, editor_widget):
+        """The action's own open: the candidates of the fragment the
+        caret sits at (a read-only note, a conversion in flight or no
+        candidates keep the list closed; the link list never stays
+        open beside it)."""
+        if editor_widget.read_only_note or editor_widget.composing:
+            return
+        self._page._completion.hide(editor_widget)
+        popup = self.popup_for(editor_widget)
+        rows = self._rows_for(editor_widget)
+        if not rows:
+            popup.hide()
+            return
+        popup.show_candidates(rows, editor_widget.completion_rect())
+
+    def refresh(self, editor_widget):
+        """The list follows the typing: the caret's fragment narrows
+        the candidates (nothing left closes the list)."""
+        popup = self._popups.get(editor_widget)
+        if popup is None or not popup.isVisible():
+            return
+        rows = self._rows_for(editor_widget)
+        if not rows:
+            popup.hide()
+            return
+        popup.show_candidates(rows, editor_widget.completion_rect())
+
+    def _rows_for(self, editor_widget):
+        """``[(word, word)]`` for the fragment the caret sits at - the
+        payload is the text the confirm writes over the fragment."""
+        cursor = editor_widget.textCursor()
+        prefix = editor.word_prefix_at(cursor.block().text(),
+                                       cursor.columnNumber())
+        if len(prefix) < 2:
+            return []
+        return [(w, w) for w in
+                editor.word_candidates(editor_widget.toPlainText(), prefix)]
+
+    def confirm(self, editor_widget):
+        popup = self._popups.get(editor_widget)
+        if popup is None or not popup.isVisible():
+            return
+        item = popup.list.currentItem()
+        popup.hide()
+        if item is None:
+            return
+        word = item.data(Qt.ItemDataRole.UserRole)
+        cursor = editor_widget.textCursor()
+        take = len(editor.word_prefix_at(cursor.block().text(),
+                                         cursor.columnNumber()))
+        if not take or not word:
+            return
+        caret = cursor.position()
+        cursor.setPosition(caret - take, cursor.MoveMode.MoveAnchor)
+        cursor.setPosition(caret, cursor.MoveMode.KeepAnchor)
+        cursor.insertText(word)
 
     def handle_key(self, editor_widget, event):
         popup = self._popups.get(editor_widget)
@@ -8274,6 +8630,11 @@ class EditorPage(QScrollArea):
         self._preview_worker = None
         self._heading_cache = {}
         self._completion = _LinkCompletion(self)
+        # 2.26.0: the word completion (the Ctrl/Cmd+Space action's own
+        # controller; the list never opens on its own) and the user's
+        # own snippets (empty until _load_settings reads the store)
+        self._word_completion = _WordCompletion(self)
+        self._user_snippets = []
         self._recovery_timer = QTimer(self)
         self._recovery_timer.timeout.connect(self._on_recovery_tick)
         self._recovery_timer.start(1000)
@@ -8597,6 +8958,10 @@ class EditorPage(QScrollArea):
         auto = self.storage.get_setting("editor_auto_bracket") \
             if self.storage is not None else None
         self._auto_bracket_on = auto == "1"
+        # 2.26.0: the user's own snippets ride the same store (name and
+        # body pairs; a missing or unreadable entry keeps the
+        # built-ins only - the page never rebuilds a broken row)
+        self._user_snippets = self._load_user_snippets()
         # 2.24.0: the scheme the editor draws with (the appearance
         # choice; システムに合わせる rides the host's own scheme)
         appearance = self.storage.get_setting("appearance") \
@@ -8728,6 +9093,28 @@ class EditorPage(QScrollArea):
         self._act_line_delete = add_action(
             edit_menu, "editor_menu_delete_line",
             QKeySequence("Ctrl+Shift+K"), handler=self._delete_line)
+        edit_menu.addSeparator()
+        # 2.26.0: the bookmarks (the marks live in the tab's own
+        # state; the keys no Qt standard claims and no other action
+        # in this page holds)
+        self._act_bookmark_toggle = add_action(
+            edit_menu, "editor_menu_bookmark_toggle",
+            QKeySequence("Ctrl+F2"), handler=self._toggle_bookmark_current)
+        self._act_bookmark_next = add_action(
+            edit_menu, "editor_menu_bookmark_next", QKeySequence("F2"),
+            handler=self._goto_next_bookmark)
+        self._act_bookmark_prev = add_action(
+            edit_menu, "editor_menu_bookmark_prev",
+            QKeySequence("Shift+F2"), handler=self._goto_prev_bookmark)
+        # 2.26.0: the snippets and the word completion (the same
+        # measured keys)
+        self._act_snippets = add_action(
+            edit_menu, "editor_menu_snippets",
+            QKeySequence("Ctrl+Shift+I"), handler=self._show_snippet_dialog)
+        self._act_word_complete = add_action(
+            edit_menu, "editor_menu_word_complete",
+            QKeySequence("Ctrl+Space"),
+            handler=self._trigger_word_completion)
         edit_menu.addSeparator()
         # 2.24.0: the two typing aids (the checks ride the settings; the
         # list continuation stays on, the auto-close stays off)
@@ -9186,6 +9573,10 @@ class EditorPage(QScrollArea):
     def _wire_editor(self, widget):
         widget.page = self
         widget.page_completion = self._completion
+        # 2.26.0: the word completion rides the same wiring (the keys
+        # route through the editor's keyPressEvent; the trigger is the
+        # action's own)
+        widget.page_word_completion = self._word_completion
         widget.textChanged.connect(
             lambda w=widget: self._on_editor_text_changed(w))
         widget.selectionChanged.connect(
@@ -9198,6 +9589,13 @@ class EditorPage(QScrollArea):
             lambda w=widget: self._on_cursor_for_outline(w))
         widget.cursorPositionChanged.connect(
             lambda w=widget: self._completion.refresh(w))
+        # 2.26.0: the bookmarks follow the lines (the signal rides the
+        # document, so a keystroke from either pane moves them once;
+        # the diff reads the text one change behind)
+        widget._bookmark_prev_text = widget.toPlainText()
+        widget.document().contentsChange.connect(
+            lambda _pos, _removed, _added, w=widget:
+            self._on_bookmark_change(w))
         # 2.25.0: the split pane's scroll sync follows the open tabs
         widget.verticalScrollBar().valueChanged.connect(
             lambda _v, w=widget: self._on_main_scroll_moved(w))
@@ -9245,8 +9643,10 @@ class EditorPage(QScrollArea):
         if self.split_pane.isVisible() \
                 and QApplication.focusWidget() is self.split_editor:
             self._completion.hide(widget)
+            self._word_completion.hide(widget)
         else:
             self._completion.refresh(widget)
+            self._word_completion.refresh(widget)
         self._schedule_preview(widget)
         # 2.12.0: the export panel's hint follows the buffer
         if not self.export_panel.isHidden():
@@ -9264,6 +9664,7 @@ class EditorPage(QScrollArea):
             self.read_only_band.setVisible(False)
             self._fill_side_panel(None)
             self._completion.hide()
+            self._word_completion.hide()
             self._refresh_split_combo()
             self._sync_split_check()
             return
@@ -9801,6 +10202,134 @@ class EditorPage(QScrollArea):
 
     def _delete_line(self):
         self._apply_line_op(editor.delete_lines)
+
+    # ------------------------------------------------------------------
+    # 2.26.0: the bookmarks, the snippets and the word completion.
+    # The decisions ride the pure layer; the marks live in the tab's
+    # own state (never saved), the snippets ride the settings store
+    # and the completion reads the open note's own words.
+    # ------------------------------------------------------------------
+
+    def _toggle_bookmark_current(self):
+        widget = self._current_editor()
+        if widget is None:
+            return
+        line = widget.textCursor().blockNumber() + 1
+        widget.bookmarks = editor.toggle_bookmark(widget.bookmarks, line)
+        widget._sync_bookmark_gutter()
+
+    def _goto_bookmark(self, direction):
+        """The next (or the previous) mark from the caret's line: the
+        ends wrap around, no marks keeps the caret where it is."""
+        widget = self._current_editor()
+        if widget is None:
+            return
+        line = widget.textCursor().blockNumber() + 1
+        target = editor.next_bookmark(widget.bookmarks, line, direction)
+        if target is None:
+            return
+        block = widget.document().findBlockByNumber(target - 1)
+        if not block.isValid():
+            return
+        cursor = widget.textCursor()
+        cursor.setPosition(block.position())
+        widget.setTextCursor(cursor)
+        widget.ensureCursorVisible()
+
+    def _goto_next_bookmark(self):
+        self._goto_bookmark(+1)
+
+    def _goto_prev_bookmark(self):
+        self._goto_bookmark(-1)
+
+    def _on_bookmark_change(self, widget):
+        """The marks follow the lines: one buffer change that moved
+        the line count rides the pure shift (a mark on a deleted line
+        disappears).  The signal rides the document, so a keystroke
+        from either pane moves the marks once."""
+        prev = widget._bookmark_prev_text
+        now_text = widget.toPlainText()
+        widget._bookmark_prev_text = now_text
+        if not widget.bookmarks or prev is None:
+            return
+        shift = editor.bookmark_shift_from_lines(prev.split("\n"),
+                                                 now_text.split("\n"))
+        if shift is None:
+            return
+        widget.bookmarks = editor.shift_bookmarks(
+            widget.bookmarks, shift[0], shift[1])
+        widget._sync_bookmark_gutter()
+
+    # -- the snippets ---------------------------------------------------
+
+    def _load_user_snippets(self):
+        """The user's own snippets from the settings store (name and
+        body pairs; a row that is not a pair of non-empty strings is
+        skipped, never rebuilt)."""
+        raw = self.storage.get_setting("editor_snippets") \
+            if self.storage is not None else ""
+        if not raw:
+            return []
+        try:
+            rows = json.loads(raw)
+        except ValueError:
+            return []
+        if not isinstance(rows, list):
+            return []
+        out = []
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            name = row.get("name")
+            body = row.get("body")
+            if isinstance(name, str) and name \
+                    and isinstance(body, str):
+                out.append({"name": name, "body": body})
+        return out
+
+    def _save_user_snippets(self):
+        if self.storage is None:
+            return
+        self.storage.set_setting("editor_snippets", json.dumps(
+            self._user_snippets, ensure_ascii=False))
+
+    def _show_snippet_dialog(self):
+        widget = self._current_editor()
+        if widget is None or widget.read_only_note:
+            return
+        dialog = _SnippetDialog(self)
+        if dialog.exec() != QDialog.DialogCode.Accepted \
+                or dialog.chosen_body is None:
+            return
+        self._insert_snippet(widget, dialog.chosen_body)
+
+    def _insert_snippet(self, widget, body):
+        """One snippet at the caret: the expansion rides the pure
+        layer, the insert is the buffer's own one undo step and the
+        caret lands where the body's {{cursor}} marked (the body's
+        end when it carried none)."""
+        import datetime as _dt
+        text, offset = editor.expand_snippet(body, _dt.datetime.now())
+        cursor = widget.textCursor()
+        cursor.insertText(text)
+        caret = widget.textCursor()
+        caret.setPosition(cursor.position() - len(text) + offset)
+        widget.setTextCursor(caret)
+        widget.ensureCursorVisible()
+
+    # -- the word completion --------------------------------------------
+
+    def _trigger_word_completion(self):
+        """The Ctrl/Cmd+Space action: the candidates of the fragment
+        the caret sits at (the split pane's typing stays out - the
+        list is the tab editor's own display)."""
+        if self.split_pane.isVisible() \
+                and QApplication.focusWidget() is self.split_editor:
+            return
+        widget = self._current_editor()
+        if widget is None:
+            return
+        self._word_completion.open(widget)
 
     # ------------------------------------------------------------------
     # 2.10.0: the preview (the modes, the debounced refresh, the worker)
