@@ -20,6 +20,8 @@ from urllib.parse import quote
 
 import sieve_notes
 
+from sieve_tray_export_html import footnote_rows
+
 # the browser check folder for slides under the tray's own store
 # (outside every vault): one fixed place per note, reused with
 # overwrite, swept at startup
@@ -93,6 +95,10 @@ def result_rows(result):
         rows.append(("slides_notes_path", result.get("notes_path")))
     if result.get("notes_sha256") is not None:
         rows.append(("slides_notes_sha256", result.get("notes_sha256")))
+    # v2.23.0: the footnote counts ride the end - only the words the
+    # return carries (the engine's default, the raw call, answers
+    # without the footnotes key and the rows stay out)
+    rows.extend(footnote_rows(result.get("footnotes")))
     return rows
 
 

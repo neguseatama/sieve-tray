@@ -18,7 +18,8 @@ them.
 
 import sieve_notes
 
-from sieve_tray_export_html import math_rows
+from sieve_tray_export_html import (footnote_rows, footnotes_draw_word,
+                                    math_rows)
 from sieve_tray_selection import call_args as selection_call_args
 
 
@@ -50,14 +51,17 @@ def embed_state_key(word):
 def result_rows(result):
     """The result table rows: the chapter count, the attachments the
     book carries, the attachments left out, the link state counts, the
-    embed state counts, the math counts and the sha256 - all verbatim
-    from the engine return.  The link and embed states ride the
-    engine's own ``EXPORT_SITE_LINK_STATES`` and
+    embed state counts, the math counts, the footnote counts and the
+    sha256 - all verbatim from the engine return.  The link and embed
+    states ride the engine's own ``EXPORT_SITE_LINK_STATES`` and
     ``EXPORT_SITE_EMBED_STATES`` (the same counters the export site
     lane uses) in the engine's own order.  The math counts ride before
     the closing sha256 row when the return carries them (the same rows
     the editor's status shows; a math value with nothing rendered and
-    nothing refused yields no rows)."""
+    nothing refused yields no rows).  The 2.23.0 footnote counts ride
+    the same place - only the words the return carries (the engine's
+    default, the raw call, answers without the ``footnotes`` key and
+    the rows stay out)."""
     rows = [
         ("export_epub_chapters", result.get("chapters")),
         ("export_epub_attachments", result.get("attachments")),
@@ -71,12 +75,13 @@ def result_rows(result):
     for w in sieve_notes.EXPORT_SITE_EMBED_STATES:
         rows.append((embed_state_key(w), embeds.get(w)))
     rows.extend(math_rows(result.get("math")))
+    rows.extend(footnote_rows(result.get("footnotes")))
     rows.append(("export_epub_sha256", result.get("sha256")))
     return rows
 
 
-def call_args(math_on, aliases_on, title="", *, component=False,
-              where_lines=(), exclude_lines=()):
+def call_args(math_on, aliases_on, title="", *, footnotes=False,
+              component=False, where_lines=(), exclude_lines=()):
     """The engine call arguments of the book's own choices: the math
     render flag, the alias resolution flag and the book title - every
     off or empty choice hands no argument at all (the engine's own
@@ -86,7 +91,9 @@ def call_args(math_on, aliases_on, title="", *, component=False,
     book lane takes none of them.  The 2.20.0 selection parts (the
     connected component, the where predicates and the exclude paths)
     ride the same rule through the shared selection layer - the book
-    shares them with the site."""
+    shares them with the site.  The 2.23.0 footnote draw choice rides
+    the same rule - the saved value is shared with the site lane, and
+    an off choice hands no argument at all."""
     extra = {}
     if math_on:
         extra["math"] = "mathml"
@@ -94,6 +101,8 @@ def call_args(math_on, aliases_on, title="", *, component=False,
         extra["aliases"] = True
     if title and str(title).strip():
         extra["title"] = str(title).strip()
+    if footnotes:
+        extra["footnotes"] = footnotes_draw_word()
     extra.update(selection_call_args(component, where_lines, exclude_lines))
     return extra
 

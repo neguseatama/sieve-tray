@@ -1228,6 +1228,19 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                     "(depth_limit)",
         "embed_expand_fragment_missing": "Embeds with a missing fragment "
                                          "(fragment_missing)",
+        # v2.23.0: the footnote draw choice (the editor's export panel,
+        # the export page's site and book lanes, the slides page) and
+        # the footnote counts of the export returns.  The count names
+        # are one set for every lane, and the words in parentheses are
+        # the engine's own return keys.
+        "footnotes_draw_cb": "Draw the footnotes",
+        "footnotes_draw_tooltip":
+            "Draws the [^id] footnotes into the export: the referenced "
+            "definitions gather, numbered, at the end of the file, and "
+            "the counts ride the result.",
+        "footnote_rendered": "Footnotes drawn (rendered)",
+        "footnote_undefined": "Markers without a definition (undefined)",
+        "footnote_unused": "Definitions without a marker (unused)",
         # 2.13.0: the editor's conversion (document <-> outline)
         "editor_convert_button": "Convert",
         "editor_convert_tooltip": "Converts the open note between the "
@@ -2914,6 +2927,17 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                     "(depth_limit)",
         "embed_expand_fragment_missing": "先のない埋め込み "
                                          "(fragment_missing)",
+        # v2.23.0: 脚注を描く選択（エディタの書き出し行、書き出し
+        # ページのサイトと電子書籍、スライドページ）と、書き出しの
+        # 返り値の脚注の件数。件数の名前はすべての書き出しで同じ
+        # 1 組で、括弧の中の語はエンジンの返り値の名前そのもの。
+        "footnotes_draw_cb": "脚注を描く",
+        "footnotes_draw_tooltip":
+            "書き出しに脚注 [^id] を描きます。参照された定義は番号付きで"
+            "ファイルの末尾に集まり、件数が結果に乗ります。",
+        "footnote_rendered": "描いた脚注 (rendered)",
+        "footnote_undefined": "定義のない参照 (undefined)",
+        "footnote_unused": "参照のない定義 (unused)",
 
         # 2.13.0: エディタの変換（文書 ⇔ アウトライン）
         "editor_convert_button": "変換",

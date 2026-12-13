@@ -143,10 +143,51 @@ def speaker_notes_key(word):
     return "slides_speaker_" + str(word)
 
 
+def footnotes_draw_word():
+    """The word the draw choice hands the engine (``footnotes='render'``
+    in the 0.19.1 contract), read from the engine's own
+    ``EXPORT_FOOTNOTES`` at call time - Tray carries no copy of the
+    word.  The engine's own call signature names its raw default (the
+    word that keeps the previous bytes), so the draw word is the one
+    ``EXPORT_FOOTNOTES`` entry that is not that default."""
+    default = inspect.signature(sieve_notes.export_html).parameters[
+        "footnotes"].default
+    rest = [w for w in sieve_notes.EXPORT_FOOTNOTES if w != default]
+    if len(rest) != 1:
+        raise RuntimeError(
+            "EXPORT_FOOTNOTES does not name one non-default word: "
+            + repr(sieve_notes.EXPORT_FOOTNOTES))
+    return rest[0]
+
+
+FOOTNOTE_COUNT_WORDS = ("rendered", "undefined", "unused")
+
+
+def footnote_key(word):
+    """The footnote count word's display key (``footnote_`` + word) -
+    one set of names serves every export lane that carries the counts
+    (the editor's status, the export page's table, the book and the
+    slide decks)."""
+    return "footnote_" + str(word)
+
+
+def footnote_rows(footnotes):
+    """The footnote count rows of one export return's ``footnotes``
+    value - only the words the value carries (a return without the
+    ``footnotes`` key, the engine's own default, yields no rows; a
+    count of zero rides as a zero row).  The words ride the 0.19.1
+    return shape the design measured (rendered, undefined, unused) and
+    the tests re-pin them against the installed engine."""
+    if not isinstance(footnotes, dict):
+        return []
+    return [(footnote_key(w), footnotes[w])
+            for w in FOOTNOTE_COUNT_WORDS if w in footnotes]
+
+
 def call_args(math_on, toc_on, embeds_expand=False, *, theme=None,
               aliases=False, tag_pages=False, date_pages=False,
-              speaker_notes=None, component=False, where_lines=(),
-              exclude_lines=()):
+              speaker_notes=None, footnotes=False, component=False,
+              where_lines=(), exclude_lines=()):
     """The engine call arguments of the checkboxes and the combos: all
     off and on the defaults hands no argument at all (the engine's own
     defaults keep the output byte-identical to the previous version),
@@ -156,7 +197,10 @@ def call_args(math_on, toc_on, embeds_expand=False, *, theme=None,
     the pages can hand the combo's current word as it is.  The 2.20.0
     selection parts (the connected component, the where predicates and
     the exclude paths) ride the same rule through the shared selection
-    layer - every off or empty choice hands no argument at all."""
+    layer - every off or empty choice hands no argument at all.  The
+    2.23.0 footnote draw choice rides the same rule - off hands no
+    argument at all, on carries the engine's own draw word (read from
+    the engine's EXPORT_FOOTNOTES, Tray carries no copy)."""
     kwargs = {}
     if math_on:
         kwargs["math"] = "mathml"
@@ -175,6 +219,8 @@ def call_args(math_on, toc_on, embeds_expand=False, *, theme=None,
     if speaker_notes is not None and \
             speaker_notes != speaker_notes_default_word():
         kwargs["speaker_notes"] = speaker_notes
+    if footnotes:
+        kwargs["footnotes"] = footnotes_draw_word()
     kwargs.update(selection_call_args(component, where_lines, exclude_lines))
     return kwargs
 

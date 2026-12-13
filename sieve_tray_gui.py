@@ -3672,18 +3672,23 @@ class PreviewWorker(QObject):
     finished = Signal(object)   # (relpath, text, result, thread ident)
     failed = Signal(str)
 
-    def __init__(self, relpath, text, link_states, *, math=False):
+    def __init__(self, relpath, text, link_states, *, math=False,
+                 footnotes=False):
         super().__init__()
         self.relpath = relpath
         self.text = text
         self.link_states = link_states
         self.math = bool(math)
+        # v2.23.0: the footnote draw choice - the pane shows the
+        # engine's own footnote HTML, verbatim
+        self.footnotes = bool(footnotes)
 
     def run(self):
         try:
             self.progress.emit("preview")
             out = editor.render_preview(self.text, self.link_states,
-                                        math=self.math)
+                                        math=self.math,
+                                        footnotes=self.footnotes)
             self.finished.emit((self.relpath, self.text, out,
                                 threading.get_ident()))
         except Exception as e:
@@ -5362,11 +5367,20 @@ class ExportSitePage(QScrollArea):
             self._("export_site_date_pages_cb"))
         self.export_site_date_pages_cb.setToolTip(
             self._("export_site_date_pages_tooltip"))
+        # v2.23.0: the footnote draw choice - one saved value shared by
+        # the site lane and the book lane (the checkbox stays the same
+        # across the format switch; the engine's default, the off
+        # choice, hands no argument at all)
+        self.export_site_footnotes_cb = QCheckBox(
+            self._("footnotes_draw_cb"))
+        self.export_site_footnotes_cb.setToolTip(
+            self._("footnotes_draw_tooltip"))
         params.addWidget(QLabel(self._("export_theme_label")), 4, 0)
         params.addWidget(self.export_site_theme_combo, 4, 1)
         params.addWidget(self.export_site_aliases_cb, 4, 2, 1, 2)
         params.addWidget(self.export_site_tag_pages_cb, 4, 4, 1, 2)
         params.addWidget(self.export_site_date_pages_cb, 5, 0, 1, 3)
+        params.addWidget(self.export_site_footnotes_cb, 5, 3, 1, 3)
         self._restore_theme_combo(self.export_site_theme_combo,
                                   "export_site_theme")
         self._restore_flag(self.export_site_aliases_cb,
@@ -5375,11 +5389,14 @@ class ExportSitePage(QScrollArea):
                            "export_site_tag_pages")
         self._restore_flag(self.export_site_date_pages_cb,
                            "export_site_date_pages")
+        self._restore_flag(self.export_site_footnotes_cb,
+                           "export_footnotes")
         for cb, key in (
                 (self.export_site_aliases_cb, "export_site_aliases"),
                 (self.export_site_tag_pages_cb, "export_site_tag_pages"),
                 (self.export_site_date_pages_cb,
-                 "export_site_date_pages")):
+                 "export_site_date_pages"),
+                (self.export_site_footnotes_cb, "export_footnotes")):
             cb.toggled.connect(self._invalidate_preview)
             cb.toggled.connect(lambda on, k=key: self._store_flag(k, on))
         self.export_site_theme_combo.currentIndexChanged.connect(
@@ -5736,6 +5753,7 @@ class ExportSitePage(QScrollArea):
                     self.export_site_math_cb.isChecked(),
                     self.export_site_aliases_cb.isChecked(),
                     self.export_epub_title_edit.text(),
+                    footnotes=self.export_site_footnotes_cb.isChecked(),
                     component=component,
                     where_lines=where_lines,
                     exclude_lines=exclude_lines)))
@@ -5759,6 +5777,7 @@ class ExportSitePage(QScrollArea):
                 aliases=self.export_site_aliases_cb.isChecked(),
                 tag_pages=self.export_site_tag_pages_cb.isChecked(),
                 date_pages=self.export_site_date_pages_cb.isChecked(),
+                footnotes=self.export_site_footnotes_cb.isChecked(),
                 component=component,
                 where_lines=where_lines,
                 exclude_lines=exclude_lines)))
@@ -6001,6 +6020,7 @@ class ExportSitePage(QScrollArea):
                     self.export_site_math_cb.isChecked(),
                     self.export_site_aliases_cb.isChecked(),
                     self.export_epub_title_edit.text(),
+                    footnotes=self.export_site_footnotes_cb.isChecked(),
                     component=component,
                     where_lines=where_lines,
                     exclude_lines=exclude_lines),
@@ -6021,6 +6041,7 @@ class ExportSitePage(QScrollArea):
                 aliases=self.export_site_aliases_cb.isChecked(),
                 tag_pages=self.export_site_tag_pages_cb.isChecked(),
                 date_pages=self.export_site_date_pages_cb.isChecked(),
+                footnotes=self.export_site_footnotes_cb.isChecked(),
                 component=component,
                 where_lines=where_lines,
                 exclude_lines=exclude_lines),
@@ -6159,6 +6180,14 @@ class SlidesPage(QScrollArea):
         params.addWidget(self.slides_aliases_cb, 1, 2)
         params.addWidget(QLabel(self._("slides_speaker_label")), 1, 3)
         params.addWidget(self.slides_speaker_combo, 1, 4)
+        # v2.23.0: the footnote draw choice (default off - the engine's
+        # own default keeps the output byte-identical; on carries the
+        # engine's own draw word, read from the engine's
+        # EXPORT_FOOTNOTES, to the browser check and the export).  The
+        # choice rides the settings.
+        self.slides_footnotes_cb = QCheckBox(self._("footnotes_draw_cb"))
+        self.slides_footnotes_cb.setToolTip(self._("footnotes_draw_tooltip"))
+        params.addWidget(self.slides_footnotes_cb, 2, 0, 1, 2)
         self.slides_theme_combo.setToolTip(
             self._("export_theme_tooltip"))
         self.slides_speaker_combo.setToolTip(
@@ -6167,6 +6196,8 @@ class SlidesPage(QScrollArea):
         self._restore_theme_combo(self.slides_theme_combo, "slides_theme")
         self.slides_aliases_cb.setChecked(self._stored_flag("slides_aliases"))
         self._restore_speaker_combo()
+        self.slides_footnotes_cb.setChecked(
+            self._stored_flag("slides_footnotes"))
         self.slides_theme_combo.currentIndexChanged.connect(
             lambda _i: self._store_combo_word(self.slides_theme_combo,
                                               "slides_theme"))
@@ -6175,6 +6206,8 @@ class SlidesPage(QScrollArea):
         self.slides_speaker_combo.currentIndexChanged.connect(
             lambda _i: self._store_combo_word(self.slides_speaker_combo,
                                               "slides_speaker_notes"))
+        self.slides_footnotes_cb.toggled.connect(
+            lambda on: self._store_flag("slides_footnotes", on))
 
         # -- the browser check row: the preview opens the default
         # browser, on this click only
@@ -6404,15 +6437,16 @@ class SlidesPage(QScrollArea):
             and bool(self.slides_outdir_edit.text().strip()))
 
     def _speaker_extra(self):
-        """The engine call arguments of the theme, the alias resolution
-        and the speaker-notes handling - one assembly for the browser
-        check and the export (the pure layer suppresses the engine's
-        own defaults)."""
+        """The engine call arguments of the theme, the alias resolution,
+        the speaker-notes handling and the footnote draw choice - one
+        assembly for the browser check and the export (the pure layer
+        suppresses the engine's own defaults)."""
         return export_html_model.call_args(
             math_on=False, toc_on=False,
             theme=self.slides_theme_combo.currentData(),
             aliases=self.slides_aliases_cb.isChecked(),
-            speaker_notes=self.slides_speaker_combo.currentData())
+            speaker_notes=self.slides_speaker_combo.currentData(),
+            footnotes=self.slides_footnotes_cb.isChecked())
 
     def run_browser_check(self):
         """The browser check: the note renders to one slide-deck HTML
@@ -8814,10 +8848,16 @@ class EditorPage(QScrollArea):
         text = widget.toPlainText()
         link_states = self._index.resolve_note(widget.relpath, text)
         widget.link_states = link_states
+        # v2.23.0: the footnote draw choice rides the preview too - the
+        # pane shows the engine's own footnote HTML
+        footnotes = bool(getattr(self, "html_footnotes_cb", None)
+                         is not None
+                         and self.html_footnotes_cb.isChecked())
         self._start_preview_worker(
             PreviewWorker(widget.relpath, text, link_states,
                           math=self._preview_math
-                          and self.preview_pane.renders_math()))
+                          and self.preview_pane.renders_math(),
+                          footnotes=footnotes))
 
     def _start_preview_worker(self, worker):
         """One render at a time, the index thread's guard (a still
@@ -9153,6 +9193,14 @@ class EditorPage(QScrollArea):
         # embeds='expand' to the export and the browser check)
         self.html_embeds_cb = QCheckBox(self._("editor_html_embeds_cb"))
         row.addWidget(self.html_embeds_cb)
+        # v2.23.0: the footnote draw choice (default off - the engine's
+        # own default keeps the output byte-identical; on carries the
+        # engine's own draw word, read from the engine's
+        # EXPORT_FOOTNOTES, to the export, the browser check and the
+        # in-app preview).  The choice rides the settings.
+        self.html_footnotes_cb = QCheckBox(self._("footnotes_draw_cb"))
+        self.html_footnotes_cb.setToolTip(self._("footnotes_draw_tooltip"))
+        row.addWidget(self.html_footnotes_cb)
         # v2.18.0: the theme and the alias resolution (the theme words
         # ride the engine's own EXPORT_THEMES, the display names the
         # per-word keys; both start on the engine's own default and
@@ -9172,11 +9220,15 @@ class EditorPage(QScrollArea):
                                   "editor_html_theme")
         self.html_aliases_cb.setChecked(
             self._stored_flag("editor_html_aliases"))
+        self.html_footnotes_cb.setChecked(
+            self._stored_flag("editor_html_footnotes"))
         self.html_theme_combo.currentIndexChanged.connect(
             lambda _i: self._store_combo_word(self.html_theme_combo,
                                               "editor_html_theme"))
         self.html_aliases_cb.toggled.connect(
             lambda on: self._store_flag("editor_html_aliases", on))
+        self.html_footnotes_cb.toggled.connect(
+            lambda on: self._store_flag("editor_html_footnotes", on))
         self.html_export_button = QPushButton(
             self._("editor_html_export_button"))
         self.html_export_button.setEnabled(False)
@@ -9671,7 +9723,8 @@ class EditorPage(QScrollArea):
                 self.html_toc_cb.isChecked(),
                 self.html_embeds_cb.isChecked(),
                 theme=self.html_theme_combo.currentData(),
-                aliases=self.html_aliases_cb.isChecked())))
+                aliases=self.html_aliases_cb.isChecked(),
+                footnotes=self.html_footnotes_cb.isChecked())))
         if not started:
             self.html_export_button.setEnabled(True)
 
@@ -9694,11 +9747,13 @@ class EditorPage(QScrollArea):
         # v2.16.0: the embeds choice rides the browser check too - the
         # preview matches the export's embed expansion.  v2.18.0: the
         # theme and the alias resolution ride the same choices the
-        # export does
+        # export does.  v2.23.0: the footnote draw choice rides the
+        # same row - the check shows the drawn footnotes
         extra = export_html_model.call_args(
             True, False, self.html_embeds_cb.isChecked(),
             theme=self.html_theme_combo.currentData(),
-            aliases=self.html_aliases_cb.isChecked())
+            aliases=self.html_aliases_cb.isChecked(),
+            footnotes=self.html_footnotes_cb.isChecked())
         started = self._start_html_worker(RenameWorker(
             self._vault, "browser_check", note=widget.relpath,
             out_dir=str(check_out),
@@ -9724,6 +9779,12 @@ class EditorPage(QScrollArea):
         # does not yet carry the embeds value, so the rows stay empty
         # until the engine adds them)
         for row_key, count in export_html_model.embed_expand_rows(result):
+            text += "\n" + self._(row_key) + ": " + str(count)
+        # v2.23.0: the footnote counts ride the status too - only the
+        # words the return carries (the engine's default answers
+        # without the footnotes value, so the rows stay out)
+        for row_key, count in export_html_model.footnote_rows(
+                result.get("footnotes")):
             text += "\n" + self._(row_key) + ": " + str(count)
         self.html_status_label.setText(text)
         if job == "browser_check":

@@ -16,7 +16,8 @@ them.
 
 import sieve_notes
 
-from sieve_tray_export_html import math_rows, embed_expand_rows
+from sieve_tray_export_html import math_rows, embed_expand_rows, \
+    footnote_rows
 
 
 def link_state_words():
@@ -90,6 +91,10 @@ def result_rows(result):
     if result.get("date_pages") is not None:
         rows.append(("export_site_date_pages", result.get("date_pages")))
     rows.extend(math_rows(result.get("math")))
+    # v2.23.0: the footnote counts ride the end - only the words the
+    # return carries (the engine's default, the raw call, answers
+    # without the footnotes key and the rows stay out)
+    rows.extend(footnote_rows(result.get("footnotes")))
     return rows
 
 

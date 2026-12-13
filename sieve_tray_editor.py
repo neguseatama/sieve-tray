@@ -835,7 +835,7 @@ def _replace_math(doc):
     return _MATH_BLOCK_RE.sub(_block_math_substitute, doc)
 
 
-def render_preview(text, link_states, *, math=False):
+def render_preview(text, link_states, *, math=False, footnotes=False):
     """The read-only preview of one buffer: ``{"html", "links",
     "headings"}``.  ``html`` is a full document built from the
     engine's block tree (headings, paragraphs, lists, code, quotes,
@@ -846,8 +846,14 @@ def render_preview(text, link_states, *, math=False):
     ``headings`` is ``[(level, text)]`` in document order.  With
     ``math=True`` the rendered inline formulas and the ``$$`` math
     blocks carry the engine's MathML instead (the refused formulas
-    stay verbatim).  The same arguments always produce the same bytes;
-    nothing here writes."""
+    stay verbatim).  With ``footnotes=True`` the body rides the
+    engine's own footnote render pass (0.19.1) - the definition
+    paragraphs leave the body, the references take the engine's own
+    numbers and links, and the referenced definitions gather into the
+    engine's own ``<section class="footnotes">`` at the end; the
+    engine's HTML is used verbatim, Tray draws no footnote of its own.
+    The same arguments always produce the same bytes; nothing here
+    writes."""
     text = str(text)
     rows = _wikilink_rows(link_states)
     pending = _pending_by_line(rows)
@@ -967,6 +973,20 @@ def render_preview(text, link_states, *, math=False):
         elif btype == "rule":
             body.append("<hr>")
         index += 1
+
+    if footnotes:
+        # the 2.23.0 footnote draw choice: the body rides the engine's
+        # own footnote render pass - the engine's HTML is used
+        # verbatim (the definition paragraphs leave the body, the
+        # references take the engine's numbers and links, the
+        # referenced definitions gather into the engine's own
+        # <section class="footnotes">), Tray draws no footnote of its
+        # own.  The pass reads one block per line, so the blocks ride
+        # their own lines here only (the default doc keeps the
+        # previous bytes).
+        joined = "\n".join(body)
+        rendered, _counts = sieve_notes._footnote_render_pass(joined)
+        body = rendered.split("\n")
 
     doc = ('<!doctype html><html><head><meta charset="utf-8">'
            "<style>%s</style></head><body>%s</body></html>"
