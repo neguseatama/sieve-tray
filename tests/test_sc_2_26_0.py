@@ -505,7 +505,7 @@ def test_sc_t06_word_completion_gui(tmp_path):
 
 def test_sc_t07_page_defs_version_and_i18n():
     import sieve_tray
-    assert sieve_tray.__version__ == "2.26.0"
+    assert sieve_tray.__version__ == "2.27.0"
     from sieve_tray_gui import PAGE_DEFS
     assert len(PAGE_DEFS) == 31
     from sieve_tray_i18n import STRINGS, tr

@@ -16,11 +16,41 @@ are read from the engine module at call time - Tray carries no copy of
 them.
 """
 
+from pathlib import Path
+
 import sieve_notes
 
 from sieve_tray_export_html import (footnote_rows, footnotes_draw_word,
+                                    highlight_default_word, highlight_rows,
                                     math_rows)
 from sieve_tray_selection import call_args as selection_call_args
+
+# the cover extensions the book lane takes, measured on the published
+# wheel: a different extension (or a path that is not a file inside the
+# vault) is invalid_arguments.  The engine carries no public constant
+# for them, so the extensions ride the pin the tests keep aligned with
+# the engine's own returns (the attachments page's way).
+COVER_IMAGE_EXTS = ("png", "jpg", "jpeg", "gif")
+
+
+def cover_choices(vault):
+    """The cover choices the page offers: the vault's own image files
+    with the extensions the book lane takes, as the vault-relative
+    paths in the ascending order of the walk.  Hidden folders stay out
+    (the engine's own walk skips them); the listing is read-only, and
+    a path outside the vault can never appear in it, so the page's
+    choice can never leave the vault."""
+    root = Path(vault)
+    choices = []
+    if root.is_dir():
+        for path in sorted(root.rglob("*")):
+            rel = path.relative_to(root)
+            if any(part.startswith(".") for part in rel.parts):
+                continue
+            if path.is_file() and \
+                    path.suffix.lower()[1:] in COVER_IMAGE_EXTS:
+                choices.append(rel.as_posix())
+    return choices
 
 
 def error_words():
@@ -48,12 +78,13 @@ def embed_state_key(word):
     return "export_epub_embed_" + str(word)
 
 
-def result_rows(result):
+def result_rows(result, tr_fn=None):
     """The result table rows: the chapter count, the attachments the
     book carries, the attachments left out, the link state counts, the
-    embed state counts, the math counts, the footnote counts and the
-    sha256 - all verbatim from the engine return.  The link and embed
-    states ride the engine's own ``EXPORT_SITE_LINK_STATES`` and
+    embed state counts, the math counts, the footnote counts, the
+    color-coding counts, the cover value and the sha256 - all verbatim
+    from the engine return.  The link and embed states ride the
+    engine's own ``EXPORT_SITE_LINK_STATES`` and
     ``EXPORT_SITE_EMBED_STATES`` (the same counters the export site
     lane uses) in the engine's own order.  The math counts ride before
     the closing sha256 row when the return carries them (the same rows
@@ -61,7 +92,11 @@ def result_rows(result):
     nothing refused yields no rows).  The 2.23.0 footnote counts ride
     the same place - only the words the return carries (the engine's
     default, the raw call, answers without the ``footnotes`` key and
-    the rows stay out)."""
+    the rows stay out).  The 2.27.0 color-coding counts ride after the
+    footnote counts - the same rows the site and the slides show.  The
+    cover row rides when the return carries the value (the path and
+    the bytes of the book's cover image; with ``tr_fn`` the wording
+    rides the i18n layer, without it the raw path rides)."""
     rows = [
         ("export_epub_chapters", result.get("chapters")),
         ("export_epub_attachments", result.get("attachments")),
@@ -76,24 +111,39 @@ def result_rows(result):
         rows.append((embed_state_key(w), embeds.get(w)))
     rows.extend(math_rows(result.get("math")))
     rows.extend(footnote_rows(result.get("footnotes")))
+    rows.extend(highlight_rows(result.get("highlight"), tr_fn))
+    cover = result.get("cover")
+    if isinstance(cover, dict) and cover:
+        if tr_fn is not None:
+            value = tr_fn("epub_cover_value", path=str(cover.get("path")),
+                          n=cover.get("bytes") or 0)
+        else:
+            value = str(cover.get("path"))
+        rows.append(("epub_cover", value))
     rows.append(("export_epub_sha256", result.get("sha256")))
     return rows
 
 
 def call_args(math_on, aliases_on, title="", *, footnotes=False,
+              highlight=None, author="", description="", cover="",
               component=False, where_lines=(), exclude_lines=()):
     """The engine call arguments of the book's own choices: the math
     render flag, the alias resolution flag and the book title - every
     off or empty choice hands no argument at all (the engine's own
     defaults keep the plain call).  The site-only choices (the theme,
     the table of contents, the note-embed expansion, the tag and date
-    pages, the attachment copy) never ride the book call - the engine's
-    book lane takes none of them.  The 2.20.0 selection parts (the
-    connected component, the where predicates and the exclude paths)
-    ride the same rule through the shared selection layer - the book
-    shares them with the site.  The 2.23.0 footnote draw choice rides
-    the same rule - the saved value is shared with the site lane, and
-    an off choice hands no argument at all."""
+    pages, the attachment copy, the paper and the orientation) never
+    ride the book call - the engine's book lane takes none of them.
+    The 2.20.0 selection parts (the connected component, the where
+    predicates and the exclude paths) ride the same rule through the
+    shared selection layer - the book shares them with the site.  The
+    2.23.0 footnote draw choice rides the same rule - the saved value
+    is shared with the site lane, and an off choice hands no argument
+    at all.  The 2.27.0 choices ride the same rules: the color-coding
+    word is the engine's own and its default hands no argument; an
+    empty or blank author or description hands no argument; a cover
+    choice of none (the empty data) hands no argument, a chosen image
+    carries its vault-relative path."""
     extra = {}
     if math_on:
         extra["math"] = "mathml"
@@ -103,6 +153,15 @@ def call_args(math_on, aliases_on, title="", *, footnotes=False,
         extra["title"] = str(title).strip()
     if footnotes:
         extra["footnotes"] = footnotes_draw_word()
+    if highlight is not None and \
+            highlight != highlight_default_word():
+        extra["highlight"] = highlight
+    if author and str(author).strip():
+        extra["author"] = str(author).strip()
+    if description and str(description).strip():
+        extra["description"] = str(description).strip()
+    if cover:
+        extra["cover"] = str(cover)
     extra.update(selection_call_args(component, where_lines, exclude_lines))
     return extra
 

@@ -1,6 +1,6 @@
 [English](README.md) | **日本語**
 
-# Sieve Tray v2.26.0
+# Sieve Tray v2.27.0
 
 **毎日のノートと、渡す前の確認を 1 つにまとめたデスクトップアプリ**
 
@@ -147,7 +147,10 @@ manifest のダイジェストが確認と同じかを画面に出します。�
 除外（相対パス）で外すの 3 つの部品をとり、起点からたどる範囲を細かく
 決められます。空のときは書き出しへの影響はありません。「脚注を描く」
 チェックは、サイトと電子書籍のどちらでも `[^id]` の脚注を番号付きで
-描き、件数も結果に出ます。表に出るのは
+描き、件数も結果に出ます。色分けの選び方はどのレーンでも書き出す
+ページのコードブロックを色分けし、用紙と向きは HTML のページの印刷の
+規則を決め、本には vault の中の画像から選んだ表紙と著者・説明が
+入ります。表に出るのは
 件数とダイジェストだけで、ノートの本文は画面に出ません。
 
 詳しいことは [docs/export-page.md](docs/export-page.md) にあります。
@@ -381,7 +384,7 @@ python3 sieve_tray.py table-diff <A.csv> <B.csv> --key id -o <出力先>
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.26.0
+    rev: v2.27.0
     hooks:
       - id: sieve-check
 ```
@@ -389,7 +392,7 @@ repos:
 ワークフローでは次のように呼びます。
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.26.0
+- uses: neguseatama/sieve-tray@v2.27.0
   with:
     paths: docs
 ```

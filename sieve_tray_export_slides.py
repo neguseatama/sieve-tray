@@ -20,7 +20,7 @@ from urllib.parse import quote
 
 import sieve_notes
 
-from sieve_tray_export_html import footnote_rows
+from sieve_tray_export_html import footnote_rows, highlight_rows
 
 # the browser check folder for slides under the tray's own store
 # (outside every vault): one fixed place per note, reused with
@@ -59,7 +59,7 @@ def embed_state_key(word):
     return "slides_embed_" + str(word)
 
 
-def result_rows(result):
+def result_rows(result, tr_fn=None):
     """The result table rows: the slide count, the split mode, the
     attachments, the link state counts, the embed state counts, the
     written file name and the sha256 - all verbatim from the engine
@@ -99,6 +99,10 @@ def result_rows(result):
     # return carries (the engine's default, the raw call, answers
     # without the footnotes key and the rows stay out)
     rows.extend(footnote_rows(result.get("footnotes")))
+    # v2.27.0: the color-coding counts ride after them - only the
+    # values the return carries (the engine's default answers without
+    # the highlight key and the rows stay out)
+    rows.extend(highlight_rows(result.get("highlight"), tr_fn))
     return rows
 
 

@@ -121,7 +121,21 @@ requires-python = ">=3.10"
 # three-note vault and the book 5 / 1 / 1, the two-slide deck 2 / 1 /
 # 0), and the calls without the keyword stay byte-identical (the
 # default output carries no footnotes key).
-dependencies = ["sieve-lens[pdf,html-css-full]>=0.24.0", "sieve-scope>=1.5.0", "sieve-referee>=1.6.0", "sieve-notes>=0.19.1", "sieve-probe>=0.6.0,<1"]
+# v2.27.0 (the export choices): sieve-notes>=0.22.0 - the published
+# 0.22.0 carries the highlight keyword on all four export lanes
+# (export_html, export_vault, export_slides, export_epub) with the
+# EXPORT_HIGHLIGHT word list, the paper and the orientation keywords on
+# the two HTML lanes with EXPORT_PAPER and EXPORT_ORIENTATION, and the
+# author, description and cover keywords on the book lane, whose return
+# gains the highlight counts (blocks, languages, plain) and the cover
+# value (path, bytes) when the choices ride the call.  Measured in a
+# fresh venv against the PyPI 0.22.0 wheel: the print theme with the
+# a4 paper and the landscape orientation writes one @page{margin:18mm}
+# and one @page{size:A4 landscape} into every exported page's style,
+# the book with the author, the description and the cover writes
+# <dc:creator>, <dc:description> and the cover-image item into
+# content.opf, and the calls without the keywords stay byte-identical.
+dependencies = ["sieve-lens[pdf,html-css-full]>=0.24.0", "sieve-scope>=1.5.0", "sieve-referee>=1.6.0", "sieve-notes>=0.22.0", "sieve-probe>=0.6.0,<1"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
