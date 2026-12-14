@@ -17,7 +17,7 @@ them.
 import sieve_notes
 
 from sieve_tray_export_html import math_rows, embed_expand_rows, \
-    footnote_rows
+    footnote_rows, highlight_rows
 
 
 def link_state_words():
@@ -59,7 +59,7 @@ def error_key(word):
     return "export_site_error_" + str(word)
 
 
-def result_rows(result):
+def result_rows(result, tr_fn=None):
     """The preview/summary rows: the totals (the pages, the
     attachments, the file count) and the manifest digest verbatim, then
     the link states and the embed states in the engine's own decision
@@ -95,6 +95,10 @@ def result_rows(result):
     # return carries (the engine's default, the raw call, answers
     # without the footnotes key and the rows stay out)
     rows.extend(footnote_rows(result.get("footnotes")))
+    # v2.27.0: the color-coding counts ride after them - only the
+    # values the return carries (the engine's default answers without
+    # the highlight key and the rows stay out)
+    rows.extend(highlight_rows(result.get("highlight"), tr_fn))
     return rows
 
 

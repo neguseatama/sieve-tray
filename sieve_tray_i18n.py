@@ -1288,6 +1288,57 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "footnote_rendered": "Footnotes drawn (rendered)",
         "footnote_undefined": "Markers without a definition (undefined)",
         "footnote_unused": "Definitions without a marker (unused)",
+        # v2.27.0: the color-coding, the paper and the orientation
+        # choices on the export lanes (the export page's site and book
+        # lanes, the slides page, the editor's export panel), the
+        # book's author, description and cover, and the color-coding
+        # and cover rows of the export returns.  The choice words ride
+        # the engine's own EXPORT_HIGHLIGHT / EXPORT_PAPER /
+        # EXPORT_ORIENTATION; the per-word keys below are complete
+        # against them, and the languages' words in the counts row are
+        # the return's own words verbatim.
+        "export_highlight_label": "Color coding",
+        "export_highlight_tooltip": "Colors the written pages' code "
+                                    "blocks (the engine's own "
+                                    "choices).",
+        "export_highlight_none": "No color coding",
+        "export_highlight_syntax": "By syntax",
+        "export_paper_label": "Paper",
+        "export_paper_tooltip": "The paper size of the written pages' "
+                                "print rules.",
+        "export_paper_unspecified": "Unspecified",
+        "export_paper_a4": "A4",
+        "export_paper_a5": "A5",
+        "export_paper_b5": "B5",
+        "export_paper_letter": "Letter",
+        "export_orientation_label": "Orientation",
+        "export_orientation_tooltip": "The orientation of the written "
+                                      "pages' print rules.",
+        "export_orientation_unspecified": "Unspecified",
+        "export_orientation_portrait": "Portrait",
+        "export_orientation_landscape": "Landscape",
+        "export_epub_author_label": "Author",
+        "export_epub_author_placeholder": "Empty hands no author",
+        "export_epub_author_tooltip": "The book's author. An empty "
+                                      "field hands the engine no "
+                                      "author at all.",
+        "export_epub_description_label": "Description",
+        "export_epub_description_placeholder": "Empty hands no "
+                                               "description",
+        "export_epub_description_tooltip": "The book's description. An "
+                                           "empty field hands the "
+                                           "engine no description at "
+                                           "all.",
+        "export_epub_cover_label": "Cover",
+        "export_epub_cover_tooltip": "The book's cover image, picked "
+                                     "from the vault's own png / jpg / "
+                                     "jpeg / gif files.",
+        "export_epub_cover_none": "None",
+        "highlight_blocks": "Color coding",
+        "highlight_blocks_value": "{n} block(s) ({langs})",
+        "highlight_plain": "Plain blocks",
+        "epub_cover": "Cover",
+        "epub_cover_value": "{path} ({n} bytes)",
         # 2.13.0: the editor's conversion (document <-> outline)
         "editor_convert_button": "Convert",
         "editor_convert_tooltip": "Converts the open note between the "
@@ -3032,6 +3083,52 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "footnote_rendered": "描いた脚注 (rendered)",
         "footnote_undefined": "定義のない参照 (undefined)",
         "footnote_unused": "参照のない定義 (unused)",
+        # v2.27.0（書き出しの選択）: 書き出しのページ（サイトと電子書籍）、
+        # スライドのページ、編集画面の書き出しパネルに加わる色分け・
+        # 用紙・向きの選び方、電子書籍の著者・説明・表紙、そして
+        # 返り値の色分けと表紙の行。選び方の語はエンジンの
+        # EXPORT_HIGHLIGHT / EXPORT_PAPER / EXPORT_ORIENTATION の
+        # とおりで、下の語ごとのキーはその語一式に揃えてある。結果の行の
+        # 言語の語は、返り値の語をそのまま見せる。
+        "export_highlight_label": "色分け",
+        "export_highlight_tooltip": "書き出すページのコードブロックを"
+                                    "色分けします（エンジンの語の"
+                                    "とおり）。",
+        "export_highlight_none": "色分けしない",
+        "export_highlight_syntax": "構文ごとに色分け",
+        "export_paper_label": "用紙",
+        "export_paper_tooltip": "書き出すページの印刷の用紙の"
+                                "サイズです。",
+        "export_paper_unspecified": "未指定",
+        "export_paper_a4": "A4",
+        "export_paper_a5": "A5",
+        "export_paper_b5": "B5",
+        "export_paper_letter": "レター",
+        "export_orientation_label": "向き",
+        "export_orientation_tooltip": "書き出すページの印刷の向きです。",
+        "export_orientation_unspecified": "未指定",
+        "export_orientation_portrait": "縦",
+        "export_orientation_landscape": "横",
+        "export_epub_author_label": "著者",
+        "export_epub_author_placeholder": "空欄なら著者を渡しません",
+        "export_epub_author_tooltip": "電子書籍の著者です。空欄のときは、"
+                                      "著者を渡しません（エンジンの"
+                                      "既定のまま）。",
+        "export_epub_description_label": "説明",
+        "export_epub_description_placeholder": "空欄なら説明を渡しません",
+        "export_epub_description_tooltip": "電子書籍の説明です。空欄の"
+                                           "ときは、説明を渡しません"
+                                           "（エンジンの既定のまま）。",
+        "export_epub_cover_label": "表紙",
+        "export_epub_cover_tooltip": "電子書籍の表紙の画像です。vault の"
+                                     "中の png / jpg / jpeg / gif から"
+                                     "選びます。",
+        "export_epub_cover_none": "なし",
+        "highlight_blocks": "色分け",
+        "highlight_blocks_value": "{n} ブロック（{langs}）",
+        "highlight_plain": "色分けなし",
+        "epub_cover": "表紙",
+        "epub_cover_value": "{path}（{n} バイト）",
 
         # 2.13.0: エディタの変換（文書 ⇔ アウトライン）
         "editor_convert_button": "変換",

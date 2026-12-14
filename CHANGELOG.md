@@ -1,5 +1,28 @@
 # Changelog
 
+## [2.27.0] - 2026-12-14
+
+### Added
+- **The color-coding choice joins every export lane**: a combo on the
+  export page (the site and the book share one saved value), the
+  slides page and the editor's export panel picks how the written
+  pages color their code blocks, and the block and language counts
+  ride the results. Off — the default — hands the engine no argument
+  and the output stays the same bytes.
+- **The paper and the orientation shape the HTML pages' print rules**:
+  the export page's site lane and the editor's export panel pick the
+  paper size and the orientation; the unspecified entry — the default
+  — hands the engine no argument.
+- **The book carries its own facts**: the book lane takes an author,
+  a description and a cover image picked from the vault's own png /
+  jpg / jpeg / gif files (none hands no cover), and the written book
+  carries them in its metadata.
+
+### Changed
+- sieve-notes floor moves to 0.22.0 (the highlight, paper,
+  orientation, author, description and cover keywords on the export
+  lanes).
+
 ## [2.26.0] - 2026-12-14
 
 ### Added

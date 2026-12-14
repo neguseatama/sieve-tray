@@ -6235,6 +6235,65 @@ class ExportSitePage(QScrollArea):
                            "export_site_date_pages")
         self._restore_flag(self.export_site_footnotes_cb,
                            "export_footnotes")
+        # v2.27.0: the color-coding, the paper and the orientation
+        # choices.  The color-coding words ride the engine's own
+        # EXPORT_HIGHLIGHT (the combo starts on the engine's own
+        # default - the plain run); the paper and the orientation words
+        # ride the engine's own EXPORT_PAPER and EXPORT_ORIENTATION,
+        # each combo starting on its unspecified entry (the first item,
+        # which hands the engine no argument at all).  The paper and
+        # the orientation are the site lane's own choices - the book
+        # lane takes none of them (they gray out with the other
+        # site-only choices); the color-coding choice rides the book
+        # lane too, so its combo stays enabled in the book mode.  All
+        # three ride the settings, and a changed choice voids the check
+        # like every other choice.
+        self.export_site_highlight_combo = QComboBox()
+        for w in export_html_model.highlight_words():
+            self.export_site_highlight_combo.addItem(
+                self._(export_html_model.highlight_key(w)), w)
+        self.export_site_paper_combo = QComboBox()
+        self.export_site_paper_combo.addItem(
+            self._("export_paper_unspecified"), None)
+        for w in export_html_model.paper_words():
+            self.export_site_paper_combo.addItem(
+                self._(export_html_model.paper_key(w)), w)
+        self.export_site_orientation_combo = QComboBox()
+        self.export_site_orientation_combo.addItem(
+            self._("export_orientation_unspecified"), None)
+        for w in export_html_model.orientation_words():
+            self.export_site_orientation_combo.addItem(
+                self._(export_html_model.orientation_key(w)), w)
+        params.addWidget(QLabel(self._("export_highlight_label")), 6, 0)
+        params.addWidget(self.export_site_highlight_combo, 6, 1)
+        params.addWidget(QLabel(self._("export_paper_label")), 6, 2)
+        params.addWidget(self.export_site_paper_combo, 6, 3)
+        params.addWidget(QLabel(self._("export_orientation_label")), 6, 4)
+        params.addWidget(self.export_site_orientation_combo, 6, 5)
+        self._restore_word_combo(self.export_site_highlight_combo,
+                                 "export_site_highlight",
+                                 export_html_model.highlight_default_word())
+        self._restore_optional_combo(self.export_site_paper_combo,
+                                     "export_site_paper")
+        self._restore_optional_combo(self.export_site_orientation_combo,
+                                     "export_site_orientation")
+        self.export_site_highlight_combo.currentIndexChanged.connect(
+            self._invalidate_preview)
+        self.export_site_highlight_combo.currentIndexChanged.connect(
+            lambda _i: self._store_combo_word(
+                self.export_site_highlight_combo,
+                "export_site_highlight"))
+        self.export_site_paper_combo.currentIndexChanged.connect(
+            self._invalidate_preview)
+        self.export_site_orientation_combo.currentIndexChanged.connect(
+            self._invalidate_preview)
+        self.export_site_paper_combo.currentIndexChanged.connect(
+            lambda _i: self._store_optional_combo(
+                self.export_site_paper_combo, "export_site_paper"))
+        self.export_site_orientation_combo.currentIndexChanged.connect(
+            lambda _i: self._store_optional_combo(
+                self.export_site_orientation_combo,
+                "export_site_orientation"))
         for cb, key in (
                 (self.export_site_aliases_cb, "export_site_aliases"),
                 (self.export_site_tag_pages_cb, "export_site_tag_pages"),
@@ -6327,6 +6386,63 @@ class ExportSitePage(QScrollArea):
         layout.addLayout(title_row)
         self.export_epub_title_edit.textChanged.connect(
             self._invalidate_preview)
+
+        # -- v2.27.0: the book's own rows (shown in the book mode only,
+        # the title row's way): the author, the description and the
+        # cover.  An empty field hands the engine no value at all (the
+        # title's rule).  The cover combo offers the vault's own images
+        # (the pure layer's listing) with the none entry first - the
+        # none entry hands the engine no cover, and a chosen entry
+        # carries the image's vault-relative path.  A changed choice
+        # voids the check like every other choice.
+        self.export_epub_author_label = QLabel(
+            self._("export_epub_author_label"))
+        self.export_epub_author_edit = QLineEdit()
+        self.export_epub_author_edit.setPlaceholderText(
+            self._("export_epub_author_placeholder"))
+        self.export_epub_author_edit.setToolTip(
+            self._("export_epub_author_tooltip"))
+        author_row = QHBoxLayout()
+        author_row.addWidget(self.export_epub_author_label)
+        author_row.addWidget(self.export_epub_author_edit, stretch=1)
+        layout.addLayout(author_row)
+        self.export_epub_description_label = QLabel(
+            self._("export_epub_description_label"))
+        self.export_epub_description_edit = QLineEdit()
+        self.export_epub_description_edit.setPlaceholderText(
+            self._("export_epub_description_placeholder"))
+        self.export_epub_description_edit.setToolTip(
+            self._("export_epub_description_tooltip"))
+        description_row = QHBoxLayout()
+        description_row.addWidget(self.export_epub_description_label)
+        description_row.addWidget(self.export_epub_description_edit,
+                                  stretch=1)
+        layout.addLayout(description_row)
+        self.export_epub_cover_label = QLabel(
+            self._("export_epub_cover_label"))
+        self.export_epub_cover_label.setToolTip(
+            self._("export_epub_cover_tooltip"))
+        self.export_epub_cover_combo = QComboBox()
+        self.export_epub_cover_combo.setToolTip(
+            self._("export_epub_cover_tooltip"))
+        self.export_epub_cover_combo.addItem(
+            self._("export_epub_cover_none"), None)
+        cover_row = QHBoxLayout()
+        cover_row.addWidget(self.export_epub_cover_label)
+        cover_row.addWidget(self.export_epub_cover_combo)
+        cover_row.addStretch(1)
+        layout.addLayout(cover_row)
+        self.export_epub_author_edit.textChanged.connect(
+            self._invalidate_preview)
+        self.export_epub_description_edit.textChanged.connect(
+            self._invalidate_preview)
+        self.export_epub_cover_combo.currentIndexChanged.connect(
+            self._invalidate_preview)
+        # the cover combo's listing follows the vault input - the drop
+        # delivery and the browse button both land here (the text
+        # changed signal carries both)
+        self.export_site_vault_edit.textChanged.connect(
+            self._refresh_cover_choices)
 
         # -- the check row: the preview runs on this click only
         run_row = QHBoxLayout()
@@ -6486,6 +6602,63 @@ class ExportSitePage(QScrollArea):
         if self.storage is not None:
             self.storage.set_setting(key, edit.toPlainText())
 
+    def _restore_word_combo(self, combo, key, default_word):
+        """The combo whose items all carry the engine's own words: the
+        stored word rides back when it is one of the items, the
+        engine's own default word otherwise (the plain run)."""
+        if self.storage is None:
+            return
+        try:
+            word = self.storage.get_setting(key) or None
+        except Exception:
+            word = None
+        words = [combo.itemData(i) for i in range(combo.count())]
+        if word not in words:
+            word = default_word
+        if word in words:
+            combo.setCurrentIndex(words.index(word))
+
+    def _restore_optional_combo(self, combo, key):
+        """The combo whose first item is the unspecified entry (the
+        data None): the stored word rides back when it is one of the
+        items, the unspecified entry otherwise."""
+        if self.storage is None:
+            return
+        try:
+            word = self.storage.get_setting(key) or None
+        except Exception:
+            word = None
+        words = [combo.itemData(i) for i in range(combo.count())]
+        if word in words:
+            combo.setCurrentIndex(words.index(word))
+
+    def _store_optional_combo(self, combo, key):
+        """The unspecified entry stores as the empty value (a missing
+        key reads the same way) - the choice rides the settings only
+        when a word is picked."""
+        if self.storage is not None:
+            word = combo.currentData()
+            self.storage.set_setting(key, str(word) if word else "")
+
+    def _refresh_cover_choices(self):
+        """The cover combo's items: the vault's own images (the pure
+        layer's listing) with the none entry first.  The vault's path
+        rides the page's input; an empty or missing vault leaves the
+        none entry alone.  A chosen image that is still listed stays
+        chosen, one that is gone falls back to the none entry."""
+        combo = self.export_epub_cover_combo
+        chosen = combo.currentData()
+        while combo.count() > 1:
+            combo.removeItem(combo.count() - 1)
+        vault = self.export_site_vault_edit.text().strip()
+        if vault:
+            for choice in epub_model.cover_choices(vault):
+                combo.addItem(choice, choice)
+        if chosen is not None:
+            words = [combo.itemData(i) for i in range(combo.count())]
+            combo.setCurrentIndex(words.index(chosen)
+                                  if chosen in words else 0)
+
     def _fill_pairs(self, rows) -> None:
         table = self.export_site_result_table
         table.setRowCount(len(rows))
@@ -6598,6 +6771,10 @@ class ExportSitePage(QScrollArea):
                     self.export_site_aliases_cb.isChecked(),
                     self.export_epub_title_edit.text(),
                     footnotes=self.export_site_footnotes_cb.isChecked(),
+                    highlight=self.export_site_highlight_combo.currentData(),
+                    author=self.export_epub_author_edit.text(),
+                    description=self.export_epub_description_edit.text(),
+                    cover=self.export_epub_cover_combo.currentData(),
                     component=component,
                     where_lines=where_lines,
                     exclude_lines=exclude_lines)))
@@ -6622,6 +6799,9 @@ class ExportSitePage(QScrollArea):
                 tag_pages=self.export_site_tag_pages_cb.isChecked(),
                 date_pages=self.export_site_date_pages_cb.isChecked(),
                 footnotes=self.export_site_footnotes_cb.isChecked(),
+                highlight=self.export_site_highlight_combo.currentData(),
+                paper=self.export_site_paper_combo.currentData(),
+                orientation=self.export_site_orientation_combo.currentData(),
                 component=component,
                 where_lines=where_lines,
                 exclude_lines=exclude_lines)))
@@ -6699,7 +6879,7 @@ class ExportSitePage(QScrollArea):
 
     def _on_epub_preview_done(self, result: dict):
         self._preview_sha256 = result.get("sha256")
-        self._fill_pairs(epub_model.result_rows(result))
+        self._fill_pairs(epub_model.result_rows(result, tr_fn=self._))
         self.export_site_status_label.setText(
             self._("export_site_status_preview_done"))
         self._update_run_enabled()
@@ -6721,7 +6901,7 @@ class ExportSitePage(QScrollArea):
 
     def _on_preview_done(self, result: dict):
         self._preview_sha256 = result.get("manifest_sha256")
-        self._fill_pairs(export_site_model.result_rows(result))
+        self._fill_pairs(export_site_model.result_rows(result, tr_fn=self._))
         self.export_site_status_label.setText(
             self._("export_site_status_preview_done"))
         self._update_run_enabled()
@@ -6807,11 +6987,20 @@ class ExportSitePage(QScrollArea):
                        self.export_site_toc_cb,
                        self.export_site_tag_pages_cb,
                        self.export_site_date_pages_cb,
-                       self.export_site_attachments_cb):
+                       self.export_site_attachments_cb,
+                       self.export_site_paper_combo,
+                       self.export_site_orientation_combo):
             widget.setEnabled(not epub)
         self.export_epub_title_label.setVisible(epub)
         self.export_epub_title_edit.setVisible(epub)
+        self.export_epub_author_label.setVisible(epub)
+        self.export_epub_author_edit.setVisible(epub)
+        self.export_epub_description_label.setVisible(epub)
+        self.export_epub_description_edit.setVisible(epub)
+        self.export_epub_cover_label.setVisible(epub)
+        self.export_epub_cover_combo.setVisible(epub)
         if epub:
+            self._refresh_cover_choices()
             self.export_site_outdir_label.setText(
                 self._("export_epub_outfile_label"))
             self.export_site_outdir_edit.setPlaceholderText(
@@ -6865,6 +7054,10 @@ class ExportSitePage(QScrollArea):
                     self.export_site_aliases_cb.isChecked(),
                     self.export_epub_title_edit.text(),
                     footnotes=self.export_site_footnotes_cb.isChecked(),
+                    highlight=self.export_site_highlight_combo.currentData(),
+                    author=self.export_epub_author_edit.text(),
+                    description=self.export_epub_description_edit.text(),
+                    cover=self.export_epub_cover_combo.currentData(),
                     component=component,
                     where_lines=where_lines,
                     exclude_lines=exclude_lines),
@@ -6886,6 +7079,9 @@ class ExportSitePage(QScrollArea):
                 tag_pages=self.export_site_tag_pages_cb.isChecked(),
                 date_pages=self.export_site_date_pages_cb.isChecked(),
                 footnotes=self.export_site_footnotes_cb.isChecked(),
+                highlight=self.export_site_highlight_combo.currentData(),
+                paper=self.export_site_paper_combo.currentData(),
+                orientation=self.export_site_orientation_combo.currentData(),
                 component=component,
                 where_lines=where_lines,
                 exclude_lines=exclude_lines),
@@ -7032,6 +7228,16 @@ class SlidesPage(QScrollArea):
         self.slides_footnotes_cb = QCheckBox(self._("footnotes_draw_cb"))
         self.slides_footnotes_cb.setToolTip(self._("footnotes_draw_tooltip"))
         params.addWidget(self.slides_footnotes_cb, 2, 0, 1, 2)
+        # v2.27.0: the color-coding choice (the engine's own
+        # EXPORT_HIGHLIGHT words; the combo starts on the engine's own
+        # default - the plain run).  The choice rides the settings and
+        # carries to the browser check and the export.
+        self.slides_highlight_combo = QComboBox()
+        for w in export_html_model.highlight_words():
+            self.slides_highlight_combo.addItem(
+                self._(export_html_model.highlight_key(w)), w)
+        params.addWidget(QLabel(self._("export_highlight_label")), 2, 2)
+        params.addWidget(self.slides_highlight_combo, 2, 3)
         self.slides_theme_combo.setToolTip(
             self._("export_theme_tooltip"))
         self.slides_speaker_combo.setToolTip(
@@ -7042,6 +7248,9 @@ class SlidesPage(QScrollArea):
         self._restore_speaker_combo()
         self.slides_footnotes_cb.setChecked(
             self._stored_flag("slides_footnotes"))
+        self._restore_word_combo(self.slides_highlight_combo,
+                                 "slides_highlight",
+                                 export_html_model.highlight_default_word())
         self.slides_theme_combo.currentIndexChanged.connect(
             lambda _i: self._store_combo_word(self.slides_theme_combo,
                                               "slides_theme"))
@@ -7052,6 +7261,9 @@ class SlidesPage(QScrollArea):
                                               "slides_speaker_notes"))
         self.slides_footnotes_cb.toggled.connect(
             lambda on: self._store_flag("slides_footnotes", on))
+        self.slides_highlight_combo.currentIndexChanged.connect(
+            lambda _i: self._store_combo_word(self.slides_highlight_combo,
+                                              "slides_highlight"))
 
         # -- the browser check row: the preview opens the default
         # browser, on this click only
@@ -7209,6 +7421,22 @@ class SlidesPage(QScrollArea):
         if word in words:
             combo.setCurrentIndex(words.index(word))
 
+    def _restore_word_combo(self, combo, key, default_word):
+        """The combo whose items all carry the engine's own words: the
+        stored word rides back when it is one of the items, the
+        engine's own default word otherwise (the plain run)."""
+        if self.storage is None:
+            return
+        try:
+            word = self.storage.get_setting(key) or None
+        except Exception:
+            word = None
+        words = [combo.itemData(i) for i in range(combo.count())]
+        if word not in words:
+            word = default_word
+        if word in words:
+            combo.setCurrentIndex(words.index(word))
+
     def _store_combo_word(self, combo, key):
         if self.storage is not None:
             word = combo.currentData()
@@ -7282,15 +7510,17 @@ class SlidesPage(QScrollArea):
 
     def _speaker_extra(self):
         """The engine call arguments of the theme, the alias resolution,
-        the speaker-notes handling and the footnote draw choice - one
-        assembly for the browser check and the export (the pure layer
-        suppresses the engine's own defaults)."""
+        the speaker-notes handling, the footnote draw choice and the
+        color-coding choice - one assembly for the browser check and
+        the export (the pure layer suppresses the engine's own
+        defaults)."""
         return export_html_model.call_args(
             math_on=False, toc_on=False,
             theme=self.slides_theme_combo.currentData(),
             aliases=self.slides_aliases_cb.isChecked(),
             speaker_notes=self.slides_speaker_combo.currentData(),
-            footnotes=self.slides_footnotes_cb.isChecked())
+            footnotes=self.slides_footnotes_cb.isChecked(),
+            highlight=self.slides_highlight_combo.currentData())
 
     def run_browser_check(self):
         """The browser check: the note renders to one slide-deck HTML
@@ -7379,7 +7609,7 @@ class SlidesPage(QScrollArea):
             self.slides_status_label.setText(self._(
                 slides_model.error_key(result["error"])))
             return
-        self._fill_pairs(slides_model.result_rows(result))
+        self._fill_pairs(slides_model.result_rows(result, tr_fn=self._))
         if job == "browser_check":
             self.slides_status_label.setText(
                 self._("slides_status_browser_done"))
@@ -10832,12 +11062,51 @@ class EditorPage(QScrollArea):
         self.html_aliases_cb = QCheckBox(self._("aliases_resolve_cb"))
         self.html_aliases_cb.setToolTip(self._("aliases_resolve_tooltip"))
         row.addWidget(self.html_aliases_cb)
+        # v2.27.0: the color-coding, the paper and the orientation
+        # choices (the engine's own EXPORT_HIGHLIGHT / EXPORT_PAPER /
+        # EXPORT_ORIENTATION word lists; the color-coding combo starts
+        # on the engine's own default, the paper and the orientation
+        # combos on their unspecified entry - every default hands the
+        # engine no argument at all).  All three ride the settings and
+        # carry to the export, the browser check and the status rows.
+        self.html_highlight_combo = QComboBox()
+        for w in export_html_model.highlight_words():
+            self.html_highlight_combo.addItem(
+                self._(export_html_model.highlight_key(w)), w)
+        self.html_paper_combo = QComboBox()
+        self.html_paper_combo.addItem(
+            self._("export_paper_unspecified"), None)
+        for w in export_html_model.paper_words():
+            self.html_paper_combo.addItem(
+                self._(export_html_model.paper_key(w)), w)
+        self.html_orientation_combo = QComboBox()
+        self.html_orientation_combo.addItem(
+            self._("export_orientation_unspecified"), None)
+        for w in export_html_model.orientation_words():
+            self.html_orientation_combo.addItem(
+                self._(export_html_model.orientation_key(w)), w)
+        row2 = QHBoxLayout()
+        row2.addWidget(QLabel(self._("export_highlight_label")))
+        row2.addWidget(self.html_highlight_combo)
+        row2.addWidget(QLabel(self._("export_paper_label")))
+        row2.addWidget(self.html_paper_combo)
+        row2.addWidget(QLabel(self._("export_orientation_label")))
+        row2.addWidget(self.html_orientation_combo)
+        row2.addStretch(1)
+        layout.addLayout(row2)
         self._restore_theme_combo(self.html_theme_combo,
                                   "editor_html_theme")
         self.html_aliases_cb.setChecked(
             self._stored_flag("editor_html_aliases"))
         self.html_footnotes_cb.setChecked(
             self._stored_flag("editor_html_footnotes"))
+        self._restore_word_combo(self.html_highlight_combo,
+                                 "editor_html_highlight",
+                                 export_html_model.highlight_default_word())
+        self._restore_optional_combo(self.html_paper_combo,
+                                     "editor_html_paper")
+        self._restore_optional_combo(self.html_orientation_combo,
+                                     "editor_html_orientation")
         self.html_theme_combo.currentIndexChanged.connect(
             lambda _i: self._store_combo_word(self.html_theme_combo,
                                               "editor_html_theme"))
@@ -10845,6 +11114,15 @@ class EditorPage(QScrollArea):
             lambda on: self._store_flag("editor_html_aliases", on))
         self.html_footnotes_cb.toggled.connect(
             lambda on: self._store_flag("editor_html_footnotes", on))
+        self.html_highlight_combo.currentIndexChanged.connect(
+            lambda _i: self._store_combo_word(self.html_highlight_combo,
+                                              "editor_html_highlight"))
+        self.html_paper_combo.currentIndexChanged.connect(
+            lambda _i: self._store_optional_combo(self.html_paper_combo,
+                                                  "editor_html_paper"))
+        self.html_orientation_combo.currentIndexChanged.connect(
+            lambda _i: self._store_optional_combo(
+                self.html_orientation_combo, "editor_html_orientation"))
         self.html_export_button = QPushButton(
             self._("editor_html_export_button"))
         self.html_export_button.setEnabled(False)
@@ -10912,6 +11190,44 @@ class EditorPage(QScrollArea):
             word = export_html_model.theme_default_word()
         if word in words:
             combo.setCurrentIndex(words.index(word))
+
+    def _restore_word_combo(self, combo, key, default_word):
+        """The combo whose items all carry the engine's own words: the
+        stored word rides back when it is one of the items, the
+        engine's own default word otherwise (the plain run)."""
+        if self.storage is None:
+            return
+        try:
+            word = self.storage.get_setting(key) or None
+        except Exception:
+            word = None
+        words = [combo.itemData(i) for i in range(combo.count())]
+        if word not in words:
+            word = default_word
+        if word in words:
+            combo.setCurrentIndex(words.index(word))
+
+    def _restore_optional_combo(self, combo, key):
+        """The combo whose first item is the unspecified entry (the
+        data None): the stored word rides back when it is one of the
+        items, the unspecified entry otherwise."""
+        if self.storage is None:
+            return
+        try:
+            word = self.storage.get_setting(key) or None
+        except Exception:
+            word = None
+        words = [combo.itemData(i) for i in range(combo.count())]
+        if word in words:
+            combo.setCurrentIndex(words.index(word))
+
+    def _store_optional_combo(self, combo, key):
+        """The unspecified entry stores as the empty value (a missing
+        key reads the same way) - the choice rides the settings only
+        when a word is picked."""
+        if self.storage is not None:
+            word = combo.currentData()
+            self.storage.set_setting(key, str(word) if word else "")
 
     def _store_combo_word(self, combo, key):
         if self.storage is not None:
@@ -11340,7 +11656,10 @@ class EditorPage(QScrollArea):
                 self.html_embeds_cb.isChecked(),
                 theme=self.html_theme_combo.currentData(),
                 aliases=self.html_aliases_cb.isChecked(),
-                footnotes=self.html_footnotes_cb.isChecked())))
+                footnotes=self.html_footnotes_cb.isChecked(),
+                highlight=self.html_highlight_combo.currentData(),
+                paper=self.html_paper_combo.currentData(),
+                orientation=self.html_orientation_combo.currentData())))
         if not started:
             self.html_export_button.setEnabled(True)
 
@@ -11369,7 +11688,10 @@ class EditorPage(QScrollArea):
             True, False, self.html_embeds_cb.isChecked(),
             theme=self.html_theme_combo.currentData(),
             aliases=self.html_aliases_cb.isChecked(),
-            footnotes=self.html_footnotes_cb.isChecked())
+            footnotes=self.html_footnotes_cb.isChecked(),
+            highlight=self.html_highlight_combo.currentData(),
+            paper=self.html_paper_combo.currentData(),
+            orientation=self.html_orientation_combo.currentData())
         started = self._start_html_worker(RenameWorker(
             self._vault, "browser_check", note=widget.relpath,
             out_dir=str(check_out),
@@ -11402,6 +11724,12 @@ class EditorPage(QScrollArea):
         for row_key, count in export_html_model.footnote_rows(
                 result.get("footnotes")):
             text += "\n" + self._(row_key) + ": " + str(count)
+        # v2.27.0: the color-coding counts ride the status too - the
+        # same rows the export tables show (the block count with the
+        # languages' own words, the plain count above zero)
+        for row_key, value in export_html_model.highlight_rows(
+                result.get("highlight"), self._):
+            text += "\n" + self._(row_key) + ": " + str(value)
         self.html_status_label.setText(text)
         if job == "browser_check":
             # the check's own click opened the flow: the default

@@ -160,6 +160,88 @@ def footnotes_draw_word():
     return rest[0]
 
 
+def highlight_words():
+    """The color-coding words the export lanes offer, the engine's own
+    ``EXPORT_HIGHLIGHT`` (none, syntax) - the display keys below are
+    complete against it."""
+    return tuple(sieve_notes.EXPORT_HIGHLIGHT)
+
+
+def highlight_default_word():
+    """The color-coding word the engine itself starts on, read from
+    the engine's own call signature at call time - Tray carries no
+    copy of the word."""
+    return inspect.signature(sieve_notes.export_html).parameters[
+        "highlight"].default
+
+
+def highlight_key(word):
+    """The color-coding word's display key (``export_highlight_`` +
+    word) - one set of names serves every export lane that offers the
+    choice."""
+    return "export_highlight_" + str(word)
+
+
+def paper_words():
+    """The paper sizes the HTML lanes offer, the engine's own
+    ``EXPORT_PAPER`` (a4, a5, b5, letter) - the display keys below are
+    complete against it."""
+    return tuple(sieve_notes.EXPORT_PAPER)
+
+
+def paper_key(word):
+    """The paper word's display key (``export_paper_`` + word)."""
+    return "export_paper_" + str(word)
+
+
+def orientation_words():
+    """The orientation words the HTML lanes offer, the engine's own
+    ``EXPORT_ORIENTATION`` (portrait, landscape) - the display keys
+    below are complete against it."""
+    return tuple(sieve_notes.EXPORT_ORIENTATION)
+
+
+def orientation_key(word):
+    """The orientation word's display key (``export_orientation_`` +
+    word)."""
+    return "export_orientation_" + str(word)
+
+
+def highlight_blocks_value(highlight, tr_fn):
+    """The blocks row's value text: the block count followed by the
+    per-language counts in the return's own order.  The languages'
+    words ride the return verbatim (the engine's own words), the
+    numbers are the return's own values, and the wording rides the
+    i18n layer through ``tr_fn``."""
+    languages = highlight.get("languages") or {}
+    parts = [str(word) + " " + str(count)
+             for word, count in languages.items()]
+    return tr_fn("highlight_blocks_value", n=highlight.get("blocks") or 0,
+                 langs=", ".join(parts))
+
+
+def highlight_rows(highlight, tr_fn=None):
+    """The color-coding count rows of one export return's ``highlight``
+    value - the footnote rows' shape: the rows ride only when the
+    return carries the value (the engine's default, the raw call,
+    answers without the ``highlight`` key and the rows stay out).  The
+    blocks row's value is the block count with the per-language counts;
+    with ``tr_fn`` the wording rides the i18n layer, without it the raw
+    count rides.  The plain row joins when the plain count is above
+    zero (the blocks the choice left uncolored)."""
+    if not isinstance(highlight, dict) or not highlight:
+        return []
+    rows = []
+    blocks = highlight.get("blocks")
+    if blocks is not None:
+        value = (highlight_blocks_value(highlight, tr_fn)
+                 if tr_fn is not None else blocks)
+        rows.append(("highlight_blocks", value))
+    if highlight.get("plain"):
+        rows.append(("highlight_plain", highlight.get("plain")))
+    return rows
+
+
 FOOTNOTE_COUNT_WORDS = ("rendered", "undefined", "unused")
 
 
@@ -186,21 +268,27 @@ def footnote_rows(footnotes):
 
 def call_args(math_on, toc_on, embeds_expand=False, *, theme=None,
               aliases=False, tag_pages=False, date_pages=False,
-              speaker_notes=None, footnotes=False, component=False,
+              speaker_notes=None, footnotes=False, highlight=None,
+              paper=None, orientation=None, component=False,
               where_lines=(), exclude_lines=()):
     """The engine call arguments of the checkboxes and the combos: all
     off and on the defaults hands no argument at all (the engine's own
     defaults keep the output byte-identical to the previous version),
-    each on one carries its own value.  The theme and speaker-notes
-    words are the engine's own; the word the engine itself starts on
-    (its signature default, read at call time) rides no argument, so
-    the pages can hand the combo's current word as it is.  The 2.20.0
-    selection parts (the connected component, the where predicates and
-    the exclude paths) ride the same rule through the shared selection
-    layer - every off or empty choice hands no argument at all.  The
-    2.23.0 footnote draw choice rides the same rule - off hands no
-    argument at all, on carries the engine's own draw word (read from
-    the engine's EXPORT_FOOTNOTES, Tray carries no copy)."""
+    each on one carries its own value.  The theme, speaker-notes and
+    color-coding words are the engine's own; the word the engine
+    itself starts on (its signature default, read at call time) rides
+    no argument, so the pages can hand the combo's current word as it
+    is.  The 2.20.0 selection parts (the connected component, the
+    where predicates and the exclude paths) ride the same rule through
+    the shared selection layer - every off or empty choice hands no
+    argument at all.  The 2.23.0 footnote draw choice rides the same
+    rule - off hands no argument at all, on carries the engine's own
+    draw word (read from the engine's EXPORT_FOOTNOTES, Tray carries
+    no copy).  The 2.27.0 color-coding choice rides the same rule -
+    the engine's own default word hands no argument.  The paper and
+    the orientation choices ride the unspecified entry: the combos'
+    first item carries no word (data None) and hands no argument, a
+    chosen word carries its own value."""
     kwargs = {}
     if math_on:
         kwargs["math"] = "mathml"
@@ -221,6 +309,12 @@ def call_args(math_on, toc_on, embeds_expand=False, *, theme=None,
         kwargs["speaker_notes"] = speaker_notes
     if footnotes:
         kwargs["footnotes"] = footnotes_draw_word()
+    if highlight is not None and highlight != highlight_default_word():
+        kwargs["highlight"] = highlight
+    if paper is not None:
+        kwargs["paper"] = paper
+    if orientation is not None:
+        kwargs["orientation"] = orientation
     kwargs.update(selection_call_args(component, where_lines, exclude_lines))
     return kwargs
 
