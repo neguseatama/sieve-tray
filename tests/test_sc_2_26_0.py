@@ -242,7 +242,7 @@ def test_sc_t04_bookmarks_gui(tmp_path):
             QKeySequence.NativeText) in ("F2",)
         assert page._act_bookmark_prev.shortcut().toString(
             QKeySequence.NativeText) in ("Shift+F2", "Meta+Shift+F2",
-                                         "⇧⌘F2", "⌘⇧F2")
+                                         "⇧⌘F2", "⌘⇧F2", "⇧F2")
         assert page._act_snippets.shortcut().toString(
             QKeySequence.NativeText) in ("Ctrl+Shift+I", "Meta+Shift+I",
                                          "⌘⇧I", "⇧⌘I")
