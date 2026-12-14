@@ -23,7 +23,6 @@ import importlib
 import io
 import json
 import os
-import re
 import tempfile
 import unittest
 import zipfile
@@ -178,21 +177,19 @@ def _core_hash(result: ScanResult) -> str:
 
 
 def _load_pyproject() -> dict:
+    # tomllib lands in the stdlib with 3.11; 3.10 rides the tomli
+    # backport, which pytest itself installs there (Requires-Dist:
+    # tomli>=2; python_version < "3.11").  The former regex fallback
+    # parsed the floors wrongly: the dependencies array carries
+    # sieve-lens[pdf,html-css-full] and the non-greedy bracket match
+    # ended inside the extras, so the list came back empty and the
+    # TR2-T11 assertions failed on 3.10 (measured 2026-12-14).
     try:
         import tomllib
-        with open(REPO_ROOT / "pyproject.toml", "rb") as fh:
-            return tomllib.load(fh)
-    except ImportError:
-        # Python 3.10 fallback: minimal parse of the two sections the
-        # assertions need. Not used on CI (3.12).
-        text = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
-        deps = re.search(r'^dependencies\s*=\s*\[(.*?)\]', text, re.S | re.M)
-        data = re.search(r'sieve_crowd\s*=\s*\[(.*?)\]', text, re.S)
-        return {
-            "project": {"dependencies": re.findall(r'"([^"]+)"', deps.group(1))},
-            "tool": {"setuptools": {"package-data": {
-                "sieve_crowd": re.findall(r'"([^"]+)"', data.group(1))}}},
-        }
+    except ModuleNotFoundError:  # Python 3.10
+        import tomli as tomllib
+    with open(REPO_ROOT / "pyproject.toml", "rb") as fh:
+        return tomllib.load(fh)
 
 
 class TR2_T01_VendoredCrowdMatchesUpstream082(unittest.TestCase):

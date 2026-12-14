@@ -42,6 +42,16 @@ from sieve_tray import (
 import sieve_tray_i18n
 from sieve_tray_i18n import STRINGS
 
+# tomllib lands in the stdlib with 3.11; 3.10 rides the tomli
+# backport, which pytest itself installs there (Requires-Dist:
+# tomli>=2; python_version < "3.11").  The method-local imports this
+# replaces raised ModuleNotFoundError there and the pyproject
+# assertions failed (measured 2026-12-14).
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python 3.10
+    import tomli as tomllib
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 # ---------------------------------------------------------------------------
@@ -550,7 +560,6 @@ class TR3_T06_PillowFloorSupportsAlphaOnly(unittest.TestCase):
     keyword-only alpha_only argument)."""
 
     def test_pyproject_pillow_floor_and_signature(self):
-        import tomllib
         with open(REPO_ROOT / "pyproject.toml", "rb") as fh:
             proj = tomllib.load(fh)["project"]
         pillow = [d for d in proj["optional-dependencies"]["gui"]
@@ -1087,7 +1096,6 @@ class TR3_T18_DependencyFloorsStayPublished(unittest.TestCase):
     Pillow floor matches TR3-T06's measurement."""
 
     def test_dependency_floors(self):
-        import tomllib
         with open(REPO_ROOT / "pyproject.toml", "rb") as fh:
             proj = tomllib.load(fh)["project"]
         # v2.1.0 (M2, request §3.13): the floors are the published
