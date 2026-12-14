@@ -67,6 +67,21 @@ def _reclaim_widgets_between_tests():
     are still alive, then delete every top-level widget, flush the
     deferred deletes and collect, so nothing accumulates across the
     session.
+
+    The 2.27.0 acceptance run found the WebEngine side of the same
+    mechanism.  The first flush that deletes a WebEngine window after
+    a pane click test aborted macOS inside the forced deferred-delete
+    (Abort trap: 6 / exit 134), and the first workaround - close the
+    WebEngine windows and never delete them - let their trees
+    accumulate until the session guard failed on all three OSes
+    (1,826 widgets alive at one test start).  A WebEngine window
+    therefore leaves in three moves now: the focus leaves the render
+    widget, the window closes, and the page's click work and the
+    compositor get real loop turns while every object is still alive
+    (a bare pump delivers no DeferredDelete, so nothing dies in the
+    drain) - then the same forced flush the ordinary windows always
+    rode deletes them all, and a few more pumps let the render process
+    exit land while the loop still runs.
     """
     yield
     if QApplication is None:
@@ -74,13 +89,31 @@ def _reclaim_widgets_between_tests():
     app = QApplication.instance()
     if app is None:
         return
-    from PySide6.QtCore import QEvent
+    from PySide6.QtCore import QEvent, QThread
     app.processEvents()
+    web_windows = []
     for widget in QApplication.topLevelWidgets():
         if _contains_web_engine(widget):
+            # a click may have left the focus on the render widget -
+            # the destruction raced that focus on macOS
+            focused = QApplication.focusWidget()
+            if focused is not None and widget.isAncestorOf(focused):
+                focused.clearFocus()
             widget.close()
+            web_windows.append(widget)
         else:
             widget.deleteLater()
+    if web_windows:
+        # the drain: real loop turns while every object is alive; a
+        # bare pump delivers no DeferredDelete, so nothing dies here
+        for _ in range(30):
+            app.processEvents()
+            QThread.msleep(10)
+        for widget in web_windows:
+            widget.deleteLater()
     app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
-    app.processEvents()
+    # the render process exit rides in behind the view: let it land
+    # while the loop still runs
+    for _ in range(10):
+        app.processEvents()
     gc.collect()
