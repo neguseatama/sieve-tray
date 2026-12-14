@@ -630,8 +630,59 @@ SMOKE_MODULES = (
 
 
 def _stage_smoke_modules(dest: Path) -> None:
+    """Stage SMOKE_MODULES (plus the Qt pair) and the engines' install
+    dependencies from the running environment.  The staged set grows
+    from each module's installed distribution Requires-Dist (markers
+    evaluated against the running interpreter): pypdf 7.x imports
+    typing_extensions only on Python < 3.11, so the bare module list
+    left the smoke venvs without it there (measured 2026-12-14,
+    Python 3.10.11).  A single-module distribution travels as its .py
+    file, a package as its folder (the same shape they sit in
+    site-packages)."""
     import shutil as _shutil
-    for name in SMOKE_MODULES + ("PySide6", "shiboken6"):
+    from importlib.metadata import (distribution as _meta_distribution,
+                                    distributions as _all_distributions)
+    try:
+        from packaging.requirements import Requirement as _Requirement
+    except ImportError:  # pragma: no cover - packaging rides with pytest
+        _Requirement = None
+
+    def _norm(name):
+        return name.replace("-", "_").lower()
+
+    # the module -> distribution map comes from every installed
+    # distribution's recorded files: top_level.txt is absent on the
+    # flit-built wheels (pypdf, typing_extensions) the 3.10 closure
+    # rides through, so packages_distributions() missed them there
+    # (measured 2026-12-14)
+    module_distributions = {}
+    distribution_modules = {}
+    for dist in _all_distributions():
+        dist_name = dist.metadata["Name"]
+        for file in (dist.files or []):
+            parts = file.parts
+            # only real top-level entries: a package's __init__.py or
+            # one bare module file.  Recorded bytecode caches, data
+            # folders and egg-info listings never qualify, and an egg
+            # -info left by a local wheel build must not queue its
+            # repo folders as modules (measured 2026-12-14)
+            if len(parts) == 2 and parts[1] == "__init__.py":
+                top = parts[0]
+            elif len(parts) == 1 and file.suffix == ".py":
+                top = parts[0][:-3]
+            else:
+                continue
+            module_distributions.setdefault(top, set()).add(dist_name)
+            distribution_modules.setdefault(_norm(dist_name),
+                                            set()).add(top)
+    queue = list(SMOKE_MODULES) + ["PySide6", "shiboken6"]
+    staged = set()
+    seen_distributions = set()
+    while queue:
+        name = queue.pop(0)
+        if name in staged:
+            continue
+        staged.add(name)
         mod = __import__(name)
         src = Path(mod.__file__)
         if src.name == "__init__.py":
@@ -639,6 +690,28 @@ def _stage_smoke_modules(dest: Path) -> None:
                              ignore=_shutil.ignore_patterns("__pycache__"))
         else:
             _shutil.copy2(src, dest / src.name)
+        # the module's own distribution requirements (skipping the
+        # extras: the extras' key packages are SMOKE_MODULES seeds)
+        for dist_name in module_distributions.get(name, ()):
+            if dist_name in seen_distributions:
+                continue
+            seen_distributions.add(dist_name)
+            try:
+                requires = _meta_distribution(dist_name).requires or []
+            except Exception:  # noqa: BLE001
+                continue
+            if _Requirement is None:
+                continue
+            for req_text in requires:
+                try:
+                    req = _Requirement(req_text)
+                    if req.marker is not None and not req.marker.evaluate():
+                        continue
+                except Exception:  # noqa: BLE001
+                    continue
+                for dep in distribution_modules.get(_norm(req.name), ()):
+                    if dep not in staged and dep not in queue:
+                        queue.append(dep)
 
 
 SMOKE_SCRIPT = """\

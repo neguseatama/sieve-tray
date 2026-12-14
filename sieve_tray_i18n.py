@@ -1317,6 +1317,13 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "export_orientation_unspecified": "Unspecified",
         "export_orientation_portrait": "Portrait",
         "export_orientation_landscape": "Landscape",
+        "export_margin_label": "Margin",
+        "export_margin_tooltip": "The margins of the written pages' "
+                                 "print rules.",
+        "export_margin_unspecified": "Unspecified",
+        "export_margin_narrow": "Narrow",
+        "export_margin_normal": "Normal",
+        "export_margin_wide": "Wide",
         "export_epub_author_label": "Author",
         "export_epub_author_placeholder": "Empty hands no author",
         "export_epub_author_tooltip": "The book's author. An empty "
@@ -1329,6 +1336,17 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                            "empty field hands the "
                                            "engine no description at "
                                            "all.",
+        "export_epub_publisher_label": "Publisher",
+        "export_epub_publisher_placeholder": "Empty hands no publisher",
+        "export_epub_publisher_tooltip": "The book's publisher. An "
+                                         "empty field hands the "
+                                         "engine no publisher at "
+                                         "all.",
+        "export_epub_rights_label": "Rights",
+        "export_epub_rights_placeholder": "Empty hands no rights",
+        "export_epub_rights_tooltip": "The book's rights statement. An "
+                                      "empty field hands the engine "
+                                      "no rights at all.",
         "export_epub_cover_label": "Cover",
         "export_epub_cover_tooltip": "The book's cover image, picked "
                                      "from the vault's own png / jpg / "
@@ -1339,6 +1357,7 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "highlight_plain": "Plain blocks",
         "epub_cover": "Cover",
         "epub_cover_value": "{path} ({n} bytes)",
+        "epub_cover_page_value": "{path} ({n} bytes), with a cover page",
         # 2.13.0: the editor's conversion (document <-> outline)
         "editor_convert_button": "Convert",
         "editor_convert_tooltip": "Converts the open note between the "
@@ -3109,6 +3128,12 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "export_orientation_unspecified": "未指定",
         "export_orientation_portrait": "縦",
         "export_orientation_landscape": "横",
+        "export_margin_label": "余白",
+        "export_margin_tooltip": "書き出すページの印刷の余白です。",
+        "export_margin_unspecified": "未指定",
+        "export_margin_narrow": "狭い",
+        "export_margin_normal": "標準",
+        "export_margin_wide": "広い",
         "export_epub_author_label": "著者",
         "export_epub_author_placeholder": "空欄なら著者を渡しません",
         "export_epub_author_tooltip": "電子書籍の著者です。空欄のときは、"
@@ -3119,6 +3144,16 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "export_epub_description_tooltip": "電子書籍の説明です。空欄の"
                                            "ときは、説明を渡しません"
                                            "（エンジンの既定のまま）。",
+        "export_epub_publisher_label": "出版者",
+        "export_epub_publisher_placeholder": "空欄なら出版者を渡しません",
+        "export_epub_publisher_tooltip": "電子書籍の出版者です。空欄の"
+                                         "ときは、出版者を渡しません"
+                                         "（エンジンの既定のまま）。",
+        "export_epub_rights_label": "権利",
+        "export_epub_rights_placeholder": "空欄なら権利を渡しません",
+        "export_epub_rights_tooltip": "電子書籍の権利の表記です。空欄の"
+                                      "ときは、権利を渡しません"
+                                      "（エンジンの既定のまま）。",
         "export_epub_cover_label": "表紙",
         "export_epub_cover_tooltip": "電子書籍の表紙の画像です。vault の"
                                      "中の png / jpg / jpeg / gif から"
@@ -3129,6 +3164,7 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "highlight_plain": "色分けなし",
         "epub_cover": "表紙",
         "epub_cover_value": "{path}（{n} バイト）",
+        "epub_cover_page_value": "{path}（{n} バイト）、表紙ページあり",
 
         # 2.13.0: エディタの変換（文書 ⇔ アウトライン）
         "editor_convert_button": "変換",

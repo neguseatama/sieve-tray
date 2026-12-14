@@ -95,8 +95,10 @@ def result_rows(result, tr_fn=None):
     the rows stay out).  The 2.27.0 color-coding counts ride after the
     footnote counts - the same rows the site and the slides show.  The
     cover row rides when the return carries the value (the path and
-    the bytes of the book's cover image; with ``tr_fn`` the wording
-    rides the i18n layer, without it the raw path rides)."""
+    the bytes of the book's cover image; the return's own ``page`` flag
+    rides the cover-page wording, a return without the key keeps the
+    plain value; with ``tr_fn`` the wording rides the i18n layer,
+    without it the raw path rides)."""
     rows = [
         ("export_epub_chapters", result.get("chapters")),
         ("export_epub_attachments", result.get("attachments")),
@@ -115,7 +117,12 @@ def result_rows(result, tr_fn=None):
     cover = result.get("cover")
     if isinstance(cover, dict) and cover:
         if tr_fn is not None:
-            value = tr_fn("epub_cover_value", path=str(cover.get("path")),
+            # the cover-page word rides the return's own page flag: a
+            # return without the key (the previous engine's shape)
+            # keeps the plain value
+            key = ("epub_cover_page_value" if cover.get("page")
+                   else "epub_cover_value")
+            value = tr_fn(key, path=str(cover.get("path")),
                           n=cover.get("bytes") or 0)
         else:
             value = str(cover.get("path"))
@@ -126,7 +133,8 @@ def result_rows(result, tr_fn=None):
 
 def call_args(math_on, aliases_on, title="", *, footnotes=False,
               highlight=None, author="", description="", cover="",
-              component=False, where_lines=(), exclude_lines=()):
+              publisher="", rights="", component=False, where_lines=(),
+              exclude_lines=()):
     """The engine call arguments of the book's own choices: the math
     render flag, the alias resolution flag and the book title - every
     off or empty choice hands no argument at all (the engine's own
@@ -143,7 +151,9 @@ def call_args(math_on, aliases_on, title="", *, footnotes=False,
     word is the engine's own and its default hands no argument; an
     empty or blank author or description hands no argument; a cover
     choice of none (the empty data) hands no argument, a chosen image
-    carries its vault-relative path."""
+    carries its vault-relative path.  The publisher and the rights
+    fields ride the same empty-field rule - an empty or blank field
+    hands the engine no value at all."""
     extra = {}
     if math_on:
         extra["math"] = "mathml"
@@ -162,6 +172,10 @@ def call_args(math_on, aliases_on, title="", *, footnotes=False,
         extra["description"] = str(description).strip()
     if cover:
         extra["cover"] = str(cover)
+    if publisher and str(publisher).strip():
+        extra["publisher"] = str(publisher).strip()
+    if rights and str(rights).strip():
+        extra["rights"] = str(rights).strip()
     extra.update(selection_call_args(component, where_lines, exclude_lines))
     return extra
 

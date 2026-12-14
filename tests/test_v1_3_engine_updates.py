@@ -42,6 +42,16 @@ from sieve_tray import (
 import sieve_tray_i18n
 from sieve_tray_i18n import STRINGS
 
+# tomllib lands in the stdlib with 3.11; 3.10 rides the tomli
+# backport, which pytest itself installs there (Requires-Dist:
+# tomli>=2; python_version < "3.11").  The method-local imports this
+# replaces raised ModuleNotFoundError there and the pyproject
+# assertions failed (measured 2026-12-14).
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python 3.10
+    import tomli as tomllib
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 # ---------------------------------------------------------------------------
@@ -550,7 +560,6 @@ class TR3_T06_PillowFloorSupportsAlphaOnly(unittest.TestCase):
     keyword-only alpha_only argument)."""
 
     def test_pyproject_pillow_floor_and_signature(self):
-        import tomllib
         with open(REPO_ROOT / "pyproject.toml", "rb") as fh:
             proj = tomllib.load(fh)["project"]
         pillow = [d for d in proj["optional-dependencies"]["gui"]
@@ -1087,7 +1096,6 @@ class TR3_T18_DependencyFloorsStayPublished(unittest.TestCase):
     Pillow floor matches TR3-T06's measurement."""
 
     def test_dependency_floors(self):
-        import tomllib
         with open(REPO_ROOT / "pyproject.toml", "rb") as fh:
             proj = tomllib.load(fh)["project"]
         # v2.1.0 (M2, request §3.13): the floors are the published
@@ -1101,10 +1109,14 @@ class TR3_T18_DependencyFloorsStayPublished(unittest.TestCase):
         # v2.27.0 (the export choices): the floor moves to the
         # published 0.22.0 (the highlight, paper, orientation, author,
         # description and cover keywords ride it).
+        # v2.28.0 (the export choices): the floor moves to the
+        # published 0.23.0 (the margin keyword and the publisher and
+        # the rights keywords, and the cover value's page flag, ride
+        # it).
         self.assertEqual(
             proj["dependencies"],
             ["sieve-lens[pdf,html-css-full]>=0.24.0", "sieve-scope>=1.5.0",
-             "sieve-referee>=1.6.0", "sieve-notes>=0.22.0",
+             "sieve-referee>=1.6.0", "sieve-notes>=0.23.0",
              "sieve-probe>=0.6.0,<1"])
         gui = proj["optional-dependencies"]["gui"]
         self.assertIn("Pillow>=10.0", gui)
@@ -1117,7 +1129,7 @@ class TR3_T19_Version140(unittest.TestCase):
     referee 1.6.0)."""
 
     def test_version_is_140(self):
-        self.assertEqual(sieve_tray.__version__, "2.27.0")
+        self.assertEqual(sieve_tray.__version__, "2.28.0")
 
     def test_changelog_has_140(self):
         text = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")

@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve Tray v2.27.0
+# Sieve Tray v2.28.0
 
 **A desktop app for everyday notes and for the checks you run before handing things over**
 
@@ -163,10 +163,12 @@ list of exclude paths, so the walk can stay inside one linked group,
 filter by predicate and drop notes by path. The draw-the-footnotes
 choice numbers the `[^id]` footnotes on every lane and adds their
 counts to the results. The color-coding choice colors the written
-pages' code blocks on every lane, the paper and the orientation
-shape the HTML pages' print rules, and the book takes an author,
-a description and a cover image picked from the vault's own
-pictures. The tables
+pages' code blocks on every lane, the paper, the orientation and
+the margin shape the HTML pages' print rules, and the book takes
+an author, a description, a publisher, a rights line and a cover
+image picked from the vault's own pictures, with a cover page of
+its own at the front of the book when a cover is picked. The
+tables
 carry the counts and the digest only — no note body leaves the screen.
 
 Details: [docs/export-page.md](docs/export-page.md).
@@ -408,7 +410,7 @@ The same check runs before every commit through the pre-commit hook:
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.27.0
+    rev: v2.28.0
     hooks:
       - id: sieve-check
 ```
@@ -416,7 +418,7 @@ repos:
 and inside a workflow:
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.27.0
+- uses: neguseatama/sieve-tray@v2.28.0
   with:
     paths: docs
 ```
