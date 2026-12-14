@@ -38,6 +38,20 @@ def _single_qapplication():
     yield app
 
 
+try:
+    from PySide6.QtWebEngineWidgets import QWebEngineView
+except ImportError:
+    QWebEngineView = None
+
+
+def _contains_web_engine(widget) -> bool:
+    if QWebEngineView is None or widget is None:
+        return False
+    if isinstance(widget, QWebEngineView):
+        return True
+    return bool(widget.findChildren(QWebEngineView))
+
+
 @pytest.fixture(autouse=True)
 def _reclaim_widgets_between_tests():
     """Reclaim every test's top-level widgets between tests.
@@ -63,7 +77,10 @@ def _reclaim_widgets_between_tests():
     from PySide6.QtCore import QEvent
     app.processEvents()
     for widget in QApplication.topLevelWidgets():
-        widget.deleteLater()
+        if _contains_web_engine(widget):
+            widget.close()
+        else:
+            widget.deleteLater()
     app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     app.processEvents()
     gc.collect()
