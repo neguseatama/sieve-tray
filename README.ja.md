@@ -1,6 +1,6 @@
 [English](README.md) | **日本語**
 
-# Sieve Tray v2.25.0
+# Sieve Tray v2.26.0
 
 **毎日のノートと、渡す前の確認を 1 つにまとめたデスクトップアプリ**
 
@@ -100,7 +100,9 @@ HTML ファイルに書き出します（同じ名前があれば連番でも書
 空白と改行の記号・リストの続きと括弧の自動閉じ（IME の変換中は何も
 しません）・状態の行からの保存の文字コードと改行の選択・外観
 （システム／ライト／ダーク）・見出しのアウトラインと折りたたみの印・
-画面の左右分割・編集メニューの 4 つの行操作（複製・上下移動・削除）
+画面の左右分割・編集メニューの 4 つの行操作（複製・上下移動・削除）・
+行番号の隣の栞の印と F2 での移動・絞り込み付きのスニペット一覧・
+Ctrl+Space の単語補完（開いているノートの言葉から）
 が加わりました。
 
 ![ノートを書くの画面](docs/screenshots/editor-page-ja.png)
@@ -379,7 +381,7 @@ python3 sieve_tray.py table-diff <A.csv> <B.csv> --key id -o <出力先>
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.25.0
+    rev: v2.26.0
     hooks:
       - id: sieve-check
 ```
@@ -387,7 +389,7 @@ repos:
 ワークフローでは次のように呼びます。
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.25.0
+- uses: neguseatama/sieve-tray@v2.26.0
   with:
     paths: docs
 ```

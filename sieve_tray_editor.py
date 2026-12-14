@@ -319,6 +319,194 @@ def delete_lines(text, selection):
     return new_text, (caret, caret)
 
 
+# ---------------------------------------------------------------------------
+# 2.26.0: the editor's bookmarks, snippets and word completion.  All
+# Qt-free and deterministic: the marks are ascending 1-based line
+# numbers, a snippet body knows three symbols ({{cursor}}, {{date}},
+# {{time}} - every other {{...}} stays literal) and the completion
+# reads the note's own words only.
+# ---------------------------------------------------------------------------
+
+BOOKMARK_MARK_WIDTH = 16
+
+SNIPPET_CURSOR = "{{cursor}}"
+SNIPPET_DATE = "{{date}}"
+SNIPPET_TIME = "{{time}}"
+
+# the built-in snippets: (key, body) pairs - the key carries the i18n
+# name (editor_snippet_name_<key>) and the body is the text the
+# insert expands at the caret
+SNIPPET_PRESETS = (
+    ("date", "{{date}}"),
+    ("time", "{{time}}"),
+    ("heading", "## "),
+    ("table", "| {{cursor}} |  |  |\n|---|---|---|\n|  |  |  |"),
+    ("callout", "> [!note]\n> {{cursor}}"),
+    ("code_block", "```\n{{cursor}}\n```"),
+    ("footnote", "[^1]\n\n[^1]: "),
+    ("math_block", "$$\n{{cursor}}\n$$"),
+)
+
+
+def toggle_bookmark(marks, line):
+    """Attach or detach one line's bookmark: the marks are an
+    ascending tuple of 1-based line numbers and the answer keeps them
+    ascending (an attached line joins, a marked line loses it)."""
+    if line in marks:
+        return tuple(m for m in marks if m != line)
+    return tuple(sorted(marks + (line,)))
+
+
+def shift_bookmarks(marks, edit_line, delta):
+    """Move the marks the way a buffer edit moves the lines: ``delta``
+    lines enter (positive) or leave (negative) at ``edit_line`` - the
+    lines before it stay, the ones after it slide, and a mark on a
+    deleted line disappears (a deleted line keeps no mark)."""
+    if delta == 0 or not marks:
+        return tuple(marks)
+    if delta > 0:
+        return tuple(m if m < edit_line else m + delta for m in marks)
+    gone_end = edit_line - delta - 1
+    return tuple(m + delta if m > gone_end else m
+                 for m in marks if not edit_line <= m <= gone_end)
+
+
+def next_bookmark(marks, line, direction):
+    """The next mark in ``direction`` from ``line`` (1-based): the
+    ends wrap around, a marked line does not stop the walk and a note
+    without marks answers None."""
+    if not marks:
+        return None
+    if direction >= 0:
+        for m in marks:
+            if m > line:
+                return m
+        return marks[0]
+    for m in reversed(marks):
+        if m < line:
+            return m
+    return marks[-1]
+
+
+def bookmark_shift_from_lines(old_lines, new_lines):
+    """The line-count change between two versions of the buffer, as
+    the ``(edit_line, delta)`` pair ``shift_bookmarks`` takes, or None
+    when the line count did not move (the marks keep their lines).
+    The first line that differs pins the edit line."""
+    if len(old_lines) == len(new_lines):
+        return None
+    pre = 0
+    while pre < len(old_lines) and pre < len(new_lines) \
+            and old_lines[pre] == new_lines[pre]:
+        pre += 1
+    return pre + 1, len(new_lines) - len(old_lines)
+
+
+def expand_snippet(body, now):
+    """One snippet body against the insert moment: ``{{date}}`` and
+    ``{{time}}`` become the date and the time, ``{{cursor}}`` marks
+    the caret spot (the body's end when it is absent) and every other
+    ``{{...}}`` stays literal.  The answer is ``(text, cursor_offset)``
+    - the offset counts characters from the inserted text's start."""
+    text = body.replace(SNIPPET_DATE, now.strftime("%Y-%m-%d"))
+    text = text.replace(SNIPPET_TIME, now.strftime("%H:%M"))
+    at = text.find(SNIPPET_CURSOR)
+    if at < 0:
+        return text, len(text)
+    return text[:at] + text[at + len(SNIPPET_CURSOR):], at
+
+
+def filter_snippets(names, query):
+    """The snippet names one filter query keeps: a partial match that
+    ignores the case, in the names' own order."""
+    q = query.lower()
+    return tuple(n for n in names if q in n.lower())
+
+
+# the completion's word kinds: the half-width letters, digits and the
+# underscore ride one kind, the hiragana, the katakana and the kanji
+# each ride their own - a word ends where the kind changes, every
+# other character separates the words.
+_WORD_OTHER = 0
+_WORD_ASCII = 1
+_WORD_HIRAGANA = 2
+_WORD_KATAKANA = 3
+_WORD_KANJI = 4
+
+
+def _word_kind(ch):
+    o = ord(ch)
+    if ch.isascii():
+        return _WORD_ASCII if (ch.isalnum() or ch == "_") else _WORD_OTHER
+    if 0x3041 <= o <= 0x309F:
+        return _WORD_HIRAGANA
+    if 0x30A1 <= o <= 0x30FA or 0x30FC <= o <= 0x30FF \
+            or 0xFF66 <= o <= 0xFF9F:
+        return _WORD_KATAKANA
+    if o == 0x3005 or o == 0x3007 or 0x3400 <= o <= 0x4DBF \
+            or 0x4E00 <= o <= 0x9FFF:
+        return _WORD_KANJI
+    return _WORD_OTHER
+
+
+def _split_words(text):
+    """The note's own words in order of appearance: runs of one kind,
+    the kind change splits a run, every other character separates."""
+    words = []
+    kind = _WORD_OTHER
+    chars = []
+    for ch in text:
+        k = _word_kind(ch)
+        if k == _WORD_OTHER:
+            if chars:
+                words.append("".join(chars))
+                chars = []
+            kind = k
+            continue
+        if k != kind and chars:
+            words.append("".join(chars))
+            chars = []
+        kind = k
+        chars.append(ch)
+    if chars:
+        words.append("".join(chars))
+    return words
+
+
+def word_candidates(text, prefix, limit=8):
+    """The completion candidates one typed prefix keeps, from the
+    note's own words: a forward match, the most frequent first, the
+    equally frequent in first-appearance order, at most ``limit`` of
+    them, and the word being typed (the buffer's last word) is not
+    among them.  A prefix shorter than two characters answers
+    nothing."""
+    if len(prefix) < 2:
+        return ()
+    words = _split_words(text)
+    counts = {}
+    for w in words:
+        counts[w] = counts.get(w, 0) + 1
+    typing = words[-1] if words else None
+    rows = [w for w in counts if w.startswith(prefix) and w != typing]
+    rows.sort(key=lambda w: -counts[w])
+    return tuple(rows[:max(0, limit)])
+
+
+def word_prefix_at(line_text, col):
+    """The word fragment the caret completes: the run of one kind that
+    ends at ``col`` (empty at the line start, past the line end or
+    when the character before the caret is a separator)."""
+    if col <= 0 or col > len(line_text):
+        return ""
+    kind = _word_kind(line_text[col - 1])
+    if kind == _WORD_OTHER:
+        return ""
+    start = col - 1
+    while start > 0 and _word_kind(line_text[start - 1]) == kind:
+        start -= 1
+    return line_text[start:col]
+
+
 def outlink_model(buffer_text, index, relpath):
     """The outgoing-link model of one buffer, verbatim from the
     engine's ``resolve_note``: the state counts (resolved / broken /
@@ -720,6 +908,7 @@ EDITOR_THEME_LIGHT = {
     "bracket_fg": "#1a3c61",
     "bracket_bg": "#dbe7f3",
     "invisible_mark": "#aab2bd",
+    "bookmark_mark": "#c0392b",
     "kinds": {
         "heading": (None, True, False, None),
         "code": ("#44506a", False, False, "#f3f4f6"),
@@ -734,6 +923,7 @@ EDITOR_THEME_DARK = {
     "bracket_fg": "#9fc6f2",
     "bracket_bg": "#2c3a4d",
     "invisible_mark": "#5f6b7a",
+    "bookmark_mark": "#e06c75",
     "kinds": {
         "heading": (None, True, False, None),
         "code": ("#a8b6cc", False, False, "#2c3340"),
