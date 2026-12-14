@@ -238,11 +238,13 @@ def test_hc_t04_engine_values(tmp_path):
                                   cover="figures/missing.png")
     assert bad.get("error") == "invalid_arguments"
     # the good cover rides: the return carries the path and the bytes
+    # (the 0.23.0 return also carries the cover page's own flag)
     good = sieve_notes.export_epub(vault, tmp_path / "b3.epub", title="t",
                                    cover="figures/c.png")
     assert good.get("error") is None
     assert good.get("cover") == {"path": "figures/c.png",
-                                 "bytes": len(_png_bytes())}
+                                 "bytes": len(_png_bytes()),
+                                 "page": True}
 
 
 def inspect_default(name):
@@ -426,7 +428,8 @@ def test_hc_t08_epub_lane_gui(tmp_path, monkeypatch):
         _click(app, page.export_site_confirm_button)
         assert _pump(lambda: page.export_site_confirm_button.isEnabled())
         rows = dict(_pairs(page.export_site_result_table))
-        cover_value = _ja("epub_cover_value", path="figures/c.png",
+        cover_value = _ja("epub_cover_page_value",
+                          path="figures/c.png",
                           n=len(_png_bytes()))
         assert rows[_ja("epub_cover")] == cover_value
         assert rows[_ja("highlight_blocks")] == "1 ブロック（toml 1）"
@@ -660,8 +663,8 @@ def test_hc_t12_wheel_smoke(tmp_path):
     assert out["book_empty"] == {}
     assert out["exts"] == ["png", "jpg", "jpeg", "gif"]
     # the installed wheel's own Requires-Dist carries the new floor
-    assert out["requires"] == ["sieve-notes>=0.22.0"]
-    assert out["version"] == "2.27.0"
+    assert out["requires"] == ["sieve-notes>=0.23.0"]
+    assert out["version"] == "2.28.0"
 
 
 # ---------------------------------------------------------------------------

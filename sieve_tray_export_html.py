@@ -207,6 +207,18 @@ def orientation_key(word):
     return "export_orientation_" + str(word)
 
 
+def margin_words():
+    """The margins the HTML lanes offer, the engine's own
+    ``EXPORT_MARGIN`` (narrow, normal, wide) - the display keys below
+    are complete against it."""
+    return tuple(sieve_notes.EXPORT_MARGIN)
+
+
+def margin_key(word):
+    """The margin word's display key (``export_margin_`` + word)."""
+    return "export_margin_" + str(word)
+
+
 def highlight_blocks_value(highlight, tr_fn):
     """The blocks row's value text: the block count followed by the
     per-language counts in the return's own order.  The languages'
@@ -269,7 +281,7 @@ def footnote_rows(footnotes):
 def call_args(math_on, toc_on, embeds_expand=False, *, theme=None,
               aliases=False, tag_pages=False, date_pages=False,
               speaker_notes=None, footnotes=False, highlight=None,
-              paper=None, orientation=None, component=False,
+              paper=None, orientation=None, margin=None, component=False,
               where_lines=(), exclude_lines=()):
     """The engine call arguments of the checkboxes and the combos: all
     off and on the defaults hands no argument at all (the engine's own
@@ -288,7 +300,8 @@ def call_args(math_on, toc_on, embeds_expand=False, *, theme=None,
     the engine's own default word hands no argument.  The paper and
     the orientation choices ride the unspecified entry: the combos'
     first item carries no word (data None) and hands no argument, a
-    chosen word carries its own value."""
+    chosen word carries its own value.  The margin choice rides the
+    same unspecified-entry rule."""
     kwargs = {}
     if math_on:
         kwargs["math"] = "mathml"
@@ -315,6 +328,8 @@ def call_args(math_on, toc_on, embeds_expand=False, *, theme=None,
         kwargs["paper"] = paper
     if orientation is not None:
         kwargs["orientation"] = orientation
+    if margin is not None:
+        kwargs["margin"] = margin
     kwargs.update(selection_call_args(component, where_lines, exclude_lines))
     return kwargs
 

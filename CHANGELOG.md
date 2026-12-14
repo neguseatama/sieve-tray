@@ -1,5 +1,26 @@
 # Changelog
 
+## [2.28.0] - 2026-12-14
+
+### Added
+- **The margin choice shapes the HTML pages' print margins**: a combo
+  beside the paper and the orientation on the export page's site lane
+  and the editor's export panel picks narrow, normal or wide; the
+  unspecified entry — the default — hands the engine no argument and
+  the output stays the same bytes.
+- **The book takes a publisher and a rights line**: two fields beside
+  the author and the description on the book lane, and the written
+  book carries them in its metadata. An empty field hands the engine
+  no value at all.
+- **A picked cover puts a cover page at the front of the book**: the
+  book's first spine item is the cover page, and the result table's
+  cover row says so.
+
+### Changed
+- sieve-notes floor moves to 0.23.0 (the margin keyword on the HTML
+  lanes, the publisher and the rights keywords on the book lane, and
+  the cover value's page flag).
+
 ## [2.27.0] - 2026-12-14
 
 ### Added

@@ -135,7 +135,21 @@ requires-python = ">=3.10"
 # the book with the author, the description and the cover writes
 # <dc:creator>, <dc:description> and the cover-image item into
 # content.opf, and the calls without the keywords stay byte-identical.
-dependencies = ["sieve-lens[pdf,html-css-full]>=0.24.0", "sieve-scope>=1.5.0", "sieve-referee>=1.6.0", "sieve-notes>=0.22.0", "sieve-probe>=0.6.0,<1"]
+# v2.28.0 (the export choices): sieve-notes>=0.23.0 - the published
+# 0.23.0 carries the margin keyword on the three HTML lanes with
+# EXPORT_MARGIN (narrow, normal, wide) and the publisher and the rights
+# keywords on the book lane, whose return gains the page flag on the
+# cover value (the book's own cover page) when the choices ride the
+# call.  Measured in a fresh venv against the PyPI 0.23.0 wheel: the
+# wide margin writes one @page{margin:25mm} into every exported page's
+# style, the book with the publisher and the rights writes
+# <dc:publisher> and <dc:rights> into content.opf, the book with a
+# cover carries OEBPS/cover.xhtml with the spine's first itemref
+# cover-page and the cover value gains page: True, the syntax choice
+# reports the new language words (rust, go) verbatim in the languages
+# counts, epubcheck passes, and the calls without the keywords stay
+# byte-identical.
+dependencies = ["sieve-lens[pdf,html-css-full]>=0.24.0", "sieve-scope>=1.5.0", "sieve-referee>=1.6.0", "sieve-notes>=0.23.0", "sieve-probe>=0.6.0,<1"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",

@@ -6264,12 +6264,20 @@ class ExportSitePage(QScrollArea):
         for w in export_html_model.orientation_words():
             self.export_site_orientation_combo.addItem(
                 self._(export_html_model.orientation_key(w)), w)
+        self.export_site_margin_combo = QComboBox()
+        self.export_site_margin_combo.addItem(
+            self._("export_margin_unspecified"), None)
+        for w in export_html_model.margin_words():
+            self.export_site_margin_combo.addItem(
+                self._(export_html_model.margin_key(w)), w)
         params.addWidget(QLabel(self._("export_highlight_label")), 6, 0)
         params.addWidget(self.export_site_highlight_combo, 6, 1)
         params.addWidget(QLabel(self._("export_paper_label")), 6, 2)
         params.addWidget(self.export_site_paper_combo, 6, 3)
         params.addWidget(QLabel(self._("export_orientation_label")), 6, 4)
         params.addWidget(self.export_site_orientation_combo, 6, 5)
+        params.addWidget(QLabel(self._("export_margin_label")), 6, 6)
+        params.addWidget(self.export_site_margin_combo, 6, 7)
         self._restore_word_combo(self.export_site_highlight_combo,
                                  "export_site_highlight",
                                  export_html_model.highlight_default_word())
@@ -6277,6 +6285,8 @@ class ExportSitePage(QScrollArea):
                                      "export_site_paper")
         self._restore_optional_combo(self.export_site_orientation_combo,
                                      "export_site_orientation")
+        self._restore_optional_combo(self.export_site_margin_combo,
+                                     "export_site_margin")
         self.export_site_highlight_combo.currentIndexChanged.connect(
             self._invalidate_preview)
         self.export_site_highlight_combo.currentIndexChanged.connect(
@@ -6287,6 +6297,8 @@ class ExportSitePage(QScrollArea):
             self._invalidate_preview)
         self.export_site_orientation_combo.currentIndexChanged.connect(
             self._invalidate_preview)
+        self.export_site_margin_combo.currentIndexChanged.connect(
+            self._invalidate_preview)
         self.export_site_paper_combo.currentIndexChanged.connect(
             lambda _i: self._store_optional_combo(
                 self.export_site_paper_combo, "export_site_paper"))
@@ -6294,6 +6306,9 @@ class ExportSitePage(QScrollArea):
             lambda _i: self._store_optional_combo(
                 self.export_site_orientation_combo,
                 "export_site_orientation"))
+        self.export_site_margin_combo.currentIndexChanged.connect(
+            lambda _i: self._store_optional_combo(
+                self.export_site_margin_combo, "export_site_margin"))
         for cb, key in (
                 (self.export_site_aliases_cb, "export_site_aliases"),
                 (self.export_site_tag_pages_cb, "export_site_tag_pages"),
@@ -6307,7 +6322,7 @@ class ExportSitePage(QScrollArea):
         self.export_site_theme_combo.currentIndexChanged.connect(
             lambda _i: self._store_combo_word(
                 self.export_site_theme_combo, "export_site_theme"))
-        params.setColumnStretch(5, 1)
+        params.setColumnStretch(7, 1)
         layout.addLayout(params)
 
         # -- v2.20.0: the shared selection parts (the connected
@@ -6418,6 +6433,28 @@ class ExportSitePage(QScrollArea):
         description_row.addWidget(self.export_epub_description_edit,
                                   stretch=1)
         layout.addLayout(description_row)
+        self.export_epub_publisher_label = QLabel(
+            self._("export_epub_publisher_label"))
+        self.export_epub_publisher_edit = QLineEdit()
+        self.export_epub_publisher_edit.setPlaceholderText(
+            self._("export_epub_publisher_placeholder"))
+        self.export_epub_publisher_edit.setToolTip(
+            self._("export_epub_publisher_tooltip"))
+        publisher_row = QHBoxLayout()
+        publisher_row.addWidget(self.export_epub_publisher_label)
+        publisher_row.addWidget(self.export_epub_publisher_edit, stretch=1)
+        layout.addLayout(publisher_row)
+        self.export_epub_rights_label = QLabel(
+            self._("export_epub_rights_label"))
+        self.export_epub_rights_edit = QLineEdit()
+        self.export_epub_rights_edit.setPlaceholderText(
+            self._("export_epub_rights_placeholder"))
+        self.export_epub_rights_edit.setToolTip(
+            self._("export_epub_rights_tooltip"))
+        rights_row = QHBoxLayout()
+        rights_row.addWidget(self.export_epub_rights_label)
+        rights_row.addWidget(self.export_epub_rights_edit, stretch=1)
+        layout.addLayout(rights_row)
         self.export_epub_cover_label = QLabel(
             self._("export_epub_cover_label"))
         self.export_epub_cover_label.setToolTip(
@@ -6435,6 +6472,10 @@ class ExportSitePage(QScrollArea):
         self.export_epub_author_edit.textChanged.connect(
             self._invalidate_preview)
         self.export_epub_description_edit.textChanged.connect(
+            self._invalidate_preview)
+        self.export_epub_publisher_edit.textChanged.connect(
+            self._invalidate_preview)
+        self.export_epub_rights_edit.textChanged.connect(
             self._invalidate_preview)
         self.export_epub_cover_combo.currentIndexChanged.connect(
             self._invalidate_preview)
@@ -6774,6 +6815,8 @@ class ExportSitePage(QScrollArea):
                     highlight=self.export_site_highlight_combo.currentData(),
                     author=self.export_epub_author_edit.text(),
                     description=self.export_epub_description_edit.text(),
+                    publisher=self.export_epub_publisher_edit.text(),
+                    rights=self.export_epub_rights_edit.text(),
                     cover=self.export_epub_cover_combo.currentData(),
                     component=component,
                     where_lines=where_lines,
@@ -6802,6 +6845,7 @@ class ExportSitePage(QScrollArea):
                 highlight=self.export_site_highlight_combo.currentData(),
                 paper=self.export_site_paper_combo.currentData(),
                 orientation=self.export_site_orientation_combo.currentData(),
+                margin=self.export_site_margin_combo.currentData(),
                 component=component,
                 where_lines=where_lines,
                 exclude_lines=exclude_lines)))
@@ -6989,7 +7033,8 @@ class ExportSitePage(QScrollArea):
                        self.export_site_date_pages_cb,
                        self.export_site_attachments_cb,
                        self.export_site_paper_combo,
-                       self.export_site_orientation_combo):
+                       self.export_site_orientation_combo,
+                       self.export_site_margin_combo):
             widget.setEnabled(not epub)
         self.export_epub_title_label.setVisible(epub)
         self.export_epub_title_edit.setVisible(epub)
@@ -6997,6 +7042,10 @@ class ExportSitePage(QScrollArea):
         self.export_epub_author_edit.setVisible(epub)
         self.export_epub_description_label.setVisible(epub)
         self.export_epub_description_edit.setVisible(epub)
+        self.export_epub_publisher_label.setVisible(epub)
+        self.export_epub_publisher_edit.setVisible(epub)
+        self.export_epub_rights_label.setVisible(epub)
+        self.export_epub_rights_edit.setVisible(epub)
         self.export_epub_cover_label.setVisible(epub)
         self.export_epub_cover_combo.setVisible(epub)
         if epub:
@@ -7057,6 +7106,8 @@ class ExportSitePage(QScrollArea):
                     highlight=self.export_site_highlight_combo.currentData(),
                     author=self.export_epub_author_edit.text(),
                     description=self.export_epub_description_edit.text(),
+                    publisher=self.export_epub_publisher_edit.text(),
+                    rights=self.export_epub_rights_edit.text(),
                     cover=self.export_epub_cover_combo.currentData(),
                     component=component,
                     where_lines=where_lines,
@@ -7082,6 +7133,7 @@ class ExportSitePage(QScrollArea):
                 highlight=self.export_site_highlight_combo.currentData(),
                 paper=self.export_site_paper_combo.currentData(),
                 orientation=self.export_site_orientation_combo.currentData(),
+                margin=self.export_site_margin_combo.currentData(),
                 component=component,
                 where_lines=where_lines,
                 exclude_lines=exclude_lines),
@@ -11085,6 +11137,12 @@ class EditorPage(QScrollArea):
         for w in export_html_model.orientation_words():
             self.html_orientation_combo.addItem(
                 self._(export_html_model.orientation_key(w)), w)
+        self.html_margin_combo = QComboBox()
+        self.html_margin_combo.addItem(
+            self._("export_margin_unspecified"), None)
+        for w in export_html_model.margin_words():
+            self.html_margin_combo.addItem(
+                self._(export_html_model.margin_key(w)), w)
         row2 = QHBoxLayout()
         row2.addWidget(QLabel(self._("export_highlight_label")))
         row2.addWidget(self.html_highlight_combo)
@@ -11092,6 +11150,8 @@ class EditorPage(QScrollArea):
         row2.addWidget(self.html_paper_combo)
         row2.addWidget(QLabel(self._("export_orientation_label")))
         row2.addWidget(self.html_orientation_combo)
+        row2.addWidget(QLabel(self._("export_margin_label")))
+        row2.addWidget(self.html_margin_combo)
         row2.addStretch(1)
         layout.addLayout(row2)
         self._restore_theme_combo(self.html_theme_combo,
@@ -11107,6 +11167,8 @@ class EditorPage(QScrollArea):
                                      "editor_html_paper")
         self._restore_optional_combo(self.html_orientation_combo,
                                      "editor_html_orientation")
+        self._restore_optional_combo(self.html_margin_combo,
+                                     "editor_html_margin")
         self.html_theme_combo.currentIndexChanged.connect(
             lambda _i: self._store_combo_word(self.html_theme_combo,
                                               "editor_html_theme"))
@@ -11123,6 +11185,9 @@ class EditorPage(QScrollArea):
         self.html_orientation_combo.currentIndexChanged.connect(
             lambda _i: self._store_optional_combo(
                 self.html_orientation_combo, "editor_html_orientation"))
+        self.html_margin_combo.currentIndexChanged.connect(
+            lambda _i: self._store_optional_combo(
+                self.html_margin_combo, "editor_html_margin"))
         self.html_export_button = QPushButton(
             self._("editor_html_export_button"))
         self.html_export_button.setEnabled(False)
@@ -11659,7 +11724,8 @@ class EditorPage(QScrollArea):
                 footnotes=self.html_footnotes_cb.isChecked(),
                 highlight=self.html_highlight_combo.currentData(),
                 paper=self.html_paper_combo.currentData(),
-                orientation=self.html_orientation_combo.currentData())))
+                orientation=self.html_orientation_combo.currentData(),
+                margin=self.html_margin_combo.currentData())))
         if not started:
             self.html_export_button.setEnabled(True)
 
@@ -11691,7 +11757,8 @@ class EditorPage(QScrollArea):
             footnotes=self.html_footnotes_cb.isChecked(),
             highlight=self.html_highlight_combo.currentData(),
             paper=self.html_paper_combo.currentData(),
-            orientation=self.html_orientation_combo.currentData())
+            orientation=self.html_orientation_combo.currentData(),
+            margin=self.html_margin_combo.currentData())
         started = self._start_html_worker(RenameWorker(
             self._vault, "browser_check", note=widget.relpath,
             out_dir=str(check_out),
