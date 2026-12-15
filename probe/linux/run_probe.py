@@ -123,7 +123,7 @@ def ocr_probe(png_path, langs, source, page, repeats=REPEATS):
     return record
 
 
-def main():
+def probe():
     os.makedirs(OUT, exist_ok=True)
     try:
         result = sh([sys.executable, os.path.join(PROBE, "make_pdf.py"), OUT])
@@ -223,6 +223,16 @@ def write_report():
               encoding="utf-8") as handle:
         handle.write(report + "\n")
     print(report)
+
+
+def main():
+    try:
+        probe()
+    except Exception as exc:
+        add({"kind": "uncaught", "ok": False,
+             "error": "%s: %s" % (type(exc).__name__, str(exc)[-260:])})
+    finally:
+        write_report()
 
 
 if __name__ == "__main__":

@@ -15,6 +15,13 @@ on:
 permissions:
   contents: write
 
+# The probes print the Japanese truth and the recognized Japanese text;
+# the environment keeps their streams UTF-8 on every runner on top of
+# the reconfiguration inside the probe helpers.
+env:
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: "utf-8"
+
 concurrency:
   group: probe-raster-ocr-${{ github.ref }}
   cancel-in-progress: false
@@ -84,6 +91,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - name: Install the Japanese font for the probe input
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends fonts-noto-cjk
       - name: Install Pillow for the probe input
         run: python3 -m pip install --quiet pillow || python3 -m pip install --quiet --break-system-packages pillow
       - name: Run the Linux probe

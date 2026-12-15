@@ -4,13 +4,28 @@ sha256, and the PNG header dimensions.  Standard library only."""
 import hashlib
 import struct
 import subprocess
+import sys
 import time
+
+# The probes print the Japanese truth and the recognized Japanese text;
+# keep the standard streams UTF-8 on every runner whatever the machine
+# locale carries, so one cp1252 console cannot end the measurement.
+for stream in (sys.stdout, sys.stderr):
+    if hasattr(stream, "reconfigure"):
+        stream.reconfigure(encoding="utf-8", errors="replace")
 
 
 def sh(cmd, timeout=180):
     """One subprocess run with captured output."""
-    return subprocess.run([str(part) for part in cmd],
-                          capture_output=True, text=True, timeout=timeout)
+    try:
+        return subprocess.run([str(part) for part in cmd],
+                              capture_output=True, text=True,
+                              encoding="utf-8", errors="replace",
+                              timeout=timeout)
+    except OSError as exc:  # the program itself is not present
+        return subprocess.CompletedProcess(
+            cmd, 127, "",
+            "the program could not be started: %s" % exc)
 
 
 def timed(cmd, timeout=180):

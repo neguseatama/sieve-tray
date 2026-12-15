@@ -105,7 +105,10 @@ def main(out_dir):
                resolution=DPI)
     page2_low = draw_page(PAGE_PX_LOW, STR_JA, ja_path)
     pdf_low_path = os.path.join(out_dir, "probe_low.pdf")
-    page2_low.save(pdf_low_path, "PDF", resolution=DPI // 2)
+    # The same 150 dpi as the full page keeps the physical page small,
+    # so the 150 dpi raster of this page carries half the pixels of the
+    # full page raster and the recognition sees half the glyph detail.
+    page2_low.save(pdf_low_path, "PDF", resolution=DPI)
     truth = {
         "page1": STR_LATIN,
         "page2": STR_JA,
