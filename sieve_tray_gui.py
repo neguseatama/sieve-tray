@@ -122,6 +122,12 @@ import sieve_tray_selection as selection_model
 # margin, the format reasons and the usage reasons) ride the probe
 # module's own constants at call time - Tray never carries a copy.
 import sieve_tray_probe as probe_model
+# 2.29.0 (the Tidy PDF page): the page-range parser and the three
+# file operations (the split, the merge and the rotate) on pypdf.
+# The refusal words ride the pdf module's own constants at call
+# time - Tray never carries a copy.
+import sieve_tray_pdf as pdf_model
+from sieve_tray_pdf import PDF_FILE_EXTS
 # 2.8.0 (the editor page): the pure decision layer of the writing
 # screen.  The writes go through the sieve_notes save core only
 # (save_note / save_note_as / create_note) and the recovery drafts
@@ -301,6 +307,16 @@ PAGE_DEFS = (
      "tip_key": "normalize_tip",
      "folder_input": True, "folder_delivers": True,
      "file_exts": CN_TEXT_EXTS, "file_delivers": False},
+    # 2.29.0 (the Tidy PDF page): the file operations read the picked
+    # PDF files themselves, so the folder drop does not match (the
+    # probe shape).  The file lane carries {".pdf"} - the extension
+    # rides the pdf module's own constant - and a matched file only
+    # opens the page (the notes ruling): the page fills its own
+    # fields through its own buttons.
+    {"kind": "page", "key": "pdf", "name_key": "pdf_tab",
+     "tip_key": "pdf_tip",
+     "folder_input": False,
+     "file_exts": PDF_FILE_EXTS, "file_delivers": False},
     # v2.7.0 (the Notes page): the notes observation walks a vault
     # folder, so the folder drop delivers (the gate / cohort shape).
     # The file lane carries {".md"}: sieve_notes reads notes ending
@@ -399,7 +415,8 @@ START_CARDS = (
     ("start_card_before_ai", ("gate", "crowd", "mask", "doc")),
     ("start_card_compare",
      ("cohort", "text", "code", "audit", "table_diff")),
-    ("start_card_tidy", ("rename", "clean", "normalize")),
+    # 2.29.0: the tidy-PDF page joins the tidy card after normalize.
+    ("start_card_tidy", ("rename", "clean", "normalize", "pdf")),
     # 2.8.0: the notes card carries the editor page ahead of the
     # browse page.  2.11.0: the pack pages join after them.  2.13.0:
     # the export page rides after the pack pages.  2.14.0: the
@@ -8625,6 +8642,424 @@ class ProbePage(QScrollArea):
             self._probe_thread.wait(5000)
 
 
+class PdfWorker(QObject):
+    """Runs one tidy-PDF operation on a background thread (the notes
+    pattern): the job dict is captured at start - the worker reads
+    none of the widgets.  The call is the pure pdf layer's own run
+    function; the result is its dict (the result rows or the closed
+    error word).  The pure layer renders every output in memory and
+    writes the folder all at once or not at all."""
+
+    progress = Signal(str)
+    finished = Signal(object)   # (job, result dict)
+    failed = Signal(str)
+
+    def __init__(self, job):
+        super().__init__()
+        self.job = job
+
+    def run(self):
+        try:
+            op = self.job["op"]
+            if op == "split":
+                result = pdf_model.run_split(self.job["src"],
+                                             self.job["out_dir"],
+                                             self.job["text"],
+                                             self.job["per_file"])
+            elif op == "merge":
+                result = pdf_model.run_merge(self.job["srcs"],
+                                             self.job["out_dir"],
+                                             self.job["name"])
+            else:
+                result = pdf_model.run_rotate(self.job["src"],
+                                              self.job["out_dir"],
+                                              self.job["text"],
+                                              self.job["angle"])
+            self.progress.emit(op)
+            self.finished.emit((self.job, result))
+        except Exception as e:  # noqa: BLE001 - the page never crashes
+            self.failed.emit(f"{type(e).__name__}: {e}")
+
+
+class PdfPage(QScrollArea):
+    """The 2.29.0 Tidy PDF page: the split, the merge and the rotate
+    of PDF files into the folder the page picks.  The operation rides
+    the pure pdf layer on a background thread (the notes pattern);
+    the originals are only read, the outputs carry decided names
+    written all at once or not at all, and the result table carries
+    the file name, the page count and the sha256 digest only - the
+    files' bodies never leave the disk."""
+
+    def __init__(self, lang: str, parent=None):
+        super().__init__(parent)
+        self.lang = lang
+        self._ = lambda key, **kw: tr(lang, key, **kw)
+        self.setFrameShape(QScrollArea.Shape.NoFrame)
+        self.setWidgetResizable(True)
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
+        content = QWidget(self)
+        layout = QVBoxLayout(content)
+
+        self.pdf_desc_label = QLabel(self._("pdf_desc"))
+        self.pdf_desc_label.setWordWrap(True)
+        layout.addWidget(self.pdf_desc_label)
+
+        # -- the operation choice: the three panels share the output
+        # folder row; the split and the rotate read the one source
+        # file, the merge reads its own ordered list.
+        op_row = QHBoxLayout()
+        op_row.addWidget(QLabel(self._("pdf_op_label")))
+        self.pdf_op_combo = QComboBox()
+        for key in ("pdf_op_split", "pdf_op_merge", "pdf_op_rotate"):
+            self.pdf_op_combo.addItem(self._(key), key[len("pdf_op_"):])
+        op_row.addWidget(self.pdf_op_combo)
+        op_row.addStretch(1)
+        layout.addLayout(op_row)
+
+        out_row = QHBoxLayout()
+        out_row.addWidget(QLabel(self._("pdf_output_label")))
+        self.pdf_output_edit = QLineEdit()
+        self.pdf_output_edit.setReadOnly(True)
+        self.pdf_output_edit.setPlaceholderText(
+            self._("pdf_output_label"))
+        self.pdf_output_edit.setToolTip(self._("pdf_output_tooltip"))
+        out_row.addWidget(self.pdf_output_edit, stretch=1)
+        self.pdf_output_pick_button = QPushButton(
+            self._("pdf_output_pick"))
+        self.pdf_output_pick_button.clicked.connect(self.choose_output)
+        out_row.addWidget(self.pdf_output_pick_button)
+        layout.addLayout(out_row)
+
+        src_row = QHBoxLayout()
+        src_row.addWidget(QLabel(self._("pdf_input_label")))
+        self.pdf_input_edit = QLineEdit()
+        self.pdf_input_edit.setReadOnly(True)
+        self.pdf_input_edit.setPlaceholderText(self._("pdf_input_label"))
+        self.pdf_input_edit.setToolTip(self._("pdf_input_tooltip"))
+        src_row.addWidget(self.pdf_input_edit, stretch=1)
+        self.pdf_input_pick_button = QPushButton(self._("pdf_input_pick"))
+        self.pdf_input_pick_button.clicked.connect(self.choose_input)
+        src_row.addWidget(self.pdf_input_pick_button)
+        self.pdf_input_clear_button = QPushButton(
+            self._("pdf_input_clear"))
+        self.pdf_input_clear_button.clicked.connect(self.clear_input)
+        src_row.addWidget(self.pdf_input_clear_button)
+        self._src_row = src_row
+        layout.addLayout(src_row)
+
+        self.pdf_panels = QStackedWidget()
+        self.pdf_panels.addWidget(self._build_split_panel())
+        self.pdf_panels.addWidget(self._build_merge_panel())
+        self.pdf_panels.addWidget(self._build_rotate_panel())
+        layout.addWidget(self.pdf_panels)
+
+        run_row = QHBoxLayout()
+        self.pdf_run_button = QPushButton(self._("pdf_run"))
+        self.pdf_run_button.setToolTip(self._("pdf_run_tooltip"))
+        self.pdf_run_button.clicked.connect(self.run_operation)
+        run_row.addWidget(self.pdf_run_button)
+        self.pdf_status_label = QLabel("")
+        run_row.addWidget(self.pdf_status_label, stretch=1)
+        layout.addLayout(run_row)
+
+        self.pdf_progress = QProgressBar()
+        self.pdf_progress.setRange(0, 0)  # busy: the writes are quick
+        self.pdf_progress.setVisible(False)
+        layout.addWidget(self.pdf_progress)
+
+        self.pdf_notice_label = QLabel("")
+        self.pdf_notice_label.setWordWrap(True)
+        layout.addWidget(self.pdf_notice_label)
+
+        # -- the results: one row per written file, the page count and
+        # the digest only.  The table empties when an input changes:
+        # the shown rows are the last run's result on their own.
+        self.pdf_result_table = QTableWidget(0, 3)
+        self.pdf_result_table.setHorizontalHeaderLabels([
+            self._("pdf_col_file"), self._("pdf_col_pages"),
+            self._("pdf_col_sha256")])
+        self.pdf_result_table.horizontalHeader().setSectionResizeMode(
+            QHeaderView.ResizeToContents)
+        self.pdf_result_table.setEditTriggers(
+            QTableWidget.EditTrigger.NoEditTriggers)
+        self.pdf_result_table.setSelectionBehavior(
+            QTableWidget.SelectionBehavior.SelectRows)
+        layout.addWidget(self.pdf_result_table)
+        layout.addStretch(1)
+
+        self.pdf_op_combo.currentIndexChanged.connect(self._sync_op)
+        self.pdf_split_mode_combo.currentIndexChanged.connect(
+            self._sync_split_mode)
+
+        self._pdf_thread: QThread | None = None
+        self._pdf_worker: PdfWorker | None = None
+        self.setWidget(content)
+
+    def _build_split_panel(self):
+        panel = QWidget(self)
+        grid = QGridLayout(panel)
+        grid.addWidget(QLabel(self._("pdf_split_mode_label")), 0, 0)
+        self.pdf_split_mode_combo = QComboBox()
+        self.pdf_split_mode_combo.addItem(
+            self._("pdf_split_mode_ranges"), "ranges")
+        self.pdf_split_mode_combo.addItem(
+            self._("pdf_split_mode_n"), "n")
+        grid.addWidget(self.pdf_split_mode_combo, 0, 1)
+        self.pdf_ranges_edit = QLineEdit()
+        self.pdf_ranges_edit.setPlaceholderText(
+            self._("pdf_ranges_label"))
+        self.pdf_ranges_edit.setToolTip(self._("pdf_ranges_tooltip"))
+        grid.addWidget(QLabel(self._("pdf_ranges_label")), 1, 0)
+        grid.addWidget(self.pdf_ranges_edit, 1, 1)
+        self.pdf_n_spin = QSpinBox()
+        self.pdf_n_spin.setRange(1, 9999)
+        self.pdf_n_spin.setValue(1)
+        self.pdf_n_spin.setToolTip(self._("pdf_n_tooltip"))
+        grid.addWidget(QLabel(self._("pdf_n_label")), 2, 0)
+        grid.addWidget(self.pdf_n_spin, 2, 1)
+        grid.setColumnStretch(1, 1)
+        self._sync_split_mode()
+        return panel
+
+    def _build_merge_panel(self):
+        panel = QWidget(self)
+        layout = QVBoxLayout(panel)
+        label = QLabel(self._("pdf_merge_files_label"))
+        label.setToolTip(self._("pdf_merge_files_tooltip"))
+        layout.addWidget(label)
+        self.pdf_merge_list = QListWidget()
+        self.pdf_merge_list.setToolTip(self._("pdf_merge_files_tooltip"))
+        layout.addWidget(self.pdf_merge_list)
+        buttons = QHBoxLayout()
+        self.pdf_merge_pick_button = QPushButton(self._("pdf_merge_pick"))
+        self.pdf_merge_pick_button.clicked.connect(self.add_merge_pdfs)
+        buttons.addWidget(self.pdf_merge_pick_button)
+        self.pdf_merge_up_button = QPushButton(self._("pdf_merge_up"))
+        self.pdf_merge_up_button.clicked.connect(self.move_merge_up)
+        buttons.addWidget(self.pdf_merge_up_button)
+        self.pdf_merge_down_button = QPushButton(self._("pdf_merge_down"))
+        self.pdf_merge_down_button.clicked.connect(self.move_merge_down)
+        buttons.addWidget(self.pdf_merge_down_button)
+        self.pdf_merge_remove_button = QPushButton(
+            self._("pdf_merge_remove"))
+        self.pdf_merge_remove_button.clicked.connect(
+            self.remove_merge_selected)
+        buttons.addWidget(self.pdf_merge_remove_button)
+        self.pdf_merge_clear_button = QPushButton(
+            self._("pdf_merge_clear"))
+        self.pdf_merge_clear_button.clicked.connect(self.clear_merge_list)
+        buttons.addWidget(self.pdf_merge_clear_button)
+        buttons.addStretch(1)
+        layout.addLayout(buttons)
+        name_row = QHBoxLayout()
+        name_row.addWidget(QLabel(self._("pdf_merge_name_label")))
+        self.pdf_merge_name_edit = QLineEdit("merged.pdf")
+        self.pdf_merge_name_edit.setToolTip(
+            self._("pdf_merge_name_tooltip"))
+        name_row.addWidget(self.pdf_merge_name_edit, stretch=1)
+        layout.addLayout(name_row)
+        return panel
+
+    def _build_rotate_panel(self):
+        panel = QWidget(self)
+        grid = QGridLayout(panel)
+        self.pdf_rotate_pages_edit = QLineEdit()
+        self.pdf_rotate_pages_edit.setPlaceholderText(
+            self._("pdf_rotate_pages_label"))
+        self.pdf_rotate_pages_edit.setToolTip(
+            self._("pdf_rotate_pages_tooltip"))
+        grid.addWidget(QLabel(self._("pdf_rotate_pages_label")), 0, 0)
+        grid.addWidget(self.pdf_rotate_pages_edit, 0, 1)
+        self.pdf_angle_combo = QComboBox()
+        for angle in pdf_model.ANGLE_CHOICES:
+            self.pdf_angle_combo.addItem(
+                self._("pdf_angle_value", n=angle), angle)
+        grid.addWidget(QLabel(self._("pdf_angle_label")), 1, 0)
+        grid.addWidget(self.pdf_angle_combo, 1, 1)
+        grid.setColumnStretch(1, 1)
+        return panel
+
+    def _sync_op(self):
+        self.pdf_panels.setCurrentIndex(self.pdf_op_combo.currentIndex())
+        merge = (self.pdf_op_combo.currentData() == "merge")
+        for index in range(self._src_row.count()):
+            item = self._src_row.itemAt(index)
+            if item.widget() is not None:
+                item.widget().setVisible(not merge)
+        self.clear_results()
+
+    def _sync_split_mode(self):
+        by_ranges = (self.pdf_split_mode_combo.currentData() == "ranges")
+        self.pdf_ranges_edit.setVisible(by_ranges)
+        self.pdf_n_spin.setVisible(not by_ranges)
+
+    def choose_input(self):
+        path, _filter = QFileDialog.getOpenFileName(
+            self, self._("pdf_input_label"), "",
+            self._("pdf_input_filter"))
+        if path:
+            self.pdf_input_edit.setText(path)
+        self.clear_results()
+
+    def clear_input(self):
+        self.pdf_input_edit.setText("")
+        self.clear_results()
+
+    def choose_output(self):
+        folder = QFileDialog.getExistingDirectory(
+            self, self._("pdf_output_label"))
+        if folder:
+            self.pdf_output_edit.setText(folder)
+        self.clear_results()
+
+    def add_merge_pdfs(self):
+        files, _filter = QFileDialog.getOpenFileNames(
+            self, self._("pdf_merge_files_label"), "",
+            self._("pdf_input_filter"))
+        if not files:
+            return
+        for path in files:
+            self.pdf_merge_list.addItem(path)
+        self.clear_results()
+
+    def move_merge_up(self):
+        row = self.pdf_merge_list.currentRow()
+        if row <= 0:
+            return
+        item = self.pdf_merge_list.takeItem(row)
+        self.pdf_merge_list.insertItem(row - 1, item)
+        self.pdf_merge_list.setCurrentRow(row - 1)
+        self.clear_results()
+
+    def move_merge_down(self):
+        row = self.pdf_merge_list.currentRow()
+        if row < 0 or row >= self.pdf_merge_list.count() - 1:
+            return
+        item = self.pdf_merge_list.takeItem(row)
+        self.pdf_merge_list.insertItem(row + 1, item)
+        self.pdf_merge_list.setCurrentRow(row + 1)
+        self.clear_results()
+
+    def remove_merge_selected(self):
+        row = self.pdf_merge_list.currentRow()
+        if row >= 0:
+            self.pdf_merge_list.takeItem(row)
+        self.clear_results()
+
+    def clear_merge_list(self):
+        self.pdf_merge_list.clear()
+        self.clear_results()
+
+    def clear_results(self):
+        self.pdf_result_table.setRowCount(0)
+        self.pdf_status_label.setText("")
+        self.pdf_notice_label.setText("")
+
+    def run_operation(self):
+        op = self.pdf_op_combo.currentData()
+        out_dir = self.pdf_output_edit.text().strip()
+        if not out_dir:
+            self.clear_results()
+            self.pdf_notice_label.setText(self._("pdf_need_output"))
+            return
+        job = {"op": op, "out_dir": out_dir}
+        if op == "merge":
+            srcs = [self.pdf_merge_list.item(i).text()
+                    for i in range(self.pdf_merge_list.count())]
+            if not srcs:
+                self.clear_results()
+                self.pdf_notice_label.setText(
+                    self._("pdf_need_merge_files"))
+                return
+            name = self.pdf_merge_name_edit.text().strip()
+            if not name:
+                self.clear_results()
+                self.pdf_notice_label.setText(self._("pdf_need_name"))
+                return
+            job["srcs"] = srcs
+            job["name"] = name
+        else:
+            src = self.pdf_input_edit.text().strip()
+            if not src:
+                self.clear_results()
+                self.pdf_notice_label.setText(self._("pdf_need_input"))
+                return
+            job["src"] = src
+            if op == "split":
+                if self.pdf_split_mode_combo.currentData() == "ranges":
+                    job["text"] = self.pdf_ranges_edit.text()
+                    job["per_file"] = None
+                else:
+                    job["text"] = ""
+                    job["per_file"] = self.pdf_n_spin.value()
+            else:
+                job["text"] = self.pdf_rotate_pages_edit.text()
+                job["angle"] = self.pdf_angle_combo.currentData()
+        self.clear_results()
+        self._start_pdf_worker(job)
+
+    def _start_pdf_worker(self, job):
+        """The common thread wiring (the notes shape): one call at a
+        time, the page never blocks."""
+        try:
+            running = self._pdf_thread is not None \
+                and self._pdf_thread.isRunning()
+        except RuntimeError:
+            running = False  # the wrapper's object is already gone
+        if running:
+            self._pdf_thread.quit()
+            if not self._pdf_thread.wait(5000):
+                return
+        self.pdf_run_button.setEnabled(False)
+        self.pdf_status_label.setText("")
+        self.pdf_notice_label.setText("")
+        self.pdf_progress.setVisible(True)
+        self._pdf_thread = QThread(self)
+        self._pdf_worker = PdfWorker(job)
+        self._pdf_worker.moveToThread(self._pdf_thread)
+        self._pdf_thread.started.connect(self._pdf_worker.run)
+        self._pdf_worker.progress.connect(self._on_pdf_progress)
+        self._pdf_worker.finished.connect(self._on_pdf_finished)
+        self._pdf_worker.failed.connect(self._on_pdf_failed)
+        self._pdf_worker.finished.connect(self._pdf_thread.quit)
+        self._pdf_worker.failed.connect(self._pdf_thread.quit)
+        self._pdf_thread.finished.connect(self._pdf_thread.deleteLater)
+        self._pdf_thread.start()
+
+    def _on_pdf_progress(self, _step: str):
+        pass  # the operation carries no intermediate steps
+
+    def _on_pdf_failed(self, message: str):
+        self.pdf_progress.setVisible(False)
+        self.pdf_run_button.setEnabled(True)
+        self.pdf_notice_label.setText(message)
+
+    def _on_pdf_finished(self, payload):
+        _job, result = payload
+        self.pdf_progress.setVisible(False)
+        self.pdf_run_button.setEnabled(True)
+        if "error" in result:
+            self.pdf_result_table.setRowCount(0)
+            self.pdf_status_label.setText("")
+            word = result["error"]
+            key = pdf_model.word_display_key(word)
+            self.pdf_notice_label.setText(
+                self._(key) if key else word)
+            return
+        rows = result.get("rows") or []
+        self.pdf_result_table.setRowCount(len(rows))
+        for r, row in enumerate(rows):
+            self.pdf_result_table.setItem(
+                r, 0, QTableWidgetItem(row["file"]))
+            self.pdf_result_table.setItem(
+                r, 1, QTableWidgetItem(str(row["pages"])))
+            self.pdf_result_table.setItem(
+                r, 2, QTableWidgetItem(row["sha256"]))
+        self.pdf_notice_label.setText("")
+        self.pdf_status_label.setText(
+            self._("pdf_status_wrote", n=len(rows)))
+
+
 class ReplyPage(QScrollArea):
     """The 2.11.0 reply-check page: takes the receipt of the pack made
     just before it and a pasted reply, resolves the receipt's note
@@ -13857,6 +14292,14 @@ class MainWindow(QMainWindow):
         # values verbatim.
         self.probe_page = ProbePage(self.lang)
         self._register_page("probe", self.probe_page)
+
+        # 2.29.0 (the Tidy PDF page): the split, the merge and the
+        # rotate of PDF files into the picked folder.  The operation
+        # leaves the UI thread (the notes pattern); the pure pdf
+        # layer renders every output in memory and writes the folder
+        # all at once or not at all - the originals are only read.
+        self.pdf_page = PdfPage(self.lang)
+        self._register_page("pdf", self.pdf_page)
 
         # Canon 2.3 (request §3.7): the three new pages join at the
         # end of the existing order - the metadata clean, the

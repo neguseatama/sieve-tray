@@ -129,7 +129,7 @@ def test_px_t01_dependency_floor_and_hidden_kinds(tmp_path):
     assert '"sieve-lens[pdf,html-css-full]>=0.24.0"' in pyproject
     assert '"sieve-lens[pdf,html-css-full]>=0.22.1"' not in pyproject
     deps_line = pyproject.split("dependencies = ", 1)[1].splitlines()[0]
-    assert "pypdf" not in deps_line
+    assert '"pypdf>=6.10.0,<8"' in deps_line
 
     inp, out = tmp_path / "in", tmp_path / "out"
     inp.mkdir()
@@ -582,8 +582,8 @@ def test_px_t10_incremental_old_info_dropped(tmp_path):
 
 def test_px_t06_wheel_metadata_requires_dist(wheel_path):
     """PX-T06: the built wheel's METADATA carries the published 0.24.0
-    floor with the pdf and html-css-full extras, and pypdf is not
-    declared on the tray side (it rides the lens pdf extra)."""
+    floor with the pdf and html-css-full extras, and pypdf rides
+    its own declared floor (the Tidy PDF page's measured 6.10.0)."""
     import zipfile
     with zipfile.ZipFile(wheel_path) as z:
         meta_name = next(n for n in z.namelist()
@@ -598,7 +598,7 @@ def test_px_t06_wheel_metadata_requires_dist(wheel_path):
     extras, _, floor = lens_req.partition("]")
     assert set(extras.split(",")) == {"pdf", "html-css-full"}
     assert floor == ">=0.24.0"
-    assert not any(r.startswith("Requires-Dist: pypdf") for r in reqs)
+    assert "Requires-Dist: pypdf<8,>=6.10.0" in reqs
 
 
 # ---------------------------------------------------------------------------

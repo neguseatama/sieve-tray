@@ -1917,6 +1917,80 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                                   "references.",
         "probe_error_invalid_threshold": "A threshold value is not "
                                          "valid.",
+        # 2.29.0 (the Tidy PDF page): the split, the merge and the
+        # rotate of PDF files.  The refusal words ride the pdf
+        # module's own constants (the word_display_key map builds
+        # these keys from them); the completeness test pins both
+        # sides against the same constants.
+        "pdf_tab": "Tidy PDF",
+        "pdf_tip": "Split, merge and rotate PDF files into a folder "
+                   "you pick.",
+        "pdf_desc": "Pick the PDF files and the output folder. The "
+                    "split writes one file per page range or per page "
+                    "count, the merge joins the listed order into one "
+                    "file, the rotate turns the picked pages by 90, "
+                    "180 or 270 degrees. The originals are never "
+                    "modified, and an output name that already exists "
+                    "writes nothing.",
+        "pdf_op_label": "Operation",
+        "pdf_op_split": "Split",
+        "pdf_op_merge": "Merge",
+        "pdf_op_rotate": "Rotate",
+        "pdf_input_label": "PDF file",
+        "pdf_input_tooltip": "The file the operation reads. The "
+                             "original stays untouched.",
+        "pdf_input_pick": "Choose PDF...",
+        "pdf_input_clear": "Clear",
+        "pdf_input_filter": "PDF files (*.pdf)",
+        "pdf_output_label": "Output folder",
+        "pdf_output_tooltip": "Every written file lands here.",
+        "pdf_output_pick": "Choose folder...",
+        "pdf_split_mode_label": "Cut by",
+        "pdf_split_mode_ranges": "Page ranges",
+        "pdf_split_mode_n": "Pages per file",
+        "pdf_ranges_label": "Page ranges",
+        "pdf_ranges_tooltip": "One output per range: 1-2,3-5 writes "
+                              "two files.",
+        "pdf_n_label": "Pages per file",
+        "pdf_n_tooltip": "One file per chunk; the last one may be "
+                         "shorter.",
+        "pdf_merge_files_label": "PDF files, in order",
+        "pdf_merge_files_tooltip": "Joined top to bottom in the "
+                                   "listed order.",
+        "pdf_merge_pick": "Add PDFs...",
+        "pdf_merge_up": "Up",
+        "pdf_merge_down": "Down",
+        "pdf_merge_remove": "Remove",
+        "pdf_merge_clear": "Clear",
+        "pdf_merge_name_label": "Output name",
+        "pdf_merge_name_tooltip": "The merged file's name. .pdf is "
+                                  "added when missing.",
+        "pdf_rotate_pages_label": "Pages",
+        "pdf_rotate_pages_tooltip": "The pages to turn: 1-3,5. Empty "
+                                    "turns every page.",
+        "pdf_angle_label": "Angle",
+        "pdf_angle_value": "{n}°",
+        "pdf_run": "Run",
+        "pdf_run_tooltip": "Writes the outputs into the chosen folder "
+                           "at once.",
+        "pdf_status_wrote": "Wrote {n} files.",
+        "pdf_need_input": "Pick a PDF file.",
+        "pdf_need_output": "Pick the output folder.",
+        "pdf_need_merge_files": "Add the PDF files to join.",
+        "pdf_need_name": "Write the output name.",
+        "pdf_col_file": "File",
+        "pdf_col_pages": "Pages",
+        "pdf_col_sha256": "sha256",
+        "pdf_error_encrypted": "The PDF is encrypted. Encrypted files "
+                               "are not handled.",
+        "pdf_error_unreadable": "The PDF could not be read.",
+        "pdf_error_range_syntax": "The page ranges' shape is not "
+                                  "valid. Write 1-2,3-5.",
+        "pdf_error_range_out_of_bounds": "A page number is outside "
+                                         "the file's pages.",
+        "pdf_error_range_empty": "The page ranges are empty.",
+        "pdf_error_exists": "An output name already exists. Nothing "
+                            "was written.",
     },
     "ja": {
         "window_title": "Sieve Tray",
@@ -3647,6 +3721,73 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "probe_error_declared_not_in_references": "宣言した名前が参照に"
                                                   "ありません。",
         "probe_error_invalid_threshold": "閾値の値が正しくありません。",
+        # 2.29.0（PDF を整えるページ）：PDF の分割・結合・回転。
+        # 拒否の語は pdf モジュール自身の定数に乗る
+        # （word_display_key の対応表がこのキーを作る）。完全性の
+        # 試験が、同じ定数を土台に日英の両面を確かめる。
+        "pdf_tab": "PDF を整える",
+        "pdf_tip": "PDF を選んだフォルダへ、分割・結合・回転します。",
+        "pdf_desc": "PDF ファイルと出力フォルダを選びます。分割はページ範囲"
+                    "ごとかページ数ごとに 1 ファイル、結合は並べた順に 1 つへ、"
+                    "回転は選んだページを 90・180・270 度に回します。原本は"
+                    "変更せず、出力名が既にあるときは何も書きません。",
+        "pdf_op_label": "操作",
+        "pdf_op_split": "分割",
+        "pdf_op_merge": "結合",
+        "pdf_op_rotate": "回転",
+        "pdf_input_label": "PDF ファイル",
+        "pdf_input_tooltip": "操作が読むファイルです。原本は変更しません。",
+        "pdf_input_pick": "PDF を選ぶ...",
+        "pdf_input_clear": "空にする",
+        "pdf_input_filter": "PDF ファイル (*.pdf)",
+        "pdf_output_label": "出力フォルダ",
+        "pdf_output_tooltip": "書いたファイルはすべてここに入ります。",
+        "pdf_output_pick": "フォルダを選ぶ...",
+        "pdf_split_mode_label": "区切り方",
+        "pdf_split_mode_ranges": "ページ範囲",
+        "pdf_split_mode_n": "1 ファイルのページ数",
+        "pdf_ranges_label": "ページ範囲",
+        "pdf_ranges_tooltip": "範囲ごとに 1 つのファイル。1-2,3-5 なら "
+                              "2 つのファイル。",
+        "pdf_n_label": "1 ファイルのページ数",
+        "pdf_n_tooltip": "このページ数ごとに 1 ファイル。最後は短くなる"
+                         "ことがあります。",
+        "pdf_merge_files_label": "PDF ファイル（この順に）",
+        "pdf_merge_files_tooltip": "上から下へ、並んでいる順に 1 つに"
+                                   "結合します。",
+        "pdf_merge_pick": "PDF を追加...",
+        "pdf_merge_up": "上へ",
+        "pdf_merge_down": "下へ",
+        "pdf_merge_remove": "取り除く",
+        "pdf_merge_clear": "空にする",
+        "pdf_merge_name_label": "出力名",
+        "pdf_merge_name_tooltip": "結合 1 ファイルの名前。.pdf がなければ"
+                                  "付けます。",
+        "pdf_rotate_pages_label": "ページ",
+        "pdf_rotate_pages_tooltip": "回すページ。1-3,5 の形。空欄は全部の"
+                                    "ページ。",
+        "pdf_angle_label": "角度",
+        "pdf_angle_value": "{n}°",
+        "pdf_run": "実行",
+        "pdf_run_tooltip": "選んだフォルダへ、出力をまとめて書きます。",
+        "pdf_status_wrote": "{n} 個のファイルを書きました。",
+        "pdf_need_input": "PDF ファイルを選んでください。",
+        "pdf_need_output": "出力フォルダを選んでください。",
+        "pdf_need_merge_files": "結合する PDF を追加してください。",
+        "pdf_need_name": "出力名を書いてください。",
+        "pdf_col_file": "ファイル",
+        "pdf_col_pages": "ページ数",
+        "pdf_col_sha256": "sha256",
+        "pdf_error_encrypted": "PDF が暗号化されています。暗号化された"
+                               "ファイルは扱いません。",
+        "pdf_error_unreadable": "PDF を読めませんでした。",
+        "pdf_error_range_syntax": "ページ範囲の形が正しくありません。"
+                                  "1-2,3-5 の形で書いてください。",
+        "pdf_error_range_out_of_bounds": "ファイルのページの範囲外の番号が"
+                                         "あります。",
+        "pdf_error_range_empty": "ページ範囲が空です。",
+        "pdf_error_exists": "出力と同じ名前のファイルが既にあります。"
+                            "何も書いていません。",
     },
 }
 

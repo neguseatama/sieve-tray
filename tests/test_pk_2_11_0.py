@@ -765,7 +765,7 @@ def test_pk_t10_wheel_page_list(tmp_path):
         env=dict(os.environ, PYTHONPATH=str(staging)))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
-    assert out["rows"] == 31
+    assert out["rows"] == 32
     assert out["has_pack"] is True
     assert out["has_reply_check"] is True
     assert out["pages_registered"] is True

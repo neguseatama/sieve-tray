@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.29.0] - 2026-12-15
+
+### Added
+- **The Tidy PDF page**: PDFs split by page ranges or by a
+  pages-per-file count, a reordered list merges into one file, and
+  picked pages turn by 90, 180 or 270 degrees, writing into the
+  folder the page picks. The originals keep their bytes, and an
+  output name that already exists writes nothing.
+- **The result table carries the written files' names, page counts
+  and sha256 digests** - the files' bodies never leave the disk.
+
+### Changed
+- The written files are deterministic: the same input and the same
+  call write the same bytes.
+- pypdf joins the dependencies (6.10.0 or newer, under 8).
+
 ## [2.28.0] - 2026-12-14
 
 ### Added

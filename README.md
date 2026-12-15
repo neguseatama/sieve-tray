@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve Tray v2.28.0
+# Sieve Tray v2.29.0
 
 **A desktop app for everyday notes and for the checks you run before handing things over**
 
@@ -378,6 +378,12 @@ The rules and the JSON / CSV styles: [docs/normalize-format.md](docs/normalize-f
 
 ---
 
+## 🗂️ Tidy PDF
+
+The tidy-PDF page splits PDFs by page ranges or by a pages-per-file count, merges a reordered list into one file and turns picked pages by 90, 180 or 270 degrees, writing into the folder you pick - the originals keep their bytes, and an output name that already exists writes nothing.
+
+---
+
 ## 📊 Compare Tables
 
 Compare two CSV tables by the key columns and see what was added, changed, removed, or duplicated.
@@ -410,7 +416,7 @@ The same check runs before every commit through the pre-commit hook:
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.28.0
+    rev: v2.29.0
     hooks:
       - id: sieve-check
 ```
@@ -418,7 +424,7 @@ repos:
 and inside a workflow:
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.28.0
+- uses: neguseatama/sieve-tray@v2.29.0
   with:
     paths: docs
 ```

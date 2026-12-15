@@ -1,6 +1,6 @@
 # ページの登録（PAGE_DEFS）
 
-Sieve Tray 2.28.0。サイドバーの 31 行（ページ 25 + 見出し 6）は、
+Sieve Tray 2.29.0。サイドバーの 32 行（ページ 26 + 見出し 6）は、
 `sieve_tray_gui.py` のモジュール層にある **1 か所の登録表 `PAGE_DEFS`** だけで定義される。
 サイドバーの行・「はじめに」のカード・`Ctrl/Cmd+1〜9`・`last_page` の復元・
 ドロップの候補（純関数 `drop_candidates`）は、すべてこの表から作られる。
@@ -16,6 +16,16 @@ Sieve Tray 2.28.0。サイドバーの 31 行（ページ 25 + 見出し 6）は
 | `folder_input` / `folder_delivers` | フォルダのドロップに一致するか / そのとき入力欄に入るか（スキャン系 4 ページは `delivers` が偽＝開くだけ） |
 | `file_exts` | ファイルのドロップに一致する拡張子。**エンジン側の定数の参照**（複製しない）。`None` は拡張子で内容を選ばないページ（rename・manifest）＝ファイルのドロップの候補から外れる。table_diff の `{".csv"}` は、エンジンの取り込み（`sieve_canon.run_table_diff`）が拡張子の定数を持たずカンマ区切り CSV を読むことの実物の写し。notes の `{".md"}` は同じ発想：`sieve_notes` は `.md` で終わるノートだけを読み、拡張子の定数を持たない（一致したファイルはページを開くだけ） |
 | `file_delivers` | 一致したファイルが入力欄に入るか（crowd・mask・clean が真。mask の PNG は入力欄ではなく画像のマスキングの流れに入る） |
+
+2.29.0（PDF を整えるページ）：`pdf` は `grp_tidy` の見出しの下、
+`normalize` の後に 1 行足る（行 32・ページ 26）。`folder_input` は偽
+（3 つの操作は選んだ PDF ファイルそのものを読むので、フォルダの
+ドロップには一致しない）。`file_exts` は `{".pdf"}` — 拡張子は
+`PDF_FILE_EXTS` という pdf モジュール自身の定数に乗る。
+`file_delivers` は偽（notes・pack・export_site と同じ発想：一致した
+ファイルはページを開くだけ。ページの入力欄は、ページ専用の
+「PDF を選ぶ」ボタンで埋める）。「はじめに」のカード
+`start_card_tidy` は `pdf` を `normalize` の後に載せる。
 
 2.22.0（Probe のページ）：`probe` は `grp_records` の見出しの下、
 `draw` の後に 1 行足る（行 31・ページ 25）。`folder_input` は偽
