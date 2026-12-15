@@ -1,5 +1,27 @@
 # Changelog
 
+## [2.30.0] - 2026-12-15
+
+### Added
+- **The Scratch Run page**: a snippet of your own code runs once in
+  the language you pick - Python, JavaScript on Node.js, C or C++ -
+  with your permissions, in a fresh temp folder that is removed when
+  the run ends. The stdout and the stderr are collected apart, a run
+  longer than the picked timeout (5, 10, 30 or 60 seconds) is stopped
+  with its whole process tree, and the stop button does the same.
+- **A note's code block opens there**: the write screen's action
+  (Ctrl+Shift+X) takes the block at the caret into the run pane; the
+  note itself never changes.
+- **The frozen app runs your Python when no system Python is found**:
+  the app re-starts itself in a run-only mode inside a fresh process;
+  the run leaves no history and nothing about a run - the code
+  included - is stored.
+
+### Changed
+- The Test workflow installs PyInstaller and builds a small replica
+  on each OS to measure that run-only child; the release build
+  carries the whole standard library for it.
+
 ## [2.29.0] - 2026-12-15
 
 ### Added

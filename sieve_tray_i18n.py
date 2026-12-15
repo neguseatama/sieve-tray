@@ -1001,6 +1001,10 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "editor_menu_bookmark_prev": "Previous Bookmark",
         "editor_menu_snippets": "Snippets...",
         "editor_menu_word_complete": "Complete the Word",
+        # 2.30.0: the note's code block at the caret opens the scratch
+        # run page (the note itself never changes).  The key pair no
+        # Qt standard claims and no other action in this page holds.
+        "editor_menu_code_scratch": "Open the Code Block in Scratch Run",
         "editor_snippet_title": "Snippets",
         "editor_snippet_filter": "Filter",
         "editor_snippet_insert": "Insert",
@@ -1991,6 +1995,50 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "pdf_error_range_empty": "The page ranges are empty.",
         "pdf_error_exists": "An output name already exists. Nothing "
                             "was written.",
+        # 2.30.0 (the Scratch Run page): the four runtimes, the closed
+        # result words and the one notice.  The notice is the page's
+        # whole promise: the code runs with the user's permissions and
+        # nothing is stored - the page promises no containment of any
+        # kind, so no other wording rides the page.
+        "scratch_tab": "Scratch Run",
+        "scratch_tip": "Run a snippet of your own code in the language "
+                       "you pick.",
+        "scratch_desc": "Paste a snippet, pick the language and the "
+                        "timeout, and run it. The run leaves no "
+                        "history: nothing about a run - the code "
+                        "included - is stored.",
+        "scratch_guard": "Your code runs with your permissions. Run "
+                         "only your own code.",
+        "scratch_lang_python": "Python",
+        "scratch_lang_node": "JavaScript (Node.js)",
+        "scratch_lang_c": "C",
+        "scratch_lang_c++": "C++",
+        "scratch_lang_label": "Language",
+        "scratch_timeout_label": "Timeout",
+        "scratch_timeout_value": "{n} s",
+        "scratch_run": "Run",
+        "scratch_run_tooltip": "Runs the code once in a fresh temp "
+                               "folder; the folder is removed when the "
+                               "run ends.",
+        "scratch_stop": "Stop",
+        "scratch_stop_tooltip": "Stops the run and its whole process "
+                                "tree.",
+        "scratch_code_label": "Code",
+        "scratch_stdin_label": "Standard input",
+        "scratch_stdout_label": "Standard output",
+        "scratch_stderr_label": "Standard error",
+        "scratch_word_ok": "ok",
+        "scratch_word_exit_nonzero": "exit nonzero",
+        "scratch_word_timeout": "timeout",
+        "scratch_word_compile_failed": "compile failed",
+        "scratch_word_runtime_missing": "runtime missing",
+        "scratch_reason_missing": "not found",
+        "scratch_result_exit_code": "exit code {n}",
+        "scratch_result_bundled": "the app's own Python (no system "
+                                  "Python found)",
+        "scratch_result_dropped_out": "discarded: standard output "
+                                      "{n} B",
+        "scratch_result_dropped_err": "discarded: standard error {n} B",
     },
     "ja": {
         "window_title": "Sieve Tray",
@@ -2920,6 +2968,7 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "editor_menu_bookmark_prev": "前の栞",
         "editor_menu_snippets": "スニペット…",
         "editor_menu_word_complete": "単語補完",
+        "editor_menu_code_scratch": "コードブロックを試し実行で開く",
         "editor_snippet_title": "スニペット",
         "editor_snippet_filter": "絞り込み",
         "editor_snippet_insert": "挿入",
@@ -3788,6 +3837,45 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "pdf_error_range_empty": "ページ範囲が空です。",
         "pdf_error_exists": "出力と同じ名前のファイルが既にあります。"
                             "何も書いていません。",
+        # 2.30.0（試し実行ページ）: 4 つの実行環境、閉じた結果の語と
+        # 画面上部の 1 行。この 1 行がページの約束のすべて: コードは
+        # 利用者の権限で動き、何も保存しない。それ以上の約束の語は
+        # ページに載せない。
+        "scratch_tab": "試し実行",
+        "scratch_tip": "自分のコードの断片を、選んだ言語で試し実行します。",
+        "scratch_desc": "コードを貼り、言語とタイムアウトを選んで実行します。"
+                        "実行の履歴は残りません。実行の内容（コードそのものも）"
+                        "は何も保存しません。",
+        "scratch_guard": "あなたの権限で動きます。自分のコードだけを実行して"
+                         "ください。",
+        "scratch_lang_python": "Python",
+        "scratch_lang_node": "JavaScript (Node.js)",
+        "scratch_lang_c": "C",
+        "scratch_lang_c++": "C++",
+        "scratch_lang_label": "言語",
+        "scratch_timeout_label": "タイムアウト",
+        "scratch_timeout_value": "{n} 秒",
+        "scratch_run": "実行",
+        "scratch_run_tooltip": "新しい一時フォルダで 1 回だけ実行します。"
+                               "終わると（成功・失敗・タイムアウトを問わず）"
+                               "フォルダは消えます。",
+        "scratch_stop": "停止",
+        "scratch_stop_tooltip": "実行中のプロセスと、その子プロセスも止めます。",
+        "scratch_code_label": "コード",
+        "scratch_stdin_label": "標準入力",
+        "scratch_stdout_label": "標準出力",
+        "scratch_stderr_label": "標準エラー",
+        "scratch_word_ok": "成功",
+        "scratch_word_exit_nonzero": "終了コード 0 以外",
+        "scratch_word_timeout": "タイムアウト",
+        "scratch_word_compile_failed": "コンパイル失敗",
+        "scratch_word_runtime_missing": "実行環境なし",
+        "scratch_reason_missing": "見つかりません",
+        "scratch_result_exit_code": "終了コード {n}",
+        "scratch_result_bundled": "アプリ同梱の Python（システムの Python が"
+                                  "見つからないとき）",
+        "scratch_result_dropped_out": "捨てたバイト数: 標準出力 {n} バイト",
+        "scratch_result_dropped_err": "捨てたバイト数: 標準エラー {n} バイト",
     },
 }
 

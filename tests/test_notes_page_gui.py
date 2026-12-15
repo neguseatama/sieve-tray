@@ -183,8 +183,8 @@ def test_no_t01_sidebar_structure(tmp_path):
     import sieve_tray_gui as gui
     from sieve_tray_i18n import tr
     # the counts
-    assert len(gui.PAGE_DEFS) == 32
-    assert sum(1 for d in gui.PAGE_DEFS if d["kind"] == "page") == 26
+    assert len(gui.PAGE_DEFS) == 33
+    assert sum(1 for d in gui.PAGE_DEFS if d["kind"] == "page") == 27
     assert sum(1 for d in gui.PAGE_DEFS if d["kind"] == "head") == 6
     keys = [d["key"] for d in gui.PAGE_DEFS]
     # the position: its own heading after the canon pages, before the
@@ -200,7 +200,8 @@ def test_no_t01_sidebar_structure(tmp_path):
     # heading
     assert keys[keys.index("export_site") + 1] == "slides"
     assert keys[keys.index("export_site") + 2] == "attachments"
-    assert keys[keys.index("attachments") + 1] == "grp_records"
+    assert keys[keys.index("attachments") + 1] == "scratch"
+    assert keys[keys.index("scratch") + 1] == "grp_records"
     # the notes def: the gate / cohort lane shape, the .md lane is the
     # type the engine import actually accepts (no engine constant)
     defs = {d["key"]: d for d in gui.PAGE_DEFS}
@@ -721,7 +722,7 @@ def test_no_t10_drop_and_navigation(tmp_path):
                 notes_card = card
                 assert keys_ == ("editor", "notes", "pack",
                                  "reply_check", "export_site",
-                                 "slides", "attachments")
+                                 "slides", "attachments", "scratch")
         assert notes_card is not None
         from PySide6.QtWidgets import QLabel
         texts = [r.text() for r in notes_card.findChildren(QLabel)]
@@ -751,12 +752,12 @@ def test_no_t11_release_pack():
     assert '"sieve_tray_attachments"' in pyproject
     registry = (REPO_ROOT / "docs" / "page-registry.md").read_text(
         encoding="utf-8")
-    assert "Sieve Tray 2.29.0" in registry
-    assert "32 行（ページ 26 + 見出し 6）" in registry
+    assert "Sieve Tray 2.30.0" in registry
+    assert "33 行（ページ 27 + 見出し 6）" in registry
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert "## [2.10.0]" in changelog
     for name in ("README.md", "README.ja.md"):
-        assert "# Sieve Tray v2.29.0" in \
+        assert "# Sieve Tray v2.30.0" in \
             (REPO_ROOT / name).read_text(encoding="utf-8")
 
 

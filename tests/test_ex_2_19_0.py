@@ -483,7 +483,7 @@ def test_registration_i18n_word_completeness():
     # the page registration stays the 30-row table (the book rides the
     # export page, no new page)
     import sieve_tray_gui as gui
-    assert len(gui.PAGE_DEFS) == 32
+    assert len(gui.PAGE_DEFS) == 33
     keys = [d["key"] for d in gui.PAGE_DEFS]
     assert "export_site" in keys
 
@@ -583,7 +583,7 @@ def test_wheel_carries_epub_controls(tmp_path):
         env=dict(os.environ, PYTHONPATH=str(staging)))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
-    assert out["rows"] == 32
+    assert out["rows"] == 33
     assert out["format_combo"] is True
     assert out["epub_title_edit"] is True
 

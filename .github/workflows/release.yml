@@ -49,6 +49,7 @@ jobs:
         if: runner.os == 'Windows'
         run: >
           pyinstaller --noconfirm --onefile --windowed
+          --additional-hooks-dir hooks
           --name SieveTray --collect-all PySide6
           --collect-all sieve_lens_ext
           --collect-all sieve_probe
@@ -64,6 +65,7 @@ jobs:
         if: runner.os == 'macOS'
         run: >
           pyinstaller --noconfirm --windowed
+          --additional-hooks-dir hooks
           --name SieveTray --icon=assets/icon.icns --collect-all PySide6
           --collect-all sieve_lens_ext
           --collect-all sieve_probe
@@ -195,6 +197,51 @@ jobs:
           ./dist/SieveTray.app/Contents/MacOS/SieveTray clean --self-check
           ./dist/SieveTray.app/Contents/MacOS/SieveTray normalize --self-check
           ./dist/SieveTray.app/Contents/MacOS/SieveTray table-diff --self-check
+
+      - name: Run-only child check of the frozen artifact (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          # 2.30.0 (the Scratch Run page): the run-only fallback - the
+          # frozen app re-starts itself with --scratch-run and runs
+          # main.py inside that fresh process.  The step writes one
+          # snippet that imports the standard library, runs the built
+          # artifact with the redirected streams and fails the release
+          # unless stdout carries the snippet's own output (the
+          # sys.executable line proves the child is the app itself).
+          $run = Join-Path $env:RUNNER_TEMP "scratch-run-check"
+          New-Item -ItemType Directory -Force -Path $run | Out-Null
+          $main = Join-Path $run "main.py"
+          Set-Content -Path $main -Value 'import platform, sys'
+          Add-Content -Path $main -Value 'print("exe:", sys.executable)'
+          Add-Content -Path $main -Value 'print("stdlib:", platform.python_version())'
+          $p = Start-Process -FilePath "dist\SieveTray.exe" `
+            -ArgumentList "--scratch-run", $run -Wait -PassThru `
+            -RedirectStandardOutput scratch-run.log `
+            -RedirectStandardError scratch-run.err.log
+          Get-Content scratch-run.log
+          Get-Content scratch-run.err.log
+          $out = Get-Content scratch-run.log -Raw
+          if ($p.ExitCode -ne 0 -or -not $out.Contains("stdlib:")) {
+            Write-Host "::error::run-only child failed (exit $($p.ExitCode))"
+            exit 1
+          }
+
+      - name: Run-only child check of the frozen artifact (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          # 2.30.0: the same run-only fallback check on the .app - the
+          # snippet imports the standard library, the output proves
+          # both the spawn and the stdlib ride the build.
+          run="$RUNNER_TEMP/scratch-run-check"
+          mkdir -p "$run"
+          printf 'import platform, sys\nprint("exe:", sys.executable)\nprint("stdlib:", platform.python_version())\n' > "$run/main.py"
+          ./dist/SieveTray.app/Contents/MacOS/SieveTray --scratch-run "$run" > scratch-run.log 2> scratch-run.err.log
+          rc=$?
+          cat scratch-run.log scratch-run.err.log
+          if [ $rc -ne 0 ] || ! grep -q "stdlib:" scratch-run.log; then
+            echo "::error::run-only child failed (exit $rc)"
+            exit 1
+          fi
 
       - name: Package artifact (Windows)
         if: runner.os == 'Windows'

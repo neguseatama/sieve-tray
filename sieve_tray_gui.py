@@ -29,7 +29,7 @@ import os
 import secrets
 import tempfile
 
-from PySide6.QtCore import (Qt, QThread, Signal, QObject, QByteArray,
+from PySide6.QtCore import (Qt, QThread, Signal, Slot, QObject, QByteArray,
                             QTimer, QRegularExpression, QRect, QUrl)
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
@@ -128,6 +128,12 @@ import sieve_tray_probe as probe_model
 # time - Tray never carries a copy.
 import sieve_tray_pdf as pdf_model
 from sieve_tray_pdf import PDF_FILE_EXTS
+# 2.30.0 (the Scratch Run page): the language registry, the run-only
+# process and the display decisions.  The closed result words ride the
+# scratch module's own constants at call time - Tray never carries a
+# copy.  The runs write into one fresh temp folder and remove it when
+# the run ends; nothing about a run is stored.
+import sieve_tray_scratch as scratch_model
 # 2.8.0 (the editor page): the pure decision layer of the writing
 # screen.  The writes go through the sieve_notes save core only
 # (save_note / save_note_as / create_note) and the recovery drafts
@@ -374,6 +380,12 @@ PAGE_DEFS = (
      "tip_key": "attachments_tip",
      "folder_input": True, "folder_delivers": True,
      "file_exts": frozenset({".md"}), "file_delivers": False},
+    # 2.30.0 (the Scratch Run page): the run takes no file input - the
+    # code comes from the page's own editor pane (the note flow fills
+    # it through its own action), so no drop lane exists (the draw /
+    # history shape: the page never joins the drop candidates).
+    {"kind": "page", "key": "scratch", "name_key": "scratch_tab",
+     "tip_key": "scratch_tip"},
     {"kind": "head", "key": "grp_records", "name_key": "grp_records_tab",
      "tip_key": "grp_records_tip"},
     {"kind": "page", "key": "manifest", "name_key": "manifest_tab",
@@ -422,9 +434,12 @@ START_CARDS = (
     # the export page rides after the pack pages.  2.14.0: the
     # attachments page rides after the export page.  v2.16.0: the
     # slides page rides between the export page and the attachments
-    # page.
+    # page.  2.30.0: the scratch run page closes the card (the run is
+    # the note flow's own next step - the code block at the caret
+    # opens there).
     ("start_card_notes", ("editor", "notes", "pack", "reply_check",
-                          "export_site", "slides", "attachments")),
+                          "export_site", "slides", "attachments",
+                          "scratch")),
     ("start_card_records", ("manifest", "draw", "probe")),
 )
 
@@ -9060,6 +9075,286 @@ class PdfPage(QScrollArea):
             self._("pdf_status_wrote", n=len(rows)))
 
 
+class _ScratchLnArea(QWidget):
+    """The code pane's line-number column: the Qt standard gutter
+    recipe, drawn by the widget's own paintEvent (the column paints
+    the numbers itself, no extra wiring)."""
+
+    def __init__(self, editor_widget):
+        super().__init__(editor_widget)
+        self._editor = editor_widget
+
+    def paintEvent(self, event):  # noqa: N802 - Qt naming
+        editor_widget = self._editor
+        painter = QPainter(self)
+        painter.fillRect(event.rect(), QColor("#f0f1f4"))
+        block = editor_widget.firstVisibleBlock()
+        number = block.blockNumber()
+        top = round(editor_widget.blockBoundingGeometry(block).translated(
+            editor_widget.contentOffset()).top())
+        bottom = top + round(
+            editor_widget.blockBoundingRect(block).height())
+        while block.isValid() and top <= event.rect().bottom():
+            if block.isVisible() and bottom >= event.rect().top():
+                painter.setPen(QColor("#7a828a"))
+                painter.drawText(0, top, self.width() - 4,
+                                 editor_widget.fontMetrics().height(),
+                                 Qt.AlignmentFlag.AlignRight,
+                                 str(number + 1))
+            block = block.next()
+            top = bottom
+            bottom = top + round(
+                editor_widget.blockBoundingRect(block).height())
+            number += 1
+
+
+class _ScratchEditor(QPlainTextEdit):
+    """The code pane of the Scratch Run page: the standard
+    QPlainTextEdit plus the editor page's two reusable pieces - the
+    line-number area (the Qt standard gutter recipe) and the caret
+    band (the 2.24.0 ExtraSelection shape).  The pieces the note
+    editor carries beyond them (the folds, the bookmarks, the
+    markdown kinds, the completion) belong to notes, not to a snippet
+    pane, so they stay there."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
+        self._ln_area = _ScratchLnArea(self)
+        self.blockCountChanged.connect(self._update_ln_width)
+        self.updateRequest.connect(self._update_ln_area)
+        self.cursorPositionChanged.connect(self._refresh_caret_band)
+        self._update_ln_width(0)
+        font = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
+        font.setStyleHint(QFont.StyleHint.Monospace)
+        self.setFont(font)
+
+    def _ln_area_width(self):
+        digits = max(2, len(str(max(1, self.blockCount()))))
+        return 8 + self.fontMetrics().horizontalAdvance("9") * digits
+
+    def _update_ln_width(self, _count):
+        self.setViewportMargins(self._ln_area_width(), 0, 0, 0)
+
+    def _update_ln_area(self, rect, dy):
+        if dy:
+            self._ln_area.scroll(0, dy)
+        else:
+            self._ln_area.update(0, rect.y(), self._ln_area.width(),
+                                 rect.height())
+        if rect.contains(self.viewport().rect()):
+            self._update_ln_width(0)
+
+    def resizeEvent(self, event):  # noqa: N802 - Qt naming
+        super().resizeEvent(event)
+        cr = self.contentsRect()
+        self._ln_area.setGeometry(
+            cr.left(), cr.top(), self._ln_area_width(), cr.height())
+
+    def _refresh_caret_band(self):
+        sel = QTextEdit.ExtraSelection()
+        sel.cursor = self.textCursor()
+        sel.cursor.clearSelection()
+        sel.format.setBackground(QColor("#fff3c4"))
+        sel.format.setProperty(
+            QTextCharFormat.Property.FullWidthSelection, True)
+        self.setExtraSelections([sel])
+
+
+class ScratchWorker(QObject):
+    """Runs one snippet on a background thread (the notes pattern):
+    the runner is built on the page's thread and handed over - the
+    stop button calls its kill() while run() blocks here.  The result
+    is the runner's own dictionary (the closed word, the streams and
+    the discarded byte counts)."""
+
+    finished = Signal(object)   # (worker, result dict)
+    failed = Signal(str)
+
+    def __init__(self, runner):
+        super().__init__()
+        self.runner = runner
+
+    @Slot()
+    def run(self):
+        try:
+            result = self.runner.run()
+            self.finished.emit((self, result))
+        except Exception as e:  # noqa: BLE001 - the page never crashes
+            self.failed.emit(f"{type(e).__name__}: {e}")
+
+
+class ScratchPage(QScrollArea):
+    """The 2.30.0 Scratch Run page: the user's own snippet runs once,
+    under the user's own permissions, in a fresh temp folder that is
+    removed when the run ends.  Nothing about a run is stored - the
+    code may carry secrets - and the page promises no containment of
+    any kind: the one-line notice at the top is the page's whole
+    promise.  The three panes (code / stdin / output) ride one worker
+    thread; the stop button kills the run's whole process tree."""
+
+    def __init__(self, lang: str, parent=None):
+        super().__init__(parent)
+        self.lang = lang
+        self._ = lambda key, **kw: tr(lang, key, **kw)
+        self.setFrameShape(QScrollArea.Shape.NoFrame)
+        self.setWidgetResizable(True)
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
+        content = QWidget(self)
+        layout = QVBoxLayout(content)
+
+        # -- the one notice: the page's whole promise
+        self.scratch_guard_label = QLabel(self._("scratch_guard"))
+        self.scratch_guard_label.setWordWrap(True)
+        layout.addWidget(self.scratch_guard_label)
+
+        self.scratch_desc_label = QLabel(self._("scratch_desc"))
+        self.scratch_desc_label.setWordWrap(True)
+        layout.addWidget(self.scratch_desc_label)
+
+        # -- the controls: the language (the registry order), the
+        # timeout (the closed choices) and the two buttons
+        controls = QHBoxLayout()
+        controls.addWidget(QLabel(self._("scratch_lang_label")))
+        self.scratch_lang_combo = QComboBox()
+        for lang_id in scratch_model.LANGUAGE_IDS:
+            self.scratch_lang_combo.addItem(
+                self._("scratch_lang_" + lang_id), lang_id)
+        controls.addWidget(self.scratch_lang_combo)
+        controls.addWidget(QLabel(self._("scratch_timeout_label")))
+        self.scratch_timeout_combo = QComboBox()
+        for seconds in scratch_model.TIMEOUT_CHOICES:
+            self.scratch_timeout_combo.addItem(
+                self._("scratch_timeout_value", n=seconds), seconds)
+        self.scratch_timeout_combo.setCurrentIndex(
+            scratch_model.TIMEOUT_CHOICES.index(
+                scratch_model.DEFAULT_TIMEOUT_S))
+        controls.addWidget(self.scratch_timeout_combo)
+        self.scratch_run_button = QPushButton(self._("scratch_run"))
+        self.scratch_run_button.setToolTip(self._("scratch_run_tooltip"))
+        self.scratch_run_button.clicked.connect(self.run_code)
+        controls.addWidget(self.scratch_run_button)
+        self.scratch_stop_button = QPushButton(self._("scratch_stop"))
+        self.scratch_stop_button.setToolTip(self._("scratch_stop_tooltip"))
+        self.scratch_stop_button.setEnabled(False)
+        self.scratch_stop_button.clicked.connect(self.stop_run)
+        controls.addWidget(self.scratch_stop_button)
+        controls.addStretch(1)
+        layout.addLayout(controls)
+
+        # -- the three panes: the code, the stdin and the two output
+        # streams.  The panes split vertically; the outputs split the
+        # two streams apart under their own headings.
+        self.scratch_split = QSplitter(Qt.Orientation.Vertical)
+        self.scratch_code_edit = _ScratchEditor()
+        self.scratch_code_edit.setPlaceholderText(
+            self._("scratch_code_label"))
+        self.scratch_split.addWidget(self.scratch_code_edit)
+        stdin_box = QWidget()
+        stdin_layout = QVBoxLayout(stdin_box)
+        stdin_layout.setContentsMargins(0, 0, 0, 0)
+        stdin_layout.addWidget(QLabel(self._("scratch_stdin_label")))
+        self.scratch_stdin_edit = QPlainTextEdit()
+        stdin_layout.addWidget(self.scratch_stdin_edit)
+        self.scratch_split.addWidget(stdin_box)
+        out_box = QWidget()
+        out_layout = QHBoxLayout(out_box)
+        out_layout.setContentsMargins(0, 0, 0, 0)
+        out_left = QVBoxLayout()
+        out_left.addWidget(QLabel(self._("scratch_stdout_label")))
+        self.scratch_stdout_edit = QPlainTextEdit()
+        self.scratch_stdout_edit.setReadOnly(True)
+        out_left.addWidget(self.scratch_stdout_edit)
+        out_layout.addLayout(out_left)
+        out_right = QVBoxLayout()
+        out_right.addWidget(QLabel(self._("scratch_stderr_label")))
+        self.scratch_stderr_edit = QPlainTextEdit()
+        self.scratch_stderr_edit.setReadOnly(True)
+        out_right.addWidget(self.scratch_stderr_edit)
+        out_layout.addLayout(out_right)
+        self.scratch_split.addWidget(out_box)
+        self.scratch_split.setStretchFactor(0, 6)
+        self.scratch_split.setStretchFactor(1, 2)
+        self.scratch_split.setStretchFactor(2, 4)
+        layout.addWidget(self.scratch_split, stretch=1)
+
+        # -- the result line: the word, the exit code, the executable
+        # with its version and the discarded bytes (when any)
+        self.scratch_result_label = QLabel("")
+        self.scratch_result_label.setWordWrap(True)
+        layout.addWidget(self.scratch_result_label)
+
+        self._scratch_thread: QThread | None = None
+        self._scratch_worker: ScratchWorker | None = None
+        self.setWidget(content)
+
+    # -- the note flow: the editor page's action fills the pane; the
+    # note itself never changes
+
+    def set_code(self, code, lang_id=None):
+        self.scratch_code_edit.setPlainText(code)
+        if lang_id is not None:
+            index = self.scratch_lang_combo.findData(lang_id)
+            if index >= 0:
+                self.scratch_lang_combo.setCurrentIndex(index)
+
+    def set_running(self, running):
+        self.scratch_run_button.setEnabled(not running)
+        self.scratch_stop_button.setEnabled(running)
+
+    def run_code(self):
+        code = self.scratch_code_edit.toPlainText()
+        lang_id = self.scratch_lang_combo.currentData()
+        timeout_s = self.scratch_timeout_combo.currentData()
+        stdin_text = self.scratch_stdin_edit.toPlainText()
+        runner = scratch_model.ScratchRunner(
+            code, stdin_text, lang_id, timeout_s=timeout_s)
+        self.scratch_stdout_edit.setPlainText("")
+        self.scratch_stderr_edit.setPlainText("")
+        self.scratch_result_label.setText("")
+        self.set_running(True)
+        self._start_worker(runner)
+
+    def _start_worker(self, runner):
+        try:
+            running = self._scratch_thread is not None \
+                and self._scratch_thread.isRunning()
+        except RuntimeError:
+            running = False  # the wrapper's object is already gone
+        if running:
+            return  # one run at a time; the button is disabled anyway
+        self._scratch_thread = QThread(self)
+        self._scratch_worker = ScratchWorker(runner)
+        self._scratch_worker.moveToThread(self._scratch_thread)
+        self._scratch_thread.started.connect(self._scratch_worker.run)
+        self._scratch_worker.finished.connect(self._on_scratch_finished)
+        self._scratch_worker.failed.connect(self._on_scratch_failed)
+        self._scratch_worker.finished.connect(self._scratch_thread.quit)
+        self._scratch_worker.failed.connect(self._scratch_thread.quit)
+        self._scratch_thread.finished.connect(
+            self._scratch_thread.deleteLater)
+        self._scratch_thread.start()
+
+    def stop_run(self):
+        """The stop: the run's whole process tree dies (the runner's
+        kill rides the same shapes the timeout uses)."""
+        if self._scratch_worker is not None:
+            self._scratch_worker.runner.kill()
+        self.scratch_stop_button.setEnabled(False)
+
+    def _on_scratch_finished(self, payload):
+        _worker, result = payload
+        self.set_running(False)
+        self.scratch_stdout_edit.setPlainText(result.get("stdout", ""))
+        self.scratch_stderr_edit.setPlainText(result.get("stderr", ""))
+        self.scratch_result_label.setText(
+            scratch_model.format_result(result, self._))
+
+    def _on_scratch_failed(self, message: str):
+        self.set_running(False)
+        self.scratch_result_label.setText(message)
+
+
 class ReplyPage(QScrollArea):
     """The 2.11.0 reply-check page: takes the receipt of the pack made
     just before it and a pasted reply, resolves the receipt's note
@@ -9304,6 +9599,12 @@ class EditorPage(QScrollArea):
     # current folder - the container (the main window) moves the page
     # and fills the input; the observation runs on its own click there.
     show_attachments_requested = Signal(str)
+    # 2.30.0: the code-block action only emits with the block at the
+    # caret - the container moves the scratch run page and fills the
+    # code pane; the note itself never changes.  The enabled state
+    # follows the caret (the block reader is the scratch module's own
+    # pure function).
+    open_code_in_scratch = Signal(str, str)
 
     def __init__(self, lang, storage, parent=None):
         super().__init__(parent)
@@ -9833,6 +10134,17 @@ class EditorPage(QScrollArea):
             QKeySequence("Ctrl+Space"),
             handler=self._trigger_word_completion)
         edit_menu.addSeparator()
+        # 2.30.0: the code block at the caret opens the scratch run
+        # page (the key no Qt standard claims and no other action in
+        # this page holds - the measured lanes are Ctrl+M,
+        # Ctrl+Shift+D, Alt+Up/Down, Ctrl+Shift+K, the F2 trio,
+        # Ctrl+Shift+I and Ctrl+Space, plus the Ctrl/Cmd+digits of the
+        # sidebar and the OS standards above)
+        self._act_code_scratch = add_action(
+            edit_menu, "editor_menu_code_scratch",
+            QKeySequence("Ctrl+Shift+X"), handler=self._open_code_block_in_scratch)
+        self._act_code_scratch.setEnabled(False)
+        edit_menu.addSeparator()
         # 2.24.0: the two typing aids (the checks ride the settings; the
         # list continuation stays on, the auto-close stays off)
         self._act_list_continue = add_action(
@@ -10304,6 +10616,12 @@ class EditorPage(QScrollArea):
         # the caret (the same signal, one extra hop)
         widget.cursorPositionChanged.connect(
             lambda w=widget: self._on_cursor_for_outline(w))
+        # 2.30.0: the code-block action's enabled state follows the
+        # caret and the text (both signals, one extra hop each)
+        widget.cursorPositionChanged.connect(
+            lambda w=widget: self._on_cursor_for_scratch(w))
+        widget.textChanged.connect(
+            lambda w=widget: self._on_cursor_for_scratch(w))
         widget.cursorPositionChanged.connect(
             lambda w=widget: self._completion.refresh(w))
         # 2.26.0: the bookmarks follow the lines (the signal rides the
@@ -10377,6 +10695,9 @@ class EditorPage(QScrollArea):
     def _on_tab_changed(self):
         widget = self._current_editor()
         self._update_tool_buttons()
+        # 2.30.0: the code-block action follows the tab switch too (a
+        # tab with no block at the caret disables it)
+        self._on_cursor_for_scratch(widget)
         if widget is None:
             self.read_only_band.setVisible(False)
             self._fill_side_panel(None)
@@ -10663,6 +10984,35 @@ class EditorPage(QScrollArea):
             return
         self._highlight_outline(widget)
         self._reveal_folded_cursor(widget)
+
+    def _on_cursor_for_scratch(self, widget):
+        """The 2.30.0 code-block action's enabled state: on when the
+        caret sits inside a fenced code block of the current tab (the
+        fence lines count as inside), off otherwise.  The block reader
+        is the scratch module's own pure function."""
+        if not hasattr(self, "_act_code_scratch"):
+            return
+        if widget is not None and widget is not self._current_editor():
+            return  # a background tab's change never flips the action
+        hit = None
+        if widget is not None:
+            hit = scratch_model.code_block_at(
+                widget.toPlainText(),
+                widget.textCursor().blockNumber() + 1)
+        self._act_code_scratch.setEnabled(hit is not None)
+
+    def _open_code_block_in_scratch(self):
+        """The 2.30.0 action: the block at the caret opens the scratch
+        run page (the container moves the page and fills the pane);
+        the note's own text never changes."""
+        widget = self._current_editor()
+        if widget is None:
+            return
+        hit = scratch_model.code_block_at(
+            widget.toPlainText(), widget.textCursor().blockNumber() + 1)
+        if hit is None:
+            return
+        self.open_code_in_scratch.emit(hit[0], hit[1])
 
     def _highlight_outline(self, widget):
         items = getattr(self, "_outline_items", None)
@@ -14301,6 +14651,14 @@ class MainWindow(QMainWindow):
         self.pdf_page = PdfPage(self.lang)
         self._register_page("pdf", self.pdf_page)
 
+        # 2.30.0 (the Scratch Run page): the user's own snippet runs
+        # once, under the user's own permissions, in a fresh temp
+        # folder that is removed when the run ends.  The run leaves
+        # the UI thread (the notes pattern); the stop button kills the
+        # run's whole process tree; nothing about a run is stored.
+        self.scratch_page = ScratchPage(self.lang)
+        self._register_page("scratch", self.scratch_page)
+
         # Canon 2.3 (request §3.7): the three new pages join at the
         # end of the existing order - the metadata clean, the
         # normalization, the table comparison.  The scan operation row
@@ -14375,6 +14733,11 @@ class MainWindow(QMainWindow):
         # own click only
         self.editor_page.show_attachments_requested.connect(
             self._open_attachments_from_editor)
+        # 2.30.0: the note's code block at the caret opens the scratch
+        # run page - the pane takes the block's language and body, the
+        # note itself never changes
+        self.editor_page.open_code_in_scratch.connect(
+            self._open_scratch_from_editor)
 
         # 2.9.0 (the masking page): the two masking operations in
         # their own page.  The worker, the summary message and the
@@ -14562,6 +14925,10 @@ class MainWindow(QMainWindow):
         # the main window's attachments page too
         win.page.show_attachments_requested.connect(
             self._open_attachments_from_editor)
+        # 2.30.0: the standalone editor's code-block action joins the
+        # main window's scratch run page too
+        win.page.open_code_in_scratch.connect(
+            self._open_scratch_from_editor)
         if self.editor_page._vault is not None:
             win.page._set_vault(Path(self.editor_page._vault))
         self._note_windows.append(win)
@@ -14593,6 +14960,14 @@ class MainWindow(QMainWindow):
         self._select_page("attachments")
         if vault:
             self.attachments_page.attachments_vault_edit.setText(vault)
+
+    def _open_scratch_from_editor(self, label: str, code: str):
+        """The editor's code-block action (2.30.0): the page moves and
+        the block's language (when the registry knows it) and its body
+        land in the code pane - the run only ever reads the pane."""
+        self._select_page("scratch")
+        self.scratch_page.set_code(code,
+                                   scratch_model.language_for_label(label))
 
     def _focus_note_owner(self, owner, key):
         """Raise the window that holds one note and select its tab
@@ -16055,6 +16430,23 @@ def main():
             sys.stderr = open(os.devnull, "w", encoding="utf-8")
         from sieve_tray import _gate_main
         sys.exit(_gate_main(sys.argv[1:]))
+    # 2.30.0 (the Scratch Run page): the frozen app's own Python
+    # fallback.  When no system Python is found, the runner re-starts
+    # the app itself in the run-only mode (`<app> --scratch-run <dir>`)
+    # and this dispatch runs the folder's main.py inside that fresh
+    # process - the frozen app is a Python interpreter.  The dispatch
+    # sits before QApplication, so a run-only child never opens a
+    # window; the streams stay the parent's pipes (the guard covers
+    # the --windowed builds, where they may be None).  Measured on the
+    # published build pipeline: the child's sys.executable is the app
+    # itself and the whole standard library rides the build through
+    # the scratch module's hook.
+    if len(sys.argv) > 2 and sys.argv[1] == scratch_model.SCRATCH_RUN_ARG:
+        if sys.stdout is None:
+            sys.stdout = open(os.devnull, "w", encoding="utf-8")
+        if sys.stderr is None:
+            sys.stderr = open(os.devnull, "w", encoding="utf-8")
+        sys.exit(scratch_model.run_only_child(sys.argv[2]))
     # 2.17.0: the offline viewer's scheme registration precedes the
     # application object - a late registration leaves the viewer's
     # links silent (the module import registers it too; this call keeps
