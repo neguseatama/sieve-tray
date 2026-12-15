@@ -1,6 +1,6 @@
 {
  "linux": {
-  "runner": "GitHub Actions 1000003228",
+  "runner": "GitHub Actions 1000003234",
   "records": [
    {
     "kind": "input",
@@ -67,7 +67,7 @@
   ]
  },
  "macos-arm64": {
-  "runner": "GitHub Actions 1000003227",
+  "runner": "GitHub Actions 1000003237",
   "records": [
    {
     "kind": "input",
@@ -92,22 +92,29 @@
     "kind": "swift-compile",
     "variant": "cgpdf",
     "ok": false,
-    "seconds": 15.046,
-    "error": " call 83 | func raster(_ pdfPath: String, _ pageNumber: Int, _ outPath: String, 84 | _ dpi: Int) { 85 | guard let document = CGPDFDocument( | `- error: extraneous argument label 'url:' in call 86 | url: URL(fileURLWithPath: pdfPath) as CFURL) else { 87 | // The Swift overlay obsoleted the C spelling"
+    "seconds": 18.508,
+    "error": ":58:18: note: 'CGPDFPageGetBoxRect' was obsoleted in Swift 3 56 | or `box' is not a valid CGPDFBox. */ 57 | 58 | CG_EXTERN CGRect CGPDFPageGetBoxRect(CGPDFPageRef cg_nullable page, CGPDFBox box) | `- note: 'CGPDFPageGetBoxRect' was obsoleted in Swift 3 59 | API_AVAILABLE(macos(10.3), ios(2.0)); 60 |"
    },
    {
     "kind": "swift-compile",
     "variant": "pdfkit",
     "ok": true,
-    "seconds": 2.046,
+    "seconds": 2.747,
     "error": null
+   },
+   {
+    "kind": "swift-compile",
+    "variant": "cgpdf-url",
+    "ok": false,
+    "seconds": 1.14,
+    "error": ":58:18: note: 'CGPDFPageGetBoxRect' was obsoleted in Swift 3 56 | or `box' is not a valid CGPDFBox. */ 57 | 58 | CG_EXTERN CGRect CGPDFPageGetBoxRect(CGPDFPageRef cg_nullable page, CGPDFBox box) | `- note: 'CGPDFPageGetBoxRect' was obsoleted in Swift 3 59 | API_AVAILABLE(macos(10.3), ios(2.0)); 60 |"
    },
    {
     "kind": "swift-compile",
     "variant": "cgpdf-overlay",
     "ok": false,
-    "seconds": 0.868,
-    "error": " call 83 | func raster(_ pdfPath: String, _ pageNumber: Int, _ outPath: String, 84 | _ dpi: Int) { 85 | guard let document = CGPDFDocument( | `- error: extraneous argument label 'url:' in call 86 | url: URL(fileURLWithPath: pdfPath) as CFURL) else { 87 | // The Swift overlay obsoleted the C spelling"
+    "seconds": 1.038,
+    "error": "GPDFPage' has no member 'Box' 89 | // The Swift overlay spelling with the fully qualified nested 90 | // enum, kept for the record. 91 | return page.getBoxRect(CGPDFPage.Box.mediaBox) | `- error: type 'CGPDFPage' has no member 'Box' 92 | #else 93 | // The C spelling with the explicitly named C enum."
    },
    {
     "kind": "raster",
@@ -130,11 +137,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.532,
+     0.892,
+     0.291,
      0.251,
-     0.28,
-     0.192,
-     0.176
+     0.271,
+     0.266
     ],
     "ok": true
    },
@@ -159,11 +166,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.186,
-     0.244,
-     0.218,
-     0.202,
-     0.242
+     0.222,
+     0.192,
+     0.189,
+     0.182,
+     0.229
     ],
     "ok": true
    },
@@ -188,11 +195,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.153,
-     0.154,
-     0.112,
+     0.133,
      0.117,
-     0.123
+     0.148,
+     0.14,
+     0.161
     ],
     "ok": true
    },
@@ -217,11 +224,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.143,
-     0.124,
-     0.131,
-     0.108,
-     0.121
+     0.135,
+     0.14,
+     0.114,
+     0.141,
+     0.174
     ],
     "ok": true
    },
@@ -238,19 +245,19 @@
      792
     ],
     "sha256": [
-     "62c6d6c06e271970a96bd20c95105211c6ebaafc954819bc970567c1bcbc070d",
-     "62c6d6c06e271970a96bd20c95105211c6ebaafc954819bc970567c1bcbc070d",
-     "62c6d6c06e271970a96bd20c95105211c6ebaafc954819bc970567c1bcbc070d",
-     "62c6d6c06e271970a96bd20c95105211c6ebaafc954819bc970567c1bcbc070d",
-     "62c6d6c06e271970a96bd20c95105211c6ebaafc954819bc970567c1bcbc070d"
+     "896688f293bbbabc46c91c7c23c4a384211c218bd5b875c4a74ff0942b440e8b",
+     "896688f293bbbabc46c91c7c23c4a384211c218bd5b875c4a74ff0942b440e8b",
+     "896688f293bbbabc46c91c7c23c4a384211c218bd5b875c4a74ff0942b440e8b",
+     "896688f293bbbabc46c91c7c23c4a384211c218bd5b875c4a74ff0942b440e8b",
+     "896688f293bbbabc46c91c7c23c4a384211c218bd5b875c4a74ff0942b440e8b"
     ],
     "sha_equal": true,
     "seconds": [
-     0.091,
+     0.137,
+     0.088,
+     0.086,
      0.084,
-     0.067,
-     0.061,
-     0.071
+     0.107
     ],
     "ok": true,
     "note": "renders the first page only"
@@ -283,11 +290,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.621,
-     0.238,
-     0.184,
-     0.277,
-     0.303
+     0.832,
+     0.226,
+     0.22,
+     0.183,
+     0.206
     ],
     "ok": true,
     "note": "renders the first page only"
@@ -376,11 +383,11 @@
     "normalized_equal": true,
     "text_first": "SIEVE 2026",
     "seconds": [
-     0.753,
-     0.386,
-     0.457,
-     0.471,
-     0.323
+     1.336,
+     0.748,
+     0.784,
+     0.554,
+     0.481
     ],
     "ok": true
    },
@@ -405,11 +412,11 @@
     "normalized_equal": true,
     "text_first": "SIEVE 2026",
     "seconds": [
-     1.703,
-     1.362,
-     1.134,
-     1.093,
-     1.479
+     3.061,
+     2.02,
+     2.088,
+     1.813,
+     1.99
     ],
     "ok": true
    },
@@ -434,11 +441,11 @@
     "normalized_equal": true,
     "text_first": "ffjQtR:EIJ",
     "seconds": [
-     0.298,
-     0.316,
-     0.295,
-     0.434,
-     0.299
+     0.488,
+     0.444,
+     0.408,
+     0.35,
+     0.378
     ],
     "ok": true
    },
@@ -463,11 +470,11 @@
     "normalized_equal": true,
     "text_first": "篩の観測",
     "seconds": [
-     1.253,
-     1.775,
-     1.47,
-     1.313,
-     1.182
+     2.04,
+     1.803,
+     1.965,
+     1.833,
+     2.043
     ],
     "ok": true
    },
@@ -492,11 +499,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.127,
-     0.1,
-     0.107,
-     0.098,
-     0.099
+     0.216,
+     0.191,
+     0.202,
+     0.156,
+     0.224
     ],
     "ok": true,
     "note": "half resolution Japanese page"
@@ -522,11 +529,11 @@
     "normalized_equal": true,
     "text_first": "ffj(T)tR:giJ",
     "seconds": [
-     0.22,
-     0.294,
-     0.233,
-     0.266,
-     0.459
+     0.393,
+     0.389,
+     0.443,
+     0.394,
+     0.395
     ],
     "ok": true
    },
@@ -551,11 +558,11 @@
     "normalized_equal": true,
     "text_first": "篩の観測",
     "seconds": [
-     1.293,
-     1.364,
-     1.236,
-     1.285,
-     1.22
+     2.025,
+     1.884,
+     1.714,
+     2.224,
+     1.651
     ],
     "ok": true
    },
@@ -570,7 +577,7 @@
   ]
  },
  "macos-intel": {
-  "runner": "GitHub Actions 1000003230",
+  "runner": "GitHub Actions 1000003235",
   "records": [
    {
     "kind": "input",
@@ -595,22 +602,29 @@
     "kind": "swift-compile",
     "variant": "cgpdf",
     "ok": false,
-    "seconds": 25.683,
-    "error": " call 83 | func raster(_ pdfPath: String, _ pageNumber: Int, _ outPath: String, 84 | _ dpi: Int) { 85 | guard let document = CGPDFDocument( | `- error: extraneous argument label 'url:' in call 86 | url: URL(fileURLWithPath: pdfPath) as CFURL) else { 87 | // The Swift overlay obsoleted the C spelling"
+    "seconds": 37.01,
+    "error": ":58:18: note: 'CGPDFPageGetBoxRect' was obsoleted in Swift 3 56 | or `box' is not a valid CGPDFBox. */ 57 | 58 | CG_EXTERN CGRect CGPDFPageGetBoxRect(CGPDFPageRef cg_nullable page, CGPDFBox box) | `- note: 'CGPDFPageGetBoxRect' was obsoleted in Swift 3 59 | API_AVAILABLE(macos(10.3), ios(2.0)); 60 |"
    },
    {
     "kind": "swift-compile",
     "variant": "pdfkit",
     "ok": true,
-    "seconds": 3.082,
+    "seconds": 4.196,
     "error": null
+   },
+   {
+    "kind": "swift-compile",
+    "variant": "cgpdf-url",
+    "ok": false,
+    "seconds": 1.244,
+    "error": ":58:18: note: 'CGPDFPageGetBoxRect' was obsoleted in Swift 3 56 | or `box' is not a valid CGPDFBox. */ 57 | 58 | CG_EXTERN CGRect CGPDFPageGetBoxRect(CGPDFPageRef cg_nullable page, CGPDFBox box) | `- note: 'CGPDFPageGetBoxRect' was obsoleted in Swift 3 59 | API_AVAILABLE(macos(10.3), ios(2.0)); 60 |"
    },
    {
     "kind": "swift-compile",
     "variant": "cgpdf-overlay",
     "ok": false,
-    "seconds": 0.911,
-    "error": " call 83 | func raster(_ pdfPath: String, _ pageNumber: Int, _ outPath: String, 84 | _ dpi: Int) { 85 | guard let document = CGPDFDocument( | `- error: extraneous argument label 'url:' in call 86 | url: URL(fileURLWithPath: pdfPath) as CFURL) else { 87 | // The Swift overlay obsoleted the C spelling"
+    "seconds": 1.131,
+    "error": "GPDFPage' has no member 'Box' 89 | // The Swift overlay spelling with the fully qualified nested 90 | // enum, kept for the record. 91 | return page.getBoxRect(CGPDFPage.Box.mediaBox) | `- error: type 'CGPDFPage' has no member 'Box' 92 | #else 93 | // The C spelling with the explicitly named C enum."
    },
    {
     "kind": "raster",
@@ -633,11 +647,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.529,
-     0.327,
-     0.318,
-     0.294,
-     0.305
+     0.594,
+     0.375,
+     0.381,
+     0.385,
+     0.412
     ],
     "ok": true
    },
@@ -662,11 +676,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.359,
-     0.601,
-     0.646,
-     0.285,
-     0.325
+     0.429,
+     0.382,
+     0.522,
+     0.387,
+     0.417
     ],
     "ok": true
    },
@@ -691,11 +705,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.165,
-     0.153,
-     0.154,
-     0.161,
-     0.165
+     0.22,
+     0.195,
+     0.192,
+     0.198,
+     0.197
     ],
     "ok": true
    },
@@ -720,11 +734,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.155,
-     0.157,
-     0.167,
-     0.157,
-     0.171
+     0.197,
+     0.196,
+     0.191,
+     0.197,
+     0.196
     ],
     "ok": true
    },
@@ -741,19 +755,19 @@
      792
     ],
     "sha256": [
-     "e96584e9ebb4f8d810fb1031b9308d543d29931ee0f109eabbcfc3b49221f3dd",
-     "e96584e9ebb4f8d810fb1031b9308d543d29931ee0f109eabbcfc3b49221f3dd",
-     "e96584e9ebb4f8d810fb1031b9308d543d29931ee0f109eabbcfc3b49221f3dd",
-     "e96584e9ebb4f8d810fb1031b9308d543d29931ee0f109eabbcfc3b49221f3dd",
-     "e96584e9ebb4f8d810fb1031b9308d543d29931ee0f109eabbcfc3b49221f3dd"
+     "1a4131731baf3c7a7e6fd242fafa1491f4c1dc2f297dbc79baed3d7f2bb59833",
+     "1a4131731baf3c7a7e6fd242fafa1491f4c1dc2f297dbc79baed3d7f2bb59833",
+     "1a4131731baf3c7a7e6fd242fafa1491f4c1dc2f297dbc79baed3d7f2bb59833",
+     "1a4131731baf3c7a7e6fd242fafa1491f4c1dc2f297dbc79baed3d7f2bb59833",
+     "1a4131731baf3c7a7e6fd242fafa1491f4c1dc2f297dbc79baed3d7f2bb59833"
     ],
     "sha_equal": true,
     "seconds": [
-     0.12,
-     0.107,
-     0.102,
-     0.101,
-     0.1
+     0.147,
+     0.127,
+     0.138,
+     0.135,
+     0.134
     ],
     "ok": true,
     "note": "renders the first page only"
@@ -786,11 +800,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.969,
-     0.452,
-     0.331,
-     0.313,
-     0.296
+     0.933,
+     0.455,
+     0.417,
+     0.335,
+     0.363
     ],
     "ok": true,
     "note": "renders the first page only"
@@ -879,11 +893,11 @@
     "normalized_equal": true,
     "text_first": "SIEVE 2026",
     "seconds": [
-     0.741,
-     0.305,
-     0.309,
-     0.273,
-     0.274
+     2.086,
+     0.475,
+     0.429,
+     0.59,
+     0.35
     ],
     "ok": true
    },
@@ -908,11 +922,11 @@
     "normalized_equal": true,
     "text_first": "SIEVE 2026",
     "seconds": [
-     3.463,
-     1.586,
-     2.033,
-     3.972,
-     3.671
+     3.855,
+     1.896,
+     1.828,
+     2.391,
+     2.263
     ],
     "ok": true
    },
@@ -937,11 +951,11 @@
     "normalized_equal": true,
     "text_first": "ffjcf)tR:BIJ",
     "seconds": [
-     0.367,
-     0.334,
-     0.422,
-     0.354,
-     0.36
+     0.468,
+     0.447,
+     0.398,
+     0.373,
+     0.361
     ],
     "ok": true
    },
@@ -966,11 +980,11 @@
     "normalized_equal": true,
     "text_first": "篩の観測",
     "seconds": [
-     2.913,
-     1.425,
-     1.875,
-     1.96,
-     1.846
+     2.771,
+     2.442,
+     1.833,
+     1.89,
+     4.318
     ],
     "ok": true
    },
@@ -995,11 +1009,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.214,
-     0.205,
-     0.203,
-     0.226,
-     0.197
+     0.524,
+     0.367,
+     0.257,
+     0.233,
+     0.252
     ],
     "ok": true,
     "note": "half resolution Japanese page"
@@ -1025,11 +1039,11 @@
     "normalized_equal": true,
     "text_first": "Rffja)IR:BIJ",
     "seconds": [
-     0.405,
-     0.227,
-     0.394,
+     0.487,
+     0.314,
+     0.317,
      0.307,
-     0.202
+     0.273
     ],
     "ok": true
    },
@@ -1054,11 +1068,11 @@
     "normalized_equal": true,
     "text_first": "篩の観測",
     "seconds": [
-     1.647,
-     1.299,
-     1.853,
-     1.939,
-     1.908
+     2.521,
+     2.307,
+     2.525,
+     2.015,
+     1.753
     ],
     "ok": true
    },
@@ -1073,7 +1087,7 @@
   ]
  },
  "windows": {
-  "runner": "GitHub Actions 1000003229",
+  "runner": "GitHub Actions 1000003232",
   "records": [
    {
     "kind": "input",
@@ -1116,11 +1130,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     4.007,
-     0.621,
-     0.611,
+     3.974,
      0.608,
-     0.595
+     0.612,
+     0.607,
+     0.615
     ],
     "ok": true
    },
@@ -1146,11 +1160,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.604,
-     0.601,
-     0.614,
-     0.6,
-     0.6
+     0.622,
+     0.613,
+     0.647,
+     0.624,
+     0.615
     ],
     "ok": true
    },
@@ -1232,11 +1246,11 @@
     "normalized_equal": true,
     "text_first": "SIEVE 2026",
     "seconds": [
-     0.656,
-     0.505,
-     0.508,
-     0.5,
-     0.498
+     0.646,
+     0.495,
+     0.517,
+     0.492,
+     0.502
     ],
     "ok": true
    },
@@ -1304,11 +1318,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.528,
-     0.529,
+     0.52,
+     0.532,
      0.526,
-     0.546,
-     0.529
+     0.529,
+     0.532
     ],
     "ok": true,
     "note": "half resolution Japanese page"
@@ -1334,9 +1348,23 @@
    {
     "kind": "policy",
     "name": "execution-policy-list",
+    "ok": true,
+    "text": "REG HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\PowerShell\\ExecutionPolicy = <not set>\nREG HKLM:\\SOFTWARE\\Microsoft\\PowerShell\\1\\ShellIds\\Microsoft.PowerShell = Unrestricted\nREG HKCU:\\SOFTWARE\\Microsoft\\PowerShell\\1\\ShellIds\\Microsoft.PowerShell = <not set>\nPROCESS-ENV \nEFFECTIVE-ERR The 'Get-ExecutionPolicy' command was found in the module 'Microsoft.PowerShell.Security', but the module could not be loaded. For more information, run 'Import-Module Microsoft.PowerShell.Security'.\nLIST-ERR The 'Get-ExecutionPolicy' command was found in the module 'Microsoft.PowerShell.Security', but the module could not be loaded. For more information, run 'Import-Module Microsoft.PowerShell.Security'.\nPSMODULEPATH C:\\Users\\runneradmin\\Documents\\PowerShell\\Modules;C:\\Program Files\\PowerShell\\Modules;c:\\program files\\powershell\\7\\Modules;C:\\\\Modules\\az_15.6.1;C:\\Users\\packer\\Documents\\WindowsPowerShell\\Modules;C:\\Program Files\\WindowsPowerShell\\Modules;C:\\Windows\\system32\\WindowsPowerShell\\v1.0\\Modules;C:\\Program Files\\Microsoft SQL Server\\130\\Tools\\PowerShell\\Modules\\",
+    "error": null
+   },
+   {
+    "kind": "policy",
+    "name": "security-module-import",
     "ok": false,
-    "text": "",
-    "error": " Microsoft.PowerShell.Security'. At line:1 char:54 + ... t ('EFFECTIVE ' + (Get-ExecutionPolicy)); Get-ExecutionPolicy -List | ... + ~~~~~~~~~~~~~~~~~~~ + CategoryInfo : ObjectNotFound: (Get-ExecutionPolicy:String) [], CommandNotFoundException + FullyQualifiedErrorId : CouldNotAutoloadMatchingModule"
+    "text": "IMPORT-ERR: The following error occurred while loading the extended type data file: Error in TypeData \"System.Security.AccessControl.ObjectSecurity\": The member AuditToString is already present.\nError in TypeData \"System.Security.AccessControl.ObjectSecurity\": The member AccessToString is already present.\nError in TypeData \"System.Security.AccessControl.ObjectSecurity\": The member Sddl is already present.\nError in TypeData \"System.Security.AccessControl.ObjectSecurity\": The member Access is already present.\nError in TypeData \"System.Security.AccessControl.ObjectSecurity\": The member Group is a",
+    "error": null
+   },
+   {
+    "kind": "policy",
+    "name": "security-module-import-system-path",
+    "ok": true,
+    "text": "IMPORT-OK\n\n        Scope ExecutionPolicy\n        ----- ---------------\nMachinePolicy       Undefined\n   UserPolicy       Undefined\n      Process       Undefined\n  CurrentUser       Undefined\n LocalMachine    Unrestricted",
+    "error": null
    },
    {
     "kind": "policy",
