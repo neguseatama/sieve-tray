@@ -1,19 +1,157 @@
 {
  "linux": {
-  "runner": "GitHub Actions 1000003205",
+  "runner": "GitHub Actions 1000003212",
   "records": [
    {
     "kind": "input",
+    "ok": true,
+    "truth": {
+     "page1": "SIEVE 2026",
+     "page2": "篩の観測",
+     "latin_font": "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+     "ja_font": "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+     "page_px": [
+      1275,
+      1650
+     ],
+     "page_px_low": [
+      638,
+      825
+     ],
+     "dpi": 150
+    }
+   },
+   {
+    "kind": "tools",
+    "present": {
+     "pdftoppm": false,
+     "pdftocairo": false,
+     "gs": false,
+     "convert": false,
+     "tesseract": false
+    },
+    "note": "present on this machine out of the box; the Linux runner is outside the product target set"
+   },
+   {
+    "kind": "raster",
+    "method": "pdftoppm",
     "ok": false,
-    "error": "no candidate font renders ['篩', 'の', '観', '測']"
+    "error": "tool not present"
+   },
+   {
+    "kind": "raster",
+    "method": "pdftocairo",
+    "ok": false,
+    "error": "tool not present"
+   },
+   {
+    "kind": "raster",
+    "method": "gs",
+    "ok": false,
+    "error": "tool not present"
+   },
+   {
+    "kind": "raster",
+    "method": "convert",
+    "ok": false,
+    "error": "tool not present"
+   },
+   {
+    "kind": "env",
+    "os_name": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43",
+    "python": "3.14.4",
+    "poppler_version": null,
+    "gs_version": null,
+    "tesseract_version": null
+   }
+  ]
+ },
+ "macos-arm64": {
+  "runner": "GitHub Actions 1000003215",
+  "records": [
+   {
+    "kind": "input",
+    "ok": true,
+    "truth": {
+     "page1": "SIEVE 2026",
+     "page2": "篩の観測",
+     "latin_font": "/System/Library/Fonts/Supplemental/Arial.ttf",
+     "ja_font": "/System/Library/Fonts/Hiragino Sans GB.ttc",
+     "page_px": [
+      1275,
+      1650
+     ],
+     "page_px_low": [
+      638,
+      825
+     ],
+     "dpi": 150
+    }
+   },
+   {
+    "kind": "swift-compile",
+    "ok": false,
+    "seconds": 20.738,
+    "error": ".0 31 | let size = NSSize(width: bounds.width * scale, height: bounds.height * scale) 32 | guard let image = page.thumbnail(of: size, for: .mediaBox) else { | `- error: initializer for conditional binding must have Optional type, not 'NSImage' 33 | fail(\"thumbnail(of:for:) returned no image\") 34 | }"
+   },
+   {
+    "kind": "swift-interpreter-langs",
+    "ok": false,
+    "seconds": 11.375,
+    "supported": null,
+    "error": ".0 31 | let size = NSSize(width: bounds.width * scale, height: bounds.height * scale) 32 | guard let image = page.thumbnail(of: size, for: .mediaBox) else { | `- error: initializer for conditional binding must have Optional type, not 'NSImage' 33 | fail(\"thumbnail(of:for:) returned no image\") 34 | }"
+   },
+   {
+    "kind": "uncaught",
+    "ok": false,
+    "error": "TypeError: probe.<locals>.jxa_cmd() missing 1 required positional argument: 'target'"
    }
   ]
  },
  "macos-intel": {
-  "error": "no probe-report.json in the artifact"
+  "runner": "GitHub Actions 1000003213",
+  "records": [
+   {
+    "kind": "input",
+    "ok": true,
+    "truth": {
+     "page1": "SIEVE 2026",
+     "page2": "篩の観測",
+     "latin_font": "/System/Library/Fonts/Supplemental/Arial.ttf",
+     "ja_font": "/System/Library/Fonts/Hiragino Sans GB.ttc",
+     "page_px": [
+      1275,
+      1650
+     ],
+     "page_px_low": [
+      638,
+      825
+     ],
+     "dpi": 150
+    }
+   },
+   {
+    "kind": "swift-compile",
+    "ok": false,
+    "seconds": 26.128,
+    "error": ".0 31 | let size = NSSize(width: bounds.width * scale, height: bounds.height * scale) 32 | guard let image = page.thumbnail(of: size, for: .mediaBox) else { | `- error: initializer for conditional binding must have Optional type, not 'NSImage' 33 | fail(\"thumbnail(of:for:) returned no image\") 34 | }"
+   },
+   {
+    "kind": "swift-interpreter-langs",
+    "ok": false,
+    "seconds": 14.473,
+    "supported": null,
+    "error": ".0 31 | let size = NSSize(width: bounds.width * scale, height: bounds.height * scale) 32 | guard let image = page.thumbnail(of: size, for: .mediaBox) else { | `- error: initializer for conditional binding must have Optional type, not 'NSImage' 33 | fail(\"thumbnail(of:for:) returned no image\") 34 | }"
+   },
+   {
+    "kind": "uncaught",
+    "ok": false,
+    "error": "TypeError: probe.<locals>.jxa_cmd() missing 1 required positional argument: 'target'"
+   }
+  ]
  },
  "windows": {
-  "runner": "GitHub Actions 1000003204",
+  "runner": "GitHub Actions 1000003214",
   "records": [
    {
     "kind": "input",
@@ -35,9 +173,263 @@
     }
    },
    {
-    "kind": "input",
+    "kind": "raster",
+    "method": "winrt-data-pdf",
+    "source": "D:\\a\\sieve-tray\\sieve-tray\\out\\probe.pdf",
+    "page": 1,
+    "dpi": 150,
+    "runs": 5,
+    "png": "D:\\a\\sieve-tray\\sieve-tray\\out\\raster-winrt-data-pdf-full-p1-0.png",
+    "px": [
+     1275,
+     1650
+    ],
+    "tool_output": "OK 1275x1650 page-size-dips=816.0x1056.0",
+    "sha256": [
+     "c91f7654bdf7831699fb237c44e52a79ba8593a17a80d9c10e7cf58514bf7fa1",
+     "c91f7654bdf7831699fb237c44e52a79ba8593a17a80d9c10e7cf58514bf7fa1",
+     "c91f7654bdf7831699fb237c44e52a79ba8593a17a80d9c10e7cf58514bf7fa1",
+     "c91f7654bdf7831699fb237c44e52a79ba8593a17a80d9c10e7cf58514bf7fa1",
+     "c91f7654bdf7831699fb237c44e52a79ba8593a17a80d9c10e7cf58514bf7fa1"
+    ],
+    "sha_equal": true,
+    "seconds": [
+     4.629,
+     0.491,
+     0.504,
+     0.504,
+     0.502
+    ],
+    "ok": true
+   },
+   {
+    "kind": "raster",
+    "method": "winrt-data-pdf",
+    "source": "D:\\a\\sieve-tray\\sieve-tray\\out\\probe.pdf",
+    "page": 2,
+    "dpi": 150,
+    "runs": 5,
+    "png": "D:\\a\\sieve-tray\\sieve-tray\\out\\raster-winrt-data-pdf-full-p2-0.png",
+    "px": [
+     1275,
+     1650
+    ],
+    "tool_output": "OK 1275x1650 page-size-dips=816.0x1056.0",
+    "sha256": [
+     "995aeb222dc73593281eecb8cab7102ae4de05ddd9813c5cff2ed0b25df0fe1a",
+     "995aeb222dc73593281eecb8cab7102ae4de05ddd9813c5cff2ed0b25df0fe1a",
+     "995aeb222dc73593281eecb8cab7102ae4de05ddd9813c5cff2ed0b25df0fe1a",
+     "995aeb222dc73593281eecb8cab7102ae4de05ddd9813c5cff2ed0b25df0fe1a",
+     "995aeb222dc73593281eecb8cab7102ae4de05ddd9813c5cff2ed0b25df0fe1a"
+    ],
+    "sha_equal": true,
+    "seconds": [
+     0.504,
+     0.512,
+     0.513,
+     0.527,
+     0.517
+    ],
+    "ok": true
+   },
+   {
+    "kind": "raster",
+    "method": "winrt-data-pdf-pwsh7",
+    "source": "D:\\a\\sieve-tray\\sieve-tray\\out\\probe.pdf",
+    "page": 1,
+    "dpi": 150,
+    "runs": 1,
+    "error": "\u001b[31;1mpdf2png.ps1: \u001b[31;1mUnable to find type [Windows.Data.Pdf.PdfDocument,Windows.Data.Pdf, ContentType=WindowsRuntime].\u001b[0m",
+    "sha256": [],
+    "sha_equal": false,
+    "seconds": [],
+    "ok": false
+   },
+   {
+    "kind": "raster",
+    "method": "winrt-data-pdf-pwsh7",
+    "source": "D:\\a\\sieve-tray\\sieve-tray\\out\\probe.pdf",
+    "page": 2,
+    "dpi": 150,
+    "runs": 1,
+    "error": "\u001b[31;1mpdf2png.ps1: \u001b[31;1mUnable to find type [Windows.Data.Pdf.PdfDocument,Windows.Data.Pdf, ContentType=WindowsRuntime].\u001b[0m",
+    "sha256": [],
+    "sha_equal": false,
+    "seconds": [],
+    "ok": false
+   },
+   {
+    "kind": "langs",
+    "method": "winrt-media-ocr",
+    "ok": true,
+    "available": [
+     "en-US"
+    ],
+    "max_image_dimension": 10000
+   },
+   {
+    "kind": "langs-chosen",
+    "en": "en-US",
+    "ja": "ja-JP",
+    "ja_present": false,
+    "user_languages_note": "TryCreateFromUserProfileLanguages is exercised by running ocr.ps1 without -LangTag"
+   },
+   {
+    "kind": "lang-add",
+    "ok": true,
+    "output": "STATE \nADD-RESTART False\nSTATE",
+    "error": null
+   },
+   {
+    "kind": "langs",
+    "method": "winrt-media-ocr-after-add",
+    "ok": true,
+    "available": [
+     "en-US"
+    ],
+    "max_image_dimension": 10000
+   },
+   {
+    "kind": "ocr",
+    "method": "winrt-media-ocr",
+    "source": "D:\\a\\sieve-tray\\sieve-tray\\out\\probe.pdf",
+    "page": 1,
+    "langs": [
+     "en-US"
+    ],
+    "runs": 5,
+    "png_sha256": "c91f7654bdf7831699fb237c44e52a79ba8593a17a80d9c10e7cf58514bf7fa1",
+    "strings": [
+     "SIEVE 2026",
+     "SIEVE 2026",
+     "SIEVE 2026",
+     "SIEVE 2026",
+     "SIEVE 2026"
+    ],
+    "equal": true,
+    "normalized_equal": true,
+    "text_first": "SIEVE 2026",
+    "seconds": [
+     0.768,
+     0.444,
+     0.439,
+     0.44,
+     0.516
+    ],
+    "ok": true
+   },
+   {
+    "kind": "ocr",
+    "method": "winrt-media-ocr",
+    "source": "D:\\a\\sieve-tray\\sieve-tray\\out\\probe.pdf",
+    "page": 2,
+    "langs": [
+     "ja-JP"
+    ],
+    "runs": 5,
+    "png_sha256": "995aeb222dc73593281eecb8cab7102ae4de05ddd9813c5cff2ed0b25df0fe1a",
+    "error": "ERR: no OCR engine for 'ja-JP'",
+    "strings": [],
+    "equal": false,
+    "normalized_equal": false,
+    "text_first": null,
+    "seconds": [],
+    "ok": false
+   },
+   {
+    "kind": "ocr-user-profile-langs",
+    "ok": true,
+    "text": "SIEVE 2026",
+    "error": null
+   },
+   {
+    "kind": "ocr",
+    "method": "winrt-media-ocr-pwsh7",
+    "source": "D:\\a\\sieve-tray\\sieve-tray\\out\\probe.pdf",
+    "page": 1,
+    "langs": [
+     "en-US"
+    ],
+    "runs": 1,
+    "png_sha256": "c91f7654bdf7831699fb237c44e52a79ba8593a17a80d9c10e7cf58514bf7fa1",
+    "error": "31;1m\u001b[0m\u001b[36;1m\u001b[36;1m\u001b[0m\u001b[36;1m\u001b[0m\u001b[36;1m | \u001b[31;1m ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\u001b[0m \u001b[31;1m\u001b[0m\u001b[36;1m\u001b[36;1m\u001b[0m\u001b[36;1m\u001b[0m\u001b[36;1m\u001b[31;1m\u001b[31;1m\u001b[36;1m | \u001b[31;1mUnable to find type [Windows.Media.Ocr.OcrEngine,Windows.Media.Ocr, ContentType=WindowsRuntime].\u001b[0m",
+    "strings": [],
+    "equal": false,
+    "normalized_equal": false,
+    "text_first": null,
+    "seconds": [],
+    "ok": false
+   },
+   {
+    "kind": "raster",
+    "method": "winrt-data-pdf",
+    "source": "D:\\a\\sieve-tray\\sieve-tray\\out\\probe_low.pdf",
+    "page": 1,
+    "dpi": 150,
+    "runs": 5,
+    "png": "D:\\a\\sieve-tray\\sieve-tray\\out\\raster-winrt-data-pdf-low-p1-0.png",
+    "px": [
+     638,
+     825
+    ],
+    "tool_output": "OK 638x825 page-size-dips=408.3x528.0",
+    "sha256": [
+     "11a455ff58647802603253748d7aab12ddd001360e1d2feab302a827ae5f5947",
+     "11a455ff58647802603253748d7aab12ddd001360e1d2feab302a827ae5f5947",
+     "11a455ff58647802603253748d7aab12ddd001360e1d2feab302a827ae5f5947",
+     "11a455ff58647802603253748d7aab12ddd001360e1d2feab302a827ae5f5947",
+     "11a455ff58647802603253748d7aab12ddd001360e1d2feab302a827ae5f5947"
+    ],
+    "sha_equal": true,
+    "seconds": [
+     0.466,
+     0.462,
+     0.545,
+     0.474,
+     0.463
+    ],
+    "ok": true,
+    "note": "half resolution Japanese page"
+   },
+   {
+    "kind": "ocr",
+    "method": "winrt-media-ocr",
+    "source": "D:\\a\\sieve-tray\\sieve-tray\\out\\probe_low.pdf",
+    "page": 1,
+    "langs": [
+     "ja-JP"
+    ],
+    "runs": 5,
+    "png_sha256": "11a455ff58647802603253748d7aab12ddd001360e1d2feab302a827ae5f5947",
+    "error": "ERR: no OCR engine for 'ja-JP'",
+    "strings": [],
+    "equal": false,
+    "normalized_equal": false,
+    "text_first": null,
+    "seconds": [],
+    "ok": false
+   },
+   {
+    "kind": "policy",
+    "name": "execution-policy-list",
     "ok": false,
-    "error": "'charmap' codec can't encode characters in position 80-83: character maps to <undefined>"
+    "text": "",
+    "error": "For more information, run 'Import-Module Microsoft.PowerShell.Security'. At line:1 char:1 + Get-ExecutionPolicy -List | Out-String + ~~~~~~~~~~~~~~~~~~~ + CategoryInfo : ObjectNotFound: (Get-ExecutionPolicy:String) [], CommandNotFoundException + FullyQualifiedErrorId : CouldNotAutoloadMatchingModule"
+   },
+   {
+    "kind": "policy",
+    "name": "plain-file-run-without-override",
+    "ok": true,
+    "text": "POLICY-TEST-OK",
+    "error": null
+   },
+   {
+    "kind": "env",
+    "os_name": "Windows-2025Server-10.0.26100-SP0",
+    "python": "3.12.10",
+    "is_admin": true,
+    "powershell": "5.1.26100.33822",
+    "pwsh": "7.6.10"
    }
   ]
  }
