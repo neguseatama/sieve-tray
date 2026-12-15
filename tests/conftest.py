@@ -82,6 +82,20 @@ def _reclaim_widgets_between_tests():
     drain) - then the same forced flush the ordinary windows always
     rode deletes them all, and a few more pumps let the render process
     exit land while the loop still runs.
+
+    The 2.30.0 main run (macos-15) caught the ordinary door of the
+    same mechanism.  test_pv_t05_preview_modes is the editor suite's
+    first pane-click test, its pages carry the plain QTextBrowser
+    surface (no WebEngine view inside), so its two closed pages and
+    the menus the in-page menu bar owns left the flush with no web
+    window and rode the raw order - the deleteLater batch and the
+    forced deferred-delete with no loop turn in between, and no focus
+    clear (the 2.27.0 move guarded the WebEngine windows alone) - and
+    the flush aborted macOS (Abort trap: 6 / exit 134) the same way
+    the render-widget door did.  The focus therefore leaves whatever
+    the test left it on ahead of every deletion move, and the
+    ordinary deletes take live loop turns before the forced flush -
+    the same order the WebEngine windows always rode.
     """
     yield
     if QApplication is None:
@@ -91,18 +105,24 @@ def _reclaim_widgets_between_tests():
         return
     from PySide6.QtCore import QEvent, QThread
     app.processEvents()
+    # the focus leaves whatever the test left it on - a pane click
+    # leaves it inside a tree the flush below is about to destroy, and
+    # the destruction raced that focus on macOS (the 2.27.0 finding;
+    # the 2.30.0 run caught the same race on the plain pane door) -
+    # so it moves out now, while every tree is still alive
+    focused = QApplication.focusWidget()
+    if focused is not None:
+        focused.clearFocus()
+        app.processEvents()
+    deleted = False
     web_windows = []
     for widget in QApplication.topLevelWidgets():
         if _contains_web_engine(widget):
-            # a click may have left the focus on the render widget -
-            # the destruction raced that focus on macOS
-            focused = QApplication.focusWidget()
-            if focused is not None and widget.isAncestorOf(focused):
-                focused.clearFocus()
             widget.close()
             web_windows.append(widget)
         else:
             widget.deleteLater()
+            deleted = True
     if web_windows:
         # the drain: real loop turns while every object is alive; a
         # bare pump delivers no DeferredDelete, so nothing dies here
@@ -111,6 +131,17 @@ def _reclaim_widgets_between_tests():
             QThread.msleep(10)
         for widget in web_windows:
             widget.deleteLater()
+        deleted = True
+    if deleted:
+        # the ordinary deletes take the live turns the web windows
+        # always rode: the pending hides, the child destruction
+        # notices and the platform's own teardown work land while
+        # every object is still alive, ahead of the forced flush (the
+        # 2.30.0 macOS run caught that flush destroying a pane-click
+        # test's closed pages with no turn in between)
+        for _ in range(6):
+            app.processEvents()
+            QThread.msleep(10)
     app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     # the render process exit rides in behind the view: let it land
     # while the loop still runs
