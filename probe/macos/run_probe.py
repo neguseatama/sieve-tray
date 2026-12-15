@@ -146,18 +146,21 @@ def probe():
         write_report()
         return
 
-    # Swift: compile the probe in up to three spellings of the page
+    # Swift: compile the probe in up to four spellings of the page
     # raster and keep the first binary that builds for the repeated
-    # runs.  The C spelling with the explicitly named CGPDFBox goes
-    # first because Swift 6.1.2 could not infer the contextual base
-    # of the bare .mediaBox on the overlay call; the PDFKit thumbnail
-    # factory is the independent fallback; the overlay spelling with
-    # the fully qualified CGPDFPage.Box stays for the record.
+    # runs.  The no label factory with the CFURL value goes first
+    # because Swift 6.1.2 rejects the url: label with extraneous
+    # argument label; the PDFKit thumbnail factory is the proven
+    # independent fallback; the no label call with the Swift URL
+    # value and the fully qualified CGPDFPage.Box overlay spelling
+    # stay for the record.
     swift_bin = None
     swift_variant = None
     for variant, flags in (("cgpdf", []),
                            ("pdfkit", ["-D", "PROBE_PDFKIT"]),
-                           ("cgpdf-overlay", ["-D", "PROBE_CGPDF_OVERLAY"])):
+                           ("cgpdf-url", ["-D", "PROBE_CGPDF_URL"]),
+                           ("cgpdf-overlay",
+                            ["-D", "PROBE_CGPDF_OVERLAY"])):
         binary = os.path.join(OUT, "probe_swift_" + variant)
         try:
             result, compile_seconds = timed(

@@ -226,17 +226,69 @@ def probe():
         ocr_probe("winrt-media-ocr", low["png"], [ja], PDF_LOW, 1)
 
     # The execution policy conditions for a subprocess call.  The
-    # Security module is not imported explicitly: the re-import on
-    # Server 2025 raises the extended type data clash around
-    # AuditToString, and the earlier run recorded that clash instead
-    # of the policy table.  Get-ExecutionPolicy autoloads the module.
+    # Security module fails to load on this runner: the third round
+    # explicit import recorded the AuditToString type data clash and
+    # the fourth round autoload ended in CouldNotAutoloadMatchingModule,
+    # so the policy state also comes from the registry and the
+    # process environment, which Get-ItemProperty reads without the
+    # Security module.  The module import attempts run in their own
+    # sessions so one attempt cannot poison the next.
     listing = sh([PS51, "-NoProfile", "-NonInteractive", "-Command",
-                  "Write-Output ('EFFECTIVE ' + (Get-ExecutionPolicy)); "
-                  "Get-ExecutionPolicy -List | Out-String"])
+                  "$ErrorActionPreference = 'Continue'; "
+                  "foreach ($root in "
+                  "'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\"
+                  "PowerShell\\ExecutionPolicy', "
+                  "'HKLM:\\SOFTWARE\\Microsoft\\PowerShell\\1\\ShellIds\\"
+                  "Microsoft.PowerShell', "
+                  "'HKCU:\\SOFTWARE\\Microsoft\\PowerShell\\1\\ShellIds\\"
+                  "Microsoft.PowerShell') { $v = (Get-ItemProperty "
+                  "-Path $root -Name ExecutionPolicy "
+                  "-ErrorAction SilentlyContinue).ExecutionPolicy; "
+                  "Write-Output ('REG ' + $root + ' = ' + "
+                  "$(if ($null -eq $v) { '<not set>' } else { $v })) }; "
+                  "Write-Output ('PROCESS-ENV ' + "
+                  "$env:PSExecutionPolicyPreference); "
+                  "try { Write-Output ('EFFECTIVE ' + "
+                  "(Get-ExecutionPolicy)) } catch { Write-Output "
+                  "('EFFECTIVE-ERR ' + $_.Exception.Message) }; "
+                  "try { Get-ExecutionPolicy -List | Out-String } "
+                  "catch { Write-Output ('LIST-ERR ' + "
+                  "$_.Exception.Message) }; "
+                  "Write-Output ('PSMODULEPATH ' + $env:PSModulePath)"])
     add({"kind": "policy", "name": "execution-policy-list",
          "ok": listing.returncode == 0,
-         "text": (listing.stdout or "").strip()[:600],
+         "text": (listing.stdout or "").strip()[:1200],
          "error": fail_text(listing) if listing.returncode else None})
+    import_plain = sh([PS51, "-NoProfile", "-NonInteractive", "-Command",
+                       "try { Import-Module Microsoft.PowerShell.Security "
+                       "-ErrorAction Stop; Write-Output 'IMPORT-OK' } "
+                       "catch { Write-Output ('IMPORT-ERR: ' + "
+                       "$_.Exception.Message) }; "
+                       "try { Write-Output ('AFTER ' + "
+                       "(Get-ExecutionPolicy)) } catch { Write-Output "
+                       "('AFTER-ERR ' + $_.Exception.Message) }"])
+    add({"kind": "policy", "name": "security-module-import",
+         "ok": import_plain.returncode == 0 and
+               "IMPORT-OK" in (import_plain.stdout or ""),
+         "text": (import_plain.stdout or "").strip()[:600],
+         "error": fail_text(import_plain) if import_plain.returncode
+         else None})
+    import_syspath = sh([PS51, "-NoProfile", "-NonInteractive", "-Command",
+                         "try { Import-Module "
+                         "'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\"
+                         "Modules\\Microsoft.PowerShell.Security' "
+                         "-ErrorAction Stop; Write-Output 'IMPORT-OK' } "
+                         "catch { Write-Output ('IMPORT-ERR: ' + "
+                         "$_.Exception.Message) }; "
+                         "try { Get-ExecutionPolicy -List | Out-String } "
+                         "catch { Write-Output ('LIST-ERR ' + "
+                         "$_.Exception.Message) }"])
+    add({"kind": "policy", "name": "security-module-import-system-path",
+         "ok": import_syspath.returncode == 0 and
+               "IMPORT-OK" in (import_syspath.stdout or ""),
+         "text": (import_syspath.stdout or "").strip()[:600],
+         "error": fail_text(import_syspath) if import_syspath.returncode
+         else None})
     plain = sh([PS51, "-NoProfile", "-NonInteractive", "-File", EP_TEST])
     add({"kind": "policy", "name": "plain-file-run-without-override",
          "ok": plain.returncode == 0,

@@ -78,6 +78,61 @@ function rasterPage(pdfPath, pageNumber, outPath, dpi) {
   return 'OK ' + rep.pixelsWide + 'x' + rep.pixelsHigh;
 }
 
+function diag(message) {
+  // The diagnostics go to the stderr; the stdout carries the one
+  // line the orchestrator parses.
+  try { console.error(message); } catch (err) { console.log(message); }
+}
+
+function setRecognitionLanguages(request, langs) {
+  // The recognition languages must reach Vision for the Japanese
+  // pages: the fourth round read the Japanese glyphs as ASCII
+  // garbage through this JXA path while the same PNG sha256 through
+  // the Swift engine read them fine, so the property assignment was
+  // the suspect.  Try the bridging spellings in order and keep the
+  // first one whose property readback equals the requested list.
+  var strategies = [
+    function () { request.recognitionLanguages = langs; },
+    function () { request.recognitionLanguages = $(langs); },
+    function () {
+      var list = $.NSMutableArray.alloc.initWithCapacity(langs.length);
+      for (var i = 0; i < langs.length; i++) {
+        list.addObject(ObjC.wrap(langs[i]));
+      }
+      request.recognitionLanguages = list;
+    },
+    function () {
+      // The separator round trip through NSString always bridges:
+      // the JS string lands as an NSString and the split answers an
+      // NSArray of NSString.
+      request.recognitionLanguages =
+          $.NSString.stringWithString(langs.join('\u0001'))
+              .componentsSeparatedByString('\u0001');
+    }
+  ];
+  for (var s = 0; s < strategies.length; s++) {
+    try {
+      strategies[s]();
+      var readback = ObjC.deepUnwrap(request.recognitionLanguages);
+      var same = Array.isArray(readback) &&
+          readback.length === langs.length;
+      for (var i = 0; same && i < langs.length; i++) {
+        if (readback[i] !== langs[i]) same = false;
+      }
+      if (same) {
+        diag('LANGS strategy-' + (s + 1) + ' readback ' +
+             JSON.stringify(readback));
+        return 'strategy-' + (s + 1);
+      }
+      diag('LANGS strategy-' + (s + 1) + ' readback mismatch ' +
+           JSON.stringify(readback));
+    } catch (err) {
+      diag('LANGS strategy-' + (s + 1) + ' failed: ' + err.message);
+    }
+  }
+  fail('no recognitionLanguages strategy applied the requested list');
+}
+
 function ocrPng(pngPath, langs) {
   // Read the PNG through the ImageIO CG image source instead of
   // NSImage: the CGImage return of CGImageForProposedRectContextHints
@@ -93,11 +148,7 @@ function ocrPng(pngPath, langs) {
   var request = $.VNRecognizeTextRequest.alloc.init;
   request.recognitionLevel = 1;  // VNRequestTextRecognitionLevelAccurate
   request.usesLanguageCorrection = false;
-  var langList = $.NSMutableArray.alloc.initWithCapacity(langs.length);
-  for (var i = 0; i < langs.length; i++) {
-    langList.addObject(ObjC.wrap(langs[i]));
-  }
-  request.recognitionLanguages = langList;
+  setRecognitionLanguages(request, langs);
   var error = Ref();
   var done = handler.performRequestsError(
       $.NSArray.arrayWithObject(request), error);

@@ -2,22 +2,25 @@
 // through the Quartz CG PDF machinery or through PDFKit, read the
 // text of a PNG through Vision, or list the Vision text recognition
 // languages.  Compiled once with swiftc for the repeated runs, in up
-// to three spellings of the page raster, and the orchestrator keeps
+// to four spellings of the page raster, and the orchestrator keeps
 // the first one that builds:
 //   swiftc probe.swift -o probe_swift_cgpdf
 //   swiftc -D PROBE_PDFKIT probe.swift -o probe_swift_pdfkit
+//   swiftc -D PROBE_CGPDF_URL probe.swift -o probe_swift_cgpdf-url
 //   swiftc -D PROBE_CGPDF_OVERLAY probe.swift -o probe_swift_cgpdf-overlay
 //   ./probe_swift_cgpdf raster PDF PAGE PNG DPI
 //   ./probe_swift_cgpdf ocr PNG LANGS
 //   ./probe_swift_cgpdf langs
 // PAGE is the one based page number.  LANGS is a comma separated
-// BCP-47 list, for example en-US,ja-JP.  The raster spellings exist
-// because Swift 6.1.2 (Xcode 16.4) could not infer the contextual
-// base of the bare .mediaBox on page.getBoxRect(.mediaBox), so the
-// default variant calls the C function with the explicitly named
-// CGPDFBox instead, one variant keeps the overlay spelling with the
-// fully qualified CGPDFPage.Box for the record, and one variant
-// leaves the Quartz CG machinery for the PDFKit thumbnail factory.
+// BCP-47 list, for example en-US,ja-JP.  The spellings exist because
+// the SDK kept moving under the CG PDF factory: Swift 6.1.2
+// (Xcode 16.4) rejects the url: label on CGPDFDocument with
+// extraneous argument label, so the default variant calls the no
+// label factory with the CFURL value, one variant keeps the same no
+// label call with the Swift URL value, one variant leaves the
+// Quartz CG machinery for the PDFKit thumbnail factory, and one
+// variant keeps the fully qualified CGPDFPage.Box overlay spelling
+// of getBoxRect for the record.
 
 import AppKit
 import CoreGraphics
@@ -69,6 +72,18 @@ func raster(_ pdfPath: String, _ pageNumber: Int, _ outPath: String,
     print("OK \(rep.pixelsWide)x\(rep.pixelsHigh)")
 }
 #else
+func openDocument(_ pdfPath: String) -> CGPDFDocument? {
+    #if PROBE_CGPDF_URL
+    // The no label spelling with the Swift URL value.
+    return CGPDFDocument(URL(fileURLWithPath: pdfPath))
+    #else
+    // The no label spelling with the CFURL value: the compiler
+    // rejects the url: label on this SDK with extraneous argument
+    // label.
+    return CGPDFDocument(URL(fileURLWithPath: pdfPath) as CFURL)
+    #endif
+}
+
 func pageBounds(_ page: CGPDFPage) -> CGRect {
     #if PROBE_CGPDF_OVERLAY
     // The Swift overlay spelling with the fully qualified nested
@@ -82,10 +97,7 @@ func pageBounds(_ page: CGPDFPage) -> CGRect {
 
 func raster(_ pdfPath: String, _ pageNumber: Int, _ outPath: String,
             _ dpi: Int) {
-    guard let document = CGPDFDocument(
-        url: URL(fileURLWithPath: pdfPath) as CFURL) else {
-        // The Swift overlay obsoleted the C spelling
-        // CGPDFDocumentCreateWithURL in favour of this factory.
+    guard let document = openDocument(pdfPath) else {
         fail("CGPDFDocument init failed for \(pdfPath)")
     }
     // CGPDFDocument pages are one based and PAGE is the one based
