@@ -829,12 +829,12 @@ def test_eb_t15_appearance(tmp_path):
 
 def test_eb_t16_page_defs_and_i18n():
     from sieve_tray_gui import PAGE_DEFS
-    assert len(PAGE_DEFS) == 31
+    assert len(PAGE_DEFS) == 32
     keys = [d["key"] for d in PAGE_DEFS]
     assert keys == ["start", "grp_before_ai", "gate", "crowd", "mask",
                     "doc", "grp_compare", "cohort", "text", "code",
                     "audit", "table_diff", "grp_tidy", "rename", "clean",
-                    "normalize", "grp_notes", "editor", "notes", "pack",
+                    "normalize", "pdf", "grp_notes", "editor", "notes", "pack",
                     "reply_check", "export_site", "slides", "attachments",
                     "grp_records", "manifest", "draw", "probe",
                     "grp_history", "history", "sanitize_history"]
@@ -933,7 +933,7 @@ def test_eb_t17_wheel_smoke(tmp_path):
         env=dict(os.environ, PYTHONPATH=str(staging)))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
-    assert out["rows"] == 31
+    assert out["rows"] == 32
     for key in ("has_current_line", "has_invisible", "has_bracket_jump",
                 "has_list_continue", "has_auto_bracket",
                 "has_enc_button", "has_newline_button"):

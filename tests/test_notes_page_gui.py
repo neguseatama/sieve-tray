@@ -183,13 +183,14 @@ def test_no_t01_sidebar_structure(tmp_path):
     import sieve_tray_gui as gui
     from sieve_tray_i18n import tr
     # the counts
-    assert len(gui.PAGE_DEFS) == 31
-    assert sum(1 for d in gui.PAGE_DEFS if d["kind"] == "page") == 25
+    assert len(gui.PAGE_DEFS) == 32
+    assert sum(1 for d in gui.PAGE_DEFS if d["kind"] == "page") == 26
     assert sum(1 for d in gui.PAGE_DEFS if d["kind"] == "head") == 6
     keys = [d["key"] for d in gui.PAGE_DEFS]
     # the position: its own heading after the canon pages, before the
     # records heading - addressed by neighbour keys, not by row number
-    assert keys.index("grp_notes") == keys.index("normalize") + 1
+    assert keys.index("pdf") == keys.index("normalize") + 1
+    assert keys.index("grp_notes") == keys.index("pdf") + 1
     assert keys[keys.index("grp_notes") + 1] == "editor"
     assert keys[keys.index("notes") + 1] == "pack"
     assert keys[keys.index("pack") + 1] == "reply_check"
@@ -750,12 +751,12 @@ def test_no_t11_release_pack():
     assert '"sieve_tray_attachments"' in pyproject
     registry = (REPO_ROOT / "docs" / "page-registry.md").read_text(
         encoding="utf-8")
-    assert "Sieve Tray 2.28.0" in registry
-    assert "31 行（ページ 25 + 見出し 6）" in registry
+    assert "Sieve Tray 2.29.0" in registry
+    assert "32 行（ページ 26 + 見出し 6）" in registry
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert "## [2.10.0]" in changelog
     for name in ("README.md", "README.ja.md"):
-        assert "# Sieve Tray v2.28.0" in \
+        assert "# Sieve Tray v2.29.0" in \
             (REPO_ROOT / name).read_text(encoding="utf-8")
 
 

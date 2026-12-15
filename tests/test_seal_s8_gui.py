@@ -43,6 +43,7 @@ NOTES_KEYS = ("notes",)
 PACK_KEYS = ("pack", "reply_check")
 ALL_KEYS = ("start", "gate", "crowd", "mask", "doc", "cohort", "text",
             "code", "audit", "table_diff", "rename", "clean", "normalize",
+            "pdf",
             "editor", "notes", "pack", "reply_check", "export_site",
             "slides", "attachments",
             "manifest", "draw", "probe", "history", "sanitize_history")
@@ -56,11 +57,13 @@ SLIDES_KEYS = ("slides",)
 ATTACHMENTS_KEYS = ("attachments",)
 # 2.22.0: the probe page joins after the draw page
 PROBE_KEYS = ("probe",)
+# 2.29.0: the tidy-PDF page joins after normalize
+PDF_KEYS = ("pdf",)
 assert sorted(ALL_KEYS) == sorted(EXISTING_KEYS + NEW_KEYS + CANON_KEYS
                                   + EDITOR_KEYS + NOTES_KEYS + MASK_KEYS
                                   + PACK_KEYS + EXPORT_SITE_KEYS
                                   + SLIDES_KEYS + ATTACHMENTS_KEYS
-                                  + PROBE_KEYS
+                                  + PROBE_KEYS + PDF_KEYS
                                   + ("start",))
 # §3.7 plan B: the scan operation row lives on the scan pages only.
 SCAN_PAGE_KEYS = ("doc", "code", "text", "audit")

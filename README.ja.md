@@ -1,6 +1,6 @@
 [English](README.md) | **日本語**
 
-# Sieve Tray v2.28.0
+# Sieve Tray v2.29.0
 
 **毎日のノートと、渡す前の確認を 1 つにまとめたデスクトップアプリ**
 
@@ -353,6 +353,12 @@ python3 sieve_tray.py normalize <入力> -o <出力先> [--from-encoding cp932]
 
 ---
 
+## 🗂️ PDF を整える
+
+PDF を整えるページは、ページ範囲か 1 ファイルのページ数ごとの分割、並べ替えられる一覧の結合、選んだページの 90・180・270 度の回転を、選んだフォルダに書きます。原本は変えず、出力名が既にあるときは何も書きません。
+
+---
+
 ## 📊 表の比較
 
 2 つの CSV を、キー列で突き合わせて比べ、同じ・変更・削除・追加・キー重複を見つけます。
@@ -385,7 +391,7 @@ python3 sieve_tray.py table-diff <A.csv> <B.csv> --key id -o <出力先>
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.28.0
+    rev: v2.29.0
     hooks:
       - id: sieve-check
 ```
@@ -393,7 +399,7 @@ repos:
 ワークフローでは次のように呼びます。
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.28.0
+- uses: neguseatama/sieve-tray@v2.29.0
   with:
     paths: docs
 ```

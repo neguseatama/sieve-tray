@@ -213,13 +213,13 @@ def wheel_path(tmp_path_factory):
 
 def test_pd_t06_dependency_floor_pins():
     """PD-T06: pyproject pins the published 0.24.0 floor with the pdf
-    extra; pypdf is not declared on the tray side (the floor moves
-    with the structured kind fields)."""
+    extra; pypdf is declared on the tray side since 2.29.0 (the
+    measured 6.10.0 floor, the Tidy PDF page's own dependency)."""
     pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert '"sieve-lens[pdf,html-css-full]>=0.24.0"' in pyproject
     assert '"sieve-lens[pdf,html-css-full]>=0.22.1"' not in pyproject
     deps_line = pyproject.split("dependencies = ", 1)[1].splitlines()[0]
-    assert "pypdf" not in deps_line
+    assert '"pypdf>=6.10.0,<8"' in deps_line
 
 
 def test_pd_t06_wheel_metadata_requires_dist(wheel_path):
@@ -239,7 +239,7 @@ def test_pd_t06_wheel_metadata_requires_dist(wheel_path):
     extras, _, floor = lens_req.partition("]")
     assert set(extras.split(",")) == {"pdf", "html-css-full"}
     assert floor == ">=0.24.0"
-    assert not any(r.startswith("Requires-Dist: pypdf") for r in reqs)
+    assert "Requires-Dist: pypdf<8,>=6.10.0" in reqs
 
 
 def test_pd_t08_self_check_carries_pdf_probe():
