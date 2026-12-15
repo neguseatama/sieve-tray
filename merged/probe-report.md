@@ -11,12 +11,10 @@
 
 ## macos-arm64
 - input {"kind": "input", "ok": true, "truth": {"page1": "SIEVE 2026", "page2": "篩の観測", "latin_font": "/System/Library/Fonts/Supplemental/Arial.ttf", "ja_font": "/System/Library/Fonts/Hiragino Sans GB.ttc", "page_px": [1275, 1650], "page_px_low": [638, 825], "dpi": 150}}
-- swift-compile {"kind": "swift-compile", "ok": false, "seconds": 10.496, "error": "tCreateWithURL' was obsoleted in Swift 3 93 | /* Create a PDF document from `url'. */ 94 | 95 | CG_EXTERN CGPDFDocumentRef __nullable CGPDFDocumentCreateWithURL( | `- note: 'CGPDFDocumentCreateWithURL' was obsole
-- swift-interpreter-langs {"kind": "swift-interpreter-langs", "ok": false, "seconds": 7.239, "supported": null, "error": "tCreateWithURL' was obsoleted in Swift 3 93 | /* Create a PDF document from `url'. */ 94 | 95 | CG_EXTERN CGPDFDocumentRef __nullable CGPDFDocumentCreateWithURL( | `- note: 'CGPDFDocum
+- swift-compile {"kind": "swift-compile", "ok": false, "seconds": 17.483, "error": "textual base in reference to member 'mediaBox' 33 | fail(\"page \\(pageNumber) out of range\") 34 | } 35 | let box = page.getBoxRect(.mediaBox) | `- error: cannot infer contextual base in reference to member 'med
+- swift-interpreter-langs {"kind": "swift-interpreter-langs", "ok": false, "seconds": 11.675, "supported": null, "error": "textual base in reference to member 'mediaBox' 33 | fail(\"page \\(pageNumber) out of range\") 34 | } 35 | let box = page.getBoxRect(.mediaBox) | `- error: cannot infer contextual bas
 - raster jxa-pdfkit page 1 ok=True sha_equal=True px=[1275, 1650] 
 - raster jxa-pdfkit page 2 ok=True sha_equal=True px=[1275, 1650] 
-- raster jxa-appkit page 1 ok=False sha_equal=False px=None error: /Users/runner/work/sieve-tray/sieve-tray/probe/macos/raster.jxa.js: execution error: Error: TypeError: image.lockFocus is not a function. (In 'image.lockFocus()
-- raster jxa-appkit page 2 ok=False sha_equal=False px=None error: /Users/runner/work/sieve-tray/sieve-tray/probe/macos/raster.jxa.js: execution error: Error: TypeError: image.lockFocus is not a function. (In 'image.lockFocus()
 - raster swift-cgpdf page None ok=False sha_equal=None px=None error: tool not present
 - raster sips page 1 ok=True sha_equal=True px=[612, 792] 
 - raster sips page 2 ok=False sha_equal=None px=None error: renders the first page only - not attempted
@@ -24,16 +22,18 @@
 - raster qlmanage page 2 ok=False sha_equal=None px=None error: renders the first page only - not attempted
 - langs {"kind": "langs", "method": "jxa-vision", "ok": true, "supported": ["en-US", "fr-FR", "it-IT", "de-DE", "es-ES", "pt-BR", "zh-Hans", "zh-Hant", "yue-Hans", "yue-Hant", "ko-KR", "ja-JP", "ru-RU", "uk-UA", "th-TH", "vi-VT", "ar-SA", "ars-SA"]}
 - langs-chosen {"kind": "langs-chosen", "en": "en-US", "ja": "ja-JP", "ja_present": true}
-- uncaught {"kind": "uncaught", "ok": false, "error": "TypeError: 'CompletedProcess' object is not iterable"}
+- ocr jxa-vision page 1 langs=['en-US'] ok=False equal=False text='' error: /Users/runner/work/sieve-tray/sieve-tray/probe/macos/raster.jxa.js: execution error: Error: TypeError: cg.isNil is not a function. (In 'cg.isNil()', 'cg.isNil' 
+- ocr jxa-vision page 2 langs=['ja-JP'] ok=False equal=False text='' error: /Users/runner/work/sieve-tray/sieve-tray/probe/macos/raster.jxa.js: execution error: Error: TypeError: cg.isNil is not a function. (In 'cg.isNil()', 'cg.isNil' 
+- raster jxa-pdfkit page 1 ok=True sha_equal=True px=[638, 825] 
+- ocr jxa-vision page 1 langs=['ja-JP'] ok=False equal=False text='' error: /Users/runner/work/sieve-tray/sieve-tray/probe/macos/raster.jxa.js: execution error: Error: TypeError: cg.isNil is not a function. (In 'cg.isNil()', 'cg.isNil' 
+- env {"kind": "env", "os_name": "Darwin 15.8.3", "arch": "arm64", "python": "3.15.2", "xcode_select": "/Applications/Xcode_16.4.app/Contents/Developer", "swiftc": "Apple Swift version 6.1.2 (swiftlang-6.1.2.1.2 clang-1700.0.13.5)"}
 
 ## macos-intel
 - input {"kind": "input", "ok": true, "truth": {"page1": "SIEVE 2026", "page2": "篩の観測", "latin_font": "/System/Library/Fonts/Supplemental/Arial.ttf", "ja_font": "/System/Library/Fonts/Hiragino Sans GB.ttc", "page_px": [1275, 1650], "page_px_low": [638, 825], "dpi": 150}}
-- swift-compile {"kind": "swift-compile", "ok": false, "seconds": 29.937, "error": "tCreateWithURL' was obsoleted in Swift 3 93 | /* Create a PDF document from `url'. */ 94 | 95 | CG_EXTERN CGPDFDocumentRef __nullable CGPDFDocumentCreateWithURL( | `- note: 'CGPDFDocumentCreateWithURL' was obsole
-- swift-interpreter-langs {"kind": "swift-interpreter-langs", "ok": false, "seconds": 18.092, "supported": null, "error": "tCreateWithURL' was obsoleted in Swift 3 93 | /* Create a PDF document from `url'. */ 94 | 95 | CG_EXTERN CGPDFDocumentRef __nullable CGPDFDocumentCreateWithURL( | `- note: 'CGPDFDocu
+- swift-compile {"kind": "swift-compile", "ok": false, "seconds": 38.607, "error": "textual base in reference to member 'mediaBox' 33 | fail(\"page \\(pageNumber) out of range\") 34 | } 35 | let box = page.getBoxRect(.mediaBox) | `- error: cannot infer contextual base in reference to member 'med
+- swift-interpreter-langs {"kind": "swift-interpreter-langs", "ok": false, "seconds": 35.067, "supported": null, "error": "textual base in reference to member 'mediaBox' 33 | fail(\"page \\(pageNumber) out of range\") 34 | } 35 | let box = page.getBoxRect(.mediaBox) | `- error: cannot infer contextual bas
 - raster jxa-pdfkit page 1 ok=True sha_equal=True px=[1275, 1650] 
 - raster jxa-pdfkit page 2 ok=True sha_equal=True px=[1275, 1650] 
-- raster jxa-appkit page 1 ok=False sha_equal=False px=None error: /Users/runner/work/sieve-tray/sieve-tray/probe/macos/raster.jxa.js: execution error: Error: TypeError: image.lockFocus is not a function. (In 'image.lockFocus()
-- raster jxa-appkit page 2 ok=False sha_equal=False px=None error: /Users/runner/work/sieve-tray/sieve-tray/probe/macos/raster.jxa.js: execution error: Error: TypeError: image.lockFocus is not a function. (In 'image.lockFocus()
 - raster swift-cgpdf page None ok=False sha_equal=None px=None error: tool not present
 - raster sips page 1 ok=True sha_equal=True px=[612, 792] 
 - raster sips page 2 ok=False sha_equal=None px=None error: renders the first page only - not attempted
@@ -41,7 +41,11 @@
 - raster qlmanage page 2 ok=False sha_equal=None px=None error: renders the first page only - not attempted
 - langs {"kind": "langs", "method": "jxa-vision", "ok": true, "supported": ["en-US", "fr-FR", "it-IT", "de-DE", "es-ES", "pt-BR", "zh-Hans", "zh-Hant", "yue-Hans", "yue-Hant", "ko-KR", "ja-JP", "ru-RU", "uk-UA", "th-TH", "vi-VT", "ar-SA", "ars-SA"]}
 - langs-chosen {"kind": "langs-chosen", "en": "en-US", "ja": "ja-JP", "ja_present": true}
-- uncaught {"kind": "uncaught", "ok": false, "error": "TypeError: 'CompletedProcess' object is not iterable"}
+- ocr jxa-vision page 1 langs=['en-US'] ok=False equal=False text='' error: /Users/runner/work/sieve-tray/sieve-tray/probe/macos/raster.jxa.js: execution error: Error: TypeError: cg.isNil is not a function. (In 'cg.isNil()', 'cg.isNil' 
+- ocr jxa-vision page 2 langs=['ja-JP'] ok=False equal=False text='' error: /Users/runner/work/sieve-tray/sieve-tray/probe/macos/raster.jxa.js: execution error: Error: TypeError: cg.isNil is not a function. (In 'cg.isNil()', 'cg.isNil' 
+- raster jxa-pdfkit page 1 ok=True sha_equal=True px=[638, 825] 
+- ocr jxa-vision page 1 langs=['ja-JP'] ok=False equal=False text='' error: /Users/runner/work/sieve-tray/sieve-tray/probe/macos/raster.jxa.js: execution error: Error: TypeError: cg.isNil is not a function. (In 'cg.isNil()', 'cg.isNil' 
+- env {"kind": "env", "os_name": "Darwin 15.8.3", "arch": "x86_64", "python": "3.14.7", "xcode_select": "/Applications/Xcode_16.4.app/Contents/Developer", "swiftc": "Apple Swift version 6.1.2 (swiftlang-6.1.2.1.2 clang-1700.0.13.5)"}
 
 ## windows
 - input {"kind": "input", "ok": true, "truth": {"page1": "SIEVE 2026", "page2": "篩の観測", "latin_font": "C:\\Windows\\Fonts\\arial.ttf", "ja_font": "C:\\Windows\\Fonts\\YuGothR.ttc", "page_px": [1275, 1650], "page_px_low": [638, 825], "dpi": 150}}

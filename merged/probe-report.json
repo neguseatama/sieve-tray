@@ -1,6 +1,6 @@
 {
  "linux": {
-  "runner": "GitHub Actions 1000003217",
+  "runner": "GitHub Actions 1000003225",
   "records": [
    {
     "kind": "input",
@@ -67,7 +67,7 @@
   ]
  },
  "macos-arm64": {
-  "runner": "GitHub Actions 1000003220",
+  "runner": "GitHub Actions 1000003222",
   "records": [
    {
     "kind": "input",
@@ -91,15 +91,15 @@
    {
     "kind": "swift-compile",
     "ok": false,
-    "seconds": 10.496,
-    "error": "tCreateWithURL' was obsoleted in Swift 3 93 | /* Create a PDF document from `url'. */ 94 | 95 | CG_EXTERN CGPDFDocumentRef __nullable CGPDFDocumentCreateWithURL( | `- note: 'CGPDFDocumentCreateWithURL' was obsoleted in Swift 3 96 | CFURLRef cg_nullable url) 97 | API_AVAILABLE(macos(10.0), ios(2.0));"
+    "seconds": 17.483,
+    "error": "textual base in reference to member 'mediaBox' 33 | fail(\"page \\(pageNumber) out of range\") 34 | } 35 | let box = page.getBoxRect(.mediaBox) | `- error: cannot infer contextual base in reference to member 'mediaBox' 36 | let scale = CGFloat(dpi) / 72.0 37 | let width = max(1, Int(box.width * scale))"
    },
    {
     "kind": "swift-interpreter-langs",
     "ok": false,
-    "seconds": 7.239,
+    "seconds": 11.675,
     "supported": null,
-    "error": "tCreateWithURL' was obsoleted in Swift 3 93 | /* Create a PDF document from `url'. */ 94 | 95 | CG_EXTERN CGPDFDocumentRef __nullable CGPDFDocumentCreateWithURL( | `- note: 'CGPDFDocumentCreateWithURL' was obsoleted in Swift 3 96 | CFURLRef cg_nullable url) 97 | API_AVAILABLE(macos(10.0), ios(2.0));"
+    "error": "textual base in reference to member 'mediaBox' 33 | fail(\"page \\(pageNumber) out of range\") 34 | } 35 | let box = page.getBoxRect(.mediaBox) | `- error: cannot infer contextual base in reference to member 'mediaBox' 36 | let scale = CGFloat(dpi) / 72.0 37 | let width = max(1, Int(box.width * scale))"
    },
    {
     "kind": "raster",
@@ -122,11 +122,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.96,
-     0.154,
-     0.168,
-     0.157,
-     0.155
+     0.499,
+     0.23,
+     0.176,
+     0.163,
+     0.127
     ],
     "ok": true
    },
@@ -151,39 +151,13 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.234,
-     0.293,
-     0.206,
-     0.188,
-     0.184
+     0.125,
+     0.12,
+     0.152,
+     0.24,
+     0.261
     ],
     "ok": true
-   },
-   {
-    "kind": "raster",
-    "method": "jxa-appkit",
-    "source": "/Users/runner/work/sieve-tray/sieve-tray/out/probe.pdf",
-    "page": 1,
-    "dpi": 150,
-    "runs": 5,
-    "error": "/Users/runner/work/sieve-tray/sieve-tray/probe/macos/raster.jxa.js: execution error: Error: TypeError: image.lockFocus is not a function. (In 'image.lockFocus()', 'image.lockFocus' is undefined) (-2700)",
-    "sha256": [],
-    "sha_equal": false,
-    "seconds": [],
-    "ok": false
-   },
-   {
-    "kind": "raster",
-    "method": "jxa-appkit",
-    "source": "/Users/runner/work/sieve-tray/sieve-tray/out/probe.pdf",
-    "page": 2,
-    "dpi": 150,
-    "runs": 5,
-    "error": "/Users/runner/work/sieve-tray/sieve-tray/probe/macos/raster.jxa.js: execution error: Error: TypeError: image.lockFocus is not a function. (In 'image.lockFocus()', 'image.lockFocus' is undefined) (-2700)",
-    "sha256": [],
-    "sha_equal": false,
-    "seconds": [],
-    "ok": false
    },
    {
     "kind": "raster",
@@ -204,19 +178,19 @@
      792
     ],
     "sha256": [
-     "45b61ca7269dc11f9f01f716e163caf375c230d59e38568c456b25f513868abf",
-     "45b61ca7269dc11f9f01f716e163caf375c230d59e38568c456b25f513868abf",
-     "45b61ca7269dc11f9f01f716e163caf375c230d59e38568c456b25f513868abf",
-     "45b61ca7269dc11f9f01f716e163caf375c230d59e38568c456b25f513868abf",
-     "45b61ca7269dc11f9f01f716e163caf375c230d59e38568c456b25f513868abf"
+     "5f8c808067743299acb7c8f5a561e72b40171ada26d2039d12b479fb8ccc2fee",
+     "5f8c808067743299acb7c8f5a561e72b40171ada26d2039d12b479fb8ccc2fee",
+     "5f8c808067743299acb7c8f5a561e72b40171ada26d2039d12b479fb8ccc2fee",
+     "5f8c808067743299acb7c8f5a561e72b40171ada26d2039d12b479fb8ccc2fee",
+     "5f8c808067743299acb7c8f5a561e72b40171ada26d2039d12b479fb8ccc2fee"
     ],
     "sha_equal": true,
     "seconds": [
-     0.065,
-     0.052,
-     0.052,
-     0.053,
-     0.061
+     0.11,
+     0.054,
+     0.073,
+     0.076,
+     0.075
     ],
     "ok": true,
     "note": "renders the first page only"
@@ -249,11 +223,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.489,
-     0.147,
+     0.475,
+     0.141,
+     0.135,
      0.136,
-     0.111,
-     0.108
+     0.118
     ],
     "ok": true,
     "note": "renders the first page only"
@@ -297,14 +271,101 @@
     "ja_present": true
    },
    {
-    "kind": "uncaught",
-    "ok": false,
-    "error": "TypeError: 'CompletedProcess' object is not iterable"
+    "kind": "ocr",
+    "method": "jxa-vision",
+    "source": "/Users/runner/work/sieve-tray/sieve-tray/out/probe.pdf",
+    "page": 1,
+    "langs": [
+     "en-US"
+    ],
+    "runs": 5,
+    "png_sha256": "80bfcce0aa530f17523c69b191a78c0dc780395ebb3ed30bc647adfeb60c3c2b",
+    "error": "/Users/runner/work/sieve-tray/sieve-tray/probe/macos/raster.jxa.js: execution error: Error: TypeError: cg.isNil is not a function. (In 'cg.isNil()', 'cg.isNil' is undefined) (-2700)",
+    "strings": [],
+    "equal": false,
+    "normalized_equal": false,
+    "text_first": null,
+    "seconds": [],
+    "ok": false
+   },
+   {
+    "kind": "ocr",
+    "method": "jxa-vision",
+    "source": "/Users/runner/work/sieve-tray/sieve-tray/out/probe.pdf",
+    "page": 2,
+    "langs": [
+     "ja-JP"
+    ],
+    "runs": 5,
+    "png_sha256": "45610395cf4fb79e240a69b9d7fdeab277fd0f7218abfdd23236ccd5aca5ed9e",
+    "error": "/Users/runner/work/sieve-tray/sieve-tray/probe/macos/raster.jxa.js: execution error: Error: TypeError: cg.isNil is not a function. (In 'cg.isNil()', 'cg.isNil' is undefined) (-2700)",
+    "strings": [],
+    "equal": false,
+    "normalized_equal": false,
+    "text_first": null,
+    "seconds": [],
+    "ok": false
+   },
+   {
+    "kind": "raster",
+    "method": "jxa-pdfkit",
+    "source": "/Users/runner/work/sieve-tray/sieve-tray/out/probe_low.pdf",
+    "page": 1,
+    "dpi": 150,
+    "runs": 5,
+    "png": "/Users/runner/work/sieve-tray/sieve-tray/out/raster-jxa-pdfkit-low-p1-0.png",
+    "px": [
+     638,
+     825
+    ],
+    "sha256": [
+     "0dc0316cdfdf3d992f25ae94eff2c2559cbc43c5fef130b168161c29093463cf",
+     "0dc0316cdfdf3d992f25ae94eff2c2559cbc43c5fef130b168161c29093463cf",
+     "0dc0316cdfdf3d992f25ae94eff2c2559cbc43c5fef130b168161c29093463cf",
+     "0dc0316cdfdf3d992f25ae94eff2c2559cbc43c5fef130b168161c29093463cf",
+     "0dc0316cdfdf3d992f25ae94eff2c2559cbc43c5fef130b168161c29093463cf"
+    ],
+    "sha_equal": true,
+    "seconds": [
+     0.126,
+     0.104,
+     0.106,
+     0.126,
+     0.163
+    ],
+    "ok": true,
+    "note": "half resolution Japanese page"
+   },
+   {
+    "kind": "ocr",
+    "method": "jxa-vision",
+    "source": "/Users/runner/work/sieve-tray/sieve-tray/out/probe_low.pdf",
+    "page": 1,
+    "langs": [
+     "ja-JP"
+    ],
+    "runs": 5,
+    "png_sha256": "0dc0316cdfdf3d992f25ae94eff2c2559cbc43c5fef130b168161c29093463cf",
+    "error": "/Users/runner/work/sieve-tray/sieve-tray/probe/macos/raster.jxa.js: execution error: Error: TypeError: cg.isNil is not a function. (In 'cg.isNil()', 'cg.isNil' is undefined) (-2700)",
+    "strings": [],
+    "equal": false,
+    "normalized_equal": false,
+    "text_first": null,
+    "seconds": [],
+    "ok": false
+   },
+   {
+    "kind": "env",
+    "os_name": "Darwin 15.8.3",
+    "arch": "arm64",
+    "python": "3.15.2",
+    "xcode_select": "/Applications/Xcode_16.4.app/Contents/Developer",
+    "swiftc": "Apple Swift version 6.1.2 (swiftlang-6.1.2.1.2 clang-1700.0.13.5)"
    }
   ]
  },
  "macos-intel": {
-  "runner": "GitHub Actions 1000003218",
+  "runner": "GitHub Actions 1000003223",
   "records": [
    {
     "kind": "input",
@@ -328,15 +389,15 @@
    {
     "kind": "swift-compile",
     "ok": false,
-    "seconds": 29.937,
-    "error": "tCreateWithURL' was obsoleted in Swift 3 93 | /* Create a PDF document from `url'. */ 94 | 95 | CG_EXTERN CGPDFDocumentRef __nullable CGPDFDocumentCreateWithURL( | `- note: 'CGPDFDocumentCreateWithURL' was obsoleted in Swift 3 96 | CFURLRef cg_nullable url) 97 | API_AVAILABLE(macos(10.0), ios(2.0));"
+    "seconds": 38.607,
+    "error": "textual base in reference to member 'mediaBox' 33 | fail(\"page \\(pageNumber) out of range\") 34 | } 35 | let box = page.getBoxRect(.mediaBox) | `- error: cannot infer contextual base in reference to member 'mediaBox' 36 | let scale = CGFloat(dpi) / 72.0 37 | let width = max(1, Int(box.width * scale))"
    },
    {
     "kind": "swift-interpreter-langs",
     "ok": false,
-    "seconds": 18.092,
+    "seconds": 35.067,
     "supported": null,
-    "error": "tCreateWithURL' was obsoleted in Swift 3 93 | /* Create a PDF document from `url'. */ 94 | 95 | CG_EXTERN CGPDFDocumentRef __nullable CGPDFDocumentCreateWithURL( | `- note: 'CGPDFDocumentCreateWithURL' was obsoleted in Swift 3 96 | CFURLRef cg_nullable url) 97 | API_AVAILABLE(macos(10.0), ios(2.0));"
+    "error": "textual base in reference to member 'mediaBox' 33 | fail(\"page \\(pageNumber) out of range\") 34 | } 35 | let box = page.getBoxRect(.mediaBox) | `- error: cannot infer contextual base in reference to member 'mediaBox' 36 | let scale = CGFloat(dpi) / 72.0 37 | let width = max(1, Int(box.width * scale))"
    },
    {
     "kind": "raster",
@@ -359,11 +420,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.5,
-     0.361,
-     0.375,
-     0.37,
-     0.318
+     0.678,
+     0.489,
+     0.458,
+     0.449,
+     0.514
     ],
     "ok": true
    },
@@ -388,39 +449,13 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.344,
-     0.358,
-     0.421,
-     0.384,
-     0.435
+     0.613,
+     0.464,
+     0.531,
+     0.511,
+     0.485
     ],
     "ok": true
-   },
-   {
-    "kind": "raster",
-    "method": "jxa-appkit",
-    "source": "/Users/runner/work/sieve-tray/sieve-tray/out/probe.pdf",
-    "page": 1,
-    "dpi": 150,
-    "runs": 5,
-    "error": "/Users/runner/work/sieve-tray/sieve-tray/probe/macos/raster.jxa.js: execution error: Error: TypeError: image.lockFocus is not a function. (In 'image.lockFocus()', 'image.lockFocus' is undefined) (-2700)",
-    "sha256": [],
-    "sha_equal": false,
-    "seconds": [],
-    "ok": false
-   },
-   {
-    "kind": "raster",
-    "method": "jxa-appkit",
-    "source": "/Users/runner/work/sieve-tray/sieve-tray/out/probe.pdf",
-    "page": 2,
-    "dpi": 150,
-    "runs": 5,
-    "error": "/Users/runner/work/sieve-tray/sieve-tray/probe/macos/raster.jxa.js: execution error: Error: TypeError: image.lockFocus is not a function. (In 'image.lockFocus()', 'image.lockFocus' is undefined) (-2700)",
-    "sha256": [],
-    "sha_equal": false,
-    "seconds": [],
-    "ok": false
    },
    {
     "kind": "raster",
@@ -441,19 +476,19 @@
      792
     ],
     "sha256": [
-     "d1711806c8dc9ae45711d29e3de67343b06095d2efb81d3a3addce359c0fde2b",
-     "d1711806c8dc9ae45711d29e3de67343b06095d2efb81d3a3addce359c0fde2b",
-     "d1711806c8dc9ae45711d29e3de67343b06095d2efb81d3a3addce359c0fde2b",
-     "d1711806c8dc9ae45711d29e3de67343b06095d2efb81d3a3addce359c0fde2b",
-     "d1711806c8dc9ae45711d29e3de67343b06095d2efb81d3a3addce359c0fde2b"
+     "942e7a3d8d0f8a813024cbd02b4e3a07d1a9ea050e2541e19f7063306d3f8ef8",
+     "942e7a3d8d0f8a813024cbd02b4e3a07d1a9ea050e2541e19f7063306d3f8ef8",
+     "942e7a3d8d0f8a813024cbd02b4e3a07d1a9ea050e2541e19f7063306d3f8ef8",
+     "942e7a3d8d0f8a813024cbd02b4e3a07d1a9ea050e2541e19f7063306d3f8ef8",
+     "942e7a3d8d0f8a813024cbd02b4e3a07d1a9ea050e2541e19f7063306d3f8ef8"
     ],
     "sha_equal": true,
     "seconds": [
-     0.157,
-     0.167,
-     0.152,
-     0.147,
-     0.187
+     0.259,
+     0.261,
+     0.222,
+     0.256,
+     0.274
     ],
     "ok": true,
     "note": "renders the first page only"
@@ -486,11 +521,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     1.162,
-     0.545,
-     0.553,
-     0.457,
-     0.402
+     1.325,
+     0.409,
+     0.392,
+     0.349,
+     0.351
     ],
     "ok": true,
     "note": "renders the first page only"
@@ -534,14 +569,101 @@
     "ja_present": true
    },
    {
-    "kind": "uncaught",
-    "ok": false,
-    "error": "TypeError: 'CompletedProcess' object is not iterable"
+    "kind": "ocr",
+    "method": "jxa-vision",
+    "source": "/Users/runner/work/sieve-tray/sieve-tray/out/probe.pdf",
+    "page": 1,
+    "langs": [
+     "en-US"
+    ],
+    "runs": 5,
+    "png_sha256": "f340400018ca10b80179f532f75aed792593dbdebdaaef981b77eba7249a387e",
+    "error": "/Users/runner/work/sieve-tray/sieve-tray/probe/macos/raster.jxa.js: execution error: Error: TypeError: cg.isNil is not a function. (In 'cg.isNil()', 'cg.isNil' is undefined) (-2700)",
+    "strings": [],
+    "equal": false,
+    "normalized_equal": false,
+    "text_first": null,
+    "seconds": [],
+    "ok": false
+   },
+   {
+    "kind": "ocr",
+    "method": "jxa-vision",
+    "source": "/Users/runner/work/sieve-tray/sieve-tray/out/probe.pdf",
+    "page": 2,
+    "langs": [
+     "ja-JP"
+    ],
+    "runs": 5,
+    "png_sha256": "29ced98f3103de5e57980071222a766db01486869a4cf43a655a880377c21f13",
+    "error": "/Users/runner/work/sieve-tray/sieve-tray/probe/macos/raster.jxa.js: execution error: Error: TypeError: cg.isNil is not a function. (In 'cg.isNil()', 'cg.isNil' is undefined) (-2700)",
+    "strings": [],
+    "equal": false,
+    "normalized_equal": false,
+    "text_first": null,
+    "seconds": [],
+    "ok": false
+   },
+   {
+    "kind": "raster",
+    "method": "jxa-pdfkit",
+    "source": "/Users/runner/work/sieve-tray/sieve-tray/out/probe_low.pdf",
+    "page": 1,
+    "dpi": 150,
+    "runs": 5,
+    "png": "/Users/runner/work/sieve-tray/sieve-tray/out/raster-jxa-pdfkit-low-p1-0.png",
+    "px": [
+     638,
+     825
+    ],
+    "sha256": [
+     "b41147397e76111d30529959f50d398ed52c45960a8dc42787067f0ee7264e4e",
+     "b41147397e76111d30529959f50d398ed52c45960a8dc42787067f0ee7264e4e",
+     "b41147397e76111d30529959f50d398ed52c45960a8dc42787067f0ee7264e4e",
+     "b41147397e76111d30529959f50d398ed52c45960a8dc42787067f0ee7264e4e",
+     "b41147397e76111d30529959f50d398ed52c45960a8dc42787067f0ee7264e4e"
+    ],
+    "sha_equal": true,
+    "seconds": [
+     0.334,
+     0.338,
+     0.337,
+     0.331,
+     0.344
+    ],
+    "ok": true,
+    "note": "half resolution Japanese page"
+   },
+   {
+    "kind": "ocr",
+    "method": "jxa-vision",
+    "source": "/Users/runner/work/sieve-tray/sieve-tray/out/probe_low.pdf",
+    "page": 1,
+    "langs": [
+     "ja-JP"
+    ],
+    "runs": 5,
+    "png_sha256": "b41147397e76111d30529959f50d398ed52c45960a8dc42787067f0ee7264e4e",
+    "error": "/Users/runner/work/sieve-tray/sieve-tray/probe/macos/raster.jxa.js: execution error: Error: TypeError: cg.isNil is not a function. (In 'cg.isNil()', 'cg.isNil' is undefined) (-2700)",
+    "strings": [],
+    "equal": false,
+    "normalized_equal": false,
+    "text_first": null,
+    "seconds": [],
+    "ok": false
+   },
+   {
+    "kind": "env",
+    "os_name": "Darwin 15.8.3",
+    "arch": "x86_64",
+    "python": "3.14.7",
+    "xcode_select": "/Applications/Xcode_16.4.app/Contents/Developer",
+    "swiftc": "Apple Swift version 6.1.2 (swiftlang-6.1.2.1.2 clang-1700.0.13.5)"
    }
   ]
  },
  "windows": {
-  "runner": "GitHub Actions 1000003219",
+  "runner": "GitHub Actions 1000003224",
   "records": [
    {
     "kind": "input",
@@ -584,11 +706,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     7.189,
-     0.655,
-     0.643,
-     0.626,
-     0.637
+     3.267,
+     0.623,
+     0.616,
+     0.634,
+     0.634
     ],
     "ok": true
    },
@@ -614,11 +736,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.647,
-     0.637,
-     0.652,
-     0.637,
-     0.636
+     0.621,
+     0.619,
+     0.657,
+     0.668,
+     0.654
     ],
     "ok": true
    },
@@ -700,11 +822,11 @@
     "normalized_equal": true,
     "text_first": "SIEVE 2026",
     "seconds": [
-     0.68,
-     0.534,
-     0.529,
-     0.527,
-     0.534
+     0.667,
+     0.533,
+     0.526,
+     0.53,
+     0.541
     ],
     "ok": true
    },
@@ -772,11 +894,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.557,
-     0.553,
-     0.555,
-     0.559,
-     0.553
+     0.583,
+     0.612,
+     0.583,
+     0.589,
+     0.566
     ],
     "ok": true,
     "note": "half resolution Japanese page"
