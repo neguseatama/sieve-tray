@@ -225,11 +225,13 @@ def probe():
     if low["ok"]:
         ocr_probe("winrt-media-ocr", low["png"], [ja], PDF_LOW, 1)
 
-    # The execution policy conditions for a subprocess call.
+    # The execution policy conditions for a subprocess call.  The
+    # Security module is not imported explicitly: the re-import on
+    # Server 2025 raises the extended type data clash around
+    # AuditToString, and the earlier run recorded that clash instead
+    # of the policy table.  Get-ExecutionPolicy autoloads the module.
     listing = sh([PS51, "-NoProfile", "-NonInteractive", "-Command",
-                  "try { Import-Module Microsoft.PowerShell.Security "
-                  "-ErrorAction Stop } catch { Write-Output "
-                  "('IMPORT-ERR: ' + $_.Exception.Message) }; "
+                  "Write-Output ('EFFECTIVE ' + (Get-ExecutionPolicy)); "
                   "Get-ExecutionPolicy -List | Out-String"])
     add({"kind": "policy", "name": "execution-policy-list",
          "ok": listing.returncode == 0,

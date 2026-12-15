@@ -6,9 +6,14 @@
 //   osascript -l JavaScript raster.jxa.js langs
 // PAGE is the one based page number.  The result is one line on
 // stdout, one error line on failure.  LANGS is a comma separated
-// BCP-47 list, for example en-US,ja-JP.
+// BCP-47 list, for example en-US,ja-JP.  The OCR input goes through
+// the ImageIO CG image source: the CGImage that
+// NSImage.CGImageForProposedRectContextHints answers is a bare
+// CoreFoundation object, and calling isNil() on it ended the earlier
+// runs with a TypeError before Vision was ever reached.
 
 ObjC.import('Cocoa');
+ObjC.import('ImageIO');
 ObjC.import('Quartz');
 ObjC.import('Vision');
 
@@ -20,18 +25,33 @@ function fail(message) {
   throw new Error(message);
 }
 
+function isNilRef(value) {
+  // NSObject bridges answer isNil(); plain CoreFoundation returns
+  // (CGImageRef and friends) do not carry it, so try the checks in
+  // order and never call isNil() on a bare CF reference.
+  if (value === undefined || value === null) return true;
+  try {
+    if (typeof value.isNil === 'function' && value.isNil()) return true;
+  } catch (err) {}
+  try {
+    var unwrapped = ObjC.unwrap(value);
+    if (unwrapped === undefined || unwrapped === null) return true;
+  } catch (err) {}
+  return false;
+}
+
 function thumbnailRep(image) {
   // On recent macOS PDFPage.thumbnail returns a PDFPageImage wrapper
   // instead of an NSImage; take the TIFF from whichever object
   // answers it.
   try {
     var rep = $.NSBitmapImageRep.imageRepWithData(image.TIFFRepresentation);
-    if (!rep.isNil()) return rep;
+    if (!isNilRef(rep)) return rep;
   } catch (e) {}
   try {
     var rep = $.NSBitmapImageRep.imageRepWithData(
         image.image.TIFFRepresentation);
-    if (!rep.isNil()) return rep;
+    if (!isNilRef(rep)) return rep;
   } catch (e) {}
   fail('no bitmap rep from the thumbnail');
   return null;
@@ -39,7 +59,7 @@ function thumbnailRep(image) {
 
 function rasterPage(pdfPath, pageNumber, outPath, dpi) {
   var doc = $.PDFDocument.alloc.initWithURL($.NSURL.fileURLWithPath(pdfPath));
-  if (doc.isNil()) fail('PDFDocument init failed for ' + pdfPath);
+  if (isNilRef(doc)) fail('PDFDocument init failed for ' + pdfPath);
   if (pageNumber > doc.pageCount) fail('page ' + pageNumber + ' out of range');
   // PDFKit pages are zero based and PAGE is the one based number.
   var page = doc.pageAtIndex(pageNumber - 1);
@@ -48,7 +68,7 @@ function rasterPage(pdfPath, pageNumber, outPath, dpi) {
   var size = $.NSMakeSize(bounds.size.width * scale,
                           bounds.size.height * scale);
   var image = page.thumbnailOfSizeForBox(size, BOX_MEDIA);
-  if (image.isNil()) fail('thumbnailOfSizeForBox returned no image');
+  if (isNilRef(image)) fail('thumbnailOfSizeForBox returned no image');
   var rep = thumbnailRep(image);
   var png = rep.representationUsingTypeProperties(FILE_TYPE_PNG,
                                                   $.NSDictionary.dictionary);
@@ -59,17 +79,25 @@ function rasterPage(pdfPath, pageNumber, outPath, dpi) {
 }
 
 function ocrPng(pngPath, langs) {
-  var image = $.NSImage.alloc.initWithContentsOfFile(pngPath);
-  if (image.isNil()) fail('NSImage init failed for ' + pngPath);
-  var none = $();
-  var cg = image.CGImageForProposedRectContextHints(none, none, none);
-  if (cg.isNil()) fail('no CGImage from the PNG');
+  // Read the PNG through the ImageIO CG image source instead of
+  // NSImage: the CGImage return of CGImageForProposedRectContextHints
+  // is a bare CoreFoundation object without isNil(), which ended the
+  // earlier runs before Vision was ever reached.
+  var source = $.CGImageSourceCreateWithURL(
+      $.NSURL.fileURLWithPath(pngPath), $());
+  if (isNilRef(source)) fail('CGImageSource init failed for ' + pngPath);
+  var cg = $.CGImageSourceCreateImageAtIndex(source, 0, $());
+  if (isNilRef(cg)) fail('no CGImage from the PNG');
   var handler = $.VNImageRequestHandler.alloc.initWithCGImageOptions(
       cg, $.NSDictionary.dictionary);
   var request = $.VNRecognizeTextRequest.alloc.init;
   request.recognitionLevel = 1;  // VNRequestTextRecognitionLevelAccurate
   request.usesLanguageCorrection = false;
-  request.recognitionLanguages = langs;
+  var langList = $.NSMutableArray.alloc.initWithCapacity(langs.length);
+  for (var i = 0; i < langs.length; i++) {
+    langList.addObject(ObjC.wrap(langs[i]));
+  }
+  request.recognitionLanguages = langList;
   var error = Ref();
   var done = handler.performRequestsError(
       $.NSArray.arrayWithObject(request), error);
@@ -93,7 +121,7 @@ function supportedLanguages() {
   var request = $.VNRecognizeTextRequest.alloc.init;
   var error = Ref();
   var langs = request.supportedRecognitionLanguagesAndReturnError(error);
-  if (langs.isNil()) fail('no supported language list');
+  if (isNilRef(langs)) fail('no supported language list');
   return ObjC.deepUnwrap(langs).join(',');
 }
 

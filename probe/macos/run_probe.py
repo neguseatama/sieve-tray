@@ -1,12 +1,13 @@
 """Run the macOS raster and OCR probes and record the measurements.
 
 The orchestrator builds the image-only probe PDFs, tries each raster
-candidate (PDFKit by JXA, the Quartz CG PDF machinery by Swift, sips,
-qlmanage) on both pages, runs each Vision OCR candidate (JXA, Swift)
-on the raster of each page and on the half resolution page, repeats
-every repeated measurement five times with the sha256 of each PNG and
-the recognized string of each run, and records the elapsed seconds
-without turning them into a verdict.
+candidate (PDFKit by JXA, the Swift tool in the first spelling that
+compiles - the Quartz CG PDF machinery or the PDFKit thumbnail
+factory -, sips, qlmanage) on both pages, runs each Vision OCR
+candidate (JXA, Swift) on the raster of each page and on the half
+resolution page, repeats every repeated measurement five times with
+the sha256 of each PNG and the recognized string of each run, and
+records the elapsed seconds without turning them into a verdict.
 """
 
 import json
@@ -145,34 +146,52 @@ def probe():
         write_report()
         return
 
-    # Swift: compile once for the repeated runs, and time the
-    # interpreter mode once for the record.
-    swift_bin = os.path.join(OUT, "probe_swift")
-    try:
-        result, compile_seconds = timed(["swiftc", SWIFT, "-o", swift_bin],
-                                        timeout=600)
-    except subprocess.TimeoutExpired:
-        result, compile_seconds = None, None
-    add({"kind": "swift-compile", "ok": bool(result and
-         result.returncode == 0),
-         "seconds": round(compile_seconds, 3) if compile_seconds else None,
-         "error": ("timeout" if result is None else fail_text(result))
-         if result is None or result.returncode else None})
-    if not (result and result.returncode == 0):
+    # Swift: compile the probe in up to three spellings of the page
+    # raster and keep the first binary that builds for the repeated
+    # runs.  The C spelling with the explicitly named CGPDFBox goes
+    # first because Swift 6.1.2 could not infer the contextual base
+    # of the bare .mediaBox on the overlay call; the PDFKit thumbnail
+    # factory is the independent fallback; the overlay spelling with
+    # the fully qualified CGPDFPage.Box stays for the record.
+    swift_bin = None
+    swift_variant = None
+    for variant, flags in (("cgpdf", []),
+                           ("pdfkit", ["-D", "PROBE_PDFKIT"]),
+                           ("cgpdf-overlay", ["-D", "PROBE_CGPDF_OVERLAY"])):
+        binary = os.path.join(OUT, "probe_swift_" + variant)
+        try:
+            result, compile_seconds = timed(
+                ["swiftc", SWIFT] + flags + ["-o", binary], timeout=600)
+        except subprocess.TimeoutExpired:
+            result, compile_seconds = None, None
+        compiled = bool(result and result.returncode == 0)
+        add({"kind": "swift-compile", "variant": variant, "ok": compiled,
+             "seconds": round(compile_seconds, 3) if compile_seconds
+             else None,
+             "error": ("timeout" if result is None else fail_text(result))
+             if not compiled else None})
+        if compiled and swift_bin is None:
+            swift_bin, swift_variant = binary, variant
+    if swift_bin is None:
+        # No spelling compiled: time the interpreter mode once for
+        # the record, on the default source.
         try:
             result, interp_seconds = timed(["swift", SWIFT, "langs"],
                                            timeout=900)
         except subprocess.TimeoutExpired:
             result, interp_seconds = None, None
+        interp_ok = bool(result and result.returncode == 0)
         add({"kind": "swift-interpreter-langs",
-             "ok": bool(result and result.returncode == 0),
+             "ok": interp_ok,
              "seconds": round(interp_seconds, 3) if interp_seconds else None,
              "supported": ([part.strip() for part in
                             result.stdout.strip().split(",")]
-                           if result and result.returncode == 0 else None),
+                           if interp_ok else None),
              "error": ("timeout" if result is None else fail_text(result))
-             if result is None or result.returncode else None})
-    have_swift = os.path.exists(swift_bin)
+             if not interp_ok else None})
+    have_swift = swift_bin is not None
+    swift_raster = "swift-pdfkit" if swift_variant == "pdfkit" \
+        else "swift-cgpdf"
 
     tmp = os.path.join(OUT, "qlmanage-out")
     os.makedirs(tmp, exist_ok=True)
@@ -199,7 +218,7 @@ def probe():
 
     raster_sources = [
         ("jxa-pdfkit", jxa_cmd, os.path.exists(JXA)),
-        ("swift-cgpdf", swift_cmd, have_swift),
+        (swift_raster, swift_cmd, have_swift),
         ("sips", sips_cmd, bool(shutil.which("sips"))),
         ("qlmanage", ql_cmd, bool(shutil.which("qlmanage"))),
     ]
@@ -230,11 +249,11 @@ def probe():
     # The OCR probes raster from the first method that produced both
     # pages, falling back to a first page only raster.
     full_png = page_raster.get(("jxa-pdfkit", 1)) or \
-        page_raster.get(("swift-cgpdf", 1))
+        page_raster.get((swift_raster, 1))
     page1_png = full_png or page_raster.get(("sips", 1)) or \
         page_raster.get(("qlmanage", 1))
     page2_png = page_raster.get(("jxa-pdfkit", 2)) or \
-        page_raster.get(("swift-cgpdf", 2))
+        page_raster.get((swift_raster, 2))
 
     engines = []
     if page1_png or page2_png:

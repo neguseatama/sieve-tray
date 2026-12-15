@@ -1,22 +1,83 @@
 // The macOS probe as one Swift script: raster one PDF page to a PNG
-// through the Quartz CG PDF machinery, read the text of a PNG through
-// Vision, or list the Vision text recognition languages.  Compiled
-// once with swiftc for the repeated runs:
-//   swiftc probe.swift -o probe_swift && ./probe_swift raster PDF PAGE PNG DPI
-//   ./probe_swift ocr PNG LANGS
-//   ./probe_swift langs
+// through the Quartz CG PDF machinery or through PDFKit, read the
+// text of a PNG through Vision, or list the Vision text recognition
+// languages.  Compiled once with swiftc for the repeated runs, in up
+// to three spellings of the page raster, and the orchestrator keeps
+// the first one that builds:
+//   swiftc probe.swift -o probe_swift_cgpdf
+//   swiftc -D PROBE_PDFKIT probe.swift -o probe_swift_pdfkit
+//   swiftc -D PROBE_CGPDF_OVERLAY probe.swift -o probe_swift_cgpdf-overlay
+//   ./probe_swift_cgpdf raster PDF PAGE PNG DPI
+//   ./probe_swift_cgpdf ocr PNG LANGS
+//   ./probe_swift_cgpdf langs
 // PAGE is the one based page number.  LANGS is a comma separated
-// BCP-47 list, for example en-US,ja-JP.
+// BCP-47 list, for example en-US,ja-JP.  The raster spellings exist
+// because Swift 6.1.2 (Xcode 16.4) could not infer the contextual
+// base of the bare .mediaBox on page.getBoxRect(.mediaBox), so the
+// default variant calls the C function with the explicitly named
+// CGPDFBox instead, one variant keeps the overlay spelling with the
+// fully qualified CGPDFPage.Box for the record, and one variant
+// leaves the Quartz CG machinery for the PDFKit thumbnail factory.
 
 import AppKit
 import CoreGraphics
 import Foundation
 import ImageIO
+import PDFKit
 import Vision
 
 func fail(_ message: String) -> Never {
     FileHandle.standardError.write(("error: " + message + "\n").data(using: .utf8)!)
     exit(1)
+}
+
+#if PROBE_PDFKIT
+func raster(_ pdfPath: String, _ pageNumber: Int, _ outPath: String,
+            _ dpi: Int) {
+    guard let document = PDFDocument(url: URL(fileURLWithPath: pdfPath))
+        else {
+        fail("PDFDocument init failed for \(pdfPath)")
+    }
+    // PDFKit pages are zero based and PAGE is the one based page
+    // number.
+    guard let page = document.page(at: pageNumber - 1) else {
+        fail("page \(pageNumber) out of range")
+    }
+    let box: CGRect = page.bounds(for: PDFDisplayBox.mediaBox)
+    let scale = CGFloat(dpi) / 72.0
+    let width = max(1, Int(box.width * scale))
+    let height = max(1, Int(box.height * scale))
+    // thumbnail(of:for:) answers a non optional NSImage on the macOS
+    // 13 and later SDKs.
+    let image = page.thumbnail(of: CGSize(width: CGFloat(width),
+                                          height: CGFloat(height)),
+                               for: PDFDisplayBox.mediaBox)
+    guard let tiff = image.tiffRepresentation,
+          let rep = NSBitmapImageRep(data: tiff) else {
+        fail("no bitmap rep from the thumbnail")
+    }
+    guard let png = rep.representation(
+        using: NSBitmapImageRep.FileType.png, properties: [:]) else {
+        fail("no PNG data for \(outPath)")
+    }
+    do {
+        try png.write(to: URL(fileURLWithPath: outPath))
+    } catch {
+        fail("PNG write failed for \(outPath): "
+             + error.localizedDescription)
+    }
+    print("OK \(rep.pixelsWide)x\(rep.pixelsHigh)")
+}
+#else
+func pageBounds(_ page: CGPDFPage) -> CGRect {
+    #if PROBE_CGPDF_OVERLAY
+    // The Swift overlay spelling with the fully qualified nested
+    // enum, kept for the record.
+    return page.getBoxRect(CGPDFPage.Box.mediaBox)
+    #else
+    // The C spelling with the explicitly named C enum.
+    return CGPDFPageGetBoxRect(page, CGPDFBox.mediaBox)
+    #endif
 }
 
 func raster(_ pdfPath: String, _ pageNumber: Int, _ outPath: String,
@@ -32,7 +93,7 @@ func raster(_ pdfPath: String, _ pageNumber: Int, _ outPath: String,
     guard let page = document.page(at: pageNumber) else {
         fail("page \(pageNumber) out of range")
     }
-    let box = page.getBoxRect(.mediaBox)
+    let box = pageBounds(page)
     let scale = CGFloat(dpi) / 72.0
     let width = max(1, Int(box.width * scale))
     let height = max(1, Int(box.height * scale))
@@ -67,6 +128,7 @@ func raster(_ pdfPath: String, _ pageNumber: Int, _ outPath: String,
     }
     print("OK \(width)x\(height)")
 }
+#endif
 
 func ocr(_ pngPath: String, _ langs: [String]) {
     guard let image = NSImage(contentsOfFile: pngPath) else {
