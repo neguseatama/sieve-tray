@@ -1,6 +1,6 @@
 {
  "linux": {
-  "runner": "GitHub Actions 1000003212",
+  "runner": "GitHub Actions 1000003217",
   "records": [
    {
     "kind": "input",
@@ -30,7 +30,7 @@
      "convert": false,
      "tesseract": false
     },
-    "note": "present on this machine out of the box; the Linux runner is outside the product target set"
+    "note": "these tools ship on desktop Linux out of the box; this runner image carries none of them, and the Linux runner is outside the product target set"
    },
    {
     "kind": "raster",
@@ -67,7 +67,7 @@
   ]
  },
  "macos-arm64": {
-  "runner": "GitHub Actions 1000003215",
+  "runner": "GitHub Actions 1000003220",
   "records": [
    {
     "kind": "input",
@@ -91,25 +91,220 @@
    {
     "kind": "swift-compile",
     "ok": false,
-    "seconds": 20.738,
-    "error": ".0 31 | let size = NSSize(width: bounds.width * scale, height: bounds.height * scale) 32 | guard let image = page.thumbnail(of: size, for: .mediaBox) else { | `- error: initializer for conditional binding must have Optional type, not 'NSImage' 33 | fail(\"thumbnail(of:for:) returned no image\") 34 | }"
+    "seconds": 10.496,
+    "error": "tCreateWithURL' was obsoleted in Swift 3 93 | /* Create a PDF document from `url'. */ 94 | 95 | CG_EXTERN CGPDFDocumentRef __nullable CGPDFDocumentCreateWithURL( | `- note: 'CGPDFDocumentCreateWithURL' was obsoleted in Swift 3 96 | CFURLRef cg_nullable url) 97 | API_AVAILABLE(macos(10.0), ios(2.0));"
    },
    {
     "kind": "swift-interpreter-langs",
     "ok": false,
-    "seconds": 11.375,
+    "seconds": 7.239,
     "supported": null,
-    "error": ".0 31 | let size = NSSize(width: bounds.width * scale, height: bounds.height * scale) 32 | guard let image = page.thumbnail(of: size, for: .mediaBox) else { | `- error: initializer for conditional binding must have Optional type, not 'NSImage' 33 | fail(\"thumbnail(of:for:) returned no image\") 34 | }"
+    "error": "tCreateWithURL' was obsoleted in Swift 3 93 | /* Create a PDF document from `url'. */ 94 | 95 | CG_EXTERN CGPDFDocumentRef __nullable CGPDFDocumentCreateWithURL( | `- note: 'CGPDFDocumentCreateWithURL' was obsoleted in Swift 3 96 | CFURLRef cg_nullable url) 97 | API_AVAILABLE(macos(10.0), ios(2.0));"
+   },
+   {
+    "kind": "raster",
+    "method": "jxa-pdfkit",
+    "source": "/Users/runner/work/sieve-tray/sieve-tray/out/probe.pdf",
+    "page": 1,
+    "dpi": 150,
+    "runs": 5,
+    "png": "/Users/runner/work/sieve-tray/sieve-tray/out/raster-jxa-pdfkit-full-p1-0.png",
+    "px": [
+     1275,
+     1650
+    ],
+    "sha256": [
+     "80bfcce0aa530f17523c69b191a78c0dc780395ebb3ed30bc647adfeb60c3c2b",
+     "80bfcce0aa530f17523c69b191a78c0dc780395ebb3ed30bc647adfeb60c3c2b",
+     "80bfcce0aa530f17523c69b191a78c0dc780395ebb3ed30bc647adfeb60c3c2b",
+     "80bfcce0aa530f17523c69b191a78c0dc780395ebb3ed30bc647adfeb60c3c2b",
+     "80bfcce0aa530f17523c69b191a78c0dc780395ebb3ed30bc647adfeb60c3c2b"
+    ],
+    "sha_equal": true,
+    "seconds": [
+     0.96,
+     0.154,
+     0.168,
+     0.157,
+     0.155
+    ],
+    "ok": true
+   },
+   {
+    "kind": "raster",
+    "method": "jxa-pdfkit",
+    "source": "/Users/runner/work/sieve-tray/sieve-tray/out/probe.pdf",
+    "page": 2,
+    "dpi": 150,
+    "runs": 5,
+    "png": "/Users/runner/work/sieve-tray/sieve-tray/out/raster-jxa-pdfkit-full-p2-0.png",
+    "px": [
+     1275,
+     1650
+    ],
+    "sha256": [
+     "45610395cf4fb79e240a69b9d7fdeab277fd0f7218abfdd23236ccd5aca5ed9e",
+     "45610395cf4fb79e240a69b9d7fdeab277fd0f7218abfdd23236ccd5aca5ed9e",
+     "45610395cf4fb79e240a69b9d7fdeab277fd0f7218abfdd23236ccd5aca5ed9e",
+     "45610395cf4fb79e240a69b9d7fdeab277fd0f7218abfdd23236ccd5aca5ed9e",
+     "45610395cf4fb79e240a69b9d7fdeab277fd0f7218abfdd23236ccd5aca5ed9e"
+    ],
+    "sha_equal": true,
+    "seconds": [
+     0.234,
+     0.293,
+     0.206,
+     0.188,
+     0.184
+    ],
+    "ok": true
+   },
+   {
+    "kind": "raster",
+    "method": "jxa-appkit",
+    "source": "/Users/runner/work/sieve-tray/sieve-tray/out/probe.pdf",
+    "page": 1,
+    "dpi": 150,
+    "runs": 5,
+    "error": "/Users/runner/work/sieve-tray/sieve-tray/probe/macos/raster.jxa.js: execution error: Error: TypeError: image.lockFocus is not a function. (In 'image.lockFocus()', 'image.lockFocus' is undefined) (-2700)",
+    "sha256": [],
+    "sha_equal": false,
+    "seconds": [],
+    "ok": false
+   },
+   {
+    "kind": "raster",
+    "method": "jxa-appkit",
+    "source": "/Users/runner/work/sieve-tray/sieve-tray/out/probe.pdf",
+    "page": 2,
+    "dpi": 150,
+    "runs": 5,
+    "error": "/Users/runner/work/sieve-tray/sieve-tray/probe/macos/raster.jxa.js: execution error: Error: TypeError: image.lockFocus is not a function. (In 'image.lockFocus()', 'image.lockFocus' is undefined) (-2700)",
+    "sha256": [],
+    "sha_equal": false,
+    "seconds": [],
+    "ok": false
+   },
+   {
+    "kind": "raster",
+    "method": "swift-cgpdf",
+    "ok": false,
+    "error": "tool not present"
+   },
+   {
+    "kind": "raster",
+    "method": "sips",
+    "source": "/Users/runner/work/sieve-tray/sieve-tray/out/probe.pdf",
+    "page": 1,
+    "dpi": 150,
+    "runs": 5,
+    "png": "/Users/runner/work/sieve-tray/sieve-tray/out/raster-sips-full-p1-0.png",
+    "px": [
+     612,
+     792
+    ],
+    "sha256": [
+     "45b61ca7269dc11f9f01f716e163caf375c230d59e38568c456b25f513868abf",
+     "45b61ca7269dc11f9f01f716e163caf375c230d59e38568c456b25f513868abf",
+     "45b61ca7269dc11f9f01f716e163caf375c230d59e38568c456b25f513868abf",
+     "45b61ca7269dc11f9f01f716e163caf375c230d59e38568c456b25f513868abf",
+     "45b61ca7269dc11f9f01f716e163caf375c230d59e38568c456b25f513868abf"
+    ],
+    "sha_equal": true,
+    "seconds": [
+     0.065,
+     0.052,
+     0.052,
+     0.053,
+     0.061
+    ],
+    "ok": true,
+    "note": "renders the first page only"
+   },
+   {
+    "kind": "raster",
+    "method": "sips",
+    "page": 2,
+    "ok": false,
+    "error": "renders the first page only - not attempted"
+   },
+   {
+    "kind": "raster",
+    "method": "qlmanage",
+    "source": "/Users/runner/work/sieve-tray/sieve-tray/out/probe.pdf",
+    "page": 1,
+    "dpi": 150,
+    "runs": 5,
+    "png": "/Users/runner/work/sieve-tray/sieve-tray/out/raster-qlmanage-full-p1-0.png",
+    "px": [
+     1275,
+     1650
+    ],
+    "sha256": [
+     "d3edb157e57841e786a807689d4a7f11d105d876690367a7cb7293ad7abdf18f",
+     "d3edb157e57841e786a807689d4a7f11d105d876690367a7cb7293ad7abdf18f",
+     "d3edb157e57841e786a807689d4a7f11d105d876690367a7cb7293ad7abdf18f",
+     "d3edb157e57841e786a807689d4a7f11d105d876690367a7cb7293ad7abdf18f",
+     "d3edb157e57841e786a807689d4a7f11d105d876690367a7cb7293ad7abdf18f"
+    ],
+    "sha_equal": true,
+    "seconds": [
+     0.489,
+     0.147,
+     0.136,
+     0.111,
+     0.108
+    ],
+    "ok": true,
+    "note": "renders the first page only"
+   },
+   {
+    "kind": "raster",
+    "method": "qlmanage",
+    "page": 2,
+    "ok": false,
+    "error": "renders the first page only - not attempted"
+   },
+   {
+    "kind": "langs",
+    "method": "jxa-vision",
+    "ok": true,
+    "supported": [
+     "en-US",
+     "fr-FR",
+     "it-IT",
+     "de-DE",
+     "es-ES",
+     "pt-BR",
+     "zh-Hans",
+     "zh-Hant",
+     "yue-Hans",
+     "yue-Hant",
+     "ko-KR",
+     "ja-JP",
+     "ru-RU",
+     "uk-UA",
+     "th-TH",
+     "vi-VT",
+     "ar-SA",
+     "ars-SA"
+    ]
+   },
+   {
+    "kind": "langs-chosen",
+    "en": "en-US",
+    "ja": "ja-JP",
+    "ja_present": true
    },
    {
     "kind": "uncaught",
     "ok": false,
-    "error": "TypeError: probe.<locals>.jxa_cmd() missing 1 required positional argument: 'target'"
+    "error": "TypeError: 'CompletedProcess' object is not iterable"
    }
   ]
  },
  "macos-intel": {
-  "runner": "GitHub Actions 1000003213",
+  "runner": "GitHub Actions 1000003218",
   "records": [
    {
     "kind": "input",
@@ -133,25 +328,220 @@
    {
     "kind": "swift-compile",
     "ok": false,
-    "seconds": 26.128,
-    "error": ".0 31 | let size = NSSize(width: bounds.width * scale, height: bounds.height * scale) 32 | guard let image = page.thumbnail(of: size, for: .mediaBox) else { | `- error: initializer for conditional binding must have Optional type, not 'NSImage' 33 | fail(\"thumbnail(of:for:) returned no image\") 34 | }"
+    "seconds": 29.937,
+    "error": "tCreateWithURL' was obsoleted in Swift 3 93 | /* Create a PDF document from `url'. */ 94 | 95 | CG_EXTERN CGPDFDocumentRef __nullable CGPDFDocumentCreateWithURL( | `- note: 'CGPDFDocumentCreateWithURL' was obsoleted in Swift 3 96 | CFURLRef cg_nullable url) 97 | API_AVAILABLE(macos(10.0), ios(2.0));"
    },
    {
     "kind": "swift-interpreter-langs",
     "ok": false,
-    "seconds": 14.473,
+    "seconds": 18.092,
     "supported": null,
-    "error": ".0 31 | let size = NSSize(width: bounds.width * scale, height: bounds.height * scale) 32 | guard let image = page.thumbnail(of: size, for: .mediaBox) else { | `- error: initializer for conditional binding must have Optional type, not 'NSImage' 33 | fail(\"thumbnail(of:for:) returned no image\") 34 | }"
+    "error": "tCreateWithURL' was obsoleted in Swift 3 93 | /* Create a PDF document from `url'. */ 94 | 95 | CG_EXTERN CGPDFDocumentRef __nullable CGPDFDocumentCreateWithURL( | `- note: 'CGPDFDocumentCreateWithURL' was obsoleted in Swift 3 96 | CFURLRef cg_nullable url) 97 | API_AVAILABLE(macos(10.0), ios(2.0));"
+   },
+   {
+    "kind": "raster",
+    "method": "jxa-pdfkit",
+    "source": "/Users/runner/work/sieve-tray/sieve-tray/out/probe.pdf",
+    "page": 1,
+    "dpi": 150,
+    "runs": 5,
+    "png": "/Users/runner/work/sieve-tray/sieve-tray/out/raster-jxa-pdfkit-full-p1-0.png",
+    "px": [
+     1275,
+     1650
+    ],
+    "sha256": [
+     "f340400018ca10b80179f532f75aed792593dbdebdaaef981b77eba7249a387e",
+     "f340400018ca10b80179f532f75aed792593dbdebdaaef981b77eba7249a387e",
+     "f340400018ca10b80179f532f75aed792593dbdebdaaef981b77eba7249a387e",
+     "f340400018ca10b80179f532f75aed792593dbdebdaaef981b77eba7249a387e",
+     "f340400018ca10b80179f532f75aed792593dbdebdaaef981b77eba7249a387e"
+    ],
+    "sha_equal": true,
+    "seconds": [
+     0.5,
+     0.361,
+     0.375,
+     0.37,
+     0.318
+    ],
+    "ok": true
+   },
+   {
+    "kind": "raster",
+    "method": "jxa-pdfkit",
+    "source": "/Users/runner/work/sieve-tray/sieve-tray/out/probe.pdf",
+    "page": 2,
+    "dpi": 150,
+    "runs": 5,
+    "png": "/Users/runner/work/sieve-tray/sieve-tray/out/raster-jxa-pdfkit-full-p2-0.png",
+    "px": [
+     1275,
+     1650
+    ],
+    "sha256": [
+     "29ced98f3103de5e57980071222a766db01486869a4cf43a655a880377c21f13",
+     "29ced98f3103de5e57980071222a766db01486869a4cf43a655a880377c21f13",
+     "29ced98f3103de5e57980071222a766db01486869a4cf43a655a880377c21f13",
+     "29ced98f3103de5e57980071222a766db01486869a4cf43a655a880377c21f13",
+     "29ced98f3103de5e57980071222a766db01486869a4cf43a655a880377c21f13"
+    ],
+    "sha_equal": true,
+    "seconds": [
+     0.344,
+     0.358,
+     0.421,
+     0.384,
+     0.435
+    ],
+    "ok": true
+   },
+   {
+    "kind": "raster",
+    "method": "jxa-appkit",
+    "source": "/Users/runner/work/sieve-tray/sieve-tray/out/probe.pdf",
+    "page": 1,
+    "dpi": 150,
+    "runs": 5,
+    "error": "/Users/runner/work/sieve-tray/sieve-tray/probe/macos/raster.jxa.js: execution error: Error: TypeError: image.lockFocus is not a function. (In 'image.lockFocus()', 'image.lockFocus' is undefined) (-2700)",
+    "sha256": [],
+    "sha_equal": false,
+    "seconds": [],
+    "ok": false
+   },
+   {
+    "kind": "raster",
+    "method": "jxa-appkit",
+    "source": "/Users/runner/work/sieve-tray/sieve-tray/out/probe.pdf",
+    "page": 2,
+    "dpi": 150,
+    "runs": 5,
+    "error": "/Users/runner/work/sieve-tray/sieve-tray/probe/macos/raster.jxa.js: execution error: Error: TypeError: image.lockFocus is not a function. (In 'image.lockFocus()', 'image.lockFocus' is undefined) (-2700)",
+    "sha256": [],
+    "sha_equal": false,
+    "seconds": [],
+    "ok": false
+   },
+   {
+    "kind": "raster",
+    "method": "swift-cgpdf",
+    "ok": false,
+    "error": "tool not present"
+   },
+   {
+    "kind": "raster",
+    "method": "sips",
+    "source": "/Users/runner/work/sieve-tray/sieve-tray/out/probe.pdf",
+    "page": 1,
+    "dpi": 150,
+    "runs": 5,
+    "png": "/Users/runner/work/sieve-tray/sieve-tray/out/raster-sips-full-p1-0.png",
+    "px": [
+     612,
+     792
+    ],
+    "sha256": [
+     "d1711806c8dc9ae45711d29e3de67343b06095d2efb81d3a3addce359c0fde2b",
+     "d1711806c8dc9ae45711d29e3de67343b06095d2efb81d3a3addce359c0fde2b",
+     "d1711806c8dc9ae45711d29e3de67343b06095d2efb81d3a3addce359c0fde2b",
+     "d1711806c8dc9ae45711d29e3de67343b06095d2efb81d3a3addce359c0fde2b",
+     "d1711806c8dc9ae45711d29e3de67343b06095d2efb81d3a3addce359c0fde2b"
+    ],
+    "sha_equal": true,
+    "seconds": [
+     0.157,
+     0.167,
+     0.152,
+     0.147,
+     0.187
+    ],
+    "ok": true,
+    "note": "renders the first page only"
+   },
+   {
+    "kind": "raster",
+    "method": "sips",
+    "page": 2,
+    "ok": false,
+    "error": "renders the first page only - not attempted"
+   },
+   {
+    "kind": "raster",
+    "method": "qlmanage",
+    "source": "/Users/runner/work/sieve-tray/sieve-tray/out/probe.pdf",
+    "page": 1,
+    "dpi": 150,
+    "runs": 5,
+    "png": "/Users/runner/work/sieve-tray/sieve-tray/out/raster-qlmanage-full-p1-0.png",
+    "px": [
+     1275,
+     1650
+    ],
+    "sha256": [
+     "d3edb157e57841e786a807689d4a7f11d105d876690367a7cb7293ad7abdf18f",
+     "d3edb157e57841e786a807689d4a7f11d105d876690367a7cb7293ad7abdf18f",
+     "d3edb157e57841e786a807689d4a7f11d105d876690367a7cb7293ad7abdf18f",
+     "d3edb157e57841e786a807689d4a7f11d105d876690367a7cb7293ad7abdf18f",
+     "d3edb157e57841e786a807689d4a7f11d105d876690367a7cb7293ad7abdf18f"
+    ],
+    "sha_equal": true,
+    "seconds": [
+     1.162,
+     0.545,
+     0.553,
+     0.457,
+     0.402
+    ],
+    "ok": true,
+    "note": "renders the first page only"
+   },
+   {
+    "kind": "raster",
+    "method": "qlmanage",
+    "page": 2,
+    "ok": false,
+    "error": "renders the first page only - not attempted"
+   },
+   {
+    "kind": "langs",
+    "method": "jxa-vision",
+    "ok": true,
+    "supported": [
+     "en-US",
+     "fr-FR",
+     "it-IT",
+     "de-DE",
+     "es-ES",
+     "pt-BR",
+     "zh-Hans",
+     "zh-Hant",
+     "yue-Hans",
+     "yue-Hant",
+     "ko-KR",
+     "ja-JP",
+     "ru-RU",
+     "uk-UA",
+     "th-TH",
+     "vi-VT",
+     "ar-SA",
+     "ars-SA"
+    ]
+   },
+   {
+    "kind": "langs-chosen",
+    "en": "en-US",
+    "ja": "ja-JP",
+    "ja_present": true
    },
    {
     "kind": "uncaught",
     "ok": false,
-    "error": "TypeError: probe.<locals>.jxa_cmd() missing 1 required positional argument: 'target'"
+    "error": "TypeError: 'CompletedProcess' object is not iterable"
    }
   ]
  },
  "windows": {
-  "runner": "GitHub Actions 1000003214",
+  "runner": "GitHub Actions 1000003219",
   "records": [
    {
     "kind": "input",
@@ -194,11 +584,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     4.629,
-     0.491,
-     0.504,
-     0.504,
-     0.502
+     7.189,
+     0.655,
+     0.643,
+     0.626,
+     0.637
     ],
     "ok": true
    },
@@ -224,11 +614,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.504,
-     0.512,
-     0.513,
-     0.527,
-     0.517
+     0.647,
+     0.637,
+     0.652,
+     0.637,
+     0.636
     ],
     "ok": true
    },
@@ -277,7 +667,7 @@
    {
     "kind": "lang-add",
     "ok": true,
-    "output": "STATE \nADD-RESTART False\nSTATE",
+    "output": "FOUND Language.OCR~~~ja-JP~0.0.1.0 NotPresent\nSTATE \nADD-RESTART False\nSTATE",
     "error": null
    },
    {
@@ -310,11 +700,11 @@
     "normalized_equal": true,
     "text_first": "SIEVE 2026",
     "seconds": [
-     0.768,
-     0.444,
-     0.439,
-     0.44,
-     0.516
+     0.68,
+     0.534,
+     0.529,
+     0.527,
+     0.534
     ],
     "ok": true
    },
@@ -382,11 +772,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.466,
-     0.462,
-     0.545,
-     0.474,
-     0.463
+     0.557,
+     0.553,
+     0.555,
+     0.559,
+     0.553
     ],
     "ok": true,
     "note": "half resolution Japanese page"
@@ -413,8 +803,8 @@
     "kind": "policy",
     "name": "execution-policy-list",
     "ok": false,
-    "text": "",
-    "error": "For more information, run 'Import-Module Microsoft.PowerShell.Security'. At line:1 char:1 + Get-ExecutionPolicy -List | Out-String + ~~~~~~~~~~~~~~~~~~~ + CategoryInfo : ObjectNotFound: (Get-ExecutionPolicy:String) [], CommandNotFoundException + FullyQualifiedErrorId : CouldNotAutoloadMatchingModule"
+    "text": "IMPORT-ERR: The following error occurred while loading the extended type data file: Error in TypeData \"System.Security.AccessControl.ObjectSecurity\": The member AuditToString is already present.\nError in TypeData \"System.Security.AccessControl.ObjectSecurity\": The member AccessToString is already present.\nError in TypeData \"System.Security.AccessControl.ObjectSecurity\": The member Sddl is already present.\nError in TypeData \"System.Security.AccessControl.ObjectSecurity\": The member Access is already present.\nError in TypeData \"System.Security.AccessControl.ObjectSecurity\": The member Group is a",
+    "error": "n TypeData \"System.Security.AccessControl.ObjectSecurity\": The member Group is already present. Error in TypeData \"System.Security.AccessControl.ObjectSecurity\": The member Owner is already present. Error in TypeData \"System.Security.AccessControl.ObjectSecurity\": The member Path is already present."
    },
    {
     "kind": "policy",
