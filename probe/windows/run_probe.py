@@ -194,7 +194,7 @@ def probe():
     if not ja_present:
         result = sh(ps_cmd(PS51, [ADD_LANG]))
         add({"kind": "lang-add", "ok": result.returncode == 0,
-             "output": result.stdout.strip()[:400] or None,
+             "output": result.stdout.strip()[:800] or None,
              "error": fail_text(result) if result.returncode else None})
         langs51 = langs_record(PS51, "winrt-media-ocr-after-add")
         available = langs51.get("available") or []
@@ -227,6 +227,9 @@ def probe():
 
     # The execution policy conditions for a subprocess call.
     listing = sh([PS51, "-NoProfile", "-NonInteractive", "-Command",
+                  "try { Import-Module Microsoft.PowerShell.Security "
+                  "-ErrorAction Stop } catch { Write-Output "
+                  "('IMPORT-ERR: ' + $_.Exception.Message) }; "
                   "Get-ExecutionPolicy -List | Out-String"])
     add({"kind": "policy", "name": "execution-policy-list",
          "ok": listing.returncode == 0,

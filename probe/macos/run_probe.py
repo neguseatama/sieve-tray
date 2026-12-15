@@ -1,12 +1,13 @@
 """Run the macOS raster and OCR probes and record the measurements.
 
 The orchestrator builds the image-only probe PDFs, tries each raster
-candidate (PDFKit by JXA, PDFKit by Swift, sips, qlmanage) on both
-pages, runs each Vision OCR candidate (JXA, Swift) on the raster of
-each page and on the half resolution page, repeats every repeated
-measurement five times with the sha256 of each PNG and the recognized
-string of each run, and records the elapsed seconds without turning
-them into a verdict.
+candidate (PDFKit by JXA, the AppKit PDF rep by JXA, the Quartz CG
+PDF machinery by Swift, sips, qlmanage) on both pages, runs each
+Vision OCR candidate (JXA, Swift) on the raster of each page and on
+the half resolution page, repeats every repeated measurement five
+times with the sha256 of each PNG and the recognized string of each
+run, and records the elapsed seconds without turning them into a
+verdict.
 """
 
 import json
@@ -49,7 +50,7 @@ def raster_probe(method, source, page, build_cmd, repeats=None):
     for index in range(runs):
         target = os.path.join(OUT, "raster-%s-%s-p%d-%d.png"
                               % (method, tag, page, index))
-        cmd, cleanup = build_cmd(index, target)
+        cmd, cleanup = build_cmd(source, page, target)
         try:
             result, elapsed = timed(cmd)
         except subprocess.TimeoutExpired:
@@ -156,8 +157,8 @@ def probe():
     add({"kind": "swift-compile", "ok": bool(result and
          result.returncode == 0),
          "seconds": round(compile_seconds, 3) if compile_seconds else None,
-         "error": fail_text(result) if result is None or
-         result.returncode else None})
+         "error": ("timeout" if result is None else fail_text(result))
+         if result is None or result.returncode else None})
     if not (result and result.returncode == 0):
         try:
             result, interp_seconds = timed(["swift", SWIFT, "langs"],
@@ -170,8 +171,8 @@ def probe():
              "supported": ([part.strip() for part in
                             result.stdout.strip().split(",")]
                            if result and result.returncode == 0 else None),
-             "error": fail_text(result) if result is None or
-             result.returncode else None})
+             "error": ("timeout" if result is None else fail_text(result))
+             if result is None or result.returncode else None})
     have_swift = os.path.exists(swift_bin)
 
     tmp = os.path.join(OUT, "qlmanage-out")
@@ -180,6 +181,10 @@ def probe():
     def jxa_cmd(source, page, target):
         return (["osascript", "-l", "JavaScript", JXA, "raster", source,
                  page, target, DPI], None)
+
+    def jxa_appkit_cmd(source, page, target):
+        return (["osascript", "-l", "JavaScript", JXA, "rasterappkit",
+                 source, page, target, DPI], None)
 
     def swift_cmd(source, page, target):
         return ([swift_bin, "raster", source, page, target, DPI], None)
@@ -199,7 +204,8 @@ def probe():
 
     raster_sources = [
         ("jxa-pdfkit", jxa_cmd, os.path.exists(JXA)),
-        ("swift-pdfkit", swift_cmd, have_swift),
+        ("jxa-appkit", jxa_appkit_cmd, os.path.exists(JXA)),
+        ("swift-cgpdf", swift_cmd, have_swift),
         ("sips", sips_cmd, bool(shutil.which("sips"))),
         ("qlmanage", ql_cmd, bool(shutil.which("qlmanage"))),
     ]
@@ -230,11 +236,13 @@ def probe():
     # The OCR probes raster from the first method that produced both
     # pages, falling back to a first page only raster.
     full_png = page_raster.get(("jxa-pdfkit", 1)) or \
-        page_raster.get(("swift-pdfkit", 1))
+        page_raster.get(("jxa-appkit", 1)) or \
+        page_raster.get(("swift-cgpdf", 1))
     page1_png = full_png or page_raster.get(("sips", 1)) or \
         page_raster.get(("qlmanage", 1))
     page2_png = page_raster.get(("jxa-pdfkit", 2)) or \
-        page_raster.get(("swift-pdfkit", 2))
+        page_raster.get(("jxa-appkit", 2)) or \
+        page_raster.get(("swift-cgpdf", 2))
 
     engines = []
     if page1_png or page2_png:

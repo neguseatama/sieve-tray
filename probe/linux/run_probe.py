@@ -141,8 +141,9 @@ def probe():
                list(RASTERS) + [OCR]}
     add({"kind": "tools", "present": {name: bool(path) for name, path
                                       in present.items()},
-         "note": "present on this machine out of the box; the Linux "
-                 "runner is outside the product target set"})
+         "note": "these tools ship on desktop Linux out of the box; "
+                 "this runner image carries none of them, and the "
+                 "Linux runner is outside the product target set"})
 
     raster_png = None
     for name, template in RASTERS.items():

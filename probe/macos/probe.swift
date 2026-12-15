@@ -1,15 +1,17 @@
 // The macOS probe as one Swift script: raster one PDF page to a PNG
-// through PDFKit, read the text of a PNG through Vision, or list the
-// Vision text recognition languages.  Compiled once with swiftc for
-// the repeated runs:
+// through the Quartz CG PDF machinery, read the text of a PNG through
+// Vision, or list the Vision text recognition languages.  Compiled
+// once with swiftc for the repeated runs:
 //   swiftc probe.swift -o probe_swift && ./probe_swift raster PDF PAGE PNG DPI
 //   ./probe_swift ocr PNG LANGS
 //   ./probe_swift langs
-// LANGS is a comma separated BCP-47 list, for example en-US,ja-JP.
+// PAGE is the one based page number.  LANGS is a comma separated
+// BCP-47 list, for example en-US,ja-JP.
 
 import AppKit
+import CoreGraphics
 import Foundation
-import PDFKit
+import ImageIO
 import Vision
 
 func fail(_ message: String) -> Never {
@@ -17,32 +19,51 @@ func fail(_ message: String) -> Never {
     exit(1)
 }
 
-func raster(_ pdfPath: String, _ pageIndex: Int, _ outPath: String,
+func raster(_ pdfPath: String, _ pageNumber: Int, _ outPath: String,
             _ dpi: Int) {
-    guard let document = PDFDocument(url: URL(fileURLWithPath: pdfPath)) else {
-        fail("PDFDocument init failed for \(pdfPath)")
+    guard let document = CGPDFDocumentCreateWithURL(
+        URL(fileURLWithPath: pdfPath) as CFURL) else {
+        fail("CGPDFDocument init failed for \(pdfPath)")
     }
-    guard pageIndex < document.pageCount,
-          let page = document.page(at: pageIndex) else {
-        fail("page \(pageIndex) out of range")
+    // CGPDFDocument pages are one based and PAGE is the one based
+    // page number.
+    guard let page = document.page(at: pageNumber) else {
+        fail("page \(pageNumber) out of range")
     }
-    let bounds = page.bounds(for: .mediaBox)
+    let box = page.getBoxRect(.mediaBox)
     let scale = CGFloat(dpi) / 72.0
-    let size = NSSize(width: bounds.width * scale, height: bounds.height * scale)
-    guard let image = page.thumbnail(of: size, for: .mediaBox) else {
-        fail("thumbnail(of:for:) returned no image")
+    let width = max(1, Int(box.width * scale))
+    let height = max(1, Int(box.height * scale))
+    guard let context = CGContext(
+        data: nil, width: width, height: height, bitsPerComponent: 8,
+        bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+        fail("no bitmap context for \(width)x\(height)")
     }
-    guard let tiff = image.tiffRepresentation,
-          let rep = NSBitmapImageRep(data: tiff),
-          let png = rep.representation(using: .png, properties: [:]) else {
-        fail("no PNG data from the rendered page")
+    // The image only page carries no background of its own, so fill
+    // the bitmap white before the page drawing.
+    context.setFillColor(CGColor(red: 1.0, green: 1.0, blue: 1.0,
+                                alpha: 1.0))
+    context.fill(CGRect(x: 0, y: 0, width: CGFloat(width),
+                        height: CGFloat(height)))
+    context.saveGState()
+    context.scaleBy(x: scale, y: scale)
+    context.translateBy(x: -box.origin.x, y: -box.origin.y)
+    context.drawPDFPage(page)
+    context.restoreGState()
+    guard let image = context.makeImage() else {
+        fail("no image from the bitmap context")
     }
-    do {
-        try png.write(to: URL(fileURLWithPath: outPath))
-    } catch {
-        fail("PNG write failed: \(error.localizedDescription)")
+    guard let destination = CGImageDestinationCreateWithURL(
+        URL(fileURLWithPath: outPath) as CFURL,
+        "public.png" as CFString, 1, nil) else {
+        fail("no image destination for \(outPath)")
     }
-    print("OK \(rep.pixelsWide)x\(rep.pixelsHigh)")
+    CGImageDestinationAddImage(destination, image, nil)
+    guard CGImageDestinationFinalize(destination) else {
+        fail("PNG write failed for \(outPath)")
+    }
+    print("OK \(width)x\(height)")
 }
 
 func ocr(_ pngPath: String, _ langs: [String]) {
