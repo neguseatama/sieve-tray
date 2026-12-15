@@ -1,8 +1,7 @@
-// The macOS probe: raster one PDF page to a PNG through PDFKit or
-// through the AppKit PDF rep, read the text of a PNG through Vision,
-// or list the Vision text recognition languages.  Runs as
+// The macOS probe: raster one PDF page to a PNG through PDFKit, or
+// read the text of a PNG through Vision, or list the Vision text
+// recognition languages.  Runs as
 //   osascript -l JavaScript raster.jxa.js raster PDF PAGE PNG DPI
-//   osascript -l JavaScript raster.jxa.js rasterappkit PDF PAGE PNG DPI
 //   osascript -l JavaScript raster.jxa.js ocr PNG LANGS
 //   osascript -l JavaScript raster.jxa.js langs
 // PAGE is the one based page number.  The result is one line on
@@ -59,33 +58,6 @@ function rasterPage(pdfPath, pageNumber, outPath, dpi) {
   return 'OK ' + rep.pixelsWide + 'x' + rep.pixelsHigh;
 }
 
-function rasterPageAppKit(pdfPath, pageNumber, outPath, dpi) {
-  // The AppKit path without PDFKit: NSPDFImageRep carries the PDF and
-  // NSImage drawing rasterizes the page.
-  var data = $.NSData.dataWithContentsOfFile(pdfPath);
-  if (data.isNil()) fail('no data for ' + pdfPath);
-  var rep = $.NSPDFImageRep.alloc.initWithData(data);
-  if (rep.isNil()) fail('NSPDFImageRep init failed');
-  if (pageNumber > rep.pageCount) fail('page ' + pageNumber + ' out of range');
-  rep.setCurrentPage(pageNumber - 1);
-  var bounds = rep.bounds;
-  var scale = dpi / 72.0;
-  var w = Math.max(1, Math.round(bounds.size.width * scale));
-  var h = Math.max(1, Math.round(bounds.size.height * scale));
-  var image = $.NSImage.alloc.initWithSize($.NSMakeSize(w, h));
-  image.lockFocus();
-  rep.drawInRect($.NSMakeRect(0, 0, w, h));
-  image.unlockFocus();
-  var birep = $.NSBitmapImageRep.imageRepWithData(image.TIFFRepresentation);
-  if (birep.isNil()) fail('no bitmap rep from the drawn image');
-  var png = birep.representationUsingTypeProperties(FILE_TYPE_PNG,
-                                                    $.NSDictionary.dictionary);
-  if (!png.writeToFileAtomically(outPath, true)) {
-    fail('PNG write failed for ' + outPath);
-  }
-  return 'OK ' + birep.pixelsWide + 'x' + birep.pixelsHigh;
-}
-
 function ocrPng(pngPath, langs) {
   var image = $.NSImage.alloc.initWithContentsOfFile(pngPath);
   if (image.isNil()) fail('NSImage init failed for ' + pngPath);
@@ -130,10 +102,6 @@ function run(argv) {
   if (mode === 'raster') {
     return rasterPage(argv[1], parseInt(argv[2], 10), argv[3],
                       parseInt(argv[4], 10));
-  }
-  if (mode === 'rasterappkit') {
-    return rasterPageAppKit(argv[1], parseInt(argv[2], 10), argv[3],
-                            parseInt(argv[4], 10));
   }
   if (mode === 'ocr') {
     return ocrPng(argv[1], argv[2].split(','));

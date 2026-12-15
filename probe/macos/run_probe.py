@@ -1,13 +1,12 @@
 """Run the macOS raster and OCR probes and record the measurements.
 
 The orchestrator builds the image-only probe PDFs, tries each raster
-candidate (PDFKit by JXA, the AppKit PDF rep by JXA, the Quartz CG
-PDF machinery by Swift, sips, qlmanage) on both pages, runs each
-Vision OCR candidate (JXA, Swift) on the raster of each page and on
-the half resolution page, repeats every repeated measurement five
-times with the sha256 of each PNG and the recognized string of each
-run, and records the elapsed seconds without turning them into a
-verdict.
+candidate (PDFKit by JXA, the Quartz CG PDF machinery by Swift, sips,
+qlmanage) on both pages, runs each Vision OCR candidate (JXA, Swift)
+on the raster of each page and on the half resolution page, repeats
+every repeated measurement five times with the sha256 of each PNG and
+the recognized string of each run, and records the elapsed seconds
+without turning them into a verdict.
 """
 
 import json
@@ -182,10 +181,6 @@ def probe():
         return (["osascript", "-l", "JavaScript", JXA, "raster", source,
                  page, target, DPI], None)
 
-    def jxa_appkit_cmd(source, page, target):
-        return (["osascript", "-l", "JavaScript", JXA, "rasterappkit",
-                 source, page, target, DPI], None)
-
     def swift_cmd(source, page, target):
         return ([swift_bin, "raster", source, page, target, DPI], None)
 
@@ -204,7 +199,6 @@ def probe():
 
     raster_sources = [
         ("jxa-pdfkit", jxa_cmd, os.path.exists(JXA)),
-        ("jxa-appkit", jxa_appkit_cmd, os.path.exists(JXA)),
         ("swift-cgpdf", swift_cmd, have_swift),
         ("sips", sips_cmd, bool(shutil.which("sips"))),
         ("qlmanage", ql_cmd, bool(shutil.which("qlmanage"))),
@@ -236,12 +230,10 @@ def probe():
     # The OCR probes raster from the first method that produced both
     # pages, falling back to a first page only raster.
     full_png = page_raster.get(("jxa-pdfkit", 1)) or \
-        page_raster.get(("jxa-appkit", 1)) or \
         page_raster.get(("swift-cgpdf", 1))
     page1_png = full_png or page_raster.get(("sips", 1)) or \
         page_raster.get(("qlmanage", 1))
     page2_png = page_raster.get(("jxa-pdfkit", 2)) or \
-        page_raster.get(("jxa-appkit", 2)) or \
         page_raster.get(("swift-cgpdf", 2))
 
     engines = []
@@ -262,13 +254,13 @@ def probe():
                  tag.lower().startswith("ja") for tag in supported)})
         if page1_png:
             engines.append(("jxa-vision",
-                            lambda png, langs: sh(
-                                ["osascript", "-l", "JavaScript", JXA,
-                                 "ocr", png, langs])))
+                            lambda png, langs: ["osascript", "-l",
+                                                "JavaScript", JXA,
+                                                "ocr", png, langs]))
             if have_swift:
                 engines.append(("swift-vision",
-                                lambda png, langs: sh(
-                                    [swift_bin, "ocr", png, langs])))
+                                lambda png, langs: [swift_bin, "ocr", png,
+                                                    langs]))
             for method, call in engines:
                 ocr_probe(method, call, page1_png, [en], PDF, 1)
         if page2_png:

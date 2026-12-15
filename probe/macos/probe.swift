@@ -21,8 +21,10 @@ func fail(_ message: String) -> Never {
 
 func raster(_ pdfPath: String, _ pageNumber: Int, _ outPath: String,
             _ dpi: Int) {
-    guard let document = CGPDFDocumentCreateWithURL(
-        URL(fileURLWithPath: pdfPath) as CFURL) else {
+    guard let document = CGPDFDocument(
+        url: URL(fileURLWithPath: pdfPath) as CFURL) else {
+        // The Swift overlay obsoleted the C spelling
+        // CGPDFDocumentCreateWithURL in favour of this factory.
         fail("CGPDFDocument init failed for \(pdfPath)")
     }
     // CGPDFDocument pages are one based and PAGE is the one based
