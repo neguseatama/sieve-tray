@@ -46,6 +46,14 @@ def _windows():
     return sys.platform.startswith("win")
 
 
+def _lf(text):
+    r"""The stream text as its \n form: the Windows pipes carry \r\n
+    and the model layer keeps the child's own bytes (the request's
+    byte-level cap and counts read the raw stream), so the assertions
+    absorb the pipe's newline themselves."""
+    return text.replace("\r\n", "\n")
+
+
 # ---------------------------------------------------------------------------
 # SR-T01..T03: the pure decisions - the code-block reader, the aliases,
 # the output cap and the closed result words
@@ -192,8 +200,11 @@ def test_sr_t05_format_result():
 # ---------------------------------------------------------------------------
 
 def test_sr_t06_python_run_matrix():
+    # the stream assertions read the \n form (the Windows pipe carries
+    # \r\n; the runner keeps the child's own bytes) and the cap counts
+    # the pipe's own newline too
     r = scratch.ScratchRunner('print(1+1)', '', 'python').run()
-    assert r['word'] == 'ok' and r['stdout'] == '2\n'
+    assert r['word'] == 'ok' and _lf(r['stdout']) == '2\n'
     assert r['returncode'] == 0 and not r['timed_out']
     assert r['path'] and r['version']
     r = scratch.ScratchRunner('import sys; sys.exit(3)', '', 'python').run()
@@ -201,16 +212,20 @@ def test_sr_t06_python_run_matrix():
     r = scratch.ScratchRunner(
         'import sys; print(sys.stdin.read().strip() + "-back")',
         'hello\n', 'python').run()
-    assert r['word'] == 'ok' and r['stdout'] == 'hello-back\n'
+    assert r['word'] == 'ok' and _lf(r['stdout']) == 'hello-back\n'
     r = scratch.ScratchRunner(
         "print('to-out'); import sys;"
         " print('to-err', file=sys.stderr)", '', 'python').run()
-    assert r['stdout'] == 'to-out\n' and r['stderr'] == 'to-err\n'
+    assert _lf(r['stdout']) == 'to-out\n' and _lf(r['stderr']) == 'to-err\n'
     # the cap: 2 MiB out, 1 MiB kept, the rest counted and discarded
+    # (the trailing newline rides the pipe's own shape: \n on POSIX,
+    # \r\n on Windows)
     r = scratch.ScratchRunner(
         "print('x' * (2 * 1024 * 1024))", '', 'python').run()
     assert r['word'] == 'ok'
-    assert r['stdout_dropped'] == 2 * 1024 * 1024 + 1 - (1 << 20)
+    newline_bytes = len(os.linesep.encode())
+    assert r['stdout_dropped'] == \
+        2 * 1024 * 1024 + newline_bytes - (1 << 20)
     assert len(r['stdout']) == 1 << 20
     # a missing runtime is a closed word, not an exception
     r = scratch.ScratchRunner(
