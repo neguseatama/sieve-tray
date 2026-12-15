@@ -1,0 +1,44 @@
+{
+ "linux": {
+  "runner": "GitHub Actions 1000003205",
+  "records": [
+   {
+    "kind": "input",
+    "ok": false,
+    "error": "no candidate font renders ['篩', 'の', '観', '測']"
+   }
+  ]
+ },
+ "macos-intel": {
+  "error": "no probe-report.json in the artifact"
+ },
+ "windows": {
+  "runner": "GitHub Actions 1000003204",
+  "records": [
+   {
+    "kind": "input",
+    "ok": true,
+    "truth": {
+     "page1": "SIEVE 2026",
+     "page2": "篩の観測",
+     "latin_font": "C:\\Windows\\Fonts\\arial.ttf",
+     "ja_font": "C:\\Windows\\Fonts\\YuGothR.ttc",
+     "page_px": [
+      1275,
+      1650
+     ],
+     "page_px_low": [
+      638,
+      825
+     ],
+     "dpi": 150
+    }
+   },
+   {
+    "kind": "input",
+    "ok": false,
+    "error": "'charmap' codec can't encode characters in position 80-83: character maps to <undefined>"
+   }
+  ]
+ }
+}
