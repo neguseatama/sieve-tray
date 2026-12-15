@@ -1,6 +1,6 @@
 {
  "linux": {
-  "runner": "GitHub Actions 1000003225",
+  "runner": "GitHub Actions 1000003228",
   "records": [
    {
     "kind": "input",
@@ -67,7 +67,7 @@
   ]
  },
  "macos-arm64": {
-  "runner": "GitHub Actions 1000003222",
+  "runner": "GitHub Actions 1000003227",
   "records": [
    {
     "kind": "input",
@@ -90,16 +90,24 @@
    },
    {
     "kind": "swift-compile",
+    "variant": "cgpdf",
     "ok": false,
-    "seconds": 17.483,
-    "error": "textual base in reference to member 'mediaBox' 33 | fail(\"page \\(pageNumber) out of range\") 34 | } 35 | let box = page.getBoxRect(.mediaBox) | `- error: cannot infer contextual base in reference to member 'mediaBox' 36 | let scale = CGFloat(dpi) / 72.0 37 | let width = max(1, Int(box.width * scale))"
+    "seconds": 15.046,
+    "error": " call 83 | func raster(_ pdfPath: String, _ pageNumber: Int, _ outPath: String, 84 | _ dpi: Int) { 85 | guard let document = CGPDFDocument( | `- error: extraneous argument label 'url:' in call 86 | url: URL(fileURLWithPath: pdfPath) as CFURL) else { 87 | // The Swift overlay obsoleted the C spelling"
    },
    {
-    "kind": "swift-interpreter-langs",
+    "kind": "swift-compile",
+    "variant": "pdfkit",
+    "ok": true,
+    "seconds": 2.046,
+    "error": null
+   },
+   {
+    "kind": "swift-compile",
+    "variant": "cgpdf-overlay",
     "ok": false,
-    "seconds": 11.675,
-    "supported": null,
-    "error": "textual base in reference to member 'mediaBox' 33 | fail(\"page \\(pageNumber) out of range\") 34 | } 35 | let box = page.getBoxRect(.mediaBox) | `- error: cannot infer contextual base in reference to member 'mediaBox' 36 | let scale = CGFloat(dpi) / 72.0 37 | let width = max(1, Int(box.width * scale))"
+    "seconds": 0.868,
+    "error": " call 83 | func raster(_ pdfPath: String, _ pageNumber: Int, _ outPath: String, 84 | _ dpi: Int) { 85 | guard let document = CGPDFDocument( | `- error: extraneous argument label 'url:' in call 86 | url: URL(fileURLWithPath: pdfPath) as CFURL) else { 87 | // The Swift overlay obsoleted the C spelling"
    },
    {
     "kind": "raster",
@@ -122,11 +130,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.499,
-     0.23,
-     0.176,
-     0.163,
-     0.127
+     0.532,
+     0.251,
+     0.28,
+     0.192,
+     0.176
     ],
     "ok": true
    },
@@ -151,19 +159,71 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.125,
-     0.12,
-     0.152,
-     0.24,
-     0.261
+     0.186,
+     0.244,
+     0.218,
+     0.202,
+     0.242
     ],
     "ok": true
    },
    {
     "kind": "raster",
-    "method": "swift-cgpdf",
-    "ok": false,
-    "error": "tool not present"
+    "method": "swift-pdfkit",
+    "source": "/Users/runner/work/sieve-tray/sieve-tray/out/probe.pdf",
+    "page": 1,
+    "dpi": 150,
+    "runs": 5,
+    "png": "/Users/runner/work/sieve-tray/sieve-tray/out/raster-swift-pdfkit-full-p1-0.png",
+    "px": [
+     1275,
+     1650
+    ],
+    "sha256": [
+     "80bfcce0aa530f17523c69b191a78c0dc780395ebb3ed30bc647adfeb60c3c2b",
+     "80bfcce0aa530f17523c69b191a78c0dc780395ebb3ed30bc647adfeb60c3c2b",
+     "80bfcce0aa530f17523c69b191a78c0dc780395ebb3ed30bc647adfeb60c3c2b",
+     "80bfcce0aa530f17523c69b191a78c0dc780395ebb3ed30bc647adfeb60c3c2b",
+     "80bfcce0aa530f17523c69b191a78c0dc780395ebb3ed30bc647adfeb60c3c2b"
+    ],
+    "sha_equal": true,
+    "seconds": [
+     0.153,
+     0.154,
+     0.112,
+     0.117,
+     0.123
+    ],
+    "ok": true
+   },
+   {
+    "kind": "raster",
+    "method": "swift-pdfkit",
+    "source": "/Users/runner/work/sieve-tray/sieve-tray/out/probe.pdf",
+    "page": 2,
+    "dpi": 150,
+    "runs": 5,
+    "png": "/Users/runner/work/sieve-tray/sieve-tray/out/raster-swift-pdfkit-full-p2-0.png",
+    "px": [
+     1275,
+     1650
+    ],
+    "sha256": [
+     "45610395cf4fb79e240a69b9d7fdeab277fd0f7218abfdd23236ccd5aca5ed9e",
+     "45610395cf4fb79e240a69b9d7fdeab277fd0f7218abfdd23236ccd5aca5ed9e",
+     "45610395cf4fb79e240a69b9d7fdeab277fd0f7218abfdd23236ccd5aca5ed9e",
+     "45610395cf4fb79e240a69b9d7fdeab277fd0f7218abfdd23236ccd5aca5ed9e",
+     "45610395cf4fb79e240a69b9d7fdeab277fd0f7218abfdd23236ccd5aca5ed9e"
+    ],
+    "sha_equal": true,
+    "seconds": [
+     0.143,
+     0.124,
+     0.131,
+     0.108,
+     0.121
+    ],
+    "ok": true
    },
    {
     "kind": "raster",
@@ -178,19 +238,19 @@
      792
     ],
     "sha256": [
-     "5f8c808067743299acb7c8f5a561e72b40171ada26d2039d12b479fb8ccc2fee",
-     "5f8c808067743299acb7c8f5a561e72b40171ada26d2039d12b479fb8ccc2fee",
-     "5f8c808067743299acb7c8f5a561e72b40171ada26d2039d12b479fb8ccc2fee",
-     "5f8c808067743299acb7c8f5a561e72b40171ada26d2039d12b479fb8ccc2fee",
-     "5f8c808067743299acb7c8f5a561e72b40171ada26d2039d12b479fb8ccc2fee"
+     "62c6d6c06e271970a96bd20c95105211c6ebaafc954819bc970567c1bcbc070d",
+     "62c6d6c06e271970a96bd20c95105211c6ebaafc954819bc970567c1bcbc070d",
+     "62c6d6c06e271970a96bd20c95105211c6ebaafc954819bc970567c1bcbc070d",
+     "62c6d6c06e271970a96bd20c95105211c6ebaafc954819bc970567c1bcbc070d",
+     "62c6d6c06e271970a96bd20c95105211c6ebaafc954819bc970567c1bcbc070d"
     ],
     "sha_equal": true,
     "seconds": [
-     0.11,
-     0.054,
-     0.073,
-     0.076,
-     0.075
+     0.091,
+     0.084,
+     0.067,
+     0.061,
+     0.071
     ],
     "ok": true,
     "note": "renders the first page only"
@@ -223,11 +283,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.475,
-     0.141,
-     0.135,
-     0.136,
-     0.118
+     0.621,
+     0.238,
+     0.184,
+     0.277,
+     0.303
     ],
     "ok": true,
     "note": "renders the first page only"
@@ -242,6 +302,31 @@
    {
     "kind": "langs",
     "method": "jxa-vision",
+    "ok": true,
+    "supported": [
+     "en-US",
+     "fr-FR",
+     "it-IT",
+     "de-DE",
+     "es-ES",
+     "pt-BR",
+     "zh-Hans",
+     "zh-Hant",
+     "yue-Hans",
+     "yue-Hant",
+     "ko-KR",
+     "ja-JP",
+     "ru-RU",
+     "uk-UA",
+     "th-TH",
+     "vi-VT",
+     "ar-SA",
+     "ars-SA"
+    ]
+   },
+   {
+    "kind": "langs",
+    "method": "swift-vision",
     "ok": true,
     "supported": [
      "en-US",
@@ -280,13 +365,53 @@
     ],
     "runs": 5,
     "png_sha256": "80bfcce0aa530f17523c69b191a78c0dc780395ebb3ed30bc647adfeb60c3c2b",
-    "error": "/Users/runner/work/sieve-tray/sieve-tray/probe/macos/raster.jxa.js: execution error: Error: TypeError: cg.isNil is not a function. (In 'cg.isNil()', 'cg.isNil' is undefined) (-2700)",
-    "strings": [],
-    "equal": false,
-    "normalized_equal": false,
-    "text_first": null,
-    "seconds": [],
-    "ok": false
+    "strings": [
+     "SIEVE 2026",
+     "SIEVE 2026",
+     "SIEVE 2026",
+     "SIEVE 2026",
+     "SIEVE 2026"
+    ],
+    "equal": true,
+    "normalized_equal": true,
+    "text_first": "SIEVE 2026",
+    "seconds": [
+     0.753,
+     0.386,
+     0.457,
+     0.471,
+     0.323
+    ],
+    "ok": true
+   },
+   {
+    "kind": "ocr",
+    "method": "swift-vision",
+    "source": "/Users/runner/work/sieve-tray/sieve-tray/out/probe.pdf",
+    "page": 1,
+    "langs": [
+     "en-US"
+    ],
+    "runs": 5,
+    "png_sha256": "80bfcce0aa530f17523c69b191a78c0dc780395ebb3ed30bc647adfeb60c3c2b",
+    "strings": [
+     "SIEVE 2026",
+     "SIEVE 2026",
+     "SIEVE 2026",
+     "SIEVE 2026",
+     "SIEVE 2026"
+    ],
+    "equal": true,
+    "normalized_equal": true,
+    "text_first": "SIEVE 2026",
+    "seconds": [
+     1.703,
+     1.362,
+     1.134,
+     1.093,
+     1.479
+    ],
+    "ok": true
    },
    {
     "kind": "ocr",
@@ -298,13 +423,53 @@
     ],
     "runs": 5,
     "png_sha256": "45610395cf4fb79e240a69b9d7fdeab277fd0f7218abfdd23236ccd5aca5ed9e",
-    "error": "/Users/runner/work/sieve-tray/sieve-tray/probe/macos/raster.jxa.js: execution error: Error: TypeError: cg.isNil is not a function. (In 'cg.isNil()', 'cg.isNil' is undefined) (-2700)",
-    "strings": [],
-    "equal": false,
-    "normalized_equal": false,
-    "text_first": null,
-    "seconds": [],
-    "ok": false
+    "strings": [
+     "ffjQtR:EIJ",
+     "ffjQtR:EIJ",
+     "ffjQtR:EIJ",
+     "ffjQtR:EIJ",
+     "ffjQtR:EIJ"
+    ],
+    "equal": true,
+    "normalized_equal": true,
+    "text_first": "ffjQtR:EIJ",
+    "seconds": [
+     0.298,
+     0.316,
+     0.295,
+     0.434,
+     0.299
+    ],
+    "ok": true
+   },
+   {
+    "kind": "ocr",
+    "method": "swift-vision",
+    "source": "/Users/runner/work/sieve-tray/sieve-tray/out/probe.pdf",
+    "page": 2,
+    "langs": [
+     "ja-JP"
+    ],
+    "runs": 5,
+    "png_sha256": "45610395cf4fb79e240a69b9d7fdeab277fd0f7218abfdd23236ccd5aca5ed9e",
+    "strings": [
+     "篩の観測",
+     "篩の観測",
+     "篩の観測",
+     "篩の観測",
+     "篩の観測"
+    ],
+    "equal": true,
+    "normalized_equal": true,
+    "text_first": "篩の観測",
+    "seconds": [
+     1.253,
+     1.775,
+     1.47,
+     1.313,
+     1.182
+    ],
+    "ok": true
    },
    {
     "kind": "raster",
@@ -327,11 +492,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.126,
-     0.104,
-     0.106,
-     0.126,
-     0.163
+     0.127,
+     0.1,
+     0.107,
+     0.098,
+     0.099
     ],
     "ok": true,
     "note": "half resolution Japanese page"
@@ -346,13 +511,53 @@
     ],
     "runs": 5,
     "png_sha256": "0dc0316cdfdf3d992f25ae94eff2c2559cbc43c5fef130b168161c29093463cf",
-    "error": "/Users/runner/work/sieve-tray/sieve-tray/probe/macos/raster.jxa.js: execution error: Error: TypeError: cg.isNil is not a function. (In 'cg.isNil()', 'cg.isNil' is undefined) (-2700)",
-    "strings": [],
-    "equal": false,
-    "normalized_equal": false,
-    "text_first": null,
-    "seconds": [],
-    "ok": false
+    "strings": [
+     "ffj(T)tR:giJ",
+     "ffj(T)tR:giJ",
+     "ffj(T)tR:giJ",
+     "ffj(T)tR:giJ",
+     "ffj(T)tR:giJ"
+    ],
+    "equal": true,
+    "normalized_equal": true,
+    "text_first": "ffj(T)tR:giJ",
+    "seconds": [
+     0.22,
+     0.294,
+     0.233,
+     0.266,
+     0.459
+    ],
+    "ok": true
+   },
+   {
+    "kind": "ocr",
+    "method": "swift-vision",
+    "source": "/Users/runner/work/sieve-tray/sieve-tray/out/probe_low.pdf",
+    "page": 1,
+    "langs": [
+     "ja-JP"
+    ],
+    "runs": 5,
+    "png_sha256": "0dc0316cdfdf3d992f25ae94eff2c2559cbc43c5fef130b168161c29093463cf",
+    "strings": [
+     "篩の観測",
+     "篩の観測",
+     "篩の観測",
+     "篩の観測",
+     "篩の観測"
+    ],
+    "equal": true,
+    "normalized_equal": true,
+    "text_first": "篩の観測",
+    "seconds": [
+     1.293,
+     1.364,
+     1.236,
+     1.285,
+     1.22
+    ],
+    "ok": true
    },
    {
     "kind": "env",
@@ -365,7 +570,7 @@
   ]
  },
  "macos-intel": {
-  "runner": "GitHub Actions 1000003223",
+  "runner": "GitHub Actions 1000003230",
   "records": [
    {
     "kind": "input",
@@ -388,16 +593,24 @@
    },
    {
     "kind": "swift-compile",
+    "variant": "cgpdf",
     "ok": false,
-    "seconds": 38.607,
-    "error": "textual base in reference to member 'mediaBox' 33 | fail(\"page \\(pageNumber) out of range\") 34 | } 35 | let box = page.getBoxRect(.mediaBox) | `- error: cannot infer contextual base in reference to member 'mediaBox' 36 | let scale = CGFloat(dpi) / 72.0 37 | let width = max(1, Int(box.width * scale))"
+    "seconds": 25.683,
+    "error": " call 83 | func raster(_ pdfPath: String, _ pageNumber: Int, _ outPath: String, 84 | _ dpi: Int) { 85 | guard let document = CGPDFDocument( | `- error: extraneous argument label 'url:' in call 86 | url: URL(fileURLWithPath: pdfPath) as CFURL) else { 87 | // The Swift overlay obsoleted the C spelling"
    },
    {
-    "kind": "swift-interpreter-langs",
+    "kind": "swift-compile",
+    "variant": "pdfkit",
+    "ok": true,
+    "seconds": 3.082,
+    "error": null
+   },
+   {
+    "kind": "swift-compile",
+    "variant": "cgpdf-overlay",
     "ok": false,
-    "seconds": 35.067,
-    "supported": null,
-    "error": "textual base in reference to member 'mediaBox' 33 | fail(\"page \\(pageNumber) out of range\") 34 | } 35 | let box = page.getBoxRect(.mediaBox) | `- error: cannot infer contextual base in reference to member 'mediaBox' 36 | let scale = CGFloat(dpi) / 72.0 37 | let width = max(1, Int(box.width * scale))"
+    "seconds": 0.911,
+    "error": " call 83 | func raster(_ pdfPath: String, _ pageNumber: Int, _ outPath: String, 84 | _ dpi: Int) { 85 | guard let document = CGPDFDocument( | `- error: extraneous argument label 'url:' in call 86 | url: URL(fileURLWithPath: pdfPath) as CFURL) else { 87 | // The Swift overlay obsoleted the C spelling"
    },
    {
     "kind": "raster",
@@ -420,11 +633,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.678,
-     0.489,
-     0.458,
-     0.449,
-     0.514
+     0.529,
+     0.327,
+     0.318,
+     0.294,
+     0.305
     ],
     "ok": true
    },
@@ -449,19 +662,71 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.613,
-     0.464,
-     0.531,
-     0.511,
-     0.485
+     0.359,
+     0.601,
+     0.646,
+     0.285,
+     0.325
     ],
     "ok": true
    },
    {
     "kind": "raster",
-    "method": "swift-cgpdf",
-    "ok": false,
-    "error": "tool not present"
+    "method": "swift-pdfkit",
+    "source": "/Users/runner/work/sieve-tray/sieve-tray/out/probe.pdf",
+    "page": 1,
+    "dpi": 150,
+    "runs": 5,
+    "png": "/Users/runner/work/sieve-tray/sieve-tray/out/raster-swift-pdfkit-full-p1-0.png",
+    "px": [
+     1275,
+     1650
+    ],
+    "sha256": [
+     "f340400018ca10b80179f532f75aed792593dbdebdaaef981b77eba7249a387e",
+     "f340400018ca10b80179f532f75aed792593dbdebdaaef981b77eba7249a387e",
+     "f340400018ca10b80179f532f75aed792593dbdebdaaef981b77eba7249a387e",
+     "f340400018ca10b80179f532f75aed792593dbdebdaaef981b77eba7249a387e",
+     "f340400018ca10b80179f532f75aed792593dbdebdaaef981b77eba7249a387e"
+    ],
+    "sha_equal": true,
+    "seconds": [
+     0.165,
+     0.153,
+     0.154,
+     0.161,
+     0.165
+    ],
+    "ok": true
+   },
+   {
+    "kind": "raster",
+    "method": "swift-pdfkit",
+    "source": "/Users/runner/work/sieve-tray/sieve-tray/out/probe.pdf",
+    "page": 2,
+    "dpi": 150,
+    "runs": 5,
+    "png": "/Users/runner/work/sieve-tray/sieve-tray/out/raster-swift-pdfkit-full-p2-0.png",
+    "px": [
+     1275,
+     1650
+    ],
+    "sha256": [
+     "29ced98f3103de5e57980071222a766db01486869a4cf43a655a880377c21f13",
+     "29ced98f3103de5e57980071222a766db01486869a4cf43a655a880377c21f13",
+     "29ced98f3103de5e57980071222a766db01486869a4cf43a655a880377c21f13",
+     "29ced98f3103de5e57980071222a766db01486869a4cf43a655a880377c21f13",
+     "29ced98f3103de5e57980071222a766db01486869a4cf43a655a880377c21f13"
+    ],
+    "sha_equal": true,
+    "seconds": [
+     0.155,
+     0.157,
+     0.167,
+     0.157,
+     0.171
+    ],
+    "ok": true
    },
    {
     "kind": "raster",
@@ -476,19 +741,19 @@
      792
     ],
     "sha256": [
-     "942e7a3d8d0f8a813024cbd02b4e3a07d1a9ea050e2541e19f7063306d3f8ef8",
-     "942e7a3d8d0f8a813024cbd02b4e3a07d1a9ea050e2541e19f7063306d3f8ef8",
-     "942e7a3d8d0f8a813024cbd02b4e3a07d1a9ea050e2541e19f7063306d3f8ef8",
-     "942e7a3d8d0f8a813024cbd02b4e3a07d1a9ea050e2541e19f7063306d3f8ef8",
-     "942e7a3d8d0f8a813024cbd02b4e3a07d1a9ea050e2541e19f7063306d3f8ef8"
+     "e96584e9ebb4f8d810fb1031b9308d543d29931ee0f109eabbcfc3b49221f3dd",
+     "e96584e9ebb4f8d810fb1031b9308d543d29931ee0f109eabbcfc3b49221f3dd",
+     "e96584e9ebb4f8d810fb1031b9308d543d29931ee0f109eabbcfc3b49221f3dd",
+     "e96584e9ebb4f8d810fb1031b9308d543d29931ee0f109eabbcfc3b49221f3dd",
+     "e96584e9ebb4f8d810fb1031b9308d543d29931ee0f109eabbcfc3b49221f3dd"
     ],
     "sha_equal": true,
     "seconds": [
-     0.259,
-     0.261,
-     0.222,
-     0.256,
-     0.274
+     0.12,
+     0.107,
+     0.102,
+     0.101,
+     0.1
     ],
     "ok": true,
     "note": "renders the first page only"
@@ -521,11 +786,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     1.325,
-     0.409,
-     0.392,
-     0.349,
-     0.351
+     0.969,
+     0.452,
+     0.331,
+     0.313,
+     0.296
     ],
     "ok": true,
     "note": "renders the first page only"
@@ -540,6 +805,31 @@
    {
     "kind": "langs",
     "method": "jxa-vision",
+    "ok": true,
+    "supported": [
+     "en-US",
+     "fr-FR",
+     "it-IT",
+     "de-DE",
+     "es-ES",
+     "pt-BR",
+     "zh-Hans",
+     "zh-Hant",
+     "yue-Hans",
+     "yue-Hant",
+     "ko-KR",
+     "ja-JP",
+     "ru-RU",
+     "uk-UA",
+     "th-TH",
+     "vi-VT",
+     "ar-SA",
+     "ars-SA"
+    ]
+   },
+   {
+    "kind": "langs",
+    "method": "swift-vision",
     "ok": true,
     "supported": [
      "en-US",
@@ -578,13 +868,53 @@
     ],
     "runs": 5,
     "png_sha256": "f340400018ca10b80179f532f75aed792593dbdebdaaef981b77eba7249a387e",
-    "error": "/Users/runner/work/sieve-tray/sieve-tray/probe/macos/raster.jxa.js: execution error: Error: TypeError: cg.isNil is not a function. (In 'cg.isNil()', 'cg.isNil' is undefined) (-2700)",
-    "strings": [],
-    "equal": false,
-    "normalized_equal": false,
-    "text_first": null,
-    "seconds": [],
-    "ok": false
+    "strings": [
+     "SIEVE 2026",
+     "SIEVE 2026",
+     "SIEVE 2026",
+     "SIEVE 2026",
+     "SIEVE 2026"
+    ],
+    "equal": true,
+    "normalized_equal": true,
+    "text_first": "SIEVE 2026",
+    "seconds": [
+     0.741,
+     0.305,
+     0.309,
+     0.273,
+     0.274
+    ],
+    "ok": true
+   },
+   {
+    "kind": "ocr",
+    "method": "swift-vision",
+    "source": "/Users/runner/work/sieve-tray/sieve-tray/out/probe.pdf",
+    "page": 1,
+    "langs": [
+     "en-US"
+    ],
+    "runs": 5,
+    "png_sha256": "f340400018ca10b80179f532f75aed792593dbdebdaaef981b77eba7249a387e",
+    "strings": [
+     "SIEVE 2026",
+     "SIEVE 2026",
+     "SIEVE 2026",
+     "SIEVE 2026",
+     "SIEVE 2026"
+    ],
+    "equal": true,
+    "normalized_equal": true,
+    "text_first": "SIEVE 2026",
+    "seconds": [
+     3.463,
+     1.586,
+     2.033,
+     3.972,
+     3.671
+    ],
+    "ok": true
    },
    {
     "kind": "ocr",
@@ -596,13 +926,53 @@
     ],
     "runs": 5,
     "png_sha256": "29ced98f3103de5e57980071222a766db01486869a4cf43a655a880377c21f13",
-    "error": "/Users/runner/work/sieve-tray/sieve-tray/probe/macos/raster.jxa.js: execution error: Error: TypeError: cg.isNil is not a function. (In 'cg.isNil()', 'cg.isNil' is undefined) (-2700)",
-    "strings": [],
-    "equal": false,
-    "normalized_equal": false,
-    "text_first": null,
-    "seconds": [],
-    "ok": false
+    "strings": [
+     "ffjcf)tR:BIJ",
+     "ffjcf)tR:BIJ",
+     "ffjcf)tR:BIJ",
+     "ffjcf)tR:BIJ",
+     "ffjcf)tR:BIJ"
+    ],
+    "equal": true,
+    "normalized_equal": true,
+    "text_first": "ffjcf)tR:BIJ",
+    "seconds": [
+     0.367,
+     0.334,
+     0.422,
+     0.354,
+     0.36
+    ],
+    "ok": true
+   },
+   {
+    "kind": "ocr",
+    "method": "swift-vision",
+    "source": "/Users/runner/work/sieve-tray/sieve-tray/out/probe.pdf",
+    "page": 2,
+    "langs": [
+     "ja-JP"
+    ],
+    "runs": 5,
+    "png_sha256": "29ced98f3103de5e57980071222a766db01486869a4cf43a655a880377c21f13",
+    "strings": [
+     "篩の観測",
+     "篩の観測",
+     "篩の観測",
+     "篩の観測",
+     "篩の観測"
+    ],
+    "equal": true,
+    "normalized_equal": true,
+    "text_first": "篩の観測",
+    "seconds": [
+     2.913,
+     1.425,
+     1.875,
+     1.96,
+     1.846
+    ],
+    "ok": true
    },
    {
     "kind": "raster",
@@ -625,11 +995,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.334,
-     0.338,
-     0.337,
-     0.331,
-     0.344
+     0.214,
+     0.205,
+     0.203,
+     0.226,
+     0.197
     ],
     "ok": true,
     "note": "half resolution Japanese page"
@@ -644,13 +1014,53 @@
     ],
     "runs": 5,
     "png_sha256": "b41147397e76111d30529959f50d398ed52c45960a8dc42787067f0ee7264e4e",
-    "error": "/Users/runner/work/sieve-tray/sieve-tray/probe/macos/raster.jxa.js: execution error: Error: TypeError: cg.isNil is not a function. (In 'cg.isNil()', 'cg.isNil' is undefined) (-2700)",
-    "strings": [],
-    "equal": false,
-    "normalized_equal": false,
-    "text_first": null,
-    "seconds": [],
-    "ok": false
+    "strings": [
+     "Rffja)IR:BIJ",
+     "Rffja)IR:BIJ",
+     "Rffja)IR:BIJ",
+     "Rffja)IR:BIJ",
+     "Rffja)IR:BIJ"
+    ],
+    "equal": true,
+    "normalized_equal": true,
+    "text_first": "Rffja)IR:BIJ",
+    "seconds": [
+     0.405,
+     0.227,
+     0.394,
+     0.307,
+     0.202
+    ],
+    "ok": true
+   },
+   {
+    "kind": "ocr",
+    "method": "swift-vision",
+    "source": "/Users/runner/work/sieve-tray/sieve-tray/out/probe_low.pdf",
+    "page": 1,
+    "langs": [
+     "ja-JP"
+    ],
+    "runs": 5,
+    "png_sha256": "b41147397e76111d30529959f50d398ed52c45960a8dc42787067f0ee7264e4e",
+    "strings": [
+     "篩の観測",
+     "篩の観測",
+     "篩の観測",
+     "篩の観測",
+     "篩の観測"
+    ],
+    "equal": true,
+    "normalized_equal": true,
+    "text_first": "篩の観測",
+    "seconds": [
+     1.647,
+     1.299,
+     1.853,
+     1.939,
+     1.908
+    ],
+    "ok": true
    },
    {
     "kind": "env",
@@ -663,7 +1073,7 @@
   ]
  },
  "windows": {
-  "runner": "GitHub Actions 1000003224",
+  "runner": "GitHub Actions 1000003229",
   "records": [
    {
     "kind": "input",
@@ -706,11 +1116,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     3.267,
-     0.623,
-     0.616,
-     0.634,
-     0.634
+     4.007,
+     0.621,
+     0.611,
+     0.608,
+     0.595
     ],
     "ok": true
    },
@@ -736,11 +1146,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.621,
-     0.619,
-     0.657,
-     0.668,
-     0.654
+     0.604,
+     0.601,
+     0.614,
+     0.6,
+     0.6
     ],
     "ok": true
    },
@@ -822,11 +1232,11 @@
     "normalized_equal": true,
     "text_first": "SIEVE 2026",
     "seconds": [
-     0.667,
-     0.533,
-     0.526,
-     0.53,
-     0.541
+     0.656,
+     0.505,
+     0.508,
+     0.5,
+     0.498
     ],
     "ok": true
    },
@@ -894,11 +1304,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.583,
-     0.612,
-     0.583,
-     0.589,
-     0.566
+     0.528,
+     0.529,
+     0.526,
+     0.546,
+     0.529
     ],
     "ok": true,
     "note": "half resolution Japanese page"
@@ -925,8 +1335,8 @@
     "kind": "policy",
     "name": "execution-policy-list",
     "ok": false,
-    "text": "IMPORT-ERR: The following error occurred while loading the extended type data file: Error in TypeData \"System.Security.AccessControl.ObjectSecurity\": The member AuditToString is already present.\nError in TypeData \"System.Security.AccessControl.ObjectSecurity\": The member AccessToString is already present.\nError in TypeData \"System.Security.AccessControl.ObjectSecurity\": The member Sddl is already present.\nError in TypeData \"System.Security.AccessControl.ObjectSecurity\": The member Access is already present.\nError in TypeData \"System.Security.AccessControl.ObjectSecurity\": The member Group is a",
-    "error": "n TypeData \"System.Security.AccessControl.ObjectSecurity\": The member Group is already present. Error in TypeData \"System.Security.AccessControl.ObjectSecurity\": The member Owner is already present. Error in TypeData \"System.Security.AccessControl.ObjectSecurity\": The member Path is already present."
+    "text": "",
+    "error": " Microsoft.PowerShell.Security'. At line:1 char:54 + ... t ('EFFECTIVE ' + (Get-ExecutionPolicy)); Get-ExecutionPolicy -List | ... + ~~~~~~~~~~~~~~~~~~~ + CategoryInfo : ObjectNotFound: (Get-ExecutionPolicy:String) [], CommandNotFoundException + FullyQualifiedErrorId : CouldNotAutoloadMatchingModule"
    },
    {
     "kind": "policy",
