@@ -475,7 +475,8 @@ def test_ex_t04_registration_i18n_public_text():
     keys = [d["key"] for d in gui.PAGE_DEFS]
     # the attachments page rides in the notes group, after the export
     assert keys.index("attachments") == keys.index("export_site") + 2
-    assert keys.index("grp_records") == keys.index("attachments") + 1
+    assert keys.index("scratch") == keys.index("attachments") + 1
+    assert keys.index("grp_records") == keys.index("scratch") + 1
     d = next(d for d in gui.PAGE_DEFS if d["key"] == "attachments")
     assert d["folder_input"] is True
     assert d["folder_delivers"] is True
@@ -509,8 +510,8 @@ def test_ex_t04_registration_i18n_public_text():
     # the registry document agrees with the table
     registry = (REPO_ROOT / "docs" / "page-registry.md") \
         .read_text(encoding="utf-8")
-    assert "Sieve Tray 2.29.0" in registry
-    assert "32 行（ページ 26 + 見出し 6）" in registry
+    assert "Sieve Tray 2.30.0" in registry
+    assert "33 行（ページ 27 + 見出し 6）" in registry
     assert "`attachments` は `grp_notes` の見出しの下、\n`export_site` の後" \
         in registry
 
@@ -585,7 +586,7 @@ def test_ex_t05_wheel_new_screens(tmp_path):
         env=dict(os.environ, PYTHONPATH=str(staging)))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
-    assert out["rows"] == 32
+    assert out["rows"] == 33
     assert out["attachments_row"] is True
     assert out["attachments_page"] is True
     assert out["attachments_table"] is True

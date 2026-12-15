@@ -14,7 +14,10 @@ TESTS = Path(__file__).resolve().parent
 
 # the two known poll deadlines (thread / dialog liveness waits) - the
 # only places allowed to read the clock
-POLL_FILES = ("test_sanitize_thread_affinity.py", "test_cohort_m2_gui.py")
+POLL_FILES = ("test_sanitize_thread_affinity.py", "test_cohort_m2_gui.py",
+             # 2.30.0: the scratch run's tree-kill polls wait for
+             # the grandchild's death and the run folder's removal
+             "test_sr_2_30_0.py")
 
 
 def test_ck_t11_no_timing_comparisons_in_tests():

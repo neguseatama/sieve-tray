@@ -1,6 +1,6 @@
 [English](README.md) | **日本語**
 
-# Sieve Tray v2.29.0
+# Sieve Tray v2.30.0
 
 **毎日のノートと、渡す前の確認を 1 つにまとめたデスクトップアプリ**
 
@@ -353,6 +353,12 @@ python3 sieve_tray.py normalize <入力> -o <出力先> [--from-encoding cp932]
 
 ---
 
+## 🗂️ 試し実行
+
+試し実行ページは、自分のコードの断片を、選んだ言語（Python、JavaScript（Node.js）、C、C++）で 1 回だけ実行します。実行するコードはあなたの権限で動くので、自分のコードだけを実行してください。ノートのコードブロックは、カーソルがその中にあれば書き込み画面から開けます。実行のたびに新しい一時フォルダで動き、終わればそのフォルダは消えて、実行の内容（コードそのものも）は何も保存しません。
+
+---
+
 ## 🗂️ PDF を整える
 
 PDF を整えるページは、ページ範囲か 1 ファイルのページ数ごとの分割、並べ替えられる一覧の結合、選んだページの 90・180・270 度の回転を、選んだフォルダに書きます。原本は変えず、出力名が既にあるときは何も書きません。
@@ -391,7 +397,7 @@ python3 sieve_tray.py table-diff <A.csv> <B.csv> --key id -o <出力先>
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.29.0
+    rev: v2.30.0
     hooks:
       - id: sieve-check
 ```
@@ -399,7 +405,7 @@ repos:
 ワークフローでは次のように呼びます。
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.29.0
+- uses: neguseatama/sieve-tray@v2.30.0
   with:
     paths: docs
 ```

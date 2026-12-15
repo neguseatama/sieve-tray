@@ -43,6 +43,11 @@ jobs:
           pip install setuptools
           pip install ".[gui]"
           pip install build pytest pypdf tinycss2 cssselect2
+          # 2.30.0: the Scratch Run page's frozen-child measurement - a
+          # small replica entry is built with PyInstaller on each OS and
+          # re-started in the run-only mode (the build takes seconds, the
+          # hook carries the standard library)
+          pip install pyinstaller
 
       - name: Verify vendored sieve_redact matches the published release
         shell: python

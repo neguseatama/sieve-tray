@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve Tray v2.29.0
+# Sieve Tray v2.30.0
 
 **A desktop app for everyday notes and for the checks you run before handing things over**
 
@@ -378,6 +378,12 @@ The rules and the JSON / CSV styles: [docs/normalize-format.md](docs/normalize-f
 
 ---
 
+## 🗂️ Scratch Run
+
+The scratch run page runs a snippet of your own code once in the language you pick (Python, JavaScript on Node.js, C, C++), with your permissions: your code runs with your account, so run only your own code. A note's code block at the caret opens here from the write screen, every run works in a fresh temp folder that is removed when the run ends, and nothing about a run - the code included - is stored.
+
+---
+
 ## 🗂️ Tidy PDF
 
 The tidy-PDF page splits PDFs by page ranges or by a pages-per-file count, merges a reordered list into one file and turns picked pages by 90, 180 or 270 degrees, writing into the folder you pick - the originals keep their bytes, and an output name that already exists writes nothing.
@@ -416,7 +422,7 @@ The same check runs before every commit through the pre-commit hook:
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.29.0
+    rev: v2.30.0
     hooks:
       - id: sieve-check
 ```
@@ -424,7 +430,7 @@ repos:
 and inside a workflow:
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.29.0
+- uses: neguseatama/sieve-tray@v2.30.0
   with:
     paths: docs
 ```

@@ -386,12 +386,12 @@ def test_ma_t04_registration_i18n_public_text():
     from sieve_tray_i18n import STRINGS, tr
     # no registration change: the sidebar keeps its rows and its order
     keys = [d["key"] for d in gui.PAGE_DEFS]
-    assert len(keys) == 32
+    assert len(keys) == 33
     assert keys.index("attachments") == keys.index("export_site") + 2
     registry = (REPO_ROOT / "docs" / "page-registry.md") \
         .read_text(encoding="utf-8")
-    assert "Sieve Tray 2.29.0" in registry
-    assert "32 行（ページ 26 + 見出し 6）" in registry
+    assert "Sieve Tray 2.30.0" in registry
+    assert "33 行（ページ 27 + 見出し 6）" in registry
 
     # the i18n keys: both languages carry the same set
     en, ja = set(STRINGS["en"]), set(STRINGS["ja"])
@@ -477,7 +477,7 @@ def test_ma_t05_wheel_new_controls(tmp_path):
         env=dict(os.environ, PYTHONPATH=str(staging)))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
-    assert out["rows"] == 32
+    assert out["rows"] == 33
     for key in ("browser_button", "math_cb", "toc_cb",
                 "site_math_cb", "site_toc_cb"):
         assert out[key] is True, key

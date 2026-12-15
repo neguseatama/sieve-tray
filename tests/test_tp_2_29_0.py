@@ -327,13 +327,16 @@ def test_tp_t11_words_closed_set():
 
 def test_tp_t12_registration_and_docs():
     import sieve_tray_gui as gui
-    assert len(gui.PAGE_DEFS) == 32
+    assert len(gui.PAGE_DEFS) == 33
     pages = [d for d in gui.PAGE_DEFS if d["kind"] == "page"]
     heads = [d for d in gui.PAGE_DEFS if d["kind"] == "head"]
-    assert len(pages) == 26 and len(heads) == 6
+    # 2.30.0: the scratch page joins after attachments (27 pages)
+    assert len(pages) == 27 and len(heads) == 6
     keys = [d["key"] for d in gui.PAGE_DEFS]
     assert keys[keys.index("normalize") + 1] == "pdf"
     assert keys[keys.index("pdf") + 1] == "grp_notes"
+    assert keys[keys.index("attachments") + 1] == "scratch"
+    assert keys[keys.index("scratch") + 1] == "grp_records"
     d = next(d for d in gui.PAGE_DEFS if d["key"] == "pdf")
     assert d["name_key"] == "pdf_tab" and d["tip_key"] == "pdf_tip"
     assert d["folder_input"] is False
@@ -355,7 +358,7 @@ def test_tp_t12_registration_and_docs():
     # the page-registry wording stays in step with the table
     registry = (REPO_ROOT / "docs" / "page-registry.md").read_text(
         encoding="utf-8")
-    assert "32 行（ページ 26 + 見出し 6）" in registry
+    assert "33 行（ページ 27 + 見出し 6）" in registry
     assert "`pdf` は `grp_tidy` の見出しの下" in registry
     for lang in ("en", "ja"):
         assert tr(lang, "pdf_tab") != "pdf_tab"
@@ -684,4 +687,4 @@ def test_tp_t17_wheel_smoke(tmp_path):
     # the installed wheel's own Requires-Dist carries the new floor
     # (the packaging canonical order, the sieve-probe line's shape)
     assert out["requires"] == ["sieve-notes>=0.23.0", "pypdf<8,>=6.10.0"]
-    assert out["version"] == "2.29.0"
+    assert out["version"] == "2.30.0"

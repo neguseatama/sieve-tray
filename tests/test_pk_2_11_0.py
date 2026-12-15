@@ -2,8 +2,8 @@
 reply check.
 
 The model layer runs without Qt against the installed engine (the
-0.9.0 floor) and pins every value the two pages show - the four
-request cases A-E, measured on the published wheel.  The page tests
+0.24.1 pins, re-measured on the published wheel) and pins every value
+the two pages show - the four request cases A-E.  The page tests
 ride the real inputs like the rest of the suite: QTest mouse clicks
 for the buttons and the sidebar rows, QTest key events for the token
 budget, and the IME commit event for the Japanese text entry (the real
@@ -54,8 +54,11 @@ SAMPLE_FILES = {
                "`[[ノート名]]` で、別のノートへつなぎます。 #メモ\n",
 }
 
-# the pins (measured on the published sieve-notes 0.9.0 wheel; the
-# four request cases A-E)
+# the pins (measured on the published sieve-notes 0.24.1 wheel; the
+# four request cases A-E).  The over-budget row rides the engine's
+# own counting: 0.23.0 answers 1, [2] and 0.24.0 onward answers
+# 2, [1, 2] (measured on the published 0.23.0 / 0.24.0 / 0.24.1
+# wheels) - the pins here carry the 0.24.x form.
 CASE_A_TOTALS = {"notes": 3, "chars": 254, "lines": 24, "bytes": 594,
                  "tokens": 268}
 CASE_A_NOTES = [("はじめに.md", "full", 134),
@@ -182,13 +185,15 @@ def test_pk_t01_pack_model_rows(tmp_path):
         "pack_inspection_" + word for word in
         sieve_notes.PACK_INSPECTION_WORDS]
 
-    # case B: the budget moves the over-budget row only
+    # case B: the budget moves the over-budget row only (the engine's
+    # own counting since 0.24.0: two notes over the 50-token budget,
+    # the per-note indices 1 and 2)
     b = sieve_notes.pack_vault(vault, roots=["はじめに.md"], hops=1,
                                direction="out", goal="使い方を確認",
                                budget_tokens=50)
     assert b["totals"] == a["totals"]
     b_ins = pack_model.pack_inspection_rows(b["inspection"])
-    assert b_ins[3] == ("pack_inspection_over_budget", 1, [2])
+    assert b_ins[3] == ("pack_inspection_over_budget", 2, [1, 2])
 
     # the error words map onto a guidance key; the mapping is complete
     for word in sieve_notes.PACK_ERROR_WORDS:
@@ -377,7 +382,7 @@ def test_pk_t04_budget_overrun(tmp_path):
         assert page.pack_budget_spin.value() == 50
         _build(page, app)
         cells = _table_cells(page.pack_inspection_table)
-        assert cells[3] == ("予算を超えたノート", "1", "2")
+        assert cells[3] == ("予算を超えたノート", "2", "1, 2")
         assert _pairs(page.pack_totals_table)[1:] == [
             ("文字数", "254"), ("行数", "24"), ("バイト数", "594"),
             ("トークン（目安）", "268")]
@@ -765,7 +770,7 @@ def test_pk_t10_wheel_page_list(tmp_path):
         env=dict(os.environ, PYTHONPATH=str(staging)))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
-    assert out["rows"] == 32
+    assert out["rows"] == 33
     assert out["has_pack"] is True
     assert out["has_reply_check"] is True
     assert out["pages_registered"] is True
