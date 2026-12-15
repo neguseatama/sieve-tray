@@ -474,6 +474,12 @@ class ScratchRunner:
     # -- the process tree ------------------------------------------------
 
     def _spawn(self, argv, cwd, env):
+        if self.windows and not os.path.isabs(argv[0]):
+            # the run stage's main.exe is a relative name: CreateProcess
+            # searches the calling process's own folders and its PATH
+            # for it - the child's working directory never joins the
+            # search - so the name carries the run folder's own path
+            argv[0] = os.path.join(cwd, argv[0])
         if self.windows:
             popen = subprocess.Popen(
                 argv, cwd=cwd, env=env,
