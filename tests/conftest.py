@@ -96,6 +96,33 @@ def _reclaim_widgets_between_tests():
     the test left it on ahead of every deletion move, and the
     ordinary deletes take live loop turns before the forced flush -
     the same order the WebEngine windows always rode.
+
+    The 2.31.0 main runs (macos-15 and ubuntu-24.04, run
+    49788536364) caught the flush itself.  Both runners aborted
+    (Fatal Python error: Aborted / exit 134) inside the forced
+    deferred-delete right after a pane test whose page was still
+    mid-reload - test_pane_update_keeps_the_scroll_position ends
+    exactly as the reloaded document's restored offset lands, the
+    update's own load riding behind it - and the stress run (the
+    viewer suite repeated eight times in one session) reproduced the
+    abort locally at a varying test boundary, every death on the
+    flush's own line, never tied to one test.  The three mitigations
+    before this one had given the flush loop turns ahead of it, but
+    the destruction still landed inside one synchronous
+    sendPostedEvents pass, and the render process's own work raced
+    that pass.  The deletes ride real loop turns now: a running
+    QEventLoop delivers the DeferredDelete events a bare pump never
+    answers (both shapes measured in the venv), with the dispatcher's
+    own turns between the destructions - the timers, the socket
+    notifiers and the render process's messages land between the
+    deletes the way every interactive close always rode - and the
+    reclaim waits until the widgets are actually gone before it moves
+    on.  The forced flush keeps its old job as the backstop for
+    whatever a running loop somehow leaves alive.  One more move rides
+    ahead of the close: every web view's page stops its load first,
+    because a pane update test ends with the reloaded document's load
+    or its scroll restore still in flight, and the destruction raced
+    that load on both runners.
     """
     yield
     if QApplication is None:
@@ -103,7 +130,8 @@ def _reclaim_widgets_between_tests():
     app = QApplication.instance()
     if app is None:
         return
-    from PySide6.QtCore import QEvent, QThread
+    from shiboken6 import isValid
+    from PySide6.QtCore import QEvent, QEventLoop, QThread, QTimer
     app.processEvents()
     # the focus leaves whatever the test left it on - a pane click
     # leaves it inside a tree the flush below is about to destroy, and
@@ -114,7 +142,21 @@ def _reclaim_widgets_between_tests():
     if focused is not None:
         focused.clearFocus()
         app.processEvents()
-    deleted = False
+    if QWebEngineView is not None:
+        # every page stops while every window is still alive: a pane
+        # update test ends with the reloaded document's load or its
+        # scroll restore still in flight, and the destruction below
+        # raced that load on the macOS and the Linux runner both (the
+        # 2.31.0 finding).  The stopped load's loadFinished also
+        # settles the viewer's own retry watch, so no stopped page
+        # re-issues its load behind the reclaim's back.
+        for view in QApplication.allWidgets():
+            if isinstance(view, QWebEngineView):
+                try:
+                    view.stop()
+                except RuntimeError:
+                    pass  # the page is already gone
+    ordinary = []
     web_windows = []
     for widget in QApplication.topLevelWidgets():
         if _contains_web_engine(widget):
@@ -122,7 +164,7 @@ def _reclaim_widgets_between_tests():
             web_windows.append(widget)
         else:
             widget.deleteLater()
-            deleted = True
+            ordinary.append(widget)
     if web_windows:
         # the drain: real loop turns while every object is alive; a
         # bare pump delivers no DeferredDelete, so nothing dies here
@@ -131,18 +173,39 @@ def _reclaim_widgets_between_tests():
             QThread.msleep(10)
         for widget in web_windows:
             widget.deleteLater()
-        deleted = True
-    if deleted:
-        # the ordinary deletes take the live turns the web windows
-        # always rode: the pending hides, the child destruction
-        # notices and the platform's own teardown work land while
-        # every object is still alive, ahead of the forced flush (the
-        # 2.30.0 macOS run caught that flush destroying a pane-click
-        # test's closed pages with no turn in between)
-        for _ in range(6):
-            app.processEvents()
-            QThread.msleep(10)
-    app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+    def _alive(widget):
+        try:
+            return bool(isValid(widget))
+        except RuntimeError:
+            return False
+
+    def _real_turns(watched, rounds):
+        """Real loop turns until every watched widget is gone: a
+        running loop delivers the DeferredDelete events a bare pump
+        never answers, and the destruction lands inside the loop's own
+        dispatch - the timers, the socket notifiers and the render
+        process's messages take their turns between the deletes, the
+        way every interactive close always rode.  Bounded by the
+        rounds; the caller answers for what is still alive."""
+        for _ in range(rounds):
+            watched[:] = [widget for widget in watched if _alive(widget)]
+            if not watched:
+                return
+            loop = QEventLoop()
+            QTimer.singleShot(10, loop.quit)
+            loop.exec()
+
+    watched = ordinary + web_windows
+    if watched:
+        _real_turns(watched, 100)
+        if any(_alive(widget) for widget in watched):
+            # the backstop: the same synchronous flush the reclaim
+            # always rode, for whatever a running loop somehow left
+            # alive (the web windows are gone by now in the measured
+            # shapes - the flush carries no web window any more)
+            app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+            _real_turns(watched, 100)
     # the render process exit rides in behind the view: let it land
     # while the loop still runs
     for _ in range(10):
