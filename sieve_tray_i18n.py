@@ -2117,6 +2117,7 @@ STRINGS: Dict[str, Dict[str, str]] = {
                            "was written.",
         "ocr_word_failed": "The run failed or was stopped. Nothing "
                            "was written.",
+        "ocr_route_vision_swift": "vision-swift",
         "ocr_route_vision_jxa": "vision-jxa",
         "ocr_route_winrt": "winrt",
         "ocr_notice_os_unsupported": "Not available on this OS: there "
@@ -4026,6 +4027,7 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "ocr_word_exists": "出力と同じ名前のファイルが既にあります。"
                            "何も書いていません。",
         "ocr_word_failed": "実行が失敗したか、停止されました。何も書いていません。",
+        "ocr_route_vision_swift": "vision-swift",
         "ocr_route_vision_jxa": "vision-jxa",
         "ocr_route_winrt": "winrt",
         "ocr_notice_os_unsupported": "この OS では使えません。OS 標準の"

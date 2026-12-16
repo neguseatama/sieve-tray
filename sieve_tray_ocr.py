@@ -19,9 +19,15 @@ anything is written.
 The layer imports no Qt, so the runs are testable without a
 QApplication.  Every OS script writes its result into files the
 runner reads - never onto the standard output (the console encodings
-differ per machine; the macOS measurement 2026-12-16 found the JXA
-stdout handoff garbling the Japanese recognition, and the file route
-with the strings staying NSString end to end is the measured fix).
+differ per machine).  The macOS OCR rides one compiled Vision
+helper: the JXA Vision recognition garbles the Japanese strings on
+every measured handoff (the standard output and the pure NSString
+file route both), while the compiled helper answers the same strings
+in English and Japanese.  The helper's source rides the module as a
+string and is compiled once with swiftc into the settings home, the
+binary name keyed by the source's sha256; without a compiler the JXA
+script stays the English-only OCR and the other languages say the
+closed word runtime_missing.
 The refusal words form one closed vocabulary (os_unsupported /
 runtime_missing / language_missing / image_too_large / encrypted /
 unreadable / exists / failed); the i18n layer carries the display
@@ -70,9 +76,10 @@ RESULT_WORDS = ("os_unsupported", "runtime_missing", "language_missing",
                 "image_too_large", "encrypted", "unreadable", "exists",
                 "failed")
 
-# the route words the status line carries: the macOS JXA+PDFKit+Vision
-# path and the Windows WinRT path (the page's own measured routes)
-ROUTE_WORDS = ("vision-jxa", "winrt")
+# the route words the status line carries: the macOS compiled Vision
+# helper and its JXA fallback, and the Windows WinRT path (the page's
+# own measured routes)
+ROUTE_WORDS = ("vision-swift", "vision-jxa", "winrt")
 
 _POWERSHELL_ARGS = ("powershell", "-NoProfile", "-NonInteractive",
                     "-ExecutionPolicy", "Bypass", "-File")
@@ -100,9 +107,11 @@ def route_display_key(route):
 
 def ocr_support(system):
     """The route word one OS carries, or ``os_unsupported``.  ``system``
-    is the ``platform.system()`` string."""
+    is the ``platform.system()`` string.  macOS's word is the primary
+    OCR route; the JXA route stays the fallback that runs when the
+    Swift compiler is missing, and it answers English only."""
     if system == "Darwin":
-        return "vision-jxa"
+        return "vision-swift"
     if system == "Windows":
         return "winrt"
     return "os_unsupported"
@@ -603,6 +612,170 @@ def _write_scripts(folder, system):
 
 
 # ---------------------------------------------------------------------------
+# the macOS Swift route: the OCR image step rides one compiled Vision
+# helper.  The JXA Vision recognition garbles the Japanese strings on
+# every measured handoff - the standard output and the pure NSString
+# file route both - while the compiled helper answers the same strings
+# in English and Japanese.  The helper's source rides the module as a
+# string; the run writes it into the cache folder and compiles it once
+# with swiftc, the binary name keyed by the source's sha256, so an
+# unchanged source never compiles again.  The cache folder sits in the
+# settings home the storage module roots at.  Without a compiler the
+# run falls back to the JXA script's OCR, which answers English only;
+# the other languages say the closed word runtime_missing.  The page
+# raster and the language list stay on the JXA script in both shapes.
+# ---------------------------------------------------------------------------
+
+SWIFT_SOURCE_NAME = "sieve_tray_ocr_mac.swift"
+
+SWIFT_OCR_SOURCE = r"""
+// The macOS OCR as one compiled helper: one image's text comes back
+// through Vision and lands in files.  Runs as
+//   <binary> IMAGE LANGS TEXT STATUS
+// LANGS is a comma separated BCP-47 list, for example en-US or
+// ja-JP.  The recognized text lands in its own UTF-8 (no BOM) file
+// with LF newlines and one trailing LF, the strings straight from the
+// recognition candidates; the status file carries one JSON object
+// ({"ok":true} or {"ok":false,"error":"failed"}).  The standard
+// output stays silent.
+
+import AppKit
+import Foundation
+import Vision
+
+func writeStatus(_ body: String, _ path: String) {
+    guard let payload = (body + "\n").data(using: .utf8) else {
+        return
+    }
+    try? payload.write(to: URL(fileURLWithPath: path), options: .atomic)
+}
+
+func fail(_ message: String) -> Never {
+    FileHandle.standardError.write(
+        ("error: " + message + "\n").data(using: .utf8)!)
+    let args = CommandLine.arguments
+    if args.count > 4 {
+        writeStatus("{\"ok\":false,\"error\":\"failed\"}", args[4])
+    }
+    exit(1)
+}
+
+let args = CommandLine.arguments
+guard args.count == 5 else {
+    // no status path to answer into - the runner reads the missing
+    // status file as failed
+    FileHandle.standardError.write(
+        "error: expected IMAGE LANGS TEXT STATUS\n".data(using: .utf8)!)
+    exit(2)
+}
+let imagePath = args[1]
+let langs = args[2].split(separator: ",").map(String.init)
+let textPath = args[3]
+let statusPath = args[4]
+
+guard let image = NSImage(contentsOfFile: imagePath) else {
+    fail("no image for \(imagePath)")
+}
+guard let cg = image.cgImage(forProposedRect: nil, context: nil,
+                             hints: nil) else {
+    fail("no CGImage from the image")
+}
+let handler = VNImageRequestHandler(cgImage: cg, options: [:])
+let request = VNRecognizeTextRequest()
+request.recognitionLevel = .accurate
+request.usesLanguageCorrection = false
+request.recognitionLanguages = langs
+do {
+    try handler.perform([request])
+} catch {
+    fail("the recognition request failed: \(error.localizedDescription)")
+}
+var lines: [String] = []
+for observation in request.results ?? [] {
+    if let top = observation.topCandidates(1).first {
+        lines.append(top.string)
+    }
+}
+let joined = lines.joined(separator: "\n") + "\n"
+guard let data = joined.data(using: .utf8) else {
+    fail("no UTF-8 data for the recognized text")
+}
+do {
+    try data.write(to: URL(fileURLWithPath: textPath), options: .atomic)
+} catch {
+    fail("text write failed: \(error.localizedDescription)")
+}
+writeStatus("{\"ok\":true}", statusPath)
+"""
+
+def swift_binary_stem(source_text):
+    """The compiled helper's binary name stem: the source's sha256 in
+    full, so a changed source gets its own binary and an unchanged
+    source reuses the compiled one."""
+    return "sieve-ocr-" + hashlib.sha256(
+        source_text.encode("utf-8")).hexdigest()
+
+
+def xcode_select_argv():
+    """The compiler probe's argv: the developer directory path."""
+    return ["xcode-select", "-p"]
+
+
+def swiftc_compiler_path(devdir):
+    """The swiftc inside one developer directory, or ``None``."""
+    if not devdir:
+        return None
+    return str(Path(devdir) / "usr" / "bin" / "swiftc")
+
+
+def swiftc_argv(compiler, source_path, binary_path):
+    """The compile's argv, in the measured plain form."""
+    return [str(compiler), str(source_path), "-o", str(binary_path)]
+
+
+def swift_ocr_argv(binary_path, image_path, lang_tag, text_path,
+                   status_path):
+    """One image OCR's argv on the compiled helper."""
+    return [str(binary_path), str(image_path), str(lang_tag),
+            str(text_path), str(status_path)]
+
+
+def default_cache_dir():
+    """The compiled helper's cache folder: the settings home the
+    storage module roots at, under its own folder."""
+    return Path.home() / ".sieve_tray" / "ocr"
+
+
+def probe_swift_compiler(env_base=None, timeout_s=None):
+    """The developer directory from ``xcode-select -p``, or ``None``:
+    the probe answers ``None`` when the command is missing, fails,
+    answers nothing, or dies on the budget."""
+    timeout_s = CALL_TIMEOUT_S if timeout_s is None else timeout_s
+    env_base = os.environ if env_base is None else env_base
+    env = build_env(env_base, False, tempfile.gettempdir())
+    try:
+        proc = subprocess.Popen(
+            xcode_select_argv(), env=env, stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            start_new_session=True)
+    except OSError:
+        return None
+    try:
+        out, _err = proc.communicate(timeout=timeout_s)
+    except subprocess.TimeoutExpired:
+        _kill_tree(proc, False)
+        proc.wait()
+        return None
+    except BaseException:
+        _kill_tree(proc, False)
+        raise
+    if proc.returncode != 0:
+        return None
+    devdir = out.decode("utf-8", "replace").strip()
+    return devdir or None
+
+
+# ---------------------------------------------------------------------------
 # the call plans: the argv lists one script invocation carries.  Pure.
 # ---------------------------------------------------------------------------
 
@@ -820,16 +993,25 @@ class OcrRunner:
     The result dictionary carries the closed word (``None`` on
     success), the route, the OS version, the language and the rows
     (the page number, the dims or the char count, the file name and
-    the sha256 - the recognized text never rides the result).
+    the sha256 - the recognized text never rides the result).  On
+    macOS the OCR route resolves at run time: the compiled Vision
+    helper (``vision-swift``) when the compiler is there, the JXA
+    script's English-only OCR (``vision-jxa``) when it is not; the
+    helper's cache folder rides ``cache_dir`` (the settings home's
+    own folder when ``None``).
     """
 
-    def __init__(self, job, system=None, env_base=None, timeout_s=None):
+    def __init__(self, job, system=None, env_base=None, timeout_s=None,
+                 cache_dir=None):
         self.job = job
         self.system = _resolve_system(system)
         self.timeout_s = CALL_TIMEOUT_S if timeout_s is None \
             else int(timeout_s)
         self.env_base = os.environ if env_base is None else env_base
         self.route = ocr_support(self.system)
+        self.cache_dir = Path(cache_dir) if cache_dir is not None \
+            else (default_cache_dir() if self.system == "Darwin"
+                  else None)
         # the env and the plan ride the job's own system; the spawn
         # and the kill ride the running OS (they only differ in the
         # tests that pin the pure plans)
@@ -876,7 +1058,14 @@ class OcrRunner:
                   "rows": []}
         if self.route == "os_unsupported":
             return self._fail(result, "os_unsupported")
-        result["route"] = self.route
+        if self.system == "Darwin":
+            # the planned macOS route: the raster always rides the JXA
+            # script (PDFKit), the OCR rides the compiled Vision helper
+            # once it resolves at run time
+            result["route"] = "vision-jxa" \
+                if self.job.get("op") == "raster" else "vision-swift"
+        else:
+            result["route"] = self.route
         try:
             return self._run_checked(result)
         except ValueError as error:
@@ -887,6 +1076,48 @@ class OcrRunner:
             return self._fail(result, "failed")
         except OSError:
             return self._fail(result, "failed")
+
+    def _swift_binary(self, tmp_dir):
+        """The compiled Vision helper's path, or ``None``: a cache hit
+        answers without any OS call; a miss probes ``xcode-select -p``,
+        writes the source and compiles once inside the budget.  Every
+        failure - no compiler, a failed or timed-out compile - answers
+        ``None`` and the run falls back to the JXA route."""
+        if self.cache_dir is None:
+            return None
+        stem = swift_binary_stem(SWIFT_OCR_SOURCE)
+        binary = Path(self.cache_dir) / stem
+        if binary.exists():
+            return str(binary)
+        devdir = probe_swift_compiler(self.env_base, self.timeout_s)
+        compiler = swiftc_compiler_path(devdir)
+        if not compiler or not Path(compiler).exists():
+            return None
+        if self._stopped_now():
+            return None
+        try:
+            self.cache_dir.mkdir(parents=True, exist_ok=True)
+            source = Path(self.cache_dir) / SWIFT_SOURCE_NAME
+            if not source.exists() or source.read_text(
+                    encoding="utf-8") != SWIFT_OCR_SOURCE:
+                source.write_text(SWIFT_OCR_SOURCE, encoding="utf-8",
+                                  newline="\n")
+        except OSError:
+            return None
+        building = binary.with_name(stem + ".building")
+        try:
+            building.unlink()
+        except OSError:
+            pass
+        outcome = self._call(swiftc_argv(compiler, source, building),
+                             tmp_dir)
+        if outcome != "ok" or not building.exists():
+            return None
+        try:
+            os.replace(building, binary)
+        except OSError:
+            return None
+        return str(binary)
 
     def _run_checked(self, result):
         src = Path(self.job["src"])
@@ -981,6 +1212,19 @@ class OcrRunner:
         if not lang:
             return self._fail(result, "language_missing")
         result["language"] = lang
+        binary = None
+        if self.system == "Darwin":
+            binary = self._swift_binary(tmp_dir)
+            result["route"] = "vision-swift" if binary is not None \
+                else "vision-jxa"
+            if self._stopped_now():
+                return self._fail(result, "failed")
+            if binary is None and not lang.lower().startswith("en"):
+                # no compiler: the JXA route answers English only (the
+                # measured garbling), the rest says the closed word
+                return self._fail(result, "runtime_missing")
+        else:
+            result["route"] = self.route
         done = []
         for page, target in plans:
             if self._stopped_now():
@@ -1000,8 +1244,12 @@ class OcrRunner:
                                   else "failed")
             text_path = Path(tmp_dir) / f"page-{page:03d}.txt"
             ocr_status = Path(tmp_dir) / f"page-{page:03d}-os.json"
-            argv = ocr_argv(self.system, script, image_path, lang,
-                            text_path, ocr_status)
+            if binary is not None:
+                argv = swift_ocr_argv(binary, image_path, lang,
+                                      text_path, ocr_status)
+            else:
+                argv = ocr_argv(self.system, script, image_path, lang,
+                                text_path, ocr_status)
             outcome = self._call(argv, tmp_dir)
             status = _read_status(ocr_status)
             if outcome != "ok" or status is None or not status.get("ok"):
@@ -1033,14 +1281,29 @@ class OcrRunner:
         result["language"] = lang
         tmp_dir = tempfile.mkdtemp(prefix="sieve-ocr-")
         try:
+            binary = None
+            if self.system == "Darwin":
+                binary = self._swift_binary(tmp_dir)
+                result["route"] = "vision-swift" if binary is not None \
+                    else "vision-jxa"
+                if self._stopped_now():
+                    return self._fail(result, "failed")
+                if binary is None and not lang.lower().startswith("en"):
+                    return self._fail(result, "runtime_missing")
+            else:
+                result["route"] = self.route
             scripts = _write_scripts(tmp_dir, self.system)
             script = scripts[SCRIPT_FILES[self.system][-1]]
             if self._stopped_now():
                 return self._fail(result, "failed")
             text_path = Path(tmp_dir) / "image.txt"
             status_path = Path(tmp_dir) / "image-status.json"
-            argv = ocr_argv(self.system, script, src, lang, text_path,
-                            status_path)
+            if binary is not None:
+                argv = swift_ocr_argv(binary, src, lang, text_path,
+                                      status_path)
+            else:
+                argv = ocr_argv(self.system, script, src, lang,
+                                text_path, status_path)
             outcome = self._call(argv, tmp_dir)
             status = _read_status(status_path)
             if outcome != "ok" or status is None or not status.get("ok"):

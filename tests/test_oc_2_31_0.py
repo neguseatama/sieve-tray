@@ -100,7 +100,7 @@ def _strip(text):
 # ---------------------------------------------------------------------------
 
 def test_oc_t01_support_and_closed_words():
-    assert ocr.ocr_support("Darwin") == "vision-jxa"
+    assert ocr.ocr_support("Darwin") == "vision-swift"
     assert ocr.ocr_support("Windows") == "winrt"
     assert ocr.ocr_support("Linux") == "os_unsupported"
     assert ocr.RESULT_WORDS == ("os_unsupported", "runtime_missing",
@@ -111,10 +111,12 @@ def test_oc_t01_support_and_closed_words():
     for word in ocr.result_words():
         assert ocr.word_display_key(word) == "ocr_word_" + word
     assert ocr.word_display_key("anything_else") is None
+    assert ocr.route_display_key("vision-swift") == \
+        "ocr_route_vision_swift"
     assert ocr.route_display_key("vision-jxa") == "ocr_route_vision_jxa"
     assert ocr.route_display_key("winrt") == "ocr_route_winrt"
     assert ocr.route_display_key("other") is None
-    assert ocr.ROUTE_WORDS == ("vision-jxa", "winrt")
+    assert ocr.ROUTE_WORDS == ("vision-swift", "vision-jxa", "winrt")
     assert ocr.OCR_FILE_EXTS == frozenset(
         {".pdf", ".png", ".jpg", ".jpeg"})
     assert ocr.IMAGE_INPUT_EXTS == frozenset({".png", ".jpg", ".jpeg"})
@@ -178,6 +180,10 @@ def test_oc_t04_text_chars():
 def test_oc_t05_format_status():
     def tr_fn(key, **kw):
         return tr("ja", key, **kw)
+    line = ocr.format_status({"route": "vision-swift",
+                              "system_version": "macOS 15.8.3",
+                              "language": "ja-JP"}, tr_fn)
+    assert line == "vision-swift / macOS 15.8.3 / ja-JP"
     line = ocr.format_status({"route": "vision-jxa",
                               "system_version": "macOS 15.8.3",
                               "language": "ja-JP"}, tr_fn)
@@ -228,6 +234,26 @@ def test_oc_t06_argv_plans():
     # the unsupported system carries no plan at all
     with pytest.raises(ValueError):
         ocr.raster_argv("Linux", "x", "y", "z", 1, 150, "s")
+    # the Swift route's pure plans: the probe, the compiler path, the
+    # compile and the helper's own OCR call
+    assert ocr.xcode_select_argv() == ["xcode-select", "-p"]
+    assert ocr.swiftc_compiler_path(
+        "/Applications/Xcode.app/Contents/Developer") == str(
+            Path("/Applications/Xcode.app/Contents/Developer")
+            / "usr" / "bin" / "swiftc")
+    assert ocr.swiftc_compiler_path("") is None
+    assert ocr.swiftc_compiler_path(None) is None
+    assert ocr.swiftc_argv("/c", "/s.swift", "/b") == \
+        ["/c", "/s.swift", "-o", "/b"]
+    assert ocr.swift_ocr_argv("/b", "/i.png", "ja-JP", "/o.txt",
+                              "/s.json") == \
+        ["/b", "/i.png", "ja-JP", "/o.txt", "/s.json"]
+    # the helper's source rides the module as a string, with the
+    # Vision request and the file contract in it
+    assert ocr.SWIFT_SOURCE_NAME == "sieve_tray_ocr_mac.swift"
+    assert "VNRecognizeTextRequest" in ocr.SWIFT_OCR_SOURCE
+    assert "recognitionLanguages" in ocr.SWIFT_OCR_SOURCE
+    assert "topCandidates" in ocr.SWIFT_OCR_SOURCE
     # the scripts ride the module as strings: one jxa file for macOS,
     # two PowerShell files for Windows
     assert ocr.SCRIPT_FILES["Darwin"] == ("sieve_tray_ocr_mac.jxa.js",)
@@ -651,6 +677,9 @@ print(json.dumps({
     "words": list(ocr.result_words()),
     "routes": list(ocr.ROUTE_WORDS),
     "exts": sorted(ocr.OCR_FILE_EXTS),
+    "swift": "VNRecognizeTextRequest" in ocr.SWIFT_OCR_SOURCE,
+    "stem": ocr.swift_binary_stem(ocr.SWIFT_OCR_SOURCE)
+             == ocr.swift_binary_stem(ocr.SWIFT_OCR_SOURCE),
 }))
 """
 
@@ -688,7 +717,7 @@ def test_oc_t16_wheel_smoke(tmp_path):
     version_line, payload_line = proc.stdout.strip().splitlines()
     assert version_line == "VERSION" + sieve_tray.__version__
     out = json.loads(payload_line)
-    assert out["support"] == ["vision-jxa", "winrt", "os_unsupported"]
+    assert out["support"] == ["vision-swift", "winrt", "os_unsupported"]
     assert out["name"] == ["a_p003.png", "a_p003.txt"]
     assert out["dims"] == [[1275, 1650], [638, 825]]
     assert out["pick"] == "ja-JP"
@@ -697,8 +726,11 @@ def test_oc_t16_wheel_smoke(tmp_path):
                             "language_missing", "image_too_large",
                             "encrypted", "unreadable", "exists",
                             "failed"]
-    assert out["routes"] == ["vision-jxa", "winrt"]
+    assert out["routes"] == ["vision-swift", "vision-jxa", "winrt"]
     assert out["exts"] == [".jpeg", ".jpg", ".pdf", ".png"]
+    # the compiled Vision helper's source rides the installed wheel
+    assert out["swift"] is True
+    assert out["stem"] is True
 
 
 # ---------------------------------------------------------------------------
@@ -721,7 +753,11 @@ def test_oc_t17_real_raster(tmp_path):
            "ranges_text": "1-2", "dpi": 150}
     result = ocr.OcrRunner(job, timeout_s=60).run()
     assert result["word"] is None, result["word"]
-    assert result["route"] == ocr.ocr_support(platform.system())
+    # the raster rides the JXA script on macOS in both route shapes
+    # (the compiled helper only OCRs), the WinRT path on Windows
+    expected_route = "vision-jxa" if platform.system() == "Darwin" \
+        else ocr.ocr_support(platform.system())
+    assert result["route"] == expected_route
     rows = result["rows"]
     assert [row["page"] for row in rows] == [1, 2]
     assert [row["file"] for row in rows] == ["sieve_p001.png",
@@ -769,22 +805,27 @@ def test_oc_t19_real_ocr_strings(tmp_path):
     ja_tag = ocr.pick_language("ja", listing.get("languages") or [])
     en_tag = ocr.pick_language("en", listing.get("languages") or [])
     assert en_tag != "language_missing", listing
-    # page one: the Latin string, in English
+    # page one: the Latin string, in English - on macOS the ride is
+    # the compiled Vision helper, so the route word is the design one
     job = {"op": "ocr", "src": str(src), "out_dir": str(out_dir),
            "ranges_text": "1", "language": en_tag}
-    result = ocr.OcrRunner(job, timeout_s=60).run()
+    result = ocr.OcrRunner(job, timeout_s=60,
+                           cache_dir=str(tmp_path / "cache")).run()
     assert result["word"] is None, result["word"]
+    assert result["route"] == ocr.ocr_support(platform.system())
     row = result["rows"][0]
     assert row["file"] == "sieve_p001.txt"
     text = (out_dir / "sieve_p001.txt").read_text(encoding="utf-8")
     assert _strip(text) == "SIEVE 2026"
     assert row["chars"] == ocr.text_chars(text)
-    # page two: the Japanese string where the OS carries the language,
-    # the closed word where it does not
+    # page two: the Japanese string where the OS carries the language
+    # and the compiler is there (the final gate of the macOS route),
+    # the closed word where either is missing
     job = {"op": "ocr", "src": str(src), "out_dir": str(out_dir),
            "ranges_text": "2", "language":
            ja_tag if ja_tag != "language_missing" else "ja-JP"}
-    result = ocr.OcrRunner(job, timeout_s=60).run()
+    result = ocr.OcrRunner(job, timeout_s=60,
+                           cache_dir=str(tmp_path / "cache")).run()
     if ja_tag == "language_missing":
         assert result["word"] == "language_missing", result
         assert not list(out_dir.glob("sieve_p002.txt"))
@@ -825,10 +866,132 @@ def test_oc_t19c_real_image_ocr(tmp_path):
     assert en_tag != "language_missing", listing
     job = {"op": "ocr", "src": str(image), "out_dir": str(tmp_path),
            "language": en_tag}
-    result = ocr.OcrRunner(job, timeout_s=60).run()
+    result = ocr.OcrRunner(job, timeout_s=60,
+                           cache_dir=str(tmp_path / "cache")).run()
     assert result["word"] is None, result["word"]
     row = result["rows"][0]
     assert row["page"] is None
     assert row["file"] == "photo.txt"
     text = (tmp_path / "photo.txt").read_text(encoding="utf-8")
     assert _strip(text) == "SIEVE 2026"
+
+
+# ---------------------------------------------------------------------------
+# OC-T20: the macOS route resolution - the compiled Vision helper, the
+# JXA fallback and the cache, decided before any page call
+# ---------------------------------------------------------------------------
+
+def test_oc_t20_fallback_without_compiler(tmp_path, monkeypatch):
+    """No compiler: the JXA fallback carries the gate - the
+    non-English language says runtime_missing before any page call,
+    the English one passes the gate and reaches the OS calls."""
+    _no_spawn(monkeypatch)
+    monkeypatch.setattr(ocr, "probe_swift_compiler",
+                        lambda *a, **k: None)
+    src = _two_page_pdf(tmp_path)
+    job = {"op": "ocr", "src": str(src), "out_dir": str(tmp_path),
+           "ranges_text": "1", "language": "ja-JP"}
+    result = ocr.OcrRunner(job, system="Darwin",
+                           cache_dir=str(tmp_path / "cache")).run()
+    assert result["word"] == "runtime_missing"
+    assert result["route"] == "vision-jxa"
+    assert not list(tmp_path.glob("plain_p001.txt"))
+    job["language"] = "en-US"
+    with pytest.raises(AssertionError):
+        ocr.OcrRunner(job, system="Darwin",
+                      cache_dir=str(tmp_path / "cache")).run()
+
+
+def test_oc_t20b_compile_failure_falls_back(tmp_path, monkeypatch):
+    """A compiler that fails to produce the binary is the fallback's
+    shape too: the probe finds swiftc, the compile dies on the budget
+    or answers without the binary, and the non-English language says
+    runtime_missing with nothing written."""
+    _no_spawn(monkeypatch)
+    cache = tmp_path / "cache"
+    dev = tmp_path / "dev"
+    (dev / "usr" / "bin").mkdir(parents=True)
+    (dev / "usr" / "bin" / "swiftc").write_text("")
+    monkeypatch.setattr(ocr, "probe_swift_compiler",
+                        lambda *a, **k: str(dev))
+    for outcome in ("timeout", "ok"):
+        monkeypatch.setattr(ocr, "_run_call",
+                            lambda *a, _o=outcome, **k: _o)
+        job = {"op": "ocr", "src": str(_two_page_pdf(tmp_path)),
+               "out_dir": str(tmp_path), "ranges_text": "1",
+               "language": "ja-JP"}
+        result = ocr.OcrRunner(job, system="Darwin",
+                               cache_dir=str(cache)).run()
+        assert result["word"] == "runtime_missing"
+        assert result["route"] == "vision-jxa"
+        assert not list(cache.glob("*.building"))
+        assert not list(tmp_path.glob("plain_p001.txt"))
+
+
+def test_oc_t20c_swift_route_and_cache(tmp_path, monkeypatch):
+    """The compiled helper rides the whole OCR run: the compile lands
+    in the cache folder keyed by the source's sha256, the route says
+    vision-swift, the row counts the written file, and the second run
+    answers from the cache without a second probe or compile."""
+    cache = tmp_path / "cache"
+    dev = tmp_path / "dev"
+    (dev / "usr" / "bin").mkdir(parents=True)
+    (dev / "usr" / "bin" / "swiftc").write_text("")
+    probe_calls = []
+    monkeypatch.setattr(ocr, "probe_swift_compiler",
+                        lambda *a, **k: probe_calls.append(1)
+                        or str(dev))
+    calls = []
+
+    def fake_run_call(argv, env, timeout_s, runner=None):
+        calls.append(argv)
+        if argv[0].endswith("swiftc"):
+            Path(argv[-1]).write_bytes(b"mach-o")
+            return "ok"
+        if "sieve-ocr-" in Path(argv[0]).name:
+            Path(argv[3]).write_text("SIEVE 2026\n", encoding="utf-8")
+            Path(argv[4]).write_text('{"ok":true}\n', encoding="utf-8")
+            return "ok"
+        # the raster call: the status rides last
+        Path(argv[-1]).write_text(
+            '{"ok":true,"width":8,"height":8}\n', encoding="utf-8")
+        return "ok"
+
+    monkeypatch.setattr(ocr, "_run_call", fake_run_call)
+    job = {"op": "ocr", "src": str(_two_page_pdf(tmp_path)),
+           "out_dir": str(tmp_path), "ranges_text": "1",
+           "language": "ja-JP"}
+    result = ocr.OcrRunner(job, system="Darwin",
+                           cache_dir=str(cache)).run()
+    assert result["word"] is None
+    assert result["route"] == "vision-swift"
+    assert result["rows"][0]["file"] == "plain_p001.txt"
+    assert result["rows"][0]["chars"] == 11
+    text = (tmp_path / "plain_p001.txt").read_text(encoding="utf-8")
+    assert text == "SIEVE 2026\n"
+    # the cache carries the source and the sha256-keyed binary
+    assert (cache / ocr.SWIFT_SOURCE_NAME).read_text(
+        encoding="utf-8") == ocr.SWIFT_OCR_SOURCE
+    assert (cache / ocr.swift_binary_stem(
+        ocr.SWIFT_OCR_SOURCE)).exists()
+    # the reuse: the second run answers without a probe or a compile
+    probe_calls.clear()
+    calls.clear()
+    job["out_dir"] = str(tmp_path / "again")
+    (tmp_path / "again").mkdir()
+    again = ocr.OcrRunner(job, system="Darwin",
+                          cache_dir=str(cache)).run()
+    assert again["word"] is None
+    assert again["route"] == "vision-swift"
+    assert probe_calls == []
+    assert all("swiftc" not in Path(argv[0]).name for argv in calls)
+
+
+def test_oc_t20d_swift_cache_key():
+    """The binary name carries the source's sha256 in full: the same
+    source answers the same stem, a changed source its own."""
+    import re
+    stem = ocr.swift_binary_stem(ocr.SWIFT_OCR_SOURCE)
+    assert re.fullmatch(r"sieve-ocr-[0-9a-f]{64}", stem)
+    assert ocr.swift_binary_stem(ocr.SWIFT_OCR_SOURCE) == stem
+    assert ocr.swift_binary_stem(ocr.SWIFT_OCR_SOURCE + " ") != stem
