@@ -1,6 +1,6 @@
 {
  "linux": {
-  "runner": "GitHub Actions 1000003234",
+  "runner": "GitHub Actions 1000003311",
   "records": [
    {
     "kind": "input",
@@ -67,7 +67,7 @@
   ]
  },
  "macos-arm64": {
-  "runner": "GitHub Actions 1000003237",
+  "runner": "GitHub Actions 1000003314",
   "records": [
    {
     "kind": "input",
@@ -92,28 +92,28 @@
     "kind": "swift-compile",
     "variant": "cgpdf",
     "ok": false,
-    "seconds": 18.508,
+    "seconds": 12.762,
     "error": ":58:18: note: 'CGPDFPageGetBoxRect' was obsoleted in Swift 3 56 | or `box' is not a valid CGPDFBox. */ 57 | 58 | CG_EXTERN CGRect CGPDFPageGetBoxRect(CGPDFPageRef cg_nullable page, CGPDFBox box) | `- note: 'CGPDFPageGetBoxRect' was obsoleted in Swift 3 59 | API_AVAILABLE(macos(10.3), ios(2.0)); 60 |"
    },
    {
     "kind": "swift-compile",
     "variant": "pdfkit",
     "ok": true,
-    "seconds": 2.747,
+    "seconds": 2.268,
     "error": null
    },
    {
     "kind": "swift-compile",
     "variant": "cgpdf-url",
     "ok": false,
-    "seconds": 1.14,
+    "seconds": 0.522,
     "error": ":58:18: note: 'CGPDFPageGetBoxRect' was obsoleted in Swift 3 56 | or `box' is not a valid CGPDFBox. */ 57 | 58 | CG_EXTERN CGRect CGPDFPageGetBoxRect(CGPDFPageRef cg_nullable page, CGPDFBox box) | `- note: 'CGPDFPageGetBoxRect' was obsoleted in Swift 3 59 | API_AVAILABLE(macos(10.3), ios(2.0)); 60 |"
    },
    {
     "kind": "swift-compile",
     "variant": "cgpdf-overlay",
     "ok": false,
-    "seconds": 1.038,
+    "seconds": 0.581,
     "error": "GPDFPage' has no member 'Box' 89 | // The Swift overlay spelling with the fully qualified nested 90 | // enum, kept for the record. 91 | return page.getBoxRect(CGPDFPage.Box.mediaBox) | `- error: type 'CGPDFPage' has no member 'Box' 92 | #else 93 | // The C spelling with the explicitly named C enum."
    },
    {
@@ -137,11 +137,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.892,
-     0.291,
-     0.251,
-     0.271,
-     0.266
+     0.471,
+     0.199,
+     0.183,
+     0.18,
+     0.22
     ],
     "ok": true
    },
@@ -166,11 +166,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.222,
-     0.192,
+     0.218,
+     0.237,
+     0.2,
      0.189,
-     0.182,
-     0.229
+     0.255
     ],
     "ok": true
    },
@@ -195,11 +195,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.133,
-     0.117,
-     0.148,
      0.14,
-     0.161
+     0.114,
+     0.107,
+     0.106,
+     0.118
     ],
     "ok": true
    },
@@ -224,11 +224,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.135,
-     0.14,
-     0.114,
-     0.141,
-     0.174
+     0.115,
+     0.124,
+     0.126,
+     0.111,
+     0.105
     ],
     "ok": true
    },
@@ -245,19 +245,19 @@
      792
     ],
     "sha256": [
-     "896688f293bbbabc46c91c7c23c4a384211c218bd5b875c4a74ff0942b440e8b",
-     "896688f293bbbabc46c91c7c23c4a384211c218bd5b875c4a74ff0942b440e8b",
-     "896688f293bbbabc46c91c7c23c4a384211c218bd5b875c4a74ff0942b440e8b",
-     "896688f293bbbabc46c91c7c23c4a384211c218bd5b875c4a74ff0942b440e8b",
-     "896688f293bbbabc46c91c7c23c4a384211c218bd5b875c4a74ff0942b440e8b"
+     "c338b0e57ce0a9f318654ac847d6ffc4d7ae23423d14f9e4b8ab8fc2ab248280",
+     "c338b0e57ce0a9f318654ac847d6ffc4d7ae23423d14f9e4b8ab8fc2ab248280",
+     "c338b0e57ce0a9f318654ac847d6ffc4d7ae23423d14f9e4b8ab8fc2ab248280",
+     "c338b0e57ce0a9f318654ac847d6ffc4d7ae23423d14f9e4b8ab8fc2ab248280",
+     "c338b0e57ce0a9f318654ac847d6ffc4d7ae23423d14f9e4b8ab8fc2ab248280"
     ],
     "sha_equal": true,
     "seconds": [
-     0.137,
-     0.088,
+     0.085,
      0.086,
-     0.084,
-     0.107
+     0.106,
+     0.097,
+     0.072
     ],
     "ok": true,
     "note": "renders the first page only"
@@ -290,11 +290,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.832,
-     0.226,
-     0.22,
-     0.183,
-     0.206
+     1.044,
+     0.218,
+     0.172,
+     0.191,
+     0.298
     ],
     "ok": true,
     "note": "renders the first page only"
@@ -383,11 +383,11 @@
     "normalized_equal": true,
     "text_first": "SIEVE 2026",
     "seconds": [
-     1.336,
-     0.748,
-     0.784,
-     0.554,
-     0.481
+     0.671,
+     0.328,
+     0.251,
+     0.48,
+     0.445
     ],
     "ok": true
    },
@@ -412,11 +412,11 @@
     "normalized_equal": true,
     "text_first": "SIEVE 2026",
     "seconds": [
-     3.061,
-     2.02,
-     2.088,
-     1.813,
-     1.99
+     1.739,
+     1.53,
+     1.583,
+     1.348,
+     1.582
     ],
     "ok": true
    },
@@ -441,11 +441,11 @@
     "normalized_equal": true,
     "text_first": "ffjQtR:EIJ",
     "seconds": [
-     0.488,
-     0.444,
-     0.408,
-     0.35,
-     0.378
+     0.412,
+     0.367,
+     0.349,
+     0.293,
+     0.319
     ],
     "ok": true
    },
@@ -470,11 +470,11 @@
     "normalized_equal": true,
     "text_first": "篩の観測",
     "seconds": [
-     2.04,
-     1.803,
-     1.965,
-     1.833,
-     2.043
+     1.76,
+     1.483,
+     1.472,
+     1.434,
+     1.399
     ],
     "ok": true
    },
@@ -499,11 +499,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.216,
-     0.191,
-     0.202,
-     0.156,
-     0.224
+     0.144,
+     0.131,
+     0.161,
+     0.126,
+     0.108
     ],
     "ok": true,
     "note": "half resolution Japanese page"
@@ -529,11 +529,11 @@
     "normalized_equal": true,
     "text_first": "ffj(T)tR:giJ",
     "seconds": [
-     0.393,
-     0.389,
-     0.443,
-     0.394,
-     0.395
+     0.251,
+     0.306,
+     0.391,
+     0.305,
+     0.306
     ],
     "ok": true
    },
@@ -558,11 +558,11 @@
     "normalized_equal": true,
     "text_first": "篩の観測",
     "seconds": [
-     2.025,
-     1.884,
-     1.714,
-     2.224,
-     1.651
+     1.413,
+     1.401,
+     1.586,
+     1.44,
+     1.609
     ],
     "ok": true
    },
@@ -577,7 +577,7 @@
   ]
  },
  "macos-intel": {
-  "runner": "GitHub Actions 1000003235",
+  "runner": "GitHub Actions 1000003315",
   "records": [
    {
     "kind": "input",
@@ -602,28 +602,28 @@
     "kind": "swift-compile",
     "variant": "cgpdf",
     "ok": false,
-    "seconds": 37.01,
+    "seconds": 33.125,
     "error": ":58:18: note: 'CGPDFPageGetBoxRect' was obsoleted in Swift 3 56 | or `box' is not a valid CGPDFBox. */ 57 | 58 | CG_EXTERN CGRect CGPDFPageGetBoxRect(CGPDFPageRef cg_nullable page, CGPDFBox box) | `- note: 'CGPDFPageGetBoxRect' was obsoleted in Swift 3 59 | API_AVAILABLE(macos(10.3), ios(2.0)); 60 |"
    },
    {
     "kind": "swift-compile",
     "variant": "pdfkit",
     "ok": true,
-    "seconds": 4.196,
+    "seconds": 2.508,
     "error": null
    },
    {
     "kind": "swift-compile",
     "variant": "cgpdf-url",
     "ok": false,
-    "seconds": 1.244,
+    "seconds": 0.79,
     "error": ":58:18: note: 'CGPDFPageGetBoxRect' was obsoleted in Swift 3 56 | or `box' is not a valid CGPDFBox. */ 57 | 58 | CG_EXTERN CGRect CGPDFPageGetBoxRect(CGPDFPageRef cg_nullable page, CGPDFBox box) | `- note: 'CGPDFPageGetBoxRect' was obsoleted in Swift 3 59 | API_AVAILABLE(macos(10.3), ios(2.0)); 60 |"
    },
    {
     "kind": "swift-compile",
     "variant": "cgpdf-overlay",
     "ok": false,
-    "seconds": 1.131,
+    "seconds": 1.236,
     "error": "GPDFPage' has no member 'Box' 89 | // The Swift overlay spelling with the fully qualified nested 90 | // enum, kept for the record. 91 | return page.getBoxRect(CGPDFPage.Box.mediaBox) | `- error: type 'CGPDFPage' has no member 'Box' 92 | #else 93 | // The C spelling with the explicitly named C enum."
    },
    {
@@ -647,11 +647,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.594,
-     0.375,
-     0.381,
-     0.385,
-     0.412
+     1.063,
+     0.612,
+     0.407,
+     0.344,
+     0.29
     ],
     "ok": true
    },
@@ -676,11 +676,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.429,
-     0.382,
-     0.522,
-     0.387,
-     0.417
+     0.296,
+     0.303,
+     0.372,
+     0.377,
+     0.403
     ],
     "ok": true
    },
@@ -705,11 +705,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.22,
-     0.195,
-     0.192,
-     0.198,
-     0.197
+     0.199,
+     0.182,
+     0.173,
+     0.17,
+     0.174
     ],
     "ok": true
    },
@@ -734,11 +734,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.197,
-     0.196,
-     0.191,
-     0.197,
-     0.196
+     0.177,
+     0.182,
+     0.178,
+     0.173,
+     0.183
     ],
     "ok": true
    },
@@ -755,19 +755,19 @@
      792
     ],
     "sha256": [
-     "1a4131731baf3c7a7e6fd242fafa1491f4c1dc2f297dbc79baed3d7f2bb59833",
-     "1a4131731baf3c7a7e6fd242fafa1491f4c1dc2f297dbc79baed3d7f2bb59833",
-     "1a4131731baf3c7a7e6fd242fafa1491f4c1dc2f297dbc79baed3d7f2bb59833",
-     "1a4131731baf3c7a7e6fd242fafa1491f4c1dc2f297dbc79baed3d7f2bb59833",
-     "1a4131731baf3c7a7e6fd242fafa1491f4c1dc2f297dbc79baed3d7f2bb59833"
+     "bb3044a141ff3c35e1f444b13858a1d09c327f4b48159fa6d4dcdc1d69ae3d89",
+     "bb3044a141ff3c35e1f444b13858a1d09c327f4b48159fa6d4dcdc1d69ae3d89",
+     "bb3044a141ff3c35e1f444b13858a1d09c327f4b48159fa6d4dcdc1d69ae3d89",
+     "bb3044a141ff3c35e1f444b13858a1d09c327f4b48159fa6d4dcdc1d69ae3d89",
+     "bb3044a141ff3c35e1f444b13858a1d09c327f4b48159fa6d4dcdc1d69ae3d89"
     ],
     "sha_equal": true,
     "seconds": [
-     0.147,
-     0.127,
-     0.138,
-     0.135,
-     0.134
+     0.157,
+     0.134,
+     0.124,
+     0.12,
+     0.112
     ],
     "ok": true,
     "note": "renders the first page only"
@@ -800,11 +800,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.933,
-     0.455,
-     0.417,
-     0.335,
-     0.363
+     0.686,
+     0.345,
+     0.255,
+     0.218,
+     0.203
     ],
     "ok": true,
     "note": "renders the first page only"
@@ -893,11 +893,11 @@
     "normalized_equal": true,
     "text_first": "SIEVE 2026",
     "seconds": [
-     2.086,
-     0.475,
-     0.429,
-     0.59,
-     0.35
+     1.04,
+     0.295,
+     0.294,
+     0.301,
+     0.287
     ],
     "ok": true
    },
@@ -922,11 +922,11 @@
     "normalized_equal": true,
     "text_first": "SIEVE 2026",
     "seconds": [
-     3.855,
-     1.896,
-     1.828,
-     2.391,
-     2.263
+     3.242,
+     2.155,
+     1.938,
+     1.747,
+     2.04
     ],
     "ok": true
    },
@@ -951,11 +951,11 @@
     "normalized_equal": true,
     "text_first": "ffjcf)tR:BIJ",
     "seconds": [
-     0.468,
-     0.447,
-     0.398,
-     0.373,
-     0.361
+     0.328,
+     0.308,
+     0.343,
+     0.331,
+     0.331
     ],
     "ok": true
    },
@@ -980,11 +980,11 @@
     "normalized_equal": true,
     "text_first": "篩の観測",
     "seconds": [
-     2.771,
-     2.442,
-     1.833,
-     1.89,
-     4.318
+     2.536,
+     1.623,
+     1.309,
+     1.394,
+     1.592
     ],
     "ok": true
    },
@@ -1009,11 +1009,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.524,
-     0.367,
-     0.257,
-     0.233,
-     0.252
+     0.289,
+     0.304,
+     0.28,
+     0.278,
+     0.285
     ],
     "ok": true,
     "note": "half resolution Japanese page"
@@ -1039,11 +1039,11 @@
     "normalized_equal": true,
     "text_first": "Rffja)IR:BIJ",
     "seconds": [
-     0.487,
-     0.314,
-     0.317,
-     0.307,
-     0.273
+     0.608,
+     0.356,
+     0.325,
+     0.352,
+     0.336
     ],
     "ok": true
    },
@@ -1068,11 +1068,11 @@
     "normalized_equal": true,
     "text_first": "篩の観測",
     "seconds": [
-     2.521,
-     2.307,
-     2.525,
-     2.015,
-     1.753
+     2.479,
+     3.223,
+     1.666,
+     1.889,
+     2.366
     ],
     "ok": true
    },
@@ -1087,7 +1087,7 @@
   ]
  },
  "windows": {
-  "runner": "GitHub Actions 1000003232",
+  "runner": "GitHub Actions 1000003312",
   "records": [
    {
     "kind": "input",
@@ -1130,11 +1130,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     3.974,
-     0.608,
-     0.612,
-     0.607,
-     0.615
+     3.487,
+     0.641,
+     0.666,
+     0.643,
+     0.645
     ],
     "ok": true
    },
@@ -1160,11 +1160,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.622,
-     0.613,
-     0.647,
-     0.624,
-     0.615
+     0.645,
+     0.648,
+     0.654,
+     0.644,
+     0.647
     ],
     "ok": true
    },
@@ -1246,11 +1246,11 @@
     "normalized_equal": true,
     "text_first": "SIEVE 2026",
     "seconds": [
-     0.646,
-     0.495,
-     0.517,
-     0.492,
-     0.502
+     0.657,
+     0.526,
+     0.53,
+     0.516,
+     0.523
     ],
     "ok": true
    },
@@ -1318,11 +1318,11 @@
     ],
     "sha_equal": true,
     "seconds": [
-     0.52,
-     0.532,
-     0.526,
-     0.529,
-     0.532
+     0.571,
+     0.562,
+     0.567,
+     0.573,
+     0.568
     ],
     "ok": true,
     "note": "half resolution Japanese page"
@@ -1378,8 +1378,8 @@
     "os_name": "Windows-2025Server-10.0.26100-SP0",
     "python": "3.12.10",
     "is_admin": true,
-    "powershell": "5.1.26100.33822",
-    "pwsh": "7.6.10"
+    "powershell": "5.1.26100.34029",
+    "pwsh": "7.6.11"
    }
   ]
  }
