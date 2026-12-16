@@ -624,11 +624,17 @@ def _write_scripts(folder, system):
 # in English and Japanese.  The helper's source rides the module as a
 # string; the run writes it into the cache folder and compiles it once
 # with swiftc, the binary name keyed by the source's sha256, so an
-# unchanged source never compiles again.  The cache folder sits in the
-# settings home the storage module roots at.  Without a compiler the
-# run falls back to the JXA script's OCR, which answers English only;
-# the other languages say the closed word runtime_missing.  The page
-# raster and the language list stay on the JXA script in both shapes.
+# unchanged source never compiles again.  The compile walks every
+# swiftc seat that is a file, in the tried order, until one seat
+# produces the binary (the macos-15 main run measured the toolchain
+# seat answering without the binary on the runner the shim carries),
+# and the compiler call carries the probed developer directory in
+# DEVELOPER_DIR when the parent names none.  The cache folder sits in
+# the settings home the storage module roots at.  Without a compiler
+# the run falls back to the JXA script's OCR, which answers English
+# only; the other languages say the closed word runtime_missing.  The
+# page raster and the language list stay on the JXA script in both
+# shapes.
 # ---------------------------------------------------------------------------
 
 SWIFT_SOURCE_NAME = "sieve_tray_ocr_mac.swift"
@@ -754,13 +760,21 @@ def swiftc_compiler_candidates(devdir):
 
 def resolve_swift_compiler(candidates):
     """The first seat that is a file, or ``None``.  A seat that sits
-    there but does not run dies at the spawn and rides the same
-    fallback a failed compile rides - the resolve only owes the run a
-    seat that is really there."""
+    there but does not run hands the compile to the next real seat
+    (the compile walks every real seat, the 2.31.0 shape below) - the
+    resolve only owes the diagnosis the seat the compile tries first."""
     for seat in candidates:
         if seat and Path(seat).is_file():
             return str(seat)
     return None
+
+
+def real_swift_seats(candidates):
+    """The seats that are really there, in the list's own order - the
+    compile walks exactly these.  A directory in the seat list is no
+    compiler either."""
+    return [str(seat) for seat in candidates
+            if seat and Path(seat).is_file()]
 
 
 def swiftc_argv(compiler, source_path, binary_path):
@@ -902,17 +916,22 @@ _COMPILE_ENV_NAMES = ("HOME", "TMPDIR", "TEMP", "SDKROOT",
                       "MACOSX_DEPLOYMENT_TARGET")
 
 
-def build_compile_env(base_env, tmp_dir):
+def build_compile_env(base_env, tmp_dir, devdir=None):
     """The compiler call's environment: the script allowlist (PATH,
     LANG) plus the toolchain's own names above, the parent's, when set
     - nothing else passes, so the parent's tokens and keys stay with
-    the parent.  The compile rides this; the scripts keep the plain
-    allowlist."""
+    the parent.  A probed developer directory answers DEVELOPER_DIR
+    when the parent carries none, so the toolchain seat and the shim
+    both resolve their SDK from the directory the probe measured (the
+    runner's own environment names none of them).  The compile rides
+    this; the scripts keep the plain allowlist."""
     env = build_env(base_env, False, tmp_dir)
     for name in _COMPILE_ENV_NAMES:
         value = base_env.get(name)
         if value is not None:
             env[name] = value
+    if devdir and "DEVELOPER_DIR" not in env:
+        env["DEVELOPER_DIR"] = str(devdir)
     return env
 
 
@@ -1105,13 +1124,15 @@ class OcrRunner:
 
     # -- the pieces ------------------------------------------------------
 
-    def _call(self, argv, tmp_dir, compile=False):
+    def _call(self, argv, tmp_dir, compile=False, devdir=None):
         """One script call inside the budget; ``timeout`` answers when
         the tree died on the budget.  The compile call rides the
-        compiler's own environment (the toolchain's SDK seats); the
+        compiler's own environment (the toolchain's SDK seats, and the
+        probed developer directory where the parent names none); the
         scripts keep the plain allowlist."""
-        env = build_compile_env(self.env_base, tmp_dir) if compile \
-            else build_env(self.env_base, self.windows, tmp_dir)
+        env = build_compile_env(self.env_base, tmp_dir, devdir) \
+            if compile else build_env(self.env_base, self.windows,
+                                      tmp_dir)
         return _run_call(argv, env, self.timeout_s, runner=self)
 
     def _fail(self, result, word):
@@ -1151,10 +1172,15 @@ class OcrRunner:
     def _swift_binary(self, tmp_dir):
         """The compiled Vision helper's path, or ``None``: a cache hit
         answers without any OS call; a miss probes ``xcode-select -p``,
-        picks the first swiftc seat that is a file (the developer
+        walks every swiftc seat that is a file (the developer
         directory's bin, the Xcode toolchain, the system shim), writes
-        the source and compiles once inside the budget.  Every
-        failure - no seat, a failed, timed-out or unspawnable compile
+        the source and compiles inside the budget, seat by seat, until
+        one seat produces the binary.  The 2.31.0 main run measured
+        the walk's own why: the toolchain seat that is a file does not
+        carry the compile the shim carries on the same runner, so one
+        resolved seat is not enough - a seat that answers without the
+        binary hands the compile to the next real seat.  Every failure
+        - no seat, every seat failed, timed-out or unspawnable
         - answers ``None`` and the run falls back to the JXA route."""
         if self.cache_dir is None:
             return None
@@ -1163,9 +1189,8 @@ class OcrRunner:
         if binary.exists():
             return str(binary)
         devdir = probe_swift_compiler(self.env_base, self.timeout_s)
-        compiler = resolve_swift_compiler(
-            swiftc_compiler_candidates(devdir))
-        if not compiler:
+        seats = real_swift_seats(swiftc_compiler_candidates(devdir))
+        if not seats:
             return None
         if self._stopped_now():
             return None
@@ -1179,25 +1204,31 @@ class OcrRunner:
         except OSError:
             return None
         building = binary.with_name(stem + ".building")
-        try:
-            building.unlink()
-        except OSError:
-            pass
-        try:
-            outcome = self._call(swiftc_argv(compiler, source, building),
-                                 tmp_dir, compile=True)
-        except OSError:
-            # the seat died between the check and the spawn: the
-            # compiler's own crash rides the same fallback the other
-            # compile failures ride, it never leaves the class
-            return None
-        if outcome != "ok" or not building.exists():
-            return None
-        try:
-            os.replace(building, binary)
-        except OSError:
-            return None
-        return str(binary)
+        for seat in seats:
+            if self._stopped_now():
+                return None
+            try:
+                building.unlink()
+            except OSError:
+                pass
+            try:
+                outcome = self._call(swiftc_argv(seat, source, building),
+                                     tmp_dir, compile=True,
+                                     devdir=devdir)
+            except OSError:
+                # the seat died between the check and the spawn: the
+                # next real seat carries the compile, the same way a
+                # failed answer does
+                continue
+            if outcome == "ok" and building.exists():
+                try:
+                    os.replace(building, binary)
+                except OSError:
+                    return None
+                return str(binary)
+            # the seat answered without the binary: the next real seat
+            # carries the compile
+        return None
 
     def _run_checked(self, result):
         src = Path(self.job["src"])
