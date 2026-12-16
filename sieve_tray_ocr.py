@@ -860,6 +860,32 @@ def build_env(base_env, windows, tmp_dir):
     return env
 
 
+# the compile's own environment names: the toolchain reads its SDK and
+# toolchain seats from these (SDKROOT, DEVELOPER_DIR, TOOLCHAINS), the
+# target floor from MACOSX_DEPLOYMENT_TARGET and the module cache
+# seats from HOME, TMPDIR and TEMP - the script allowlist above misses
+# them, and the measured macos-15 runner compile fell back on exactly
+# that miss (the probe proved the compiler works with the parent's own
+# environment present)
+_COMPILE_ENV_NAMES = ("HOME", "TMPDIR", "TEMP", "SDKROOT",
+                      "DEVELOPER_DIR", "TOOLCHAINS",
+                      "MACOSX_DEPLOYMENT_TARGET")
+
+
+def build_compile_env(base_env, tmp_dir):
+    """The compiler call's environment: the script allowlist (PATH,
+    LANG) plus the toolchain's own names above, the parent's, when set
+    - nothing else passes, so the parent's tokens and keys stay with
+    the parent.  The compile rides this; the scripts keep the plain
+    allowlist."""
+    env = build_env(base_env, False, tmp_dir)
+    for name in _COMPILE_ENV_NAMES:
+        value = base_env.get(name)
+        if value is not None:
+            env[name] = value
+    return env
+
+
 def _resolve_system(system):
     return system if system is not None else platform.system()
 
@@ -1049,10 +1075,13 @@ class OcrRunner:
 
     # -- the pieces ------------------------------------------------------
 
-    def _call(self, argv, tmp_dir):
+    def _call(self, argv, tmp_dir, compile=False):
         """One script call inside the budget; ``timeout`` answers when
-        the tree died on the budget."""
-        env = build_env(self.env_base, self.windows, tmp_dir)
+        the tree died on the budget.  The compile call rides the
+        compiler's own environment (the toolchain's SDK seats); the
+        scripts keep the plain allowlist."""
+        env = build_compile_env(self.env_base, tmp_dir) if compile \
+            else build_env(self.env_base, self.windows, tmp_dir)
         return _run_call(argv, env, self.timeout_s, runner=self)
 
     def _fail(self, result, word):
@@ -1122,7 +1151,7 @@ class OcrRunner:
         except OSError:
             pass
         outcome = self._call(swiftc_argv(compiler, source, building),
-                             tmp_dir)
+                             tmp_dir, compile=True)
         if outcome != "ok" or not building.exists():
             return None
         try:

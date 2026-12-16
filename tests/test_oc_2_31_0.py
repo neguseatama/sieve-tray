@@ -278,6 +278,31 @@ def test_oc_t07_env_allowlist():
                    "TEMP": "/run/dir", "TMP": "/run/dir"}
 
 
+def test_oc_t07b_compile_env_allowlist():
+    # the compiler call rides the plain allowlist plus the toolchain's
+    # own names (the SDK and module cache seats), the parent's, when
+    # set - and nothing else; the scripts keep the plain allowlist
+    env = ocr.build_compile_env(
+        {"PATH": "/x", "LANG": "ja_JP.UTF-8", "SECRET_TOKEN": "s3cret",
+         "HOME": "/real/home", "TMPDIR": "/t", "TEMP": "/t2",
+         "SDKROOT": "/sdk", "DEVELOPER_DIR": "/xcode",
+         "TOOLCHAINS": "org.swift.58", "MACOSX_DEPLOYMENT_TARGET":
+         "13.0", "XPC_FLAGS": "0x1"},
+        "/run/dir")
+    assert env == {"PATH": "/x", "LANG": "ja_JP.UTF-8",
+                   "HOME": "/real/home", "TMPDIR": "/t", "TEMP": "/t2",
+                   "SDKROOT": "/sdk", "DEVELOPER_DIR": "/xcode",
+                   "TOOLCHAINS": "org.swift.58",
+                   "MACOSX_DEPLOYMENT_TARGET": "13.0"}
+    # the parent carries none of the toolchain's names: the allowlist
+    # alone answers
+    assert ocr.build_compile_env({"PATH": "/x", "SECRET_TOKEN": "s"},
+                                 "/run/dir") == {"PATH": "/x"}
+    # the plain allowlist stays as it was
+    assert ocr.build_env({"PATH": "/x", "HOME": "/h"}, False, "/r") \
+        == {"PATH": "/x"}
+
+
 # ---------------------------------------------------------------------------
 # OC-T08: the input gates - the closed words answer before the OS is
 # ever asked (the runner runs with the spawn step booby-trapped)
@@ -846,6 +871,44 @@ def test_oc_t18_real_language_list():
     assert listing["languages"], "the OS lists no recognition language"
 
 
+def _swift_route_diagnosis(tmp_path):
+    """The compile's own measured facts, for the route failure's
+    message: the probe's developer directory, the compiler's presence
+    and version, and the compile under the compile env with the
+    captured stderr.  Only the failure reads this, so the green runs
+    never pay for the extra compile."""
+    facts = {}
+    devdir = ocr.probe_swift_compiler(os.environ, 60)
+    facts["devdir"] = devdir
+    compiler = ocr.swiftc_compiler_path(devdir)
+    facts["compiler"] = compiler
+    facts["compiler_exists"] = bool(compiler) and Path(compiler).exists()
+    if not compiler:
+        return facts
+    version = subprocess.run([compiler, "--version"],
+                             capture_output=True, errors="replace",
+                             text=True, stdin=subprocess.DEVNULL,
+                             timeout=60)
+    facts["version"] = (version.stdout or version.stderr or "").strip()
+    cache = tmp_path / "diagnosis"
+    cache.mkdir(parents=True, exist_ok=True)
+    source = cache / ocr.SWIFT_SOURCE_NAME
+    source.write_text(ocr.SWIFT_OCR_SOURCE, encoding="utf-8",
+                      newline="\n")
+    building = cache / (ocr.swift_binary_stem(ocr.SWIFT_OCR_SOURCE)
+                        + ".building")
+    proc = subprocess.run(ocr.swiftc_argv(compiler, source, building),
+                          env=ocr.build_compile_env(os.environ,
+                                                    str(cache)),
+                          capture_output=True, errors="replace",
+                          text=True, stdin=subprocess.DEVNULL,
+                          timeout=60)
+    facts["returncode"] = proc.returncode
+    facts["binary_written"] = building.exists()
+    facts["stderr"] = (proc.stderr or "").strip()[-500:]
+    return facts
+
+
 @pytest.mark.skipif(
     ocr.ocr_support(platform.system()) == "os_unsupported",
     reason="this OS carries no standard raster or OCR route")
@@ -867,7 +930,11 @@ def test_oc_t19_real_ocr_strings(tmp_path):
     result = ocr.OcrRunner(job, timeout_s=60,
                            cache_dir=str(tmp_path / "cache")).run()
     assert result["word"] is None, result["word"]
-    assert result["route"] == ocr.ocr_support(platform.system())
+    if result["route"] != ocr.ocr_support(platform.system()):
+        raise AssertionError(
+            "route %s fell back; the compile's facts: %s"
+            % (result["route"],
+               json.dumps(_swift_route_diagnosis(tmp_path))))
     row = result["rows"][0]
     assert row["file"] == "sieve_p001.txt"
     text = (out_dir / "sieve_p001.txt").read_text(encoding="utf-8")
