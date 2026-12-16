@@ -9805,6 +9805,37 @@ class OcrPage(QScrollArea):
         self.ocr_progress.setVisible(False)
         self.ocr_notice_label.setText(message)
 
+    def shutdown_thread(self):
+        """The close-time wind-down (the Cohort/Notes pattern): the
+        running call's tree dies first (the stop's own kill, so a real
+        run answers inside the wait), then both background threads
+        quit and join.  A QThread the window's destruction meets
+        mid-run aborts the process - the teardown flush that deletes
+        this page must never race a live thread."""
+        thread = self._ocr_thread
+        if thread is not None:
+            try:
+                running = thread.isRunning()
+            except RuntimeError:
+                running = False  # the wrapper's object is already gone
+            if running:
+                if self._ocr_worker is not None:
+                    try:
+                        self._ocr_worker.runner.kill()
+                    except RuntimeError:
+                        pass
+                thread.quit()
+                thread.wait(5000)
+        thread = self._langs_thread
+        if thread is not None:
+            try:
+                running = thread.isRunning()
+            except RuntimeError:
+                running = False
+            if running:
+                thread.quit()
+                thread.wait(5000)
+
 
 class ReplyPage(QScrollArea):
     """The 2.11.0 reply-check page: takes the receipt of the pack made
@@ -15777,6 +15808,10 @@ class MainWindow(QMainWindow):
         # 2.8.0: the editor's index worker winds down the same way.
         if getattr(self, "editor_page", None) is not None:
             self.editor_page.shutdown_thread()
+        # 2.31.0: the page images & OCR runs wind down the same way -
+        # the page's run and the language fetch each carry a thread.
+        if getattr(self, "ocr_page", None) is not None:
+            self.ocr_page.shutdown_thread()
         super().closeEvent(event)
 
     @staticmethod

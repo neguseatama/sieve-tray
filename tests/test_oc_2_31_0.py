@@ -449,6 +449,55 @@ def test_oc_t09b_manual_stop_kills_the_tree(tmp_path, monkeypatch):
     assert _process_gone(int((tmp_path / "pid.txt").read_text()))
 
 
+def test_oc_t09c_kill_without_getpgid(monkeypatch):
+    """The kill never depends on the process group where the OS does
+    not carry it: on Windows ``os.getpgid`` does not exist and the
+    direct child ends instead - nothing raises (the 2.31.0 CI finding:
+    the stop test died in AttributeError behind the group kill)."""
+    class _FakePopen:
+        def __init__(self):
+            self.pid = 4242
+            self.killed = False
+
+        def poll(self):
+            return None  # alive
+
+        def kill(self):
+            self.killed = True
+
+    def boom(_group):
+        raise AssertionError("the group kill rode the missing getpgid")
+
+    if hasattr(os, "getpgid"):
+        monkeypatch.delattr(os, "getpgid")
+    monkeypatch.setattr(os, "killpg", boom, raising=False)
+    fake = _FakePopen()
+    ocr._kill_tree(fake, False)
+    assert fake.killed
+
+
+def test_oc_t09d_stop_kill_rides_the_running_os(monkeypatch):
+    """The stop's kill rides the running OS the spawn rode, never the
+    job's own system: a Darwin job stopped on the Windows runner dies
+    with the tree walk and a Windows job stopped on a POSIX runner
+    with the group kill (the plans stay the job's, the kill does
+    not)."""
+    seen = {}
+
+    def fake_kill_tree(popen, windows):
+        seen["windows"] = windows
+
+    monkeypatch.setattr(ocr, "_kill_tree", fake_kill_tree)
+    for system in ("Darwin", "Windows"):
+        runner = ocr.OcrRunner(
+            {"op": "raster", "src": "x", "out_dir": "y"}, system=system)
+        runner._popen = object()
+        runner.kill()
+        assert seen["windows"] == sys.platform.startswith("win")
+        assert runner._stopped_now()
+        assert runner._popen is None
+
+
 # ---------------------------------------------------------------------------
 # OC-T10..T11: the registration, the docs wording and the i18n
 # completeness
@@ -632,6 +681,11 @@ def test_oc_t14_gui_language_refresh_and_run(tmp_path, monkeypatch):
         assert _pump(lambda: tr("en", "ocr_word_exists")
                      == page.ocr_notice_label.text())
     finally:
+        # the run and the language fetch each carry a thread: the
+        # close-time wind-down joins them before the reclaim's flush
+        # deletes the page (a flush that meets a live QThread child
+        # aborts the whole pytest process)
+        page.shutdown_thread()
         page.deleteLater()
 
 
@@ -655,6 +709,7 @@ def test_oc_t15_gui_stop_click(monkeypatch):
         assert runner.killed
         assert page.ocr_notice_label.text() == tr("en", "ocr_word_failed")
     finally:
+        page.shutdown_thread()
         page.deleteLater()
 
 

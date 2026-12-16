@@ -267,6 +267,11 @@ _JXA_SCRIPT = r"""
 
 ObjC.import('Cocoa');
 ObjC.import('ImageIO');
+// PDFKit rides the Quartz framework: without this import $.PDFDocument
+// is undefined and every raster dies before the first page (the probe
+// rounds measured the import on the release runners; Cocoa alone does
+// not carry PDFKit).
+ObjC.import('Quartz');
 ObjC.import('Vision');
 
 var NSUTF8 = 4;
@@ -923,7 +928,10 @@ _CREATE_NEW_PROCESS_GROUP = 0x200
 
 def _kill_tree(popen, windows):
     """Kill one process and its children, synchronously enough for the
-    caller's next ``wait()`` to be final."""
+    caller's next ``wait()`` to be final.  The mechanics ride the
+    running OS the spawn rode: the POSIX group kill needs
+    ``os.getpgid`` (it does not exist on Windows) and a call that
+    reaches this shape without it ends the direct child instead."""
     try:
         if popen.poll() is not None:
             return
@@ -931,12 +939,14 @@ def _kill_tree(popen, windows):
             subprocess.run(
                 ["taskkill", "/T", "/F", "/PID", str(popen.pid)],
                 capture_output=True, timeout=15)
-        else:
+        elif hasattr(os, "getpgid"):
             try:
                 group = os.getpgid(popen.pid)
             except ProcessLookupError:
                 return
             os.killpg(group, signal.SIGKILL)
+        else:
+            popen.kill()
     except (OSError, subprocess.SubprocessError, ValueError):
         pass
 
@@ -1024,12 +1034,14 @@ class OcrRunner:
 
     def kill(self):
         """Stop the running call's whole process tree (any thread, any
-        time)."""
+        time).  The kill rides the running OS the spawn rode - the
+        job's own system decides the plan, never the kill (a Darwin
+        job stopped on the Windows runner dies with the tree walk)."""
         with self._lock:
             self._stopped = True
             popen, self._popen = self._popen, None
         if popen is not None:
-            _kill_tree(popen, self.windows)
+            _kill_tree(popen, sys.platform.startswith("win"))
 
     def _stopped_now(self):
         with self._lock:
