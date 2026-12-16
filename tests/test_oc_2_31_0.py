@@ -243,6 +243,21 @@ def test_oc_t06_argv_plans():
             / "usr" / "bin" / "swiftc")
     assert ocr.swiftc_compiler_path("") is None
     assert ocr.swiftc_compiler_path(None) is None
+    seats = ocr.swiftc_compiler_candidates(
+        "/Applications/Xcode.app/Contents/Developer")
+    assert seats == [str(Path("/Applications/Xcode.app/Contents/"
+                              "Developer") / "usr" / "bin" / "swiftc"),
+                     str(Path("/Applications/Xcode.app/Contents/"
+                              "Developer") / "Toolchains"
+                          / "XcodeDefault.xctoolchain" / "usr" / "bin"
+                          / "swiftc"),
+                     "/usr/bin/swiftc"]
+    assert ocr.swiftc_compiler_candidates("") == []
+    assert ocr.swiftc_compiler_candidates(None) == []
+    assert ocr.resolve_swift_compiler([]) is None
+    assert ocr.resolve_swift_compiler(["/no/such/swiftc"]) is None
+    assert ocr.resolve_swift_compiler(
+        ["/no/such/swiftc", str(Path(__file__))]) == str(Path(__file__))
     assert ocr.swiftc_argv("/c", "/s.swift", "/b") == \
         ["/c", "/s.swift", "-o", "/b"]
     assert ocr.swift_ocr_argv("/b", "/i.png", "ja-JP", "/o.txt",
@@ -301,6 +316,31 @@ def test_oc_t07b_compile_env_allowlist():
     # the plain allowlist stays as it was
     assert ocr.build_env({"PATH": "/x", "HOME": "/h"}, False, "/r") \
         == {"PATH": "/x"}
+
+
+def test_oc_t07c_swift_compiler_seats(tmp_path):
+    # the resolve answers the first seat that is a file, in the list's
+    # own order; a seat that is not there hands the compile to the
+    # next one - the macos-15 release runner's Xcode ships no usr/bin
+    # seat, so there the toolchain seat or the system shim carries it.
+    # A seat that sits but does not run dies at the spawn, and the
+    # runner turns that into the fallback (OC-T20e).
+    missing = tmp_path / "nowhere" / "swiftc"
+    toolchain = (tmp_path / "Developer" / "Toolchains"
+                 / "XcodeDefault.xctoolchain" / "usr" / "bin"
+                 / "swiftc")
+    toolchain.parent.mkdir(parents=True)
+    toolchain.write_text("#!/bin/sh\n", encoding="utf-8")
+    assert ocr.resolve_swift_compiler(
+        [str(missing), str(toolchain)]) == str(toolchain)
+    primary = tmp_path / "Developer" / "usr" / "bin" / "swiftc"
+    primary.parent.mkdir(parents=True)
+    primary.write_text("#!/bin/sh\n", encoding="utf-8")
+    assert ocr.resolve_swift_compiler(
+        [str(primary), str(toolchain)]) == str(primary)
+    # a directory in the seat list is no compiler either
+    assert ocr.resolve_swift_compiler(
+        [str(primary.parent), str(toolchain)]) == str(toolchain)
 
 
 # ---------------------------------------------------------------------------
@@ -873,22 +913,36 @@ def test_oc_t18_real_language_list():
 
 def _swift_route_diagnosis(tmp_path):
     """The compile's own measured facts, for the route failure's
-    message: the probe's developer directory, the compiler's presence
-    and version, and the compile under the compile env with the
-    captured stderr.  Only the failure reads this, so the green runs
-    never pay for the extra compile."""
-    facts = {}
-    devdir = ocr.probe_swift_compiler(os.environ, 60)
+    message: the probe's developer directory, every seat's presence,
+    the resolved compiler's version, and the compile under the compile
+    env with the captured stderr.  The diagnosis never raises - a
+    route failure's message must not become a crash of its own (the
+    measured macos-15 failure died exactly here, on the version spawn
+    of a seat that is not there) - so every OS ask rides its own
+    try.  Only the failure reads this, so the green runs never pay
+    for the extra compile."""
+    facts = {"seats": {}}
+    try:
+        devdir = ocr.probe_swift_compiler(os.environ, 60)
+    except OSError as error:
+        facts["probe"] = repr(error)
+        devdir = None
     facts["devdir"] = devdir
-    compiler = ocr.swiftc_compiler_path(devdir)
+    seats = ocr.swiftc_compiler_candidates(devdir)
+    for seat in seats:
+        facts["seats"][seat] = Path(seat).is_file()
+    compiler = ocr.resolve_swift_compiler(seats)
     facts["compiler"] = compiler
-    facts["compiler_exists"] = bool(compiler) and Path(compiler).exists()
     if not compiler:
         return facts
-    version = subprocess.run([compiler, "--version"],
-                             capture_output=True, errors="replace",
-                             text=True, stdin=subprocess.DEVNULL,
-                             timeout=60)
+    try:
+        version = subprocess.run([compiler, "--version"],
+                                 capture_output=True, errors="replace",
+                                 text=True, stdin=subprocess.DEVNULL,
+                                 timeout=60)
+    except OSError as error:
+        facts["version"] = "spawn failed: %r" % error
+        return facts
     facts["version"] = (version.stdout or version.stderr or "").strip()
     cache = tmp_path / "diagnosis"
     cache.mkdir(parents=True, exist_ok=True)
@@ -897,12 +951,15 @@ def _swift_route_diagnosis(tmp_path):
                       newline="\n")
     building = cache / (ocr.swift_binary_stem(ocr.SWIFT_OCR_SOURCE)
                         + ".building")
-    proc = subprocess.run(ocr.swiftc_argv(compiler, source, building),
-                          env=ocr.build_compile_env(os.environ,
-                                                    str(cache)),
-                          capture_output=True, errors="replace",
-                          text=True, stdin=subprocess.DEVNULL,
-                          timeout=60)
+    try:
+        proc = subprocess.run(
+            ocr.swiftc_argv(compiler, source, building),
+            env=ocr.build_compile_env(os.environ, str(cache)),
+            capture_output=True, errors="replace", text=True,
+            stdin=subprocess.DEVNULL, timeout=60)
+    except OSError as error:
+        facts["compile"] = "spawn failed: %r" % error
+        return facts
     facts["returncode"] = proc.returncode
     facts["binary_written"] = building.exists()
     facts["stderr"] = (proc.stderr or "").strip()[-500:]
@@ -1117,3 +1174,34 @@ def test_oc_t20d_swift_cache_key():
     assert re.fullmatch(r"sieve-ocr-[0-9a-f]{64}", stem)
     assert ocr.swift_binary_stem(ocr.SWIFT_OCR_SOURCE) == stem
     assert ocr.swift_binary_stem(ocr.SWIFT_OCR_SOURCE + " ") != stem
+
+
+def test_oc_t20e_compile_spawn_failure_falls_back(tmp_path,
+                                                  monkeypatch):
+    """The compile's own spawn dying - the seat gone between the
+    check and the spawn, FileNotFoundError and its OSError kin - is
+    the fallback's shape too: no traceback leaves the runner, the
+    non-English language says runtime_missing with nothing written
+    and the route word stays the closed fallback one."""
+    _no_spawn(monkeypatch)
+    cache = tmp_path / "cache"
+    dev = tmp_path / "dev"
+    (dev / "usr" / "bin").mkdir(parents=True)
+    (dev / "usr" / "bin" / "swiftc").write_text("")
+    monkeypatch.setattr(ocr, "probe_swift_compiler",
+                        lambda *a, **k: str(dev))
+
+    def spawn_dies(argv, _env, _timeout_s=None, runner=None):
+        raise FileNotFoundError(2, "No such file or directory",
+                                argv[0])
+
+    monkeypatch.setattr(ocr, "_run_call", spawn_dies)
+    job = {"op": "ocr", "src": str(_two_page_pdf(tmp_path)),
+           "out_dir": str(tmp_path), "ranges_text": "1",
+           "language": "ja-JP"}
+    result = ocr.OcrRunner(job, system="Darwin",
+                           cache_dir=str(cache)).run()
+    assert result["word"] == "runtime_missing"
+    assert result["route"] == "vision-jxa"
+    assert not list(cache.glob("*.building"))
+    assert not list(tmp_path.glob("plain_p001.txt"))

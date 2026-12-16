@@ -733,6 +733,36 @@ def swiftc_compiler_path(devdir):
     return str(Path(devdir) / "usr" / "bin" / "swiftc")
 
 
+def swiftc_compiler_candidates(devdir):
+    """The swiftc seats one developer directory offers, in the tried
+    order: the developer directory's own bin (the Xcode shim, and the
+    whole answer of a Command Line Tools install), the Xcode
+    toolchain's real binary, and the system shim at ``/usr/bin``,
+    whose dispatch rides ``xcode-select``'s answer and the toolchain
+    names the compile env carries.  The macos-15 release runner ships
+    its Xcode without the ``usr/bin`` seat, so there the toolchain
+    seat or the shim carries the compile.  No developer directory,
+    no seat."""
+    if not devdir:
+        return []
+    root = Path(devdir)
+    return [swiftc_compiler_path(devdir),
+            str(root / "Toolchains" / "XcodeDefault.xctoolchain"
+                / "usr" / "bin" / "swiftc"),
+            "/usr/bin/swiftc"]
+
+
+def resolve_swift_compiler(candidates):
+    """The first seat that is a file, or ``None``.  A seat that sits
+    there but does not run dies at the spawn and rides the same
+    fallback a failed compile rides - the resolve only owes the run a
+    seat that is really there."""
+    for seat in candidates:
+        if seat and Path(seat).is_file():
+            return str(seat)
+    return None
+
+
 def swiftc_argv(compiler, source_path, binary_path):
     """The compile's argv, in the measured plain form."""
     return [str(compiler), str(source_path), "-o", str(binary_path)]
@@ -1121,9 +1151,11 @@ class OcrRunner:
     def _swift_binary(self, tmp_dir):
         """The compiled Vision helper's path, or ``None``: a cache hit
         answers without any OS call; a miss probes ``xcode-select -p``,
-        writes the source and compiles once inside the budget.  Every
-        failure - no compiler, a failed or timed-out compile - answers
-        ``None`` and the run falls back to the JXA route."""
+        picks the first swiftc seat that is a file (the developer
+        directory's bin, the Xcode toolchain, the system shim), writes
+        the source and compiles once inside the budget.  Every
+        failure - no seat, a failed, timed-out or unspawnable compile
+        - answers ``None`` and the run falls back to the JXA route."""
         if self.cache_dir is None:
             return None
         stem = swift_binary_stem(SWIFT_OCR_SOURCE)
@@ -1131,8 +1163,9 @@ class OcrRunner:
         if binary.exists():
             return str(binary)
         devdir = probe_swift_compiler(self.env_base, self.timeout_s)
-        compiler = swiftc_compiler_path(devdir)
-        if not compiler or not Path(compiler).exists():
+        compiler = resolve_swift_compiler(
+            swiftc_compiler_candidates(devdir))
+        if not compiler:
             return None
         if self._stopped_now():
             return None
@@ -1150,8 +1183,14 @@ class OcrRunner:
             building.unlink()
         except OSError:
             pass
-        outcome = self._call(swiftc_argv(compiler, source, building),
-                             tmp_dir, compile=True)
+        try:
+            outcome = self._call(swiftc_argv(compiler, source, building),
+                                 tmp_dir, compile=True)
+        except OSError:
+            # the seat died between the check and the spawn: the
+            # compiler's own crash rides the same fallback the other
+            # compile failures ride, it never leaves the class
+            return None
         if outcome != "ok" or not building.exists():
             return None
         try:
