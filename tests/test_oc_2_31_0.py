@@ -530,6 +530,11 @@ def test_oc_t13_gui_operation_toggle():
         page.ocr_op_combo.setCurrentIndex(0)
         assert page.ocr_result_table.horizontalHeaderItem(1).text() == \
             tr("ja", "ocr_col_dims")
+        # the page ranges ride one shared row above both panels: the
+        # written text survives the operation switch
+        page.ocr_ranges_edit.setText("1-2")
+        page.ocr_op_combo.setCurrentIndex(1)
+        assert page.ocr_ranges_edit.text() == "1-2"
     finally:
         page.deleteLater()
 

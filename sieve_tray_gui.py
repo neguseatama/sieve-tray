@@ -9496,6 +9496,18 @@ class OcrPage(QScrollArea):
         src_row.addWidget(self.ocr_input_clear_button)
         layout.addLayout(src_row)
 
+        # -- the page ranges: one shared row for both operations (the
+        # raster writes one image per written page, the OCR reads the
+        # written pages of the PDF; an image input never reads it)
+        ranges_row = QHBoxLayout()
+        ranges_row.addWidget(QLabel(self._("ocr_ranges_label")))
+        self.ocr_ranges_edit = QLineEdit()
+        self.ocr_ranges_edit.setPlaceholderText(
+            self._("ocr_ranges_label"))
+        self.ocr_ranges_edit.setToolTip(self._("ocr_ranges_tooltip"))
+        ranges_row.addWidget(self.ocr_ranges_edit, stretch=1)
+        layout.addLayout(ranges_row)
+
         self.ocr_panels = QStackedWidget()
         self.ocr_panels.addWidget(self._build_raster_panel())
         self.ocr_panels.addWidget(self._build_ocr_panel())
@@ -9553,13 +9565,7 @@ class OcrPage(QScrollArea):
     def _build_raster_panel(self):
         panel = QWidget(self)
         grid = QGridLayout(panel)
-        grid.addWidget(QLabel(self._("ocr_ranges_label")), 0, 0)
-        self.ocr_ranges_edit = QLineEdit()
-        self.ocr_ranges_edit.setPlaceholderText(
-            self._("ocr_ranges_label"))
-        self.ocr_ranges_edit.setToolTip(self._("ocr_ranges_tooltip"))
-        grid.addWidget(self.ocr_ranges_edit, 0, 1)
-        grid.addWidget(QLabel(self._("ocr_dpi_label")), 1, 0)
+        grid.addWidget(QLabel(self._("ocr_dpi_label")), 0, 0)
         self.ocr_dpi_combo = QComboBox()
         self.ocr_dpi_combo.setToolTip(self._("ocr_dpi_tooltip"))
         for dpi in ocr_model.DPI_CHOICES:
@@ -9567,7 +9573,7 @@ class OcrPage(QScrollArea):
                 self._("ocr_dpi_value", n=dpi), dpi)
         self.ocr_dpi_combo.setCurrentIndex(
             ocr_model.DPI_CHOICES.index(ocr_model.DEFAULT_DPI))
-        grid.addWidget(self.ocr_dpi_combo, 1, 1)
+        grid.addWidget(self.ocr_dpi_combo, 0, 1)
         grid.setColumnStretch(1, 1)
         return panel
 
@@ -9719,9 +9725,9 @@ class OcrPage(QScrollArea):
             self.clear_results()
             self.ocr_notice_label.setText(self._("ocr_need_input"))
             return
-        job = {"op": op, "src": src, "out_dir": out_dir}
+        job = {"op": op, "src": src, "out_dir": out_dir,
+               "ranges_text": self.ocr_ranges_edit.text()}
         if op == "raster":
-            job["ranges_text"] = self.ocr_ranges_edit.text()
             job["dpi"] = self.ocr_dpi_combo.currentData()
         else:
             if self.ocr_lang_combo.count() == 0:

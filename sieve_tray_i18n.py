@@ -2072,8 +2072,9 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "ocr_output_tooltip": "Every written file lands here.",
         "ocr_output_pick": "Choose folder...",
         "ocr_ranges_label": "Page ranges",
-        "ocr_ranges_tooltip": "The pages to write: 1-2,3. One output "
-                              "per written page.",
+        "ocr_ranges_tooltip": "The pages to read: 1-2,3. One output "
+                              "per written page. An image input reads "
+                              "no ranges.",
         "ocr_dpi_label": "Resolution",
         "ocr_dpi_value": "{n} dpi",
         "ocr_dpi_tooltip": "The page image's pixel density. 150 dpi is "
@@ -3990,7 +3991,8 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "ocr_output_tooltip": "書いたファイルはすべてここに入ります。",
         "ocr_output_pick": "フォルダを選ぶ...",
         "ocr_ranges_label": "ページ範囲",
-        "ocr_ranges_tooltip": "書くページ: 1-2,3。書いたページごとに 1 つの出力。",
+        "ocr_ranges_tooltip": "読むページ: 1-2,3。書いたページごとに 1 つの出力。"
+                              "画像の入力はページ範囲を読みません。",
         "ocr_dpi_label": "解像度",
         "ocr_dpi_value": "{n} dpi",
         "ocr_dpi_tooltip": "ページ画像のピクセルの密度。既定は 150 dpi です。",
