@@ -1,0 +1,86 @@
+name: Probe raster ocr file handoff
+
+# The disposable measurement run for the file-handoff contract of the
+# coming raster/OCR page: the scripts write their results into files
+# (UTF-8, LF) instead of the standard output, and the macOS legs answer
+# whether the Japanese recognition survives the JXA file route in each
+# string-bridging variant.  It fires on pushes to probe branches and on
+# workflow_dispatch, never touches a product file, and the branch
+# carries this workflow only for the measurement.
+
+on:
+  push:
+    branches: ["probe/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: "utf-8"
+
+concurrency:
+  group: probe-raster-ocr-file-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  macos-arm64:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Pillow for the probe input
+        run: python3 -m pip install --quiet pillow || python3 -m pip install --quiet --break-system-packages pillow
+      - name: Run the file-handoff probes
+        run: python3 probe/macos/run_jxa_probe.py out
+      - name: Show the probe report
+        if: always()
+        run: cat out/jxa-file-report.json
+      - name: Upload the probe output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-arm64
+          path: out/
+
+  macos-intel:
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Pillow for the probe input
+        run: python3 -m pip install --quiet pillow || python3 -m pip install --quiet --break-system-packages pillow
+      - name: Run the file-handoff probes
+        run: python3 probe/macos/run_jxa_probe.py out
+      - name: Show the probe report
+        if: always()
+        run: cat out/jxa-file-report.json
+      - name: Upload the probe output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-intel
+          path: out/
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Pillow for the probe input
+        shell: cmd
+        run: python -m pip install --quiet pillow || python -m pip install --quiet --break-system-packages pillow
+      - name: Run the file-handoff probes
+        shell: cmd
+        run: python probe\windows\run_file_probe.py out
+      - name: Show the probe report
+        if: always()
+        shell: cmd
+        run: type out\file-report.json
+      - name: Upload the probe output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: out/
