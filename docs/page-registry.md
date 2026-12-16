@@ -1,6 +1,6 @@
 # ページの登録（PAGE_DEFS）
 
-Sieve Tray 2.30.0。サイドバーの 33 行（ページ 27 + 見出し 6）は、
+Sieve Tray 2.31.0。サイドバーの 34 行（ページ 28 + 見出し 6）は、
 `sieve_tray_gui.py` のモジュール層にある **1 か所の登録表 `PAGE_DEFS`** だけで定義される。
 サイドバーの行・「はじめに」のカード・`Ctrl/Cmd+1〜9`・`last_page` の復元・
 ドロップの候補（純関数 `drop_candidates`）は、すべてこの表から作られる。
@@ -23,6 +23,17 @@ Sieve Tray 2.30.0。サイドバーの 33 行（ページ 27 + 見出し 6）は
 なので、ドロップの欄は持たず、候補に現れない（`draw`・`history` と
 同じ形）。「はじめに」のカード `start_card_notes` は `scratch` を
 `attachments` の後に載せる。
+
+2.31.0（ページ画像と OCR のページ）：`ocr` は `grp_tidy` の見出しの下、
+`pdf` の後に 1 行足る（行 34・ページ 28）。`folder_input` は偽
+（2 つの操作は選んだ PDF か画像のファイルそのものを読むので、フォルダの
+ドロップには一致しない）。`file_exts` は `{".pdf", ".png", ".jpg",
+".jpeg"}` — 拡張子は `OCR_FILE_EXTS` という ocr モジュール自身の定数に乗る
+（PDF はページ画像にも文字にするにも読まれ、PNG・JPEG は文字にするで
+読まれる）。`file_delivers` は偽（pdf・probe と同じ発想：一致した
+ファイルはページを開くだけ。ページの入力欄は、ページ専用の
+「ファイルを選ぶ」ボタンで埋める）。「はじめに」のカード
+`start_card_tidy` は `ocr` を `pdf` の後に載せる。
 
 2.29.0（PDF を整えるページ）：`pdf` は `grp_tidy` の見出しの下、
 `normalize` の後に 1 行足る（行 32・ページ 26）。`folder_input` は偽

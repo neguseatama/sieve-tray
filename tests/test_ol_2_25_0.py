@@ -648,14 +648,15 @@ def test_ol_t10_default_bytes_identical(tmp_path):
 
 def test_ol_t11_page_defs_version_and_i18n():
     import sieve_tray
-    assert sieve_tray.__version__ == "2.30.0"
+    assert sieve_tray.__version__ == "2.31.0"
     from sieve_tray_gui import PAGE_DEFS
-    assert len(PAGE_DEFS) == 33
+    assert len(PAGE_DEFS) == 34
     keys = [d["key"] for d in PAGE_DEFS]
     assert keys == ["start", "grp_before_ai", "gate", "crowd", "mask",
                     "doc", "grp_compare", "cohort", "text", "code",
                     "audit", "table_diff", "grp_tidy", "rename", "clean",
-                    "normalize", "pdf", "grp_notes", "editor", "notes", "pack",
+                    "normalize", "pdf", "ocr", "grp_notes", "editor",
+                    "notes", "pack",
                     "reply_check", "export_site", "slides", "attachments",
                     "scratch",
                     "grp_records", "manifest", "draw", "probe",
@@ -753,7 +754,7 @@ def test_ol_t12_wheel_smoke(tmp_path):
         env=dict(os.environ, PYTHONPATH=str(staging)))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
-    assert out["rows"] == 33
+    assert out["rows"] == 34
     for key in ("has_outline", "has_fold_all", "has_expand_all",
                 "has_split", "has_unsplit", "has_split_editor",
                 "has_sync_check", "has_line_ops"):

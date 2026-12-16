@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.31.0] - 2026-12-16
+
+### Added
+- **The Page Images & OCR page**: picked PDF pages become PNG images
+  (75, 150, 200 or 300 dpi) and picked pages and PNG/JPEG images
+  become UTF-8 text files, using the OS's own features only - macOS
+  PDFKit and Vision, Windows OCR. The originals keep their bytes, and
+  an output name that already exists writes nothing.
+- **The language picker lists the languages the OS itself carries**,
+  and the result table carries the page number, the char count or the
+  pixel dimensions and the sha256 of each written file - the
+  recognized text stays in the files.
+- **A run leaves the UI thread and stops cleanly**: one call's whole
+  process tree dies on the 120-second budget or on the stop button,
+  and the page says plainly when an OS has no standard route (Linux).
+
 ## [2.30.0] - 2026-12-15
 
 ### Added

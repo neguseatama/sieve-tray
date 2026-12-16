@@ -567,7 +567,7 @@ def test_sr_t10_registration_and_docs():
     # the page-registry wording stays in step with the table
     registry = (REPO_ROOT / "docs" / "page-registry.md").read_text(
         encoding="utf-8")
-    assert "Sieve Tray 2.30.0" in registry
+    assert "Sieve Tray 2.31.0" in registry
     assert "`scratch` は `grp_notes` の見出しの下" in registry
     for lang in ("en", "ja"):
         assert tr(lang, "scratch_tab") != "scratch_tab"
@@ -852,7 +852,9 @@ def test_sr_t14_wheel_smoke(tmp_path):
         capture_output=True, text=True,
         env=dict(os.environ, PYTHONPATH=""))
     assert proc.returncode == 0, proc.stdout + proc.stderr
-    # the wheel's own module list carries the scratch module
+    # the wheel's own module list carries the scratch module, and the
+    # wheel's version is the tree's own (the ocr module's wheel check
+    # rides the 2.31.0 test file, which installs pypdf for it)
     proc = subprocess.run(
         [str(py), "-c",
          "import sieve_tray_scratch, sieve_tray; "
@@ -860,7 +862,8 @@ def test_sr_t14_wheel_smoke(tmp_path):
         capture_output=True, text=True,
         env=dict(os.environ, PYTHONPATH=""))
     assert proc.returncode == 0, proc.stdout + proc.stderr
-    assert proc.stdout.strip() == "2.30.0"
+    import sieve_tray as tray_tree
+    assert proc.stdout.strip() == tray_tree.__version__
     proc = subprocess.run(
         [str(py), "-c", SMOKE_SCRIPT],
         capture_output=True, text=True,

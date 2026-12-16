@@ -183,14 +183,17 @@ def test_no_t01_sidebar_structure(tmp_path):
     import sieve_tray_gui as gui
     from sieve_tray_i18n import tr
     # the counts
-    assert len(gui.PAGE_DEFS) == 33
-    assert sum(1 for d in gui.PAGE_DEFS if d["kind"] == "page") == 27
+    assert len(gui.PAGE_DEFS) == 34
+    assert sum(1 for d in gui.PAGE_DEFS if d["kind"] == "page") == 28
     assert sum(1 for d in gui.PAGE_DEFS if d["kind"] == "head") == 6
     keys = [d["key"] for d in gui.PAGE_DEFS]
     # the position: its own heading after the canon pages, before the
     # records heading - addressed by neighbour keys, not by row number
     assert keys.index("pdf") == keys.index("normalize") + 1
-    assert keys.index("grp_notes") == keys.index("pdf") + 1
+    # 2.31.0: the page-images-and-OCR page joins after the tidy-PDF
+    # page, before the notes heading
+    assert keys.index("ocr") == keys.index("pdf") + 1
+    assert keys.index("grp_notes") == keys.index("ocr") + 1
     assert keys[keys.index("grp_notes") + 1] == "editor"
     assert keys[keys.index("notes") + 1] == "pack"
     assert keys[keys.index("pack") + 1] == "reply_check"
@@ -752,12 +755,12 @@ def test_no_t11_release_pack():
     assert '"sieve_tray_attachments"' in pyproject
     registry = (REPO_ROOT / "docs" / "page-registry.md").read_text(
         encoding="utf-8")
-    assert "Sieve Tray 2.30.0" in registry
-    assert "33 行（ページ 27 + 見出し 6）" in registry
+    assert "Sieve Tray 2.31.0" in registry
+    assert "34 行（ページ 28 + 見出し 6）" in registry
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert "## [2.10.0]" in changelog
     for name in ("README.md", "README.ja.md"):
-        assert "# Sieve Tray v2.30.0" in \
+        assert "# Sieve Tray v2.31.0" in \
             (REPO_ROOT / name).read_text(encoding="utf-8")
 
 

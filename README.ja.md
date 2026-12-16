@@ -1,6 +1,6 @@
 [English](README.md) | **日本語**
 
-# Sieve Tray v2.30.0
+# Sieve Tray v2.31.0
 
 **毎日のノートと、渡す前の確認を 1 つにまとめたデスクトップアプリ**
 
@@ -365,6 +365,12 @@ PDF を整えるページは、ページ範囲か 1 ファイルのページ数�
 
 ---
 
+## 🗂️ ページ画像と OCR
+
+ページ画像と OCR のページは、選んだ PDF のページごとに 1 枚の PNG を書き、選んだページと PNG・JPEG 画像の文字を OS 標準の文字認識で読み取ります。日本語の認識は、OS が持つ言語機能に依存します。
+
+---
+
 ## 📊 表の比較
 
 2 つの CSV を、キー列で突き合わせて比べ、同じ・変更・削除・追加・キー重複を見つけます。
@@ -397,7 +403,7 @@ python3 sieve_tray.py table-diff <A.csv> <B.csv> --key id -o <出力先>
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.30.0
+    rev: v2.31.0
     hooks:
       - id: sieve-check
 ```
@@ -405,7 +411,7 @@ repos:
 ワークフローでは次のように呼びます。
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.30.0
+- uses: neguseatama/sieve-tray@v2.31.0
   with:
     paths: docs
 ```

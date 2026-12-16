@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve Tray v2.30.0
+# Sieve Tray v2.31.0
 
 **A desktop app for everyday notes and for the checks you run before handing things over**
 
@@ -390,6 +390,12 @@ The tidy-PDF page splits PDFs by page ranges or by a pages-per-file count, merge
 
 ---
 
+## 🗂️ Page Images & OCR
+
+The page-images-and-OCR page writes one PNG per picked PDF page and reads the text of picked pages and PNG/JPEG images with the OS standard text recognition - the Japanese recognition rides the language features the OS itself carries.
+
+---
+
 ## 📊 Compare Tables
 
 Compare two CSV tables by the key columns and see what was added, changed, removed, or duplicated.
@@ -422,7 +428,7 @@ The same check runs before every commit through the pre-commit hook:
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.30.0
+    rev: v2.31.0
     hooks:
       - id: sieve-check
 ```
@@ -430,7 +436,7 @@ repos:
 and inside a workflow:
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.30.0
+- uses: neguseatama/sieve-tray@v2.31.0
   with:
     paths: docs
 ```

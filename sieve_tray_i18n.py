@@ -2039,6 +2039,96 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "scratch_result_dropped_out": "discarded: standard output "
                                       "{n} B",
         "scratch_result_dropped_err": "discarded: standard error {n} B",
+        # 2.31.0 (the Page Images & OCR page): the two operations, the
+        # closed refusal words and the route words.  The refusal words
+        # ride the ocr module's own constants (the word_display_key map
+        # builds these keys from them); the page-range words ride the
+        # pdf module's keys above.  The recognition sentences promise
+        # no accuracy: the results are observations.
+        "ocr_tab": "Page Images & OCR",
+        "ocr_tip": "Turn PDF pages into PNG images and read the text "
+                   "of pages and images with the OS's own recognition.",
+        "ocr_desc": "Pick the input file and the output folder. The "
+                    "page images operation writes one PNG per written "
+                    "page (75, 150, 200 or 300 dpi), the text operation "
+                    "writes one UTF-8 text file per page with the OS "
+                    "standard text recognition. The recognition is an "
+                    "observation: it can differ with the OS version "
+                    "and its installed languages, and the page promises "
+                    "no accuracy. The originals are never modified, and "
+                    "an output name that already exists writes nothing.",
+        "ocr_op_label": "Operation",
+        "ocr_op_raster": "Page images",
+        "ocr_op_text": "Text (OCR)",
+        "ocr_input_label": "Input file",
+        "ocr_input_tooltip": "The PDF or the image the operation "
+                             "reads. The original stays untouched.",
+        "ocr_input_pick": "Choose file...",
+        "ocr_input_clear": "Clear",
+        "ocr_filter_pdf": "PDF files (*.pdf)",
+        "ocr_filter_any": "PDF and image files (*.pdf *.png *.jpg "
+                          "*.jpeg)",
+        "ocr_output_label": "Output folder",
+        "ocr_output_tooltip": "Every written file lands here.",
+        "ocr_output_pick": "Choose folder...",
+        "ocr_ranges_label": "Page ranges",
+        "ocr_ranges_tooltip": "The pages to read: 1-2,3. One output "
+                              "per written page. An image input reads "
+                              "no ranges.",
+        "ocr_dpi_label": "Resolution",
+        "ocr_dpi_value": "{n} dpi",
+        "ocr_dpi_tooltip": "The page image's pixel density. 150 dpi is "
+                           "the default.",
+        "ocr_lang_label": "Language",
+        "ocr_lang_tooltip": "The recognition languages the OS itself "
+                            "carries.",
+        "ocr_lang_refresh": "Refresh",
+        "ocr_lang_refresh_tooltip": "Reads the language list from the "
+                                    "OS again - the list changes when "
+                                    "a language feature is added.",
+        "ocr_run": "Run",
+        "ocr_run_tooltip": "Writes the outputs into the chosen folder "
+                           "at once.",
+        "ocr_stop": "Stop",
+        "ocr_stop_tooltip": "Stops the run and its whole process "
+                            "tree.",
+        "ocr_need_input": "Pick the input file.",
+        "ocr_need_output": "Pick the output folder.",
+        "ocr_need_language": "Pick the language: refresh the list "
+                             "first.",
+        "ocr_col_page": "Page",
+        "ocr_col_dims": "Dimensions",
+        "ocr_col_chars": "Characters",
+        "ocr_col_sha256": "sha256",
+        "ocr_word_os_unsupported": "This page does not work on this "
+                                   "OS.",
+        "ocr_word_runtime_missing": "The OS's text-recognition feature "
+                                    "is not available on this "
+                                    "machine.",
+        "ocr_word_language_missing": "The chosen language is not in "
+                                     "the OS's recognition languages.",
+        "ocr_word_image_too_large": "The image is larger than the OS's "
+                                    "OCR limit (10,000 pixels on "
+                                    "Windows).",
+        "ocr_word_encrypted": "The PDF is encrypted. Encrypted files "
+                              "are not handled.",
+        "ocr_word_unreadable": "The PDF could not be read.",
+        "ocr_word_exists": "An output name already exists. Nothing "
+                           "was written.",
+        "ocr_word_failed": "The run failed or was stopped. Nothing "
+                           "was written.",
+        "ocr_route_vision_swift": "vision-swift",
+        "ocr_route_vision_jxa": "vision-jxa",
+        "ocr_route_winrt": "winrt",
+        "ocr_notice_os_unsupported": "Not available on this OS: there "
+                                     "is no standard raster or "
+                                     "text-recognition route.",
+        "ocr_notice_language_missing": "Japanese is not in the OS's "
+                                       "recognition language list, so "
+                                       "it cannot be picked.",
+        "ocr_notice_windows_ja": "Adding the Japanese OCR language "
+                                 "feature in Windows' settings makes "
+                                 "it usable.",
     },
     "ja": {
         "window_title": "Sieve Tray",
@@ -3876,6 +3966,76 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                   "見つからないとき）",
         "scratch_result_dropped_out": "捨てたバイト数: 標準出力 {n} バイト",
         "scratch_result_dropped_err": "捨てたバイト数: 標準エラー {n} バイト",
+        # 2.31.0（ページ画像と OCR のページ）：2 つの操作、閉じた拒否の語と
+        # 経路の語。拒否の語は ocr モジュール自身の定数に乗り（対応表は
+        # word_display_key が作る）、ページ範囲の語は上の pdf モジュールの
+        # 見出し語に乗る。認識の文は精度を約束しない：結果は観測です。
+        "ocr_tab": "ページ画像と OCR",
+        "ocr_tip": "PDF のページを PNG 画像にし、ページと画像の文字を "
+                   "OS 標準の文字認識で読み取ります。",
+        "ocr_desc": "入力ファイルと出力フォルダを選びます。ページを画像にするは"
+                    "書いたページごとに 1 枚の PNG（75・150・200・300 dpi）を書き、"
+                    "文字にする（OCR）は OS 標準の文字認識でページごとに 1 つの "
+                    "UTF-8 テキストファイルを書きます。認識の結果は観測です。"
+                    "OS の版やその OS が持つ言語で変わることがあり、精度は約束しません。"
+                    "原本は変えず、出力名が既にあるときは何も書きません。",
+        "ocr_op_label": "操作",
+        "ocr_op_raster": "ページを画像にする",
+        "ocr_op_text": "文字にする（OCR）",
+        "ocr_input_label": "入力ファイル",
+        "ocr_input_tooltip": "操作が読む PDF か画像です。原本はそのまま残ります。",
+        "ocr_input_pick": "ファイルを選ぶ...",
+        "ocr_input_clear": "クリア",
+        "ocr_filter_pdf": "PDF ファイル (*.pdf)",
+        "ocr_filter_any": "PDF と画像ファイル (*.pdf *.png *.jpg *.jpeg)",
+        "ocr_output_label": "出力フォルダ",
+        "ocr_output_tooltip": "書いたファイルはすべてここに入ります。",
+        "ocr_output_pick": "フォルダを選ぶ...",
+        "ocr_ranges_label": "ページ範囲",
+        "ocr_ranges_tooltip": "読むページ: 1-2,3。書いたページごとに 1 つの出力。"
+                              "画像の入力はページ範囲を読みません。",
+        "ocr_dpi_label": "解像度",
+        "ocr_dpi_value": "{n} dpi",
+        "ocr_dpi_tooltip": "ページ画像のピクセルの密度。既定は 150 dpi です。",
+        "ocr_lang_label": "言語",
+        "ocr_lang_tooltip": "その OS が実際に使える文字認識の言語一覧。",
+        "ocr_lang_refresh": "一覧を更新",
+        "ocr_lang_refresh_tooltip": "OS から言語一覧をもう一度読みます。言語機能を"
+                                    "追加した後に使います。",
+        "ocr_run": "実行",
+        "ocr_run_tooltip": "出力をまとめて選んだフォルダに書きます。",
+        "ocr_stop": "停止",
+        "ocr_stop_tooltip": "実行中のプロセスと、その子プロセスも止めます。",
+        "ocr_need_input": "入力ファイルを選んでください。",
+        "ocr_need_output": "出力フォルダを選んでください。",
+        "ocr_need_language": "言語を選んでください。先に一覧を更新してください。",
+        "ocr_col_page": "ページ",
+        "ocr_col_dims": "寸法",
+        "ocr_col_chars": "文字数",
+        "ocr_col_sha256": "sha256",
+        "ocr_word_os_unsupported": "この OS ではこのページは使えません。",
+        "ocr_word_runtime_missing": "このマシンでは OS の文字認識の機能が"
+                                    "使えません。",
+        "ocr_word_language_missing": "選んだ言語は OS の文字認識の言語一覧に"
+                                     "ありません。",
+        "ocr_word_image_too_large": "画像が OS の文字認識の上限"
+                                    "（Windows では 10000 ピクセル）を"
+                                    "超えています。",
+        "ocr_word_encrypted": "PDF が暗号化されています。暗号化されたファイルは"
+                              "扱いません。",
+        "ocr_word_unreadable": "PDF を読めませんでした。",
+        "ocr_word_exists": "出力と同じ名前のファイルが既にあります。"
+                           "何も書いていません。",
+        "ocr_word_failed": "実行が失敗したか、停止されました。何も書いていません。",
+        "ocr_route_vision_swift": "vision-swift",
+        "ocr_route_vision_jxa": "vision-jxa",
+        "ocr_route_winrt": "winrt",
+        "ocr_notice_os_unsupported": "この OS では使えません。OS 標準の"
+                                     "ラスター化と文字認識の経路がありません。",
+        "ocr_notice_language_missing": "日本語が OS の文字認識の言語一覧にないため、"
+                                       "選べません。",
+        "ocr_notice_windows_ja": "Windows の設定で日本語の OCR 機能を追加すると"
+                                 "使えます。",
     },
 }
 
