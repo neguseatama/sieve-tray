@@ -327,14 +327,17 @@ def test_tp_t11_words_closed_set():
 
 def test_tp_t12_registration_and_docs():
     import sieve_tray_gui as gui
-    assert len(gui.PAGE_DEFS) == 33
+    assert len(gui.PAGE_DEFS) == 34
     pages = [d for d in gui.PAGE_DEFS if d["kind"] == "page"]
     heads = [d for d in gui.PAGE_DEFS if d["kind"] == "head"]
     # 2.30.0: the scratch page joins after attachments (27 pages)
-    assert len(pages) == 27 and len(heads) == 6
+    assert len(pages) == 28 and len(heads) == 6
     keys = [d["key"] for d in gui.PAGE_DEFS]
     assert keys[keys.index("normalize") + 1] == "pdf"
-    assert keys[keys.index("pdf") + 1] == "grp_notes"
+    # 2.31.0: the page-images-and-OCR page joins after the tidy-PDF
+    # page, so the notes group follows it now
+    assert keys[keys.index("pdf") + 1] == "ocr"
+    assert keys[keys.index("ocr") + 1] == "grp_notes"
     assert keys[keys.index("attachments") + 1] == "scratch"
     assert keys[keys.index("scratch") + 1] == "grp_records"
     d = next(d for d in gui.PAGE_DEFS if d["key"] == "pdf")
@@ -342,9 +345,10 @@ def test_tp_t12_registration_and_docs():
     assert d["folder_input"] is False
     assert d["file_exts"] == pdf_model.PDF_FILE_EXTS
     assert d["file_delivers"] is False
-    # the card: the tidy-PDF page rides the tidy card after normalize
+    # the card: the tidy-PDF page rides the tidy card after normalize,
+    # and the 2.31.0 page-images-and-OCR page rides after it
     assert dict(gui.START_CARDS)["start_card_tidy"] == \
-        ("rename", "clean", "normalize", "pdf")
+        ("rename", "clean", "normalize", "pdf", "ocr")
     # the drop lanes: a .pdf file opens the page, a folder never
     # matches it
     import tempfile
@@ -358,7 +362,7 @@ def test_tp_t12_registration_and_docs():
     # the page-registry wording stays in step with the table
     registry = (REPO_ROOT / "docs" / "page-registry.md").read_text(
         encoding="utf-8")
-    assert "33 行（ページ 27 + 見出し 6）" in registry
+    assert "34 行（ページ 28 + 見出し 6）" in registry
     assert "`pdf` は `grp_tidy` の見出しの下" in registry
     for lang in ("en", "ja"):
         assert tr(lang, "pdf_tab") != "pdf_tab"
@@ -687,4 +691,4 @@ def test_tp_t17_wheel_smoke(tmp_path):
     # the installed wheel's own Requires-Dist carries the new floor
     # (the packaging canonical order, the sieve-probe line's shape)
     assert out["requires"] == ["sieve-notes>=0.23.0", "pypdf<8,>=6.10.0"]
-    assert out["version"] == "2.30.0"
+    assert out["version"] == "2.31.0"

@@ -134,6 +134,15 @@ from sieve_tray_pdf import PDF_FILE_EXTS
 # copy.  The runs write into one fresh temp folder and remove it when
 # the run ends; nothing about a run is stored.
 import sieve_tray_scratch as scratch_model
+# 2.31.0 (the Page Images & OCR page): the OS route decisions, the
+# output naming and the per-page runner over the OS's own raster and
+# text-recognition features.  The closed refusal words and the route
+# words ride the ocr module's own constants at call time - Tray never
+# carries a copy.  The runs write into one fresh temp folder and
+# remove it when the run ends; the originals are only read and the
+# outputs land all at once or not at all.
+import sieve_tray_ocr as ocr_model
+from sieve_tray_ocr import OCR_FILE_EXTS
 # 2.8.0 (the editor page): the pure decision layer of the writing
 # screen.  The writes go through the sieve_notes save core only
 # (save_note / save_note_as / create_note) and the recovery drafts
@@ -323,6 +332,16 @@ PAGE_DEFS = (
      "tip_key": "pdf_tip",
      "folder_input": False,
      "file_exts": PDF_FILE_EXTS, "file_delivers": False},
+    # 2.31.0 (the Page Images & OCR page): the page rasters and the OS
+    # text recognition read the picked file itself, so the folder drop
+    # does not match (the pdf shape).  The file lane carries the ocr
+    # module's own constant - the PDFs raster and the PNG/JPEG images
+    # OCR - and a matched file only opens the page (the notes ruling):
+    # the page fills its own fields through its own buttons.
+    {"kind": "page", "key": "ocr", "name_key": "ocr_tab",
+     "tip_key": "ocr_tip",
+     "folder_input": False,
+     "file_exts": OCR_FILE_EXTS, "file_delivers": False},
     # v2.7.0 (the Notes page): the notes observation walks a vault
     # folder, so the folder drop delivers (the gate / cohort shape).
     # The file lane carries {".md"}: sieve_notes reads notes ending
@@ -428,7 +447,10 @@ START_CARDS = (
     ("start_card_compare",
      ("cohort", "text", "code", "audit", "table_diff")),
     # 2.29.0: the tidy-PDF page joins the tidy card after normalize.
-    ("start_card_tidy", ("rename", "clean", "normalize", "pdf")),
+    # 2.31.0: the page-images-and-OCR page rides after it - the two
+    # pages share the tidy lane's own pick-file-then-write-folder
+    # shape.
+    ("start_card_tidy", ("rename", "clean", "normalize", "pdf", "ocr")),
     # 2.8.0: the notes card carries the editor page ahead of the
     # browse page.  2.11.0: the pack pages join after them.  2.13.0:
     # the export page rides after the pack pages.  2.14.0: the
@@ -9355,6 +9377,429 @@ class ScratchPage(QScrollArea):
         self.scratch_result_label.setText(message)
 
 
+class OcrLangsWorker(QObject):
+    """Lists the recognizer languages on a background thread (the pdf
+    pattern): the job carries the system string - the worker reads
+    none of the widgets - and the result is the pure layer's own
+    list_languages dictionary (the tags, the route and the Windows
+    image limit)."""
+
+    finished = Signal(object)   # (worker, result dict)
+    failed = Signal(str)
+
+    def __init__(self, system, env_base=None):
+        super().__init__()
+        self.system = system
+        self.env_base = env_base
+
+    def run(self):
+        try:
+            result = ocr_model.list_languages(self.system,
+                                              env_base=self.env_base)
+            self.finished.emit((self, result))
+        except Exception as e:  # noqa: BLE001 - the page never crashes
+            self.failed.emit(f"{type(e).__name__}: {e}")
+
+
+class OcrWorker(QObject):
+    """Runs one page-raster or OCR job on a background thread (the
+    scratch pattern): the runner is built on the page's thread and
+    handed over - the stop button calls its kill() while run() blocks
+    here.  The result is the runner's own dictionary (the closed word,
+    the route, the OS version, the language and the rows)."""
+
+    finished = Signal(object)   # (worker, result dict)
+    failed = Signal(str)
+
+    def __init__(self, runner):
+        super().__init__()
+        self.runner = runner
+
+    @Slot()
+    def run(self):
+        try:
+            result = self.runner.run()
+            self.finished.emit((self, result))
+        except Exception as e:  # noqa: BLE001 - the page never crashes
+            self.failed.emit(f"{type(e).__name__}: {e}")
+
+
+class OcrPage(QScrollArea):
+    """The 2.31.0 Page Images & OCR page: a PDF page becomes a PNG and
+    a PDF page or a PNG/JPEG image becomes text, through the OS's own
+    features only (macOS PDFKit + Vision, Windows WinRT; Linux has no
+    standard route and the page says so).  The recognition results are
+    observations - the page promises no accuracy - and the recognized
+    text never shows: the result table carries the page number, the
+    char count or the pixel dimensions and the sha256 of the written
+    file only.  The runs leave the UI thread (the scratch pattern);
+    one call dies with its whole process tree on the 120 s budget or
+    on the stop button; the originals are only read and the outputs
+    land all at once or not at all."""
+
+    def __init__(self, lang: str, parent=None, system=None):
+        super().__init__(parent)
+        self.lang = lang
+        self._ = lambda key, **kw: tr(lang, key, **kw)
+        self.system = system if system is not None \
+            else ocr_model.current_system()
+        self.route = ocr_model.ocr_support(self.system)
+        self.setFrameShape(QScrollArea.Shape.NoFrame)
+        self.setWidgetResizable(True)
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
+        content = QWidget(self)
+        layout = QVBoxLayout(content)
+
+        self.ocr_desc_label = QLabel(self._("ocr_desc"))
+        self.ocr_desc_label.setWordWrap(True)
+        layout.addWidget(self.ocr_desc_label)
+
+        # -- the operation choice: the two panels share the output
+        # folder row and the input row; the raster reads the PDF and
+        # the OCR reads the PDF or one PNG/JPEG image.
+        op_row = QHBoxLayout()
+        op_row.addWidget(QLabel(self._("ocr_op_label")))
+        self.ocr_op_combo = QComboBox()
+        for key in ("ocr_op_raster", "ocr_op_text"):
+            self.ocr_op_combo.addItem(self._(key), key[len("ocr_op_"):])
+        op_row.addWidget(self.ocr_op_combo)
+        op_row.addStretch(1)
+        layout.addLayout(op_row)
+
+        out_row = QHBoxLayout()
+        out_row.addWidget(QLabel(self._("ocr_output_label")))
+        self.ocr_output_edit = QLineEdit()
+        self.ocr_output_edit.setReadOnly(True)
+        self.ocr_output_edit.setPlaceholderText(
+            self._("ocr_output_label"))
+        self.ocr_output_edit.setToolTip(self._("ocr_output_tooltip"))
+        out_row.addWidget(self.ocr_output_edit, stretch=1)
+        self.ocr_output_pick_button = QPushButton(
+            self._("ocr_output_pick"))
+        self.ocr_output_pick_button.clicked.connect(self.choose_output)
+        out_row.addWidget(self.ocr_output_pick_button)
+        layout.addLayout(out_row)
+
+        src_row = QHBoxLayout()
+        src_row.addWidget(QLabel(self._("ocr_input_label")))
+        self.ocr_input_edit = QLineEdit()
+        self.ocr_input_edit.setReadOnly(True)
+        self.ocr_input_edit.setPlaceholderText(self._("ocr_input_label"))
+        self.ocr_input_edit.setToolTip(self._("ocr_input_tooltip"))
+        src_row.addWidget(self.ocr_input_edit, stretch=1)
+        self.ocr_input_pick_button = QPushButton(self._("ocr_input_pick"))
+        self.ocr_input_pick_button.clicked.connect(self.choose_input)
+        src_row.addWidget(self.ocr_input_pick_button)
+        self.ocr_input_clear_button = QPushButton(
+            self._("ocr_input_clear"))
+        self.ocr_input_clear_button.clicked.connect(self.clear_input)
+        src_row.addWidget(self.ocr_input_clear_button)
+        layout.addLayout(src_row)
+
+        self.ocr_panels = QStackedWidget()
+        self.ocr_panels.addWidget(self._build_raster_panel())
+        self.ocr_panels.addWidget(self._build_ocr_panel())
+        layout.addWidget(self.ocr_panels)
+
+        run_row = QHBoxLayout()
+        self.ocr_run_button = QPushButton(self._("ocr_run"))
+        self.ocr_run_button.setToolTip(self._("ocr_run_tooltip"))
+        self.ocr_run_button.clicked.connect(self.run_operation)
+        run_row.addWidget(self.ocr_run_button)
+        self.ocr_stop_button = QPushButton(self._("ocr_stop"))
+        self.ocr_stop_button.setToolTip(self._("ocr_stop_tooltip"))
+        self.ocr_stop_button.setEnabled(False)
+        self.ocr_stop_button.clicked.connect(self.stop_run)
+        run_row.addWidget(self.ocr_stop_button)
+        self.ocr_status_label = QLabel("")
+        run_row.addWidget(self.ocr_status_label, stretch=1)
+        layout.addLayout(run_row)
+
+        self.ocr_progress = QProgressBar()
+        self.ocr_progress.setRange(0, 0)  # busy: one call per page
+        self.ocr_progress.setVisible(False)
+        layout.addWidget(self.ocr_progress)
+
+        self.ocr_notice_label = QLabel("")
+        self.ocr_notice_label.setWordWrap(True)
+        layout.addWidget(self.ocr_notice_label)
+
+        # -- the results: one row per written file - the page number,
+        # the char count or the pixel dimensions and the digest only.
+        # The table empties when an input changes: the shown rows are
+        # the last run's result on their own.
+        self.ocr_result_table = QTableWidget(0, 3)
+        self.ocr_result_table.horizontalHeader().setSectionResizeMode(
+            QHeaderView.ResizeToContents)
+        self.ocr_result_table.setEditTriggers(
+            QTableWidget.EditTrigger.NoEditTriggers)
+        self.ocr_result_table.setSelectionBehavior(
+            QTableWidget.SelectionBehavior.SelectRows)
+        layout.addWidget(self.ocr_result_table)
+        layout.addStretch(1)
+
+        self.ocr_op_combo.currentIndexChanged.connect(self._sync_op)
+        self._sync_op()
+
+        if self.route == "os_unsupported":
+            self._set_unsupported()
+
+        self._ocr_thread: QThread | None = None
+        self._ocr_worker: OcrWorker | None = None
+        self._langs_thread: QThread | None = None
+        self._langs_worker: OcrLangsWorker | None = None
+        self.setWidget(content)
+
+    def _build_raster_panel(self):
+        panel = QWidget(self)
+        grid = QGridLayout(panel)
+        grid.addWidget(QLabel(self._("ocr_ranges_label")), 0, 0)
+        self.ocr_ranges_edit = QLineEdit()
+        self.ocr_ranges_edit.setPlaceholderText(
+            self._("ocr_ranges_label"))
+        self.ocr_ranges_edit.setToolTip(self._("ocr_ranges_tooltip"))
+        grid.addWidget(self.ocr_ranges_edit, 0, 1)
+        grid.addWidget(QLabel(self._("ocr_dpi_label")), 1, 0)
+        self.ocr_dpi_combo = QComboBox()
+        self.ocr_dpi_combo.setToolTip(self._("ocr_dpi_tooltip"))
+        for dpi in ocr_model.DPI_CHOICES:
+            self.ocr_dpi_combo.addItem(
+                self._("ocr_dpi_value", n=dpi), dpi)
+        self.ocr_dpi_combo.setCurrentIndex(
+            ocr_model.DPI_CHOICES.index(ocr_model.DEFAULT_DPI))
+        grid.addWidget(self.ocr_dpi_combo, 1, 1)
+        grid.setColumnStretch(1, 1)
+        return panel
+
+    def _build_ocr_panel(self):
+        panel = QWidget(self)
+        grid = QGridLayout(panel)
+        grid.addWidget(QLabel(self._("ocr_lang_label")), 0, 0)
+        self.ocr_lang_combo = QComboBox()
+        self.ocr_lang_combo.setToolTip(self._("ocr_lang_tooltip"))
+        grid.addWidget(self.ocr_lang_combo, 0, 1)
+        self.ocr_lang_refresh_button = QPushButton(
+            self._("ocr_lang_refresh"))
+        self.ocr_lang_refresh_button.setToolTip(
+            self._("ocr_lang_refresh_tooltip"))
+        self.ocr_lang_refresh_button.clicked.connect(
+            self.refresh_languages)
+        grid.addWidget(self.ocr_lang_refresh_button, 0, 2)
+        grid.setColumnStretch(1, 1)
+        return panel
+
+    def _set_unsupported(self):
+        """The Linux shape: the page itself shows and says the OS has
+        no standard route; every control stays disabled."""
+        for widget in (self.ocr_op_combo, self.ocr_output_edit,
+                       self.ocr_output_pick_button, self.ocr_input_edit,
+                       self.ocr_input_pick_button,
+                       self.ocr_input_clear_button, self.ocr_ranges_edit,
+                       self.ocr_dpi_combo, self.ocr_lang_combo,
+                       self.ocr_lang_refresh_button, self.ocr_run_button):
+            widget.setEnabled(False)
+        self.ocr_notice_label.setText(self._("ocr_notice_os_unsupported"))
+
+    def _sync_op(self):
+        self.ocr_panels.setCurrentIndex(self.ocr_op_combo.currentIndex())
+        count_key = "ocr_col_dims" \
+            if self.ocr_op_combo.currentData() == "raster" \
+            else "ocr_col_chars"
+        self.ocr_result_table.setHorizontalHeaderLabels([
+            self._("ocr_col_page"), self._(count_key),
+            self._("ocr_col_sha256")])
+        self.clear_results()
+
+    def choose_input(self):
+        op = self.ocr_op_combo.currentData()
+        name = "ocr_filter_pdf" if op == "raster" else "ocr_filter_any"
+        path, _filter = QFileDialog.getOpenFileName(
+            self, self._("ocr_input_label"), "", self._(name))
+        if path:
+            self.ocr_input_edit.setText(path)
+        self.clear_results()
+
+    def clear_input(self):
+        self.ocr_input_edit.setText("")
+        self.clear_results()
+
+    def choose_output(self):
+        folder = QFileDialog.getExistingDirectory(
+            self, self._("ocr_output_label"))
+        if folder:
+            self.ocr_output_edit.setText(folder)
+        self.clear_results()
+
+    def clear_results(self):
+        self.ocr_result_table.setRowCount(0)
+        self.ocr_status_label.setText("")
+        self.ocr_notice_label.setText("")
+        if self.route == "os_unsupported":
+            self.ocr_notice_label.setText(
+                self._("ocr_notice_os_unsupported"))
+
+    # -- the language list: the tags the OS itself carries, fetched on
+    # the first OCR-panel visit and on the refresh button
+
+    def refresh_languages(self):
+        if self.route == "os_unsupported":
+            return
+        try:
+            running = self._langs_thread is not None \
+                and self._langs_thread.isRunning()
+        except RuntimeError:
+            running = False  # the wrapper's object is already gone
+        if running:
+            return
+        self.ocr_lang_refresh_button.setEnabled(False)
+        self._langs_thread = QThread(self)
+        self._langs_worker = OcrLangsWorker(self.system)
+        self._langs_worker.moveToThread(self._langs_thread)
+        self._langs_thread.started.connect(self._langs_worker.run)
+        self._langs_worker.finished.connect(self._on_langs_finished)
+        self._langs_worker.failed.connect(self._on_langs_failed)
+        self._langs_worker.finished.connect(self._langs_thread.quit)
+        self._langs_worker.failed.connect(self._langs_thread.quit)
+        self._langs_thread.finished.connect(
+            self._langs_thread.deleteLater)
+        self._langs_thread.start()
+
+    def _on_langs_finished(self, payload):
+        _worker, result = payload
+        self.ocr_lang_refresh_button.setEnabled(True)
+        if not result.get("ok"):
+            self.ocr_notice_label.setText(self._(
+                ocr_model.word_display_key(result.get("error"))
+                or "ocr_word_failed"))
+            return
+        tags = result.get("languages") or []
+        self.ocr_lang_combo.clear()
+        for tag in tags:
+            self.ocr_lang_combo.addItem(tag, tag)
+        # the UI's own language leads the preselection (the tray's ja
+        # UI picks ja-JP when the OS carries it)
+        wanted = ocr_model.pick_language(
+            "ja" if self.lang == "ja" else "en", tags)
+        if wanted == ocr_model.LANGUAGE_MISSING:
+            wanted = tags[0] if tags else None
+        if wanted is not None:
+            index = self.ocr_lang_combo.findData(wanted)
+            if index >= 0:
+                self.ocr_lang_combo.setCurrentIndex(index)
+        # the Japanese pick's own notice: the reason the pick cannot
+        # happen, and the Windows one-line guidance with it
+        if ocr_model.pick_language("ja", tags) \
+                == ocr_model.LANGUAGE_MISSING:
+            notice = self._("ocr_notice_language_missing")
+            if self.route == "winrt":
+                notice += "\n" + self._("ocr_notice_windows_ja")
+            self.ocr_notice_label.setText(notice)
+        else:
+            self.ocr_notice_label.setText("")
+
+    def _on_langs_failed(self, message: str):
+        self.ocr_lang_refresh_button.setEnabled(True)
+        self.ocr_notice_label.setText(message)
+
+    # -- the run: the scratch shape, one runner per job
+
+    def set_running(self, running):
+        self.ocr_run_button.setEnabled(not running)
+        self.ocr_stop_button.setEnabled(running)
+
+    def run_operation(self):
+        op = self.ocr_op_combo.currentData()
+        out_dir = self.ocr_output_edit.text().strip()
+        if not out_dir:
+            self.clear_results()
+            self.ocr_notice_label.setText(self._("ocr_need_output"))
+            return
+        src = self.ocr_input_edit.text().strip()
+        if not src:
+            self.clear_results()
+            self.ocr_notice_label.setText(self._("ocr_need_input"))
+            return
+        job = {"op": op, "src": src, "out_dir": out_dir}
+        if op == "raster":
+            job["ranges_text"] = self.ocr_ranges_edit.text()
+            job["dpi"] = self.ocr_dpi_combo.currentData()
+        else:
+            if self.ocr_lang_combo.count() == 0:
+                self.clear_results()
+                self.ocr_notice_label.setText(
+                    self._("ocr_need_language"))
+                return
+            job["language"] = self.ocr_lang_combo.currentData()
+        self.clear_results()
+        self._start_worker(ocr_model.OcrRunner(job, system=self.system))
+
+    def _start_worker(self, runner):
+        try:
+            running = self._ocr_thread is not None \
+                and self._ocr_thread.isRunning()
+        except RuntimeError:
+            running = False  # the wrapper's object is already gone
+        if running:
+            return  # one run at a time; the button is disabled anyway
+        self.ocr_run_button.setEnabled(False)
+        self.ocr_progress.setVisible(True)
+        self._ocr_thread = QThread(self)
+        self._ocr_worker = OcrWorker(runner)
+        self._ocr_worker.moveToThread(self._ocr_thread)
+        self._ocr_thread.started.connect(self._ocr_worker.run)
+        self._ocr_worker.finished.connect(self._on_ocr_finished)
+        self._ocr_worker.failed.connect(self._on_ocr_failed)
+        self._ocr_worker.finished.connect(self._ocr_thread.quit)
+        self._ocr_worker.failed.connect(self._ocr_thread.quit)
+        self._ocr_thread.finished.connect(self._ocr_thread.deleteLater)
+        self._ocr_thread.start()
+        self.set_running(True)
+
+    def stop_run(self):
+        """The stop: the running call's whole process tree dies (the
+        runner's kill rides the same shapes the budget uses)."""
+        if self._ocr_worker is not None:
+            self._ocr_worker.runner.kill()
+        self.ocr_stop_button.setEnabled(False)
+
+    def _on_ocr_finished(self, payload):
+        _worker, result = payload
+        self.set_running(False)
+        self.ocr_progress.setVisible(False)
+        word = result.get("word")
+        if word:
+            self.ocr_result_table.setRowCount(0)
+            self.ocr_status_label.setText("")
+            key = ocr_model.word_display_key(word) \
+                or pdf_model.word_display_key(word)
+            self.ocr_notice_label.setText(
+                self._(key) if key else word)
+            return
+        rows = result.get("rows") or []
+        self.ocr_result_table.setRowCount(len(rows))
+        for r, row in enumerate(rows):
+            page = row.get("page")
+            self.ocr_result_table.setItem(
+                r, 0, QTableWidgetItem(
+                    "-" if page is None else str(page)))
+            if "chars" in row:
+                count = str(row["chars"])
+            else:
+                dims = row.get("dims") or [0, 0]
+                count = f"{dims[0]}×{dims[1]}"
+            self.ocr_result_table.setItem(r, 1, QTableWidgetItem(count))
+            self.ocr_result_table.setItem(
+                r, 2, QTableWidgetItem(row["sha256"]))
+        self.ocr_notice_label.setText("")
+        self.ocr_status_label.setText(
+            ocr_model.format_status(result, self._))
+
+    def _on_ocr_failed(self, message: str):
+        self.set_running(False)
+        self.ocr_progress.setVisible(False)
+        self.ocr_notice_label.setText(message)
+
+
 class ReplyPage(QScrollArea):
     """The 2.11.0 reply-check page: takes the receipt of the pack made
     just before it and a pasted reply, resolves the receipt's note
@@ -14650,6 +15095,18 @@ class MainWindow(QMainWindow):
         # all at once or not at all - the originals are only read.
         self.pdf_page = PdfPage(self.lang)
         self._register_page("pdf", self.pdf_page)
+
+        # 2.31.0 (the Page Images & OCR page): a PDF page becomes a
+        # PNG and a PDF page or a PNG/JPEG image becomes text, through
+        # the OS's own features only - macOS PDFKit + Vision, Windows
+        # WinRT, Linux says it has no standard route and stays
+        # disabled.  The run leaves the UI thread (the scratch
+        # pattern); one call dies with its whole process tree on the
+        # budget or on the stop button; the originals are only read
+        # and the outputs land all at once or not at all.  Nothing is
+        # stored: the recognition results are observations.
+        self.ocr_page = OcrPage(self.lang)
+        self._register_page("ocr", self.ocr_page)
 
         # 2.30.0 (the Scratch Run page): the user's own snippet runs
         # once, under the user's own permissions, in a fresh temp

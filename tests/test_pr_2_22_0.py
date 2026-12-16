@@ -532,10 +532,10 @@ def test_pr_t11_answers_never_reach_output(tmp_path):
 
 def test_pr_t12_registration_and_docs():
     import sieve_tray_gui as gui
-    assert len(gui.PAGE_DEFS) == 33
+    assert len(gui.PAGE_DEFS) == 34
     pages = [d for d in gui.PAGE_DEFS if d["kind"] == "page"]
     heads = [d for d in gui.PAGE_DEFS if d["kind"] == "head"]
-    assert len(pages) == 27 and len(heads) == 6
+    assert len(pages) == 28 and len(heads) == 6
     keys = [d["key"] for d in gui.PAGE_DEFS]
     assert keys[keys.index("draw") + 1] == "probe"
     assert keys[keys.index("probe") + 1] == "grp_history"
@@ -560,7 +560,7 @@ def test_pr_t12_registration_and_docs():
     # the page-registry wording stays in step with the table
     registry = (REPO_ROOT / "docs" / "page-registry.md").read_text(
         encoding="utf-8")
-    assert "33 行（ページ 27 + 見出し 6）" in registry
+    assert "34 行（ページ 28 + 見出し 6）" in registry
     assert "`probe` は `grp_records` の見出しの下" in registry
     for lang in ("en", "ja"):
         assert tr(lang, "probe_tab") != "probe_tab"
@@ -879,7 +879,7 @@ def test_pr_t18_wheel_ride(tmp_path):
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
     assert out["probe_version"] == "0.6.0"
-    assert out["rows"] == 33
+    assert out["rows"] == 34
     assert out["has_probe"] is True
     assert out["probe_page"] is True
     assert out["compare_button"] is True
