@@ -1,6 +1,6 @@
 [English](README.md) | **日本語**
 
-# Sieve Tray v2.31.0
+# Sieve Tray v2.32.0
 
 **毎日のノートと、渡す前の確認を 1 つにまとめたデスクトップアプリ**
 
@@ -403,7 +403,7 @@ python3 sieve_tray.py table-diff <A.csv> <B.csv> --key id -o <出力先>
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.31.0
+    rev: v2.32.0
     hooks:
       - id: sieve-check
 ```
@@ -411,7 +411,7 @@ repos:
 ワークフローでは次のように呼びます。
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.31.0
+- uses: neguseatama/sieve-tray@v2.32.0
   with:
     paths: docs
 ```
@@ -537,6 +537,9 @@ Redact が「他は何も変わっていない」ことを証明するレシー�
   決定論的」という設計思想をコア部分では保っています
 - **クロスプラットフォーム配布** — CIがPyInstallerでWindows・macOS（Apple Silicon /
   Intel）向けの単体アプリを自動ビルド。実行にPythonのインストールは不要
+- **アプリの中でマニュアルを読める** — 各画面の章（何ができるか・使い方・
+  結果の読み方）がアプリに同梱され、インターネットなしで読めます。
+  サイドバーの「マニュアル」か、各画面の ? から開けます
 
 ---
 
