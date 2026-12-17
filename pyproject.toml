@@ -156,7 +156,7 @@ requires-python = ">=3.10"
 # published wheels: 4.0.0, 5.0.0, 6.5.0, 6.8.0 and 6.9.2 fail the PDF
 # exchange lanes' content-stream checks, 6.10.0 through 7.4.0 pass
 # them all).  The ceiling is the next major's boundary.
-dependencies = ["sieve-lens[pdf,html-css-full]>=0.24.0", "sieve-scope>=1.5.0", "sieve-referee>=1.6.0", "sieve-notes>=0.23.0", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"]
+dependencies = ["sieve-lens[pdf,html-css-full]>=0.24.0", "sieve-scope>=1.5.0", "sieve-referee>=1.6.0", "sieve-notes>=0.24.1", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -189,7 +189,7 @@ sieve-tray-gui = "sieve_tray_gui:main"
 # package (no __init__.py inside gate/ or cohort/ - the pack contents
 # must stay byte-identical to the generator's output), the files ride
 # as package-data.
-packages = ["sieve_crowd", "sieve_order", "samples"]
+packages = ["sieve_crowd", "sieve_order", "samples", "manual"]
 # 2.30.0 (the Scratch Run page): no dependency change - the run-only
 # process is standard library only (subprocess, shutil, threading).
 # sieve_tray_scratch joins py-modules; the frozen build carries the
@@ -198,7 +198,10 @@ packages = ["sieve_crowd", "sieve_order", "samples"]
 # sieve_tray_ocr joins py-modules for 2.31.0 (the Page Images & OCR
 # page): the OS scripts ride the module as strings, so the wheel and
 # the frozen build carry them without data files.
-py-modules = ["sieve_tray", "sieve_tray_gui", "sieve_tray_viewer", "sieve_tray_storage", "sieve_tray_i18n", "sieve_tray_notes", "sieve_tray_pack", "sieve_tray_rename", "sieve_tray_editor", "sieve_tray_convert", "sieve_tray_export_site", "sieve_tray_export_slides", "sieve_tray_export_epub", "sieve_tray_export_html", "sieve_tray_attachments", "sieve_tray_selection", "sieve_tray_probe", "sieve_tray_pdf", "sieve_tray_scratch", "sieve_tray_ocr", "sieve_redact", "sieve_canon"]
+# sieve_tray_manual joins py-modules for 2.32.0 (the manual page): the
+# chapter files travel as the package data of the manual package, in
+# the wheel and (through --add-data) in the frozen build.
+py-modules = ["sieve_tray", "sieve_tray_gui", "sieve_tray_viewer", "sieve_tray_storage", "sieve_tray_i18n", "sieve_tray_notes", "sieve_tray_pack", "sieve_tray_rename", "sieve_tray_editor", "sieve_tray_convert", "sieve_tray_export_site", "sieve_tray_export_slides", "sieve_tray_export_epub", "sieve_tray_export_html", "sieve_tray_attachments", "sieve_tray_selection", "sieve_tray_probe", "sieve_tray_pdf", "sieve_tray_scratch", "sieve_tray_ocr", "sieve_tray_manual", "sieve_redact", "sieve_canon"]
 # v1.1.0: the vendored sieve_crowd may carry data files
 # (.json etc.) in a future vendor update (v1.2.0). Declaring the patterns
 # now keeps such files from silently dropping out of wheels/sdists; with
@@ -218,6 +221,9 @@ sieve_crowd = ["*.json", "*.txt", "*.csv"]
 # math ones); the one pattern still carries them all.
 "samples" = ["gate/*", "cohort/*", "notes_sample/*",
              "notes_sample/日記/*", "note_templates/*"]
+# 2.32.0: the manual's chapter files ride as package data of the
+# manual package (one directory, ja).
+"manual" = ["ja/*.md"]
 
 [tool.setuptools.dynamic]
 version = { attr = "sieve_tray.__version__" }

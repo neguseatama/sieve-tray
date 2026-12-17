@@ -190,6 +190,20 @@ def scan_repository(root=None):
                 findings.append((f"docs/{path.relative_to(docs).as_posix()}",
                                  number, item))
 
+    # 2.32.0: the manual's chapter files are user-facing text that rides
+    # the wheel - the same zero-findings strength as the docs
+    manual = root / "manual"
+    if manual.exists():
+        for path in sorted(manual.rglob("*.md")):
+            if not path.is_file():
+                continue
+            text = path.read_text(encoding="utf-8", errors="replace")
+            for number, item in scan_text(text, test_numbers=True,
+                                          dates=True):
+                findings.append(
+                    (f"manual/{path.relative_to(manual).as_posix()}",
+                     number, item))
+
     changelog = root / "CHANGELOG.md"
     if changelog.exists():
         section = _latest_changelog_section(

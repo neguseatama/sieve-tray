@@ -327,11 +327,11 @@ def test_tp_t11_words_closed_set():
 
 def test_tp_t12_registration_and_docs():
     import sieve_tray_gui as gui
-    assert len(gui.PAGE_DEFS) == 34
+    assert len(gui.PAGE_DEFS) == 35
     pages = [d for d in gui.PAGE_DEFS if d["kind"] == "page"]
     heads = [d for d in gui.PAGE_DEFS if d["kind"] == "head"]
     # 2.30.0: the scratch page joins after attachments (27 pages)
-    assert len(pages) == 28 and len(heads) == 6
+    assert len(pages) == 29 and len(heads) == 6
     keys = [d["key"] for d in gui.PAGE_DEFS]
     assert keys[keys.index("normalize") + 1] == "pdf"
     # 2.31.0: the page-images-and-OCR page joins after the tidy-PDF
@@ -362,7 +362,7 @@ def test_tp_t12_registration_and_docs():
     # the page-registry wording stays in step with the table
     registry = (REPO_ROOT / "docs" / "page-registry.md").read_text(
         encoding="utf-8")
-    assert "34 行（ページ 28 + 見出し 6）" in registry
+    assert "35 行（ページ 29 + 見出し 6）" in registry
     assert "`pdf` は `grp_tidy` の見出しの下" in registry
     for lang in ("en", "ja"):
         assert tr(lang, "pdf_tab") != "pdf_tab"
@@ -690,5 +690,5 @@ def test_tp_t17_wheel_smoke(tmp_path):
     assert out["words"] == list(pdf_model.error_words())
     # the installed wheel's own Requires-Dist carries the new floor
     # (the packaging canonical order, the sieve-probe line's shape)
-    assert out["requires"] == ["sieve-notes>=0.23.0", "pypdf<8,>=6.10.0"]
-    assert out["version"] == "2.31.0"
+    assert out["requires"] == ["sieve-notes>=0.24.1", "pypdf<8,>=6.10.0"]
+    assert out["version"] == "2.32.0"

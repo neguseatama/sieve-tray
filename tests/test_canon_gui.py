@@ -30,7 +30,7 @@ def test_three_pages_join_at_the_end(tmp_path):
         # 2.5.0: 16 pages (start joins, §2-6: the count moves 15 -> 16
         # pages / 21 sidebar rows); 2.7.0: the Notes group joins after
         # normalize (the count moves 16 -> 17 pages / 21 -> 23 rows)
-        assert len(win._page_keys) == 28, win._page_keys
+        assert len(win._page_keys) == 29, win._page_keys
         # the canon pages keep their registration order (rename ->
         # clean -> normalize; table_diff rides the compare group)
         assert win._page_keys.index("rename") \
@@ -93,8 +93,8 @@ def test_new_page_parts_carry_tooltips_and_placeholder(tmp_path):
 
 def test_sidebar_21_rows_last_reachable_by_selection(tmp_path):
     """§3.7-3 as amended by 2.5.0, then by 2.7.0: the sidebar grows to
-    23 rows (17 pages + 6 headings; the Notes group rides after
-    normalize); the last page (マスキング履歴) enters the
+    35 rows (29 pages + 6 headings; the manual page rides after the
+    history group); the last page (マニュアル) enters the
     viewport when selected (the QListWidget scrolls to the
     selection)."""
     _require_qt()
@@ -105,10 +105,10 @@ def test_sidebar_21_rows_last_reachable_by_selection(tmp_path):
         win.show()
         QApplication.processEvents()
         sb = win.sidebar
-        assert sb.count() == 34
-        sb.setCurrentRow(win._sidebar_row_of("sanitize_history"))
+        assert sb.count() == 35
+        sb.setCurrentRow(win._sidebar_row_of("manual"))
         QApplication.processEvents()
-        last = sb.count() - 1
+        last = win._sidebar_row_of("manual")
         rect = sb.visualItemRect(sb.item(last))
         vh = sb.viewport().height()
         assert rect.isValid(), rect

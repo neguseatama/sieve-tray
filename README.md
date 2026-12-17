@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve Tray v2.31.0
+# Sieve Tray v2.32.0
 
 **A desktop app for everyday notes and for the checks you run before handing things over**
 
@@ -428,7 +428,7 @@ The same check runs before every commit through the pre-commit hook:
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.31.0
+    rev: v2.32.0
     hooks:
       - id: sieve-check
 ```
@@ -436,7 +436,7 @@ repos:
 and inside a workflow:
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.31.0
+- uses: neguseatama/sieve-tray@v2.32.0
   with:
     paths: docs
 ```
@@ -583,6 +583,9 @@ Redact removes it with a receipt that proves nothing else changed.
 - **Cross-platform desktop builds** — CI produces standalone Windows and
   macOS (Apple Silicon + Intel) apps via PyInstaller; no Python installation
   required to run them.
+- **Read the manual in the app** — every screen's chapter (what it does, how
+  to use it, how to read its results) travels inside the app and reads
+  offline, from the sidebar's Manual page or a page's ? button.
 
 ---
 

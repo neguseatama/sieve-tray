@@ -544,7 +544,7 @@ def test_registration_page_defs_unchanged():
     # the page registration stays the 30-row table (the selection parts
     # ride the existing pages, no new page)
     import sieve_tray_gui as gui
-    assert len(gui.PAGE_DEFS) == 34
+    assert len(gui.PAGE_DEFS) == 35
     keys = [d["key"] for d in gui.PAGE_DEFS]
     assert "export_site" in keys
     assert "pack" in keys

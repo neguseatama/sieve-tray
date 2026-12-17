@@ -2129,6 +2129,15 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "ocr_notice_windows_ja": "Adding the Japanese OCR language "
                                  "feature in Windows' settings makes "
                                  "it usable.",
+        # 2.32.0 (the manual page)
+        "manual_tab": "Manual",
+        "manual_tip": "Read what each screen can do and how to read its "
+                      "results, offline inside the app.",
+        "manual_search_placeholder": "Search the chapters",
+        "manual_search_empty": "No chapter carries that word.",
+        "manual_lang_notice": "The manual is available in Japanese.",
+        "manual_jump_tip": "Open this page's manual",
+        "manual_load_failed": "The manual chapters could not be read.",
     },
     "ja": {
         "window_title": "Sieve Tray",
@@ -4036,6 +4045,15 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                        "選べません。",
         "ocr_notice_windows_ja": "Windows の設定で日本語の OCR 機能を追加すると"
                                  "使えます。",
+        # 2.32.0 (the manual page)
+        "manual_tab": "マニュアル",
+        "manual_tip": "各画面で何ができるか、結果の読み方を、アプリの中で"
+                      "インターネットなしで読めます。",
+        "manual_search_placeholder": "章を絞り込む",
+        "manual_search_empty": "一致する章がありません。",
+        "manual_lang_notice": "マニュアルは日本語で表示されます。",
+        "manual_jump_tip": "このページのマニュアルを開きます",
+        "manual_load_failed": "マニュアルの章を読み込めませんでした。",
     },
 }
 

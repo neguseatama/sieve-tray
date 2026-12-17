@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.32.0] - 2026-12-17
+
+### Added
+- **The manual page**: every screen's chapter (what it can do, how to use
+  it, how to read its results) travels inside the app and reads offline.
+- **The chapter list filters by a word** without changing the chapter
+  order, the chapter links jump between chapters, and each page's ?
+  button opens that page's chapter.
+
+### Changed
+- The notes engine floor rose to 0.24.1, so the site and e-book exports
+  carry its link-URL fixes.
+
 ## [2.31.0] - 2026-12-16
 
 ### Added
