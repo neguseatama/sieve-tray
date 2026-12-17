@@ -53,7 +53,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 # this dynamically (see [tool.setuptools.dynamic]) instead of duplicating
 # the number, since keeping two copies in sync has already caused drift
 # more than once during development.
-__version__ = "2.32.0"
+__version__ = "2.32.1"
 
 
 CODE_EXTS = {".py"}
@@ -4149,6 +4149,58 @@ def _gate_kind_of(rel: str) -> str:
     return "other"
 
 
+GATE_PACK_STAMP_OPEN = re.compile(r"%%--note(?: .*)?--%%$")
+GATE_PACK_STAMP_CLOSE = "%%--end--%%"
+
+
+def _gate_pack_parts(data: bytes) -> Optional[List[Tuple[bool, str]]]:
+    """Split pack materials into (is_delimiter, text) parts (2.32.1).
+
+    The pack writers wrap every note body in delimiter lines that
+    start the line: ``%%--note ...--%%`` opens a note and
+    ``%%--end--%%`` closes it.  A file with at least one complete
+    delimiter line returns its ordered parts - the delimiter lines
+    verbatim (their line ending normalized to the observation's
+    newline) and every other line grouped into body parts in file
+    order.  Files without a complete delimiter line return None and
+    keep the whole-file lane byte for byte; the same holds for bytes
+    that are not exact UTF-8, so the binary and the HTML lanes never
+    enter the split.  The body parts ride the normal quarantine -
+    comments and invisible characters inside a note body are removed
+    exactly as before - while a delimiter line is never a quarantine
+    target.
+    """
+    if not data:
+        return None
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+    parts: List[Tuple[bool, str]] = []
+    body: List[str] = []
+    seen = False
+    for line in text.splitlines(keepends=True):
+        core = line
+        if core.endswith("\r\n"):
+            core = core[:-2]
+        elif core.endswith("\n") or core.endswith("\r"):
+            core = core[:-1]
+        if core == GATE_PACK_STAMP_CLOSE or \
+                GATE_PACK_STAMP_OPEN.match(core) is not None:
+            seen = True
+            if body:
+                parts.append((False, "".join(body)))
+                body = []
+            parts.append((True, core + ("\n" if core != line else "")))
+        else:
+            body.append(line)
+    if not seen:
+        return None
+    if body:
+        parts.append((False, "".join(body)))
+    return parts
+
+
 def _gate_item_document(engine, src: Path, data: bytes, suffix: str,
                         item: dict, handoff: Path, receipts_dir: Path,
                         seq: int, builtins, mode, redact_config_path,
@@ -4237,35 +4289,114 @@ def _gate_item_document(engine, src: Path, data: bytes, suffix: str,
         _gate_finish_item(item, "not_produced", "engine_refused",
                           engine_detail="css_rule_hidden")
         return
-    for seg in orderable:
-        if seg.text and seg.text.strip():
-            fragments.append({"item": seq, "text": seg.text,
-                              "kind": "hidden"})
-    if kinds_items is not None:
-        # the local kind record: one entry per hidden body, the
-        # structured kind word + the page position only; the handoff
-        # receipt carries none of it (PX-T03/T05)
-        entries = []
+    pack_parts = (None if suffix in (".html", ".htm")
+                  else _gate_pack_parts(data))
+    if pack_parts is None:
+        # --- the whole-file lane (unchanged): one observation drives
+        # the hidden record and the visible text
         for seg in orderable:
-            entries.extend(_gate_hidden_kinds_entries(seg))
-        if entries:
-            kinds_items.append({"item": seq, "entries": entries})
-    item["hidden_segments"] = _gate_order_on_hidden(orderable)
-    # --- visible text
-    try:
-        from sieve_lens import visible_text
-    except ImportError:
-        _gate_finish_item(item, "not_produced", "engine_unavailable",
-                          engine_detail="visible_text missing")
-        return
-    vt = visible_text(obs, strip=set(GATE_STRIP_KINDS))
-    out_text = vt.text
-    if out_text and not out_text.endswith("\n"):
-        out_text += "\n"
-    removed = _gate_removed_zero()
-    for k, v in vt.removed.items():
-        if k in removed:
-            removed[k] = v
+            if seg.text and seg.text.strip():
+                fragments.append({"item": seq, "text": seg.text,
+                                  "kind": "hidden"})
+        if kinds_items is not None:
+            # the local kind record: one entry per hidden body, the
+            # structured kind word + the page position only; the handoff
+            # receipt carries none of it (PX-T03/T05)
+            entries = []
+            for seg in orderable:
+                entries.extend(_gate_hidden_kinds_entries(seg))
+            if entries:
+                kinds_items.append({"item": seq, "entries": entries})
+        item["hidden_segments"] = _gate_order_on_hidden(orderable)
+        # --- visible text
+        try:
+            from sieve_lens import visible_text
+        except ImportError:
+            _gate_finish_item(item, "not_produced", "engine_unavailable",
+                              engine_detail="visible_text missing")
+            return
+        vt = visible_text(obs, strip=set(GATE_STRIP_KINDS))
+        out_text = vt.text
+        if out_text and not out_text.endswith("\n"):
+            out_text += "\n"
+        removed = _gate_removed_zero()
+        for k, v in vt.removed.items():
+            if k in removed:
+                removed[k] = v
+    else:
+        # --- the pack lane (2.32.1): the delimiter lines are pack
+        # structure, not quarantine material - the note bodies between
+        # them ride the same observation -> visible text -> strip pass
+        # one part at a time, and the delimiters are attached again
+        # after the quarantine, byte for byte.  The hidden record
+        # covers the body parts only (the delimiters are never
+        # withheld), so the receipt keeps its closed vocabulary and
+        # the comment removal shows exactly as before.
+        try:
+            from sieve_lens import visible_text
+        except ImportError:
+            _gate_finish_item(item, "not_produced", "engine_unavailable",
+                              engine_detail="visible_text missing")
+            return
+        pack_orderable: List = []
+        out_parts: List[str] = []
+        removed = _gate_removed_zero()
+        for is_stamp, part in pack_parts:
+            if is_stamp:
+                out_parts.append(part)
+                continue
+            try:
+                with tempfile.TemporaryDirectory() as td:
+                    tmp = Path(td) / ("part" + suffix)
+                    tmp.write_bytes(part.encode("utf-8"))
+                    os.chmod(str(tmp), 0o600)
+                    obs_p = engine.observe(str(tmp))
+                    entry_p = {"path": str(tmp), "mask": obs_p.mask,
+                               "flagged": (obs_p.mask != "1000-000"
+                                           and not obs_p.mask.startswith("0")),
+                               "h_states": dict(obs_p.h_states),
+                               "evidence": dict(obs_p.evidence)}
+            except Exception as e:  # noqa: BLE001
+                entry_p = {"path": "", "mask": "0000-000", "flagged": False,
+                           "h_states": {}, "evidence": {},
+                           "error": type(e).__name__}
+            status_p, reason_p, detail_p = classify_observation(entry_p)
+            if status_p == "unobserved":
+                item["status"] = status_p
+                item["unobserved_reason"] = reason_p
+                item["unobserved_detail"] = detail_p
+                _gate_finish_item(item, "not_produced", "unobserved")
+                return
+            orderable_p, rule_hidden_p = _gate_classify_hidden(
+                getattr(obs_p, "segments", []))
+            if rule_hidden_p:
+                # the same closed failure the whole-file lane uses
+                hidden = _gate_hidden()
+                hidden["count"] = len(pack_orderable) + len(rule_hidden_p)
+                item["hidden_segments"] = hidden
+                _gate_finish_item(item, "not_produced", "engine_refused",
+                                  engine_detail="css_rule_hidden")
+                return
+            pack_orderable.extend(orderable_p)
+            vt_p = visible_text(obs_p, strip=set(GATE_STRIP_KINDS))
+            out_parts.append(vt_p.text)
+            for k, v in vt_p.removed.items():
+                if k in removed:
+                    removed[k] += v
+        for seg in pack_orderable:
+            if seg.text and seg.text.strip():
+                fragments.append({"item": seq, "text": seg.text,
+                                  "kind": "hidden"})
+        if kinds_items is not None:
+            entries = []
+            for seg in pack_orderable:
+                entries.extend(_gate_hidden_kinds_entries(seg))
+            if entries:
+                kinds_items.append({"item": seq, "entries": entries})
+        item["hidden_segments"] = _gate_order_on_hidden(pack_orderable)
+        out_text = "".join(out_parts)
+        if out_text and not out_text.endswith("\n"):
+            out_text += "\n"
     item["removed_invisible"] = removed
     # --- redact (label, by_mode - the 2026-11-08 ruling)
     if redact_config_path is not None or builtins:
