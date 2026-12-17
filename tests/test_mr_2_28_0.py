@@ -538,8 +538,8 @@ def test_mr_t10_wheel_smoke(tmp_path):
     assert out["cover_rows"] == ["epub_cover", "figures/c.png"]
     assert out["margin_words"] == list(sieve_notes.EXPORT_MARGIN)
     # the installed wheel's own Requires-Dist carries the new floor
-    assert out["requires"] == ["sieve-notes>=0.23.0"]
-    assert out["version"] == "2.31.0"
+    assert out["requires"] == ["sieve-notes>=0.24.1"]
+    assert out["version"] == "2.32.0"
 
 
 # ---------------------------------------------------------------------------
