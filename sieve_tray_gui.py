@@ -39,7 +39,7 @@ from PySide6.QtWidgets import (
     QComboBox, QListWidget, QListWidgetItem, QScrollArea, QSizePolicy,
     QStackedWidget, QProgressBar, QGroupBox, QAbstractItemView, QRadioButton,
     QTreeWidget, QTreeWidgetItem, QSplitter, QMenuBar, QFrame,
-    QTextBrowser, QMenu, QTextEdit,
+    QTextBrowser, QMenu, QTextEdit, QToolButton,
 )
 from PySide6.QtSvgWidgets import QSvgWidget
 from PySide6.QtGui import (QColor, QIcon, QAction, QActionGroup, QPainter,
@@ -73,6 +73,10 @@ from sieve_tray import (
     COHORT_GENERIC_EXTENSIONS,
 )
 from sieve_canon import CN_CLEAN_EXTS, CN_TEXT_EXTS
+# 2.32.0 (the manual page): the bundled chapters' loader and the pure
+# display helpers.  The chapter files travel as package data (manual/ja)
+# in the wheel and the frozen build, so the page reads them offline.
+import sieve_tray_manual
 # v2.7.0 (the Notes page): the observation engine and the pure row
 # builders of its return values.  The closed vocabularies (the finding
 # kinds, the link reasons/states/types, the skip reasons, the plan
@@ -431,6 +435,12 @@ PAGE_DEFS = (
      "tip_key": "history_tip"},
     {"kind": "page", "key": "sanitize_history",
      "name_key": "sanitize_history_tab", "tip_key": "sanitize_history_tip"},
+    # 2.32.0 (the manual page): the bundled manual reads offline in the
+    # app - the chapters travel as package data and no input lane of
+    # its own exists (the draw / history shape: the page never joins
+    # the drop candidates).
+    {"kind": "page", "key": "manual", "name_key": "manual_tab",
+     "tip_key": "manual_tip"},
 )
 
 # the counted display (the (n) suffix) rides the six measured pages
@@ -5393,7 +5403,8 @@ class _PreviewPane(QWidget):
     # url's path (and the fragment), percent-decoded by the QUrl parse
     _VIEWER_SCHEME = "sieve-viewer"
 
-    def __init__(self, tr_fn, parent=None):
+    def __init__(self, tr_fn, parent=None, *, title_key="editor_preview_title",
+                 show_buttons=True):
         super().__init__(parent)
         self._tr = tr_fn
         self._links = []
@@ -5406,20 +5417,32 @@ class _PreviewPane(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         header = QHBoxLayout()
-        title = QLabel(tr_fn("editor_preview_title"))
-        header.addWidget(title)
+        # 2.32.0: the header title carries the caller's key (or none, so
+        # the caller drives the text); the default stays the editor's own
+        self.title_label = QLabel(tr_fn(title_key) if title_key else "")
+        header.addWidget(self.title_label)
         self.notice = QLabel("")
         self.notice.setStyleSheet("color: #7a5c00;")
         header.addWidget(self.notice, stretch=1)
+        # the buttons stay attributes in every mode (the editor's tests
+        # reach them); the manual page builds without them and hides both
         self.update_button = QPushButton(tr_fn("editor_preview_update"))
         self.update_button.clicked.connect(
             lambda: self.refresh_requested.emit())
-        header.addWidget(self.update_button)
         self.back_button = QPushButton(tr_fn("editor_preview_back"))
         self.back_button.clicked.connect(
             lambda: self.back_requested.emit())
+        if not show_buttons:
+            self.update_button.setVisible(False)
+            self.back_button.setVisible(False)
+        header.addWidget(self.update_button)
         header.addWidget(self.back_button)
         layout.addLayout(header)
+
+    def set_title(self, text):
+        """The header's title text (the manual page shows the chapter's
+        title; the editor keeps its own)."""
+        self.title_label.setText(text)
 
     def showEvent(self, event):
         """The pane's first display builds the display surface - the
@@ -14696,6 +14719,137 @@ class _SidebarList(QListWidget):
         super().keyPressEvent(event)
 
 
+class ManualPage(QWidget):
+    """The 2.32.0 manual page: the bundled chapters (``manual/ja``) on
+    the left, the chapter body on the right through the same offline
+    preview surface the notes use (nothing here loads from outside).
+    The search filters the chapter list in place (the chapter order
+    never changes), the ``[[...]]`` links jump between chapters, and a
+    chapter file that breaks the closed shape shows the one-line
+    notice instead of raising - the page itself never fails."""
+
+    def __init__(self, lang: str, manual_dir=None, parent=None):
+        super().__init__(parent)
+        self._lang = lang
+        self._ = lambda key, **kw: tr(lang, key, **kw)
+        self._chapters = ()
+        self._shown = ()
+        self._load_failed = False
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(8, 4, 8, 8)
+        # the English screen reads the Japanese chapters; the one-line
+        # notice rides on top in every language but Japanese
+        self.manual_notice_label = QLabel("")
+        self.manual_notice_label.setVisible(lang != "ja")
+        if lang != "ja":
+            self.manual_notice_label.setText(self._("manual_lang_notice"))
+        layout.addWidget(self.manual_notice_label)
+
+        search_row = QHBoxLayout()
+        self.manual_search_edit = QLineEdit()
+        self.manual_search_edit.setPlaceholderText(
+            self._("manual_search_placeholder"))
+        self.manual_search_edit.setClearButtonEnabled(True)
+        self.manual_search_edit.setAccessibleName("chapter search")
+        search_row.addWidget(self.manual_search_edit, stretch=1)
+        layout.addLayout(search_row)
+
+        self.manual_empty_label = QLabel("")
+        self.manual_empty_label.setVisible(False)
+        layout.addWidget(self.manual_empty_label)
+
+        self.manual_split = QSplitter(Qt.Orientation.Horizontal)
+        self.manual_chapter_list = QListWidget()
+        self.manual_chapter_list.setAccessibleName("chapter list")
+        self.manual_preview = _PreviewPane(self._, title_key=None,
+                                           show_buttons=False)
+        self.manual_preview.link_activated.connect(self._on_chapter_link)
+        self.manual_split.addWidget(self.manual_chapter_list)
+        self.manual_split.addWidget(self.manual_preview)
+        self.manual_split.setStretchFactor(0, 0)
+        self.manual_split.setStretchFactor(1, 1)
+        self.manual_split.setSizes([280, 620])
+        layout.addWidget(self.manual_split, stretch=1)
+
+        self.manual_chapter_list.currentRowChanged.connect(
+            self._on_chapter_selected)
+        self.manual_search_edit.textChanged.connect(self._apply_search)
+
+        self.load_chapters(manual_dir or sieve_tray_manual.default_manual_dir())
+
+    def load_chapters(self, manual_dir):
+        """Read the chapter files; a broken file shows the one-line
+        notice and an empty list (the page never raises)."""
+        try:
+            self._chapters = sieve_tray_manual.load_chapters(manual_dir)
+        except ValueError:
+            self._chapters = ()
+            self._load_failed = True
+        self._apply_search()
+
+    def _apply_search(self):
+        self._shown = sieve_tray_manual.search_chapters(
+            self._chapters, self.manual_search_edit.text())
+        self.manual_chapter_list.blockSignals(True)
+        self.manual_chapter_list.clear()
+        for chapter in self._shown:
+            self.manual_chapter_list.addItem(
+                QListWidgetItem(chapter["title"]))
+        self.manual_chapter_list.blockSignals(False)
+        if not self._shown:
+            self.manual_empty_label.setText(
+                self._("manual_load_failed") if self._load_failed
+                else self._("manual_search_empty"))
+        self.manual_empty_label.setVisible(not self._shown)
+        if self._shown:
+            self.manual_chapter_list.setCurrentRow(0)
+        else:
+            self.manual_preview.set_title("")
+            self.manual_preview.set_result(
+                {"html": "", "links": [], "headings": []})
+
+    def _on_chapter_selected(self, row: int) -> None:
+        if not (0 <= row < len(self._shown)):
+            return
+        chapter = self._shown[row]
+        self.manual_preview.set_title(chapter["title"])
+        out = editor.render_preview(chapter["body"], {"broken_links": []})
+        self.manual_preview.set_result(out)
+
+    def _on_chapter_link(self, link: dict) -> None:
+        # the click rides the viewer's own signal; the chapter switch
+        # re-renders the preview, so the navigation defers one event-
+        # loop turn out of the viewer's callback (the pane never
+        # reloads itself inside the click)
+        QtCore.QTimer.singleShot(
+            0, lambda: self.select_chapter(link.get("target")))
+
+    def select_chapter(self, chapter_id) -> None:
+        """Select the chapter by id; a chapter the current search hides
+        comes back by clearing the search first."""
+        if not chapter_id:
+            return
+        row = next((i for i, chapter in enumerate(self._shown)
+                    if chapter["chapter_id"] == chapter_id), None)
+        if row is None and self._shown != self._chapters:
+            self.manual_search_edit.clear()
+            row = next((i for i, chapter in enumerate(self._shown)
+                        if chapter["chapter_id"] == chapter_id), None)
+        if row is not None:
+            self.manual_chapter_list.setCurrentRow(row)
+
+    def select_chapter_for_page(self, page_id) -> None:
+        """The per-page help link: the chapter whose page is page_id."""
+        chapter = sieve_tray_manual.chapter_for_page(self._chapters, page_id)
+        if chapter is not None:
+            self.select_chapter(chapter["chapter_id"])
+
+    def chapter_count(self) -> int:
+        """The loaded chapters' count (the structural check's read)."""
+        return len(self._chapters)
+
+
 class MainWindow(QMainWindow):
     def __init__(self, storage: Storage | None = None, lang=None):
         super().__init__()
@@ -15248,6 +15402,10 @@ class MainWindow(QMainWindow):
         # seventeen pages.  No per-screen table exists anywhere else.
         self.start_page = StartPage(self.lang)
         self.start_page.set_window(self)
+        # 2.32.0 (the manual page): the chapters read from the package
+        # data; the page never raises on a broken chapter file
+        self.manual_page = ManualPage(self.lang)
+        self._register_page("manual", self.manual_page)
         self._register_page("start", self.start_page)
         self._sidebar_rows: list = []  # (kind, key) parallel to the rows
         for d in PAGE_DEFS:
@@ -15271,7 +15429,25 @@ class MainWindow(QMainWindow):
         body_layout = QHBoxLayout(body)
         body_layout.setContentsMargins(0, 0, 0, 0)
         body_layout.addWidget(self.sidebar)
-        body_layout.addWidget(self.pages, stretch=1)
+        # 2.32.0: the per-page manual link - the ? button rides the top
+        # right of the page area and opens the manual page with the
+        # current page's chapter selected
+        page_column = QWidget()
+        page_column_layout = QVBoxLayout(page_column)
+        page_column_layout.setContentsMargins(0, 0, 0, 0)
+        page_column_layout.setSpacing(0)
+        help_row = QHBoxLayout()
+        help_row.setContentsMargins(0, 2, 6, 2)
+        help_row.addStretch(1)
+        self.page_help_btn = QToolButton()
+        self.page_help_btn.setText("?")
+        self.page_help_btn.setToolTip(self._("manual_jump_tip"))
+        self.page_help_btn.setAccessibleName("page manual link")
+        self.page_help_btn.clicked.connect(self._open_page_manual)
+        help_row.addWidget(self.page_help_btn)
+        page_column_layout.addLayout(help_row)
+        page_column_layout.addWidget(self.pages, stretch=1)
+        body_layout.addWidget(page_column, stretch=1)
         layout.addWidget(body, stretch=3)
 
         # --- log ---
@@ -15570,6 +15746,19 @@ class MainWindow(QMainWindow):
         if row >= 0:
             self.sidebar.setCurrentRow(row)
             self._ensure_row_visible(row)
+
+    def _open_page_manual(self) -> None:
+        """2.32.0: the page's ? button - the manual page opens with the
+        current page's chapter selected (a heading row, which never
+        holds the selection, falls back to the start page's chapter)."""
+        row = self.sidebar.currentRow()
+        if not (0 <= row < len(self._sidebar_rows)):
+            return
+        kind, key = self._sidebar_rows[row]
+        if kind != "page":
+            key = "start"
+        self._select_page("manual")
+        self.manual_page.select_chapter_for_page(key)
 
     def _select_page_at(self, pos: int) -> None:
         """Ctrl+1..9 (Cmd on macOS): the first nine PAGES, counting
