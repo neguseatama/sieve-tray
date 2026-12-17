@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.32.1] - 2026-12-17
+
+### Fixed
+- **The pack delimiter lines survive the Gate**: `%%--note ...--%%` and
+  `%%--end--%%` are no longer read as hidden comments, so a packed
+  handoff keeps its note boundaries while the note bodies between the
+  delimiters are quarantined exactly as before.
+
+### Changed
+- The Gate's hidden-segment record covers the note bodies of a pack
+  only - the delimiter lines are never counted as withheld text.
+
 ## [2.32.0] - 2026-12-17
 
 ### Added
