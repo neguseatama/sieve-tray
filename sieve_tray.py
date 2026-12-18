@@ -53,7 +53,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 # this dynamically (see [tool.setuptools.dynamic]) instead of duplicating
 # the number, since keeping two copies in sync has already caused drift
 # more than once during development.
-__version__ = "2.32.1"
+__version__ = "2.33.0"
 
 
 CODE_EXTS = {".py"}
@@ -965,6 +965,154 @@ def sanitize_tree(input_dir, config_path, out_root,
             base["failed"].append((rel, result))
     return base
 
+# ---------------------------------------------------------------------------
+# v2.33.0 (the whole-folder masking): the mask page's folder-wide lane
+# runs the vendored Redact engine's folder processing in one call - the
+# ordinal counter and the same-value table span the whole folder, so the
+# same value gets the same symbol in every file, and one receipt
+# summarizes every file. The receipt carries no body and no path: only
+# the order numbers, the counts and the relative-path hashes.
+# ---------------------------------------------------------------------------
+
+# The engine receipt's file name inside the output folder. The form is
+# the engine's own receipt JSON, byte for byte.
+MASK_FOLDER_RECEIPT_NAME = "receipt.json"
+
+# The receipt's totals keys in display order (the engine's own key
+# names, read - never copied into display wording).
+MASK_FOLDER_TOTALS_ORDER = (
+    "files", "redactions", "skipped_files", "skipped_hidden_dirs",
+    "name_matches")
+
+
+def mask_folder_call_args(input_dir, rule_specs, builtin_specs, output_dir,
+                          receipt_path=None) -> list:
+    """The engine call arguments of the folder-wide masking selection.
+
+    The same shape the pack lane's call_args keeps: the selection parts
+    in, the engine argv out. Every empty selection hands no argument at
+    all (the engine's own defaults keep the run unchanged); the receipt
+    argument only appears when a receipt path is given."""
+    argv = [str(input_dir)]
+    for spec in (rule_specs or []):
+        argv += ["--rule", str(spec)]
+    for spec in (builtin_specs or []):
+        argv += ["--builtin", str(spec)]
+    argv += ["--output", str(output_dir)]
+    if receipt_path is not None:
+        argv += ["--receipt", str(receipt_path)]
+    return argv
+
+
+def mask_folder_rows(receipt) -> dict:
+    """The display rows of one folder-wide masking receipt.
+
+    No body and no path leaves the receipt: the totals rows (the
+    engine's totals keys in MASK_FOLDER_TOTALS_ORDER order), the symbol
+    rows (the engine's own ordinal order) and one row per processed
+    file (the order number, the masking count and the byte-integrity
+    verdict). The receipt keys are the engine's own names."""
+    totals = receipt.get("totals") or {}
+    total_rows = [(key, totals.get(key))
+                  for key in MASK_FOLDER_TOTALS_ORDER]
+    symbol_rows = [{"symbol": s.get("symbol"),
+                    "occurrences": s.get("occurrences"),
+                    "files": s.get("files")}
+                   for s in (receipt.get("symbols") or [])]
+    file_rows = [{"index": f.get("index"),
+                  "redactions": f.get("total_redactions"),
+                  "integrity": bool(f.get("byte_integrity_verified"))}
+                 for f in (receipt.get("files") or [])]
+    return {"totals": total_rows, "symbols": symbol_rows, "files": file_rows}
+
+
+def mask_folder_run(input_dir, config_path, output_dir) -> dict:
+    """Run the vendored Redact engine's folder processing in one call
+    (the folder-wide lane of the mask page).
+
+    The rules file is read through the same parse the single-file flow
+    uses (parse_config_lines); the rule/builtin lines ride the engine's
+    --rule/--builtin arguments and a region line rides --region, so the
+    engine itself refuses the region combination for a folder input
+    with its own message. The engine's exit-code contract maps like
+    sanitize_file's (0 ok / 1 read or write / 2 usage / 3 strict); the
+    engine writes nothing when it refuses. On success the engine's own
+    receipt JSON sits in the output folder (MASK_FOLDER_RECEIPT_NAME)
+    and its parsed form comes back as `receipt` for the display rows.
+    """
+    import contextlib
+    import io
+    import json as _json
+
+    try:
+        import sieve_redact
+    except ImportError:
+        return {"ok": False, "rc": None, "skipped": True, "receipt": None,
+                "stdout": "", "stderr": "",
+                "config_error": None,
+                "stderr_line": "sieve-redact is not available; "
+                               "nothing was masked."}
+
+    input_dir = Path(input_dir)
+    config_path = Path(config_path)
+    output_dir = Path(output_dir)
+    base = {"ok": False, "rc": None, "skipped": False, "receipt": None,
+            "stdout": "", "stderr": "", "config_error": None,
+            "stderr_line": None}
+
+    try:
+        cfg_text = config_path.read_text(encoding="utf-8")
+    except (OSError, ValueError) as exc:
+        base["config_error"] = "cannot read config: %s" % exc
+        return base
+    try:
+        matchers = sieve_redact.parse_config_lines(cfg_text, str(config_path))
+    except sieve_redact.UsageError as exc:
+        base["config_error"] = str(exc)
+        return base
+
+    rule_specs = [spec for kind, spec in matchers if kind == "rule"]
+    builtin_specs = [spec for kind, spec in matchers if kind == "builtin"]
+    region_specs = [spec for kind, spec in matchers if kind == "region"]
+    receipt_path = output_dir / MASK_FOLDER_RECEIPT_NAME
+    argv = mask_folder_call_args(input_dir, rule_specs, builtin_specs,
+                                 output_dir, receipt_path=receipt_path)
+    for spec in region_specs:
+        argv += ["--region", str(spec)]
+
+    out_buf, err_buf = io.StringIO(), io.StringIO()
+    rc = None
+    try:
+        with contextlib.redirect_stdout(out_buf), \
+                contextlib.redirect_stderr(err_buf):
+            rc = sieve_redact.main(argv)
+    except SystemExit as exc:
+        code = exc.code
+        if code is None:
+            rc = 0
+        elif isinstance(code, int):
+            rc = code
+        else:
+            rc = 1
+    if rc is None:
+        rc = 0
+
+    base["rc"] = rc
+    base["ok"] = rc == 0
+    base["stdout"] = out_buf.getvalue()
+    base["stderr"] = err_buf.getvalue()
+    lines = [ln for ln in err_buf.getvalue().splitlines() if ln.strip()]
+    base["stderr_line"] = lines[0] if lines else None
+    if rc == 0:
+        try:
+            base["receipt"] = _json.loads(
+                receipt_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            base["receipt"] = None
+            base["ok"] = False
+    return base
+
+
 def crowd_read_table(path: Path) -> Tuple[list, list, list]:
     """v1.3.0: read a data file through Crowd 0.9.0's input layer.
 
@@ -1115,6 +1263,37 @@ def crowd_anonymize(header, rows, cfg, *, io=None, output_path=None,
         fmt = detect_format(Path(output_path).suffix)
         _crowd_atomic_write(output_path, write_any(result.header, result.rows, fmt))
     return _crowd_summary(result, lang)
+
+
+# ---------------------------------------------------------------------------
+# v2.33.0 (the final check): the crowd page runs the vendored engine's
+# verify on a table before it travels - the closed status words and the
+# integers of the engine's own findings, never a cell value. The
+# settings ride the existing anonymization config (the same parse the
+# measure/run lanes use); only k and l can be overridden, and an absent
+# override keeps the configured value.
+# ---------------------------------------------------------------------------
+
+
+def crowd_verify(header, rows, cfg) -> dict:
+    """Run the vendored Crowd engine's verify on one table (v2.33.0).
+
+    header/rows are the table (read through crowd_read_table like every
+    other crowd lane); cfg is the anonymization Config the measure and
+    run lanes parse (the k/l overrides ride the same parse, so the
+    engine's own validation applies). The engine's findings dict comes
+    back unchanged next to its reason words; a settings/table mismatch
+    (the configured columns missing from the table) surfaces the
+    engine's own refusal sentence as-is in `error`, and nothing else
+    runs.
+    """
+    from sieve_crowd.verify import verify_table
+    from sieve_crowd import ConfigError
+    try:
+        findings, reasons = verify_table(header, rows, cfg)
+    except ConfigError as exc:
+        return {"error": str(exc)}
+    return {"findings": findings, "reasons": list(reasons)}
 
 
 # ---------------------------------------------------------------------------

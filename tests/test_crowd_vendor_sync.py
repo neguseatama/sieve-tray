@@ -2,7 +2,8 @@
 
 The pins below are refreshed only when the vendored package is
 intentionally re-vendored from the upstream Sieve Crowd repository
-(v0.9.0 = main def0053, tree a06c92a6105d9a06932c534aca831b5f306f9d10).
+(v0.10.0; the 0.9.0 re-vendor was main def0053, tree
+a06c92a6105d9a06932c534aca831b5f306f9d10).
 Every vendored file is re-checked against these pins on each test run,
 so silent drift between the two fails the build and a human reviews
 the diff (intentional update vs missed sync).
@@ -13,12 +14,13 @@ import pathlib
 
 VENDORED = pathlib.Path(__file__).resolve().parent.parent / "sieve_crowd"
 PINNED_SHA256 = {
-    "__init__.py": "8d0099cc26b14df1c5b14c2b037875811cdb970bc96e4fe81cf45e8cc41663ad",
+    "__init__.py": "9fc27636f82aaa56697c3dea5efc57051866076a182a76ab682c4550f3f931d1",
     "__main__.py": "935a1c1166b0c1ea35a82256345000bf2c73ded718d77773bc27a71ecce28f7d",
     "audit.py": "ccbe07c7f0e1a647bea7b64aaa785264b517484961bfdc6e1a62253ac4f21684",
     "chartable.py": "4a01afa04a9678d86a0562ae48a2b578b2dd547247d941762088fcf32405b7a5",
     "chartable_v1.json": "c5ae4757bc9d07a2dcd1507d662460c3412c932d73318e54912569608242e605",
-    "cli.py": "a4887a7100fe642a1f2b6119be0456297e6297992a5a00813c578a5f95b8fa29",
+    "cli.py": "7e8a8af71608d774e44459c9329f051af4fd18df79f31554d544c2ed59f2863e",
+    "verify.py": "70524638a0442761b2baf50d2fc8d4850b953755c0b81504a1710f6cc4e8994d",
     "config.py": "3fc0b1f9e95b7f05c88b4bf00f37faa6f529fd9e1c3fa000c54c137bd16d3a3d",
     "csvio.py": "80a90e8e714093e385a1245e53ab1c83bc942b81c5fb0a1359f817beb2a985b5",
     "derived.py": "2123cc0d4b2ef5dc5e2ecccf718827512278339e7cf3e02379fa4518e82076f8",

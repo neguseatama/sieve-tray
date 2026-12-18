@@ -37,8 +37,10 @@ TRAY = REPO_ROOT / "sieve_tray.py"
 # (tag 62c433bd), dependency floors.
 # ---------------------------------------------------------------------------
 
+# 0.13.0 since the 2.33.0 re-vendor (the folder processing joins;
+# the single-file outputs keep their 0.12.0 shapes, measured).
 REDACT_0120_SHA = (
-    "40473a0f813800fb4baa572bf9989d53b6c8bea4b4bf4b3cb6b28eb5810d4302")
+    "5c7027d39bd76d6912652914a95457bf096153c68bdefc52b7ee39b130968981")
 
 ORDER_V110_SHA = {
     "sieve_order/__init__.py": (
@@ -371,7 +373,9 @@ def test_t20_dependency_floors():
     # floor moves to the published 0.22.1.
     # v2.4.0 (the PDF exchange request 3.4): the floor moves to the
     # published 0.24.0 (the structured kind fields ride it).
-    assert "sieve-lens[pdf,html-css-full]>=0.24.0" in pyproject
+    # v2.33.0 (the Markdown comment observation): the floor moves to
+    # the published 0.25.0.
+    assert "sieve-lens[pdf,html-css-full]>=0.25.0" in pyproject
 
 
 # ---------------------------------------------------------------------------
@@ -418,7 +422,7 @@ def test_t21_readme_no_limits_section_added():
 # ---------------------------------------------------------------------------
 
 def test_t22_version_consistency():
-    assert sieve_tray.__version__ == "2.32.1"
+    assert sieve_tray.__version__ == "2.33.0"
     pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert 'dynamic = ["version"]' in pyproject or \
         'version = "2.7.0"' in pyproject

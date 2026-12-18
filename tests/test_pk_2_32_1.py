@@ -1,4 +1,4 @@
-"""The 2.32.1 pack delimiter stamps in the Gate.
+"""The 2.33.0 pack delimiter stamps in the Gate.
 
 A packed handoff (the notes engine's pack materials) wraps every note
 body in delimiter lines: ``%%--note ...--%%`` opens a note and

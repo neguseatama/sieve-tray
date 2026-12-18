@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.33.0] - 2026-12-18
+
+### Added
+- **The whole-folder masking run**: the masking page masks every text
+  file in one pass - the same value keeps the same symbol in every
+  file - and the run's receipt (counts and symbols only, no body and
+  no path) lands in the new output folder.
+- **The final check for anonymized tables**: the anonymize page runs
+  the engine's verify on the table the last run wrote (or another
+  picked table) and shows the verdict word and the counts - never a
+  cell value.
+
+### Changed
+- The engines move to the published releases: Redact 0.13.0 (the
+  folder processing), Crowd 0.10.0 (the verify check), and the Lens
+  floor rises to 0.25.0, whose Markdown comment rules surface the
+  `%%…%%` and `<!-- … -->` comments in the Gate's H5 evidence rows.
+
 ## [2.32.1] - 2026-12-17
 
 ### Fixed

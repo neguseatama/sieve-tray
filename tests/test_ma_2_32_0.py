@@ -270,7 +270,7 @@ def test_ma_t07_registration_and_docs():
     # the page-registry wording stays in step with the table
     registry = (REPO_ROOT / "docs" / "page-registry.md").read_text(
         encoding="utf-8")
-    assert "Sieve Tray 2.32.1" in registry
+    assert "Sieve Tray 2.33.0" in registry
     assert "35 行（ページ 29 + 見出し 6）" in registry
     assert "2.32.0（マニュアルのページ）" in registry
     assert "`sanitize_history` の後に 1 行足る" in registry
@@ -500,10 +500,10 @@ def test_ma_t15_wheel_requires_dist_gate(ma_wheel_path):
     base = {str(reqs_mod.Requirement(line)) for line in wheel_lines
             if reqs_mod.Requirement(line).marker is None}
     assert base == normalized
-    # the request's floor: sieve-notes rises to 0.24.1 and the other
-    # floors stay exactly where they were
+    # the floor trail: sieve-notes rose to 0.24.1 (2.32.0) and the
+    # lens floor moved to 0.25.0 (2.33.0); the other floors stay
     assert str(reqs_mod.Requirement("sieve-notes>=0.24.1")) in normalized
-    for floor in ("sieve-lens[pdf,html-css-full]>=0.24.0",
+    for floor in ("sieve-lens[pdf,html-css-full]>=0.25.0",
                   "sieve-scope>=1.5.0", "sieve-referee>=1.6.0",
                   "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"):
         assert str(reqs_mod.Requirement(floor)) in normalized, floor

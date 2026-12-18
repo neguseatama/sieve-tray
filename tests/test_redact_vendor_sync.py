@@ -11,7 +11,7 @@ import hashlib
 import pathlib
 
 VENDORED = pathlib.Path(__file__).resolve().parent.parent / "sieve_redact.py"
-PINNED_SHA256 = "40473a0f813800fb4baa572bf9989d53b6c8bea4b4bf4b3cb6b28eb5810d4302"
+PINNED_SHA256 = "5c7027d39bd76d6912652914a95457bf096153c68bdefc52b7ee39b130968981"
 
 
 def test_vendored_module_matches_pin():
