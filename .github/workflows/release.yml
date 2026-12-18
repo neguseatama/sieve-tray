@@ -315,7 +315,10 @@ jobs:
           # run from a release/... branch nests the destination
           name="${{ matrix.asset_name }}"
           mkdir -p "dist/$(dirname "$name")"
-          ditto -c -k --sequesterRsrc --keepParent SieveTray.app "dist/$name"
+          # the build leaves the bundle at dist/SieveTray.app - the
+          # self-checks read it there - and --keepParent keeps
+          # SieveTray.app at the zip root for the round-trip below
+          ditto -c -k --sequesterRsrc --keepParent dist/SieveTray.app "dist/$name"
 
       - name: Round-trip verification of the zip (macOS)
         if: runner.os == 'macOS'
