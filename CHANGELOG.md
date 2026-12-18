@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.33.2] - 2026-12-18
+
+### Fixed
+- The macOS downloads ship with the release again: the 2.33.1 release
+  page carried the Windows build only, so the sealed arm64 and Intel
+  bundles and the checksum list were missing from it.
+- `SHA256SUMS.txt` and the build provenance are published with the
+  release again.
+
+### Changed
+- The distribution carries no code change from 2.33.1; the version is
+  2.33.2.
+
 ## [2.33.1] - 2026-12-18
 
 ### Fixed
