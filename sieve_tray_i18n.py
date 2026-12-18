@@ -208,6 +208,32 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "mask_running": "Masking...",
         "mask_image_button": "Mask Image...",
         "mask_image_dialog_title": "Choose the PNG image",
+        # 2.33.0 (the whole-folder run): the engine processes the folder
+        # in one call and one receipt summarizes every file; the words
+        # follow the receipt's own keys.
+        "mask_folder_wide_label": "Mask a whole folder in one run (the "
+                                  "same value gets the same symbol in "
+                                  "every file). The output is a new "
+                                  "folder.",
+        "mask_folder_wide_folder_label": "Folder (one-run masking)",
+        "mask_folder_wide_run_button": "Run whole folder",
+        "mask_folder_wide_failed": "whole-folder masking failed (rc {rc})",
+        "mask_folder_total_files": "Files processed",
+        "mask_folder_total_redactions": "Masked items",
+        "mask_folder_total_skipped_files": "Files not processed",
+        "mask_folder_total_skipped_hidden_dirs": "Hidden folders not "
+                                                 "processed",
+        "mask_folder_total_name_matches": "Matches found in file names",
+        "mask_folder_name_matches_note": "Some file names contain words "
+                                         "that match the rules. The file "
+                                         "names stay as they are.",
+        "mask_folder_symbol_header": "Symbol",
+        "mask_folder_occurrences_header": "Occurrences",
+        "mask_folder_files_header": "Files",
+        "mask_folder_index_header": "No.",
+        "mask_folder_redactions_header": "Masked items",
+        "mask_folder_integrity_header": "Integrity check",
+        "mask_folder_integrity_fail": "FAILED",
         "crowd_tab": "Anonymize Tables",
         "crowd_file_select": "Select data file",
         "crowd_file_filter": "Table Files ({pattern});;All Files (*)",
@@ -263,6 +289,23 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "crowd_confirm_identifier_title": "Possible identifiers",
         "crowd_confirm_identifier_message": "These columns look like identifiers. Continue anyway?",
         "crowd_history_title": "Crowd History",
+        # 2.33.0 (the final check): the engine's verify on a table
+        # before it travels; the engine's status words show verbatim.
+        "crowd_verify_title": "Final check",
+        "crowd_verify_target_label": "Table to check",
+        "crowd_verify_browse": "Choose Table...",
+        "crowd_verify_kl_hint": "Empty keeps the configured value",
+        "crowd_verify_button": "Run final check",
+        "crowd_verify_status": "Verdict",
+        "crowd_verify_records": "Records",
+        "crowd_verify_classes": "Equivalence classes",
+        "crowd_verify_smallest_class": "Smallest equivalence class",
+        "crowd_verify_unique_rows": "Unique rows",
+        "crowd_verify_below_k": "Rows below k / classes below k",
+        "crowd_verify_identifiers": "Identifier columns present",
+        "crowd_verify_identifiers_none": "none",
+        "crowd_verify_diversity": "Diversity of {col}: min distinct {md}, "
+                                  "classes below l {bl}",
         "crowd_history_header_timestamp": "Time",
         "crowd_history_header_input": "Input",
         "crowd_history_header_output": "Output",
@@ -2319,6 +2362,27 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "mask_running": "マスキング中...",
         "mask_image_button": "画像をマスキング...",
         "mask_image_dialog_title": "PNG 画像を選択",
+        # 2.33.0（フォルダ全体の処理）：エンジンがフォルダを 1 回で処理し、
+        # 1 つの受領書に全ファイルぶんがまとまる。語は受領書の項目のとおり。
+        "mask_folder_wide_label": "フォルダ全体を 1 回でマスキングする（同じ値には"
+                                  "どのファイルでも同じ記号）。出力は新しいフォルダです。",
+        "mask_folder_wide_folder_label": "フォルダ（1 回の処理）",
+        "mask_folder_wide_run_button": "フォルダ全体を実行",
+        "mask_folder_wide_failed": "フォルダ全体のマスキングが失敗しました（rc {rc}）",
+        "mask_folder_total_files": "処理したファイル数",
+        "mask_folder_total_redactions": "マスキングの数",
+        "mask_folder_total_skipped_files": "処理しなかったファイル数",
+        "mask_folder_total_skipped_hidden_dirs": "処理しなかった隠しフォルダ数",
+        "mask_folder_total_name_matches": "ファイル名に一致した数",
+        "mask_folder_name_matches_note": "ファイル名に一致した語があります。"
+                                         "ファイル名はそのままです",
+        "mask_folder_symbol_header": "記号",
+        "mask_folder_occurrences_header": "出現数",
+        "mask_folder_files_header": "ファイル数",
+        "mask_folder_index_header": "通し番号",
+        "mask_folder_redactions_header": "マスキング数",
+        "mask_folder_integrity_header": "整合の確認結果",
+        "mask_folder_integrity_fail": "失敗",
         "crowd_tab": "表の匿名化",
         "crowd_file_select": "データファイルを選択",
         "crowd_file_filter": "表ファイル ({pattern});;すべてのファイル (*)",
@@ -2374,6 +2438,23 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "crowd_confirm_identifier_title": "識別子の可能性",
         "crowd_confirm_identifier_message": "この列は識別子の可能性があります。このまま続けますか？",
         "crowd_history_title": "Crowd 履歴",
+        # 2.33.0（最終確認）：渡す前にエンジンの verify で表を確認する。
+        # 判定の語はエンジンの語をそのまま出す。
+        "crowd_verify_title": "最終確認",
+        "crowd_verify_target_label": "確認する表",
+        "crowd_verify_browse": "表を選ぶ...",
+        "crowd_verify_kl_hint": "空欄なら設定の値",
+        "crowd_verify_button": "最終確認を実行",
+        "crowd_verify_status": "判定",
+        "crowd_verify_records": "レコード数",
+        "crowd_verify_classes": "同値類の数",
+        "crowd_verify_smallest_class": "最小の同値類の大きさ",
+        "crowd_verify_unique_rows": "一意な行の数",
+        "crowd_verify_below_k": "k 未満の行数・同値類の数",
+        "crowd_verify_identifiers": "識別子として残っている列",
+        "crowd_verify_identifiers_none": "なし",
+        "crowd_verify_diversity": "{col} の多様性: 異なる値の最小 {md}・"
+                                  "l 未満の同値類 {bl}",
         "crowd_history_header_timestamp": "日時",
         "crowd_history_header_input": "入力ファイル",
         "crowd_history_header_output": "出力ファイル",

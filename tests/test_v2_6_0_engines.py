@@ -28,7 +28,7 @@ from px_pdf_builders import build_six_kinds_pdf, need_pypdf
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 REDACT_0120_SHA256 = (
-    "40473a0f813800fb4baa572bf9989d53b6c8bea4b4bf4b3cb6b28eb5810d4302")
+    "5c7027d39bd76d6912652914a95457bf096153c68bdefc52b7ee39b130968981")
 
 STRUCTURED_SIX = [
     {"page": "page 1", "word": "tr3"},
@@ -140,23 +140,25 @@ def test_ck_t07_handoff_receipt_keeps_its_shape(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# CK-T08: the vendored Redact 0.12.0 and the same-value choice
+# CK-T08: the vendored Redact (0.13.0 since 2.33.0) and the
+# same-value choice
 
 def test_ck_t08_vendored_redact_is_0_12_0():
-    """CK-T08: the vendored engine is the published 0.12.0 - the
-    version string and the whole-file sha256 both pin it."""
+    """CK-T08: the vendored engine is the published release - the
+    version string and the whole-file sha256 both pin it (0.13.0 since
+    the 2.33.0 re-vendor)."""
     import hashlib
     import sieve_redact
-    assert sieve_redact.VERSION == "0.12.0"
+    assert sieve_redact.VERSION == "0.13.0"
     blob = (REPO_ROOT / "sieve_redact.py").read_bytes()
     assert hashlib.sha256(blob).hexdigest() == REDACT_0120_SHA256
 
 
 def test_ck_t08_lens_floor_is_0_24_0():
-    """CK-T08: the dependency floor names the published 0.24.0 (the
-    0.23.0 floor is gone)."""
+    """CK-T08: the dependency floor names the published release (the
+    0.25.0 floor since 2.33.0; the 0.23.0 floor is gone)."""
     pyproject = (REPO_ROOT / "pyproject.toml").read_text("utf-8")
-    assert '"sieve-lens[pdf,html-css-full]>=0.24.0"' in pyproject
+    assert '"sieve-lens[pdf,html-css-full]>=0.25.0"' in pyproject
     assert '"sieve-lens[pdf,html-css-full]>=0.23.0"' not in pyproject
 
 

@@ -49,28 +49,31 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # Upstream pins (measured 2026-11-05 at the tags named above).
 # ---------------------------------------------------------------------------
 
-CROWD_UPSTREAM_VERSION = "0.9.0"
+# 0.10.0 since the 2.32.1 re-vendor (the verify module joins).
+CROWD_UPSTREAM_VERSION = "0.10.0"
 CHARTABLE_SHA256 = "c5ae4757bc9d07a2dcd1507d662460c3412c932d73318e54912569608242e605"
 BUILTIN_PACK_SHA = "1fae5827a7048ca1e4b92c7d12792a755f5b21e63d6392bc2a1fbdb4e3dc66c4"
 TEMPLATE_SHA2 = "0d5c35d82dc54004ad7f34b80be69103a80a0d20dccc4dae22f7e6412ba6c657"
 RUN_TABLE_SHA = "b58249febc35c4feb6f6bfe1632aab92ca802c611759d31138d8ae040061500e"
 
 REDACT_UPSTREAM_VERSION = "0.12.0"
-REDACT_0100_SHA256 = "40473a0f813800fb4baa572bf9989d53b6c8bea4b4bf4b3cb6b28eb5810d4302"
+# 0.13.0 since the 2.32.1 re-vendor.
+REDACT_0100_SHA256 = "5c7027d39bd76d6912652914a95457bf096153c68bdefc52b7ee39b130968981"
 
 FIXTURE_PINS = {
     "people.csv": "cf32626e9b45317efad3a35a8ff3721bd3b3dfe876422034a124d18774a289e9",
     "config.json": "92d6161279bac14a4a543f7096f553e3ce163a58c6fab1c485bb3e74ae32bb9e",
 }
 
-# Every file of upstream sieve_crowd/ at v0.9.0 (sha256 per file).
+# Every file of upstream sieve_crowd/ (sha256 per file; 0.10.0
+# since the 2.32.1 re-vendor - the verify module joins).
 PINNED_CROWD_090_SHA256 = {
-    "__init__.py": "8d0099cc26b14df1c5b14c2b037875811cdb970bc96e4fe81cf45e8cc41663ad",
+    "__init__.py": "9fc27636f82aaa56697c3dea5efc57051866076a182a76ab682c4550f3f931d1",
     "__main__.py": "935a1c1166b0c1ea35a82256345000bf2c73ded718d77773bc27a71ecce28f7d",
     "audit.py": "ccbe07c7f0e1a647bea7b64aaa785264b517484961bfdc6e1a62253ac4f21684",
     "chartable.py": "4a01afa04a9678d86a0562ae48a2b578b2dd547247d941762088fcf32405b7a5",
     "chartable_v1.json": "c5ae4757bc9d07a2dcd1507d662460c3412c932d73318e54912569608242e605",
-    "cli.py": "a4887a7100fe642a1f2b6119be0456297e6297992a5a00813c578a5f95b8fa29",
+    "cli.py": "7e8a8af71608d774e44459c9329f051af4fd18df79f31554d544c2ed59f2863e",
     "config.py": "3fc0b1f9e95b7f05c88b4bf00f37faa6f529fd9e1c3fa000c54c137bd16d3a3d",
     "csvio.py": "80a90e8e714093e385a1245e53ab1c83bc942b81c5fb0a1359f817beb2a985b5",
     "derived.py": "2123cc0d4b2ef5dc5e2ecccf718827512278339e7cf3e02379fa4518e82076f8",
@@ -90,6 +93,7 @@ PINNED_CROWD_090_SHA256 = {
     "search.py": "b782ecb5a9c771e325782a6d08bc4081cde21bb1dbc98f00dc94c2e6967efbb4",
     "tableio.py": "cdd8ae2722e1ffb2f18f9e5e084c80a3caffabaac0f37db0fc8970f1b88ff6b4",
     "tabular.py": "b838bf53429320f42c7d4a10be640e233dd41bd2c00648ff56f66530996c9179",
+    "verify.py": "70524638a0442761b2baf50d2fc8d4850b953755c0b81504a1710f6cc4e8994d",
     "xlsx_reader.py": "a7c6e8c3a4aa6dad1d56fcaf9b457ab3aad7d995781e529a3886e215fdee4da9",
     "xmlio.py": "640eb6c9714f8b3396f175d5e1a3b36ada9d9e852d5943036ef1722dde3cebac",
 }
@@ -651,8 +655,10 @@ class TR2_T11_DependencyFloors(unittest.TestCase):
         # floor moves to the published 0.22.1.
         # v2.4.0 (the PDF exchange request 3.4): the floor moves to
         # the published 0.24.0 (the structured kind fields ride it).
+        # v2.32.1 (the Markdown comment observation): the floor moves
+        # to the published 0.25.0.
         deps = _load_pyproject()["project"]["dependencies"]
-        self.assertIn("sieve-lens[pdf,html-css-full]>=0.24.0", deps)
+        self.assertIn("sieve-lens[pdf,html-css-full]>=0.25.0", deps)
 
     def test_other_floors_match_measurement(self):
         deps = _load_pyproject()["project"]["dependencies"]

@@ -120,13 +120,13 @@ def _zeros():
 # PX-T01: the floor and the six kinds
 
 def test_px_t01_dependency_floor_and_hidden_kinds(tmp_path):
-    """PX-T01: the floor names the published 0.24.0 and Gate counts
-    all six fixed kinds (red on 2.3.1: the floor still says 0.22.1
-    and the floor lens reports only Tr 3)."""
+    """PX-T01: the floor names the published release (0.25.0 since
+    2.33.0) and Gate counts all six fixed kinds (red on 2.3.1: the
+    floor still says 0.22.1 and the floor lens reports only Tr 3)."""
     need_pypdf()
 
     pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert '"sieve-lens[pdf,html-css-full]>=0.24.0"' in pyproject
+    assert '"sieve-lens[pdf,html-css-full]>=0.25.0"' in pyproject
     assert '"sieve-lens[pdf,html-css-full]>=0.22.1"' not in pyproject
     deps_line = pyproject.split("dependencies = ", 1)[1].splitlines()[0]
     assert '"pypdf>=6.10.0,<8"' in deps_line
@@ -597,7 +597,9 @@ def test_px_t06_wheel_metadata_requires_dist(wheel_path):
     lens_req = lens_reqs[0][len("Requires-Dist: sieve-lens["):]
     extras, _, floor = lens_req.partition("]")
     assert set(extras.split(",")) == {"pdf", "html-css-full"}
-    assert floor == ">=0.24.0"
+    # the floor moved to the published 0.25.0 with the 2.33.0
+    # Markdown comment rules
+    assert floor == ">=0.25.0"
     assert "Requires-Dist: pypdf<8,>=6.10.0" in reqs
 
 

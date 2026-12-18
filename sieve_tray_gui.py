@@ -56,6 +56,7 @@ from sieve_tray import (
     render_text,
     sanitize_file,
     sanitize_tree,
+    mask_folder_rows,
     ScanResult,
     classify_observation,
     TEXT_EXTS,
@@ -582,6 +583,31 @@ class SanitizeWorker(QObject):
         except Exception as e:
             self.failed.emit(f"{type(e).__name__}: {e}")
 
+
+class MaskFolderWorker(QObject):
+    """Runs the 2.33.0 whole-folder masking on a background thread (the
+    SanitizeWorker pattern): one engine call for the whole folder, the
+    engine's own receipt back for the display rows."""
+
+    progress = Signal(str)
+    finished = Signal(object)   # mask_folder_run result dict
+    failed = Signal(str)
+
+    def __init__(self, input_dir: Path, config_path: Path, out_root: Path):
+        super().__init__()
+        self.input_dir = input_dir
+        self.config_path = config_path
+        self.out_root = out_root
+
+    def run(self):
+        try:
+            from sieve_tray import mask_folder_run
+            result = mask_folder_run(self.input_dir, self.config_path,
+                                     self.out_root)
+            self.finished.emit(result)
+        except Exception as e:
+            self.failed.emit(f"{type(e).__name__}: {e}")
+
 CROWD_OK_BG = QColor("#e2f6e2")
 CROWD_OK_FG = QColor("#1a6b1a")
 
@@ -603,28 +629,39 @@ def crowd_default_output(input_path: Path) -> Path:
 class CrowdWorker(QObject):
     """Runs crowd_dry_run()/crowd_anonymize() on a background thread
     (same pattern as ScanWorker / SanitizeWorker) so the UI stays
-    responsive on large tables."""
+    responsive on large tables.
+
+    v2.33.0: the "verify" mode runs the engine's final check on the
+    table file the verify target names (read through the same input
+    layer, checked with the same config the measure/run lanes parse) -
+    the worker reads none of the widgets."""
 
     progress = Signal(str)
     finished = Signal(object)   # crowd summary dict
     failed = Signal(str)
 
     def __init__(self, mode: str, header, rows, cfg, *, io=None,
-                 output_path=None, lang="en"):
+                 output_path=None, lang="en", verify_path=None):
         super().__init__()
-        self.mode = mode                # "dry_run" or "run"
+        self.mode = mode                # "dry_run" | "run" | "verify"
         self.header = header
         self.rows = rows
         self.cfg = cfg
         self.io = io
         self.output_path = output_path
         self.lang = lang
+        self.verify_path = verify_path
 
     def run(self):
         try:
             if self.mode == "dry_run":
                 summary = crowd_dry_run(self.header, self.rows, self.cfg,
                                         lang=self.lang)
+            elif self.mode == "verify":
+                from sieve_tray import crowd_read_table, crowd_verify
+                header, rows, _notices = crowd_read_table(
+                    Path(self.verify_path))
+                summary = crowd_verify(header, rows, self.cfg)
             else:
                 summary = crowd_anonymize(self.header, self.rows, self.cfg,
                                           io=self.io,
@@ -14252,6 +14289,12 @@ class MaskPage(QScrollArea):
         self._mask_input_dir = None
         self._mask_config_path = None
         self._mask_out_root = None
+        # the 2.33.0 whole-folder run's own worker pair
+        self._mask_wide_thread: QThread | None = None
+        self._mask_wide_worker: MaskFolderWorker | None = None
+        self._mask_wide_input_dir = None
+        self._mask_wide_config_path = None
+        self._mask_wide_out_root = None
         # the sibling pages' shape: a borderless scroll area with the
         # Ignored policy so the small-window guarantee holds
         self.setFrameShape(QScrollArea.Shape.NoFrame)
@@ -14309,6 +14352,41 @@ class MaskPage(QScrollArea):
         run_row.addWidget(self.mask_status_label, stretch=1)
         layout.addLayout(run_row)
 
+        # -- the 2.33.0 whole-folder run: the engine processes the
+        # folder in one call, so the same value gets the same symbol in
+        # every file and one receipt summarizes them all. The folder
+        # input joins the page's own fields; the rules file stays this
+        # page's shared selection, and the output is a new folder (an
+        # existing name stops the run with the engine's own refusal).
+        self.mask_folder_wide_label = QLabel(self._("mask_folder_wide_label"))
+        self.mask_folder_wide_label.setWordWrap(True)
+        layout.addWidget(self.mask_folder_wide_label)
+        wide_grid = QGridLayout()
+        wide_grid.addWidget(QLabel(self._("mask_folder_wide_folder_label")), 0, 0)
+        self.mask_folder_wide_edit = QLineEdit()
+        self.mask_folder_wide_edit.setReadOnly(True)
+        self.mask_folder_wide_edit.setPlaceholderText(
+            self._("mask_folder_wide_folder_label"))
+        self.mask_folder_wide_browse = QPushButton(
+            self._("mask_folder_browse"))
+        self.mask_folder_wide_browse.clicked.connect(
+            self.choose_mask_folder_wide)
+        wide_grid.addWidget(self.mask_folder_wide_edit, 0, 1)
+        wide_grid.addWidget(self.mask_folder_wide_browse, 0, 2)
+        layout.addLayout(wide_grid)
+        self.mask_folder_wide_edit.textChanged.connect(
+            lambda _t: self._sync_run_enabled())
+        wide_run_row = QHBoxLayout()
+        self.mask_folder_wide_run_button = QPushButton(
+            self._("mask_folder_wide_run_button"))
+        self.mask_folder_wide_run_button.setEnabled(False)
+        self.mask_folder_wide_run_button.clicked.connect(
+            self.run_whole_folder_masking)
+        self.mask_folder_wide_status_label = QLabel("")
+        wide_run_row.addWidget(self.mask_folder_wide_run_button)
+        wide_run_row.addWidget(self.mask_folder_wide_status_label, stretch=1)
+        layout.addLayout(wide_run_row)
+
         # -- the image masking: PNG -> the region editor -> run
         image_row = QHBoxLayout()
         self.mask_image_btn = QPushButton(self._("mask_image_button"))
@@ -14322,11 +14400,38 @@ class MaskPage(QScrollArea):
         self.mask_result_label = QLabel("")
         self.mask_result_label.setWordWrap(True)
         layout.addWidget(self.mask_result_label)
+
+        # -- the whole-folder result (v2.33.0): the totals rows, the
+        # symbol table and the per-file rows - no body and no path.
+        self.mask_folder_wide_result_label = QLabel("")
+        self.mask_folder_wide_result_label.setWordWrap(True)
+        layout.addWidget(self.mask_folder_wide_result_label)
+        self.mask_folder_symbols_table = self._mask_page_table(
+            ["mask_folder_symbol_header", "mask_folder_occurrences_header",
+             "mask_folder_files_header"])
+        layout.addWidget(self.mask_folder_symbols_table)
+        self.mask_folder_files_table = self._mask_page_table(
+            ["mask_folder_index_header", "mask_folder_redactions_header",
+             "mask_folder_integrity_header"])
+        layout.addWidget(self.mask_folder_files_table)
         layout.addStretch(1)
         self.setWidget(content)
 
     def set_window(self, win) -> None:
         self._window = win
+
+    def _mask_page_table(self, header_keys: list) -> QTableWidget:
+        """A read-only result table of this page (the main window's
+        _make_table shape, with the i18n headers of this page)."""
+        table = QTableWidget(0, len(header_keys))
+        table.setHorizontalHeaderLabels(
+            [self._(key) for key in header_keys])
+        table.horizontalHeader().setSectionResizeMode(
+            QHeaderView.ResizeToContents)
+        table.setEditTriggers(QTableWidget.NoEditTriggers)
+        table.setSelectionBehavior(QTableWidget.SelectRows)
+        table.setMaximumHeight(120)
+        return table
 
     def _open_history(self):
         if self._window is not None:
@@ -14337,6 +14442,13 @@ class MaskPage(QScrollArea):
             self, self._("mask_folder_label"))
         if path:
             self.mask_folder_edit.setText(path)
+            self._sync_run_enabled()
+
+    def choose_mask_folder_wide(self):
+        path = QFileDialog.getExistingDirectory(
+            self, self._("mask_folder_wide_folder_label"))
+        if path:
+            self.mask_folder_wide_edit.setText(path)
             self._sync_run_enabled()
 
     def choose_mask_rules(self):
@@ -14351,13 +14463,21 @@ class MaskPage(QScrollArea):
         ready = bool(self.mask_folder_edit.text()) \
             and bool(self.mask_rules_edit.text())
         self.mask_run_button.setEnabled(ready)
+        wide_ready = bool(self.mask_folder_wide_edit.text()) \
+            and bool(self.mask_rules_edit.text())
+        self.mask_folder_wide_run_button.setEnabled(wide_ready)
 
     def _set_running(self, running: bool):
         self.mask_run_button.setEnabled(
             not running and bool(self.mask_folder_edit.text())
             and bool(self.mask_rules_edit.text()))
+        self.mask_folder_wide_run_button.setEnabled(
+            not running and bool(self.mask_folder_wide_edit.text())
+            and bool(self.mask_rules_edit.text()))
         self.mask_image_btn.setEnabled(not running)
         self.mask_status_label.setText(
+            self._("mask_running") if running else "")
+        self.mask_folder_wide_status_label.setText(
             self._("mask_running") if running else "")
 
     def run_folder_masking(self):
@@ -14411,6 +14531,129 @@ class MaskPage(QScrollArea):
         self._set_running(False)
         QMessageBox.critical(self, self._("error_title"), message)
 
+    def run_whole_folder_masking(self):
+        """The 2.33.0 whole-folder flow: the engine processes the
+        folder in one call (the same-value symbols span every file) and
+        the receipt lands in the new output folder. An existing output
+        name stops the run with the engine's own refusal."""
+        input_dir = Path(self.mask_folder_wide_edit.text())
+        if not input_dir.is_dir():
+            QMessageBox.warning(
+                self, self._("error_title"),
+                self._("error_select_valid_folder"))
+            return
+        config_path = Path(self.mask_rules_edit.text())
+        export_dir = Path(self.storage.get_setting("export_dir"))
+        out_root = export_dir / (input_dir.name + "_masked")
+        self._mask_wide_input_dir = input_dir
+        self._mask_wide_config_path = config_path
+        self._mask_wide_out_root = out_root
+        self._set_running(True)
+        self.mask_folder_wide_result_label.setText("")
+        self.mask_folder_symbols_table.setRowCount(0)
+        self.mask_folder_files_table.setRowCount(0)
+        self._mask_wide_thread = QThread(self)
+        self._mask_wide_worker = MaskFolderWorker(
+            input_dir, config_path, out_root)
+        self._mask_wide_worker.moveToThread(self._mask_wide_thread)
+        self._mask_wide_thread.started.connect(self._mask_wide_worker.run)
+        self._mask_wide_worker.progress.connect(
+            self.mask_folder_wide_status_label.setText)
+        self._mask_wide_worker.finished.connect(
+            self._on_mask_wide_finished)
+        self._mask_wide_worker.failed.connect(self._on_mask_wide_failed)
+        self._mask_wide_worker.finished.connect(self._mask_wide_thread.quit)
+        self._mask_wide_worker.failed.connect(self._mask_wide_thread.quit)
+        self._mask_wide_thread.finished.connect(
+            self._mask_wide_thread.deleteLater)
+        self._mask_wide_thread.start()
+
+    def _on_mask_wide_finished(self, result):
+        self._set_running(False)
+        if result.get("skipped"):
+            message = self._("sanitize_skipped")
+            self.mask_folder_wide_result_label.setText(message)
+            QMessageBox.information(
+                self, self._("sanitize_done_title"), message)
+            return
+        if result.get("config_error"):
+            message = self._("sanitize_config_error",
+                             err=result["config_error"])
+            self.mask_folder_wide_result_label.setText(message)
+            QMessageBox.warning(self, self._("error_title"), message)
+            return
+        if not result.get("ok"):
+            # the engine's own refusal (an existing output folder, a
+            # region rules file, an unreadable input) - one line, its
+            # words
+            message = result.get("stderr_line") \
+                or self._("mask_folder_wide_failed", rc=result.get("rc"))
+            self.mask_folder_wide_result_label.setText(message)
+            QMessageBox.warning(self, self._("error_title"), message)
+            return
+        receipt = result.get("receipt") or {}
+        rows = mask_folder_rows(receipt)
+        self._fill_mask_wide_result(rows)
+        summary = {
+            "n_files": receipt.get("totals", {}).get("files", 0),
+            "ok_count": receipt.get("totals", {}).get("files", 0),
+            "masked_total": receipt.get("totals", {}).get("redactions", 0),
+            "integrity_bad_count": sum(
+                1 for f in receipt.get("files", [])
+                if not f.get("byte_integrity_verified")),
+            "failed": [], "skipped": False, "excluded": [],
+            "config_error": None,
+        }
+        self.storage.save_sanitization(
+            summary, self._mask_wide_input_dir,
+            self._mask_wide_config_path, self._mask_wide_out_root)
+        self.history_changed.emit()
+
+    def _fill_mask_wide_result(self, rows):
+        """The receipt rows in the page's result area: the totals lines
+        (the name-match note joins when a file name matched), the
+        symbol table and the per-file table - no body and no path."""
+        lines = []
+        for key, value in rows["totals"]:
+            lines.append(f"{self._('mask_folder_total_' + key)}: {value}")
+            if key == "name_matches" and value:
+                lines.append(self._("mask_folder_name_matches_note"))
+        self.mask_folder_wide_result_label.setText("\n".join(lines))
+        symbols = rows["symbols"]
+        self.mask_folder_symbols_table.setRowCount(len(symbols))
+        for r, row in enumerate(symbols):
+            for c, key in enumerate(("symbol", "occurrences", "files")):
+                self.mask_folder_symbols_table.setItem(
+                    r, c, QTableWidgetItem(str(row[key])))
+        files = rows["files"]
+        self.mask_folder_files_table.setRowCount(len(files))
+        for r, row in enumerate(files):
+            integrity = self._("sanitize_integrity_ok") if row["integrity"] \
+                else self._("mask_folder_integrity_fail")
+            for c, value in enumerate((row["index"], row["redactions"],
+                                       integrity)):
+                self.mask_folder_files_table.setItem(
+                    r, c, QTableWidgetItem(str(value)))
+
+    def _on_mask_wide_failed(self, message: str):
+        self.mask_folder_wide_result_label.setText(message)
+        self._set_running(False)
+        QMessageBox.critical(self, self._("error_title"), message)
+
+    def shutdown_thread(self):
+        """The window-close wind-down (the notes-page shape)."""
+        for thread_attr, worker_attr in (("_mask_thread", "_mask_worker"),
+                                         ("_mask_wide_thread",
+                                          "_mask_wide_worker")):
+            try:
+                thread = getattr(self, thread_attr, None)
+                running = thread is not None and thread.isRunning()
+            except RuntimeError:
+                running = False  # the wrapper's object is already gone
+            if running:
+                thread.quit()
+                thread.wait(5000)
+
     def run_image_masking(self, image_path=None):
         """The image flow, exactly the scan-row flow's steps: PNG ->
         the region editor -> run.  The drop lane calls this with the
@@ -14454,17 +14697,6 @@ class MaskPage(QScrollArea):
         self.mask_result_label.setText(message)
         QMessageBox.information(self, self._("sanitize_done_title"),
                                 message)
-
-    def shutdown_thread(self):
-        """The window-close wind-down (the notes-page shape)."""
-        try:
-            running = self._mask_thread is not None \
-                and self._mask_thread.isRunning()
-        except RuntimeError:
-            running = False  # the wrapper's object is already gone
-        if running:
-            self._mask_thread.quit()
-            self._mask_thread.wait(5000)
 
 
 class StandaloneEditorWindow(QMainWindow):
@@ -15228,6 +15460,45 @@ class MainWindow(QMainWindow):
         self.crowd_premise_label = QLabel(self._("crowd_result_premise"))
         self.crowd_premise_label.setWordWrap(True)
         crowd_layout.addWidget(self.crowd_premise_label)
+
+        # -- v2.33.0 (the final check): the engine's verify on a table
+        # before it travels. The default target is the table the last
+        # run wrote; another table can be picked. The settings ride the
+        # existing anonymization config, and only k and l can be typed
+        # (an empty field keeps the configured value).
+        self.crowd_verify_title_label = QLabel(self._("crowd_verify_title"))
+        crowd_layout.addWidget(self.crowd_verify_title_label)
+        verify_target_row = QHBoxLayout()
+        self.crowd_verify_target_label = QLabel(
+            self._("crowd_verify_target_label"))
+        self.crowd_verify_path_label = QLabel("")
+        self.crowd_verify_browse_btn = QPushButton(
+            self._("crowd_verify_browse"))
+        self.crowd_verify_browse_btn.clicked.connect(
+            self.crowd_verify_choose_table)
+        verify_target_row.addWidget(self.crowd_verify_target_label)
+        verify_target_row.addWidget(self.crowd_verify_path_label, stretch=1)
+        verify_target_row.addWidget(self.crowd_verify_browse_btn)
+        crowd_layout.addLayout(verify_target_row)
+        verify_kl_row = QHBoxLayout()
+        self.crowd_verify_k_edit = QLineEdit()
+        self.crowd_verify_k_edit.setPlaceholderText("k")
+        self.crowd_verify_l_edit = QLineEdit()
+        self.crowd_verify_l_edit.setPlaceholderText("l")
+        self.crowd_verify_hint_label = QLabel(
+            self._("crowd_verify_kl_hint"))
+        verify_kl_row.addWidget(self.crowd_verify_k_edit)
+        verify_kl_row.addWidget(self.crowd_verify_l_edit)
+        verify_kl_row.addWidget(self.crowd_verify_hint_label, stretch=1)
+        crowd_layout.addLayout(verify_kl_row)
+        self.crowd_verify_btn = QPushButton(self._("crowd_verify_button"))
+        self.crowd_verify_btn.setEnabled(False)
+        self.crowd_verify_btn.clicked.connect(self.crowd_start_verify)
+        crowd_layout.addWidget(self.crowd_verify_btn)
+        self.crowd_verify_result_label = QLabel("")
+        self.crowd_verify_result_label.setWordWrap(True)
+        crowd_layout.addWidget(self.crowd_verify_result_label)
+        self._crowd_verify_target = None
 
         # v1.0.0 (spec 5.4, D138/D140): the crowd run history lives in
         # the Crowd tab as an 8-column view (newest first) fed by
@@ -16684,6 +16955,10 @@ class MainWindow(QMainWindow):
         self._crowd_notices = list(notices)
         self._crowd_inspect_info = None
         self._crowd_last_dry_run = None
+        self._crowd_verify_target = None
+        self.crowd_verify_path_label.setText("")
+        self.crowd_verify_btn.setEnabled(False)
+        self.crowd_verify_result_label.setText("")
         self.crowd_input_label.setText(str(path))
         self.crowd_output_edit.setText(str(crowd_default_output(path)))
         self.crowd_config_error_label.setText("")
@@ -17031,6 +17306,9 @@ class MainWindow(QMainWindow):
         self.crowd_config_load_btn.setEnabled(not running)
         self.crowd_keygen_btn.setEnabled(not running)
         self.crowd_output_browse_btn.setEnabled(not running)
+        self.crowd_verify_browse_btn.setEnabled(not running)
+        self.crowd_verify_btn.setEnabled(
+            not running and self._crowd_verify_target is not None)
 
     def _on_crowd_dry_run_finished(self, summary):
         self._crowd_last_dry_run = summary
@@ -17075,6 +17353,14 @@ class MainWindow(QMainWindow):
             f" color: {foreground.name()};")
         self.crowd_receipt_view.setPlainText(
             summary.get("report_text") or "")
+        if summary.get("ok"):
+            # the final check's default target: the table this run just
+            # wrote (another table can still be picked)
+            output_text = self.crowd_output_edit.text().strip()
+            if output_text:
+                self._crowd_verify_target = Path(output_text)
+                self.crowd_verify_path_label.setText(output_text)
+                self.crowd_verify_btn.setEnabled(True)
         record = dict(summary)
         record["input_path"] = (
             str(self._crowd_input_path)
@@ -17095,6 +17381,104 @@ class MainWindow(QMainWindow):
             f"background: {SIGNAL_BG['RED'].name()};"
             f" color: {SIGNAL_FG['RED'].name()};")
         QMessageBox.critical(self, self._("error_title"), message)
+
+    # ------------------------------------------------------------------
+    # v2.33.0 (the final check): the engine's verify on a table before
+    # it travels. The default target is the table the last run wrote;
+    # another table can be picked. The settings ride the existing
+    # anonymization config and only k and l can be typed - an empty
+    # field keeps the configured value, and a malformed value surfaces
+    # the engine's own refusal sentence as-is.
+    # ------------------------------------------------------------------
+
+    def crowd_verify_choose_table(self):
+        pattern = " ".join("*" + e for e in sorted(CROWD_TABLE_EXTS))
+        path, _ = QFileDialog.getOpenFileName(
+            self, self._("crowd_verify_target_label"), "",
+            self._("crowd_file_filter").format(pattern=pattern))
+        if not path:
+            return
+        self._crowd_verify_target = Path(path)
+        self.crowd_verify_path_label.setText(str(path))
+        self.crowd_verify_btn.setEnabled(True)
+        self.crowd_verify_result_label.setText("")
+
+    def _crowd_verify_kl(self):
+        """The k/l overrides from the two fields: an empty field hands
+        no override (the configured value stands); a typed value rides
+        the engine's own validation, so a malformed value surfaces its
+        refusal sentence unchanged."""
+        overrides = {}
+        for key, field in (("k", self.crowd_verify_k_edit),
+                           ("l", self.crowd_verify_l_edit)):
+            text = field.text().strip()
+            if not text:
+                continue
+            try:
+                overrides[key] = int(text)
+            except ValueError:
+                overrides[key] = text
+        return overrides
+
+    def crowd_start_verify(self):
+        if self._crowd_verify_target is None:
+            return
+        if not self._crowd_ready():
+            return
+        text = self.crowd_config_edit.toPlainText()
+        try:
+            cfg = crowd_parse_config(text, **self._crowd_verify_kl())
+        except ConfigError as exc:
+            # the parse's own refusal (a malformed value, a k below 2)
+            self.crowd_verify_result_label.setText(str(exc))
+            return
+        self.crowd_config_error_label.setText("")
+        self._crowd_set_running(True)
+        self.crowd_verify_result_label.setText("")
+        self._crowd_thread = QThread(self)
+        self._crowd_worker = CrowdWorker(
+            "verify", self._crowd_header, self._crowd_rows, cfg,
+            lang=self.lang, verify_path=self._crowd_verify_target)
+        self._crowd_worker.moveToThread(self._crowd_thread)
+        self._crowd_thread.started.connect(self._crowd_worker.run)
+        self._crowd_worker.progress.connect(self.log_view.appendPlainText)
+        self._crowd_worker.finished.connect(
+            self._on_crowd_verify_finished)
+        self._crowd_worker.failed.connect(self._on_crowd_failed)
+        self._crowd_worker.finished.connect(self._crowd_thread.quit)
+        self._crowd_worker.failed.connect(self._crowd_thread.quit)
+        self._crowd_thread.finished.connect(self._crowd_thread.deleteLater)
+        self._crowd_thread.start()
+
+    def _on_crowd_verify_finished(self, result):
+        self._crowd_set_running(False)
+        if result.get("error"):
+            # the engine's own refusal sentence, one line, as-is
+            self.crowd_verify_result_label.setText(result["error"])
+            return
+        f = result["findings"]
+        sensitive = f.get("sensitive") or []
+        identifiers = f.get("identifier_columns_present") or []
+        lines = [
+            f"{self._('crowd_verify_status')}: {f.get('status')}",
+            f"{self._('crowd_verify_records')}: {f.get('records')}",
+            f"{self._('crowd_verify_classes')}: {f.get('classes')}",
+            f"{self._('crowd_verify_smallest_class')}: "
+            f"{f.get('smallest_class')}",
+            f"{self._('crowd_verify_unique_rows')}: {f.get('unique_rows')}",
+            f"{self._('crowd_verify_below_k')}: "
+            f"{f.get('rows_below_k')} / {f.get('classes_below_k')}",
+            f"{self._('crowd_verify_identifiers')}: "
+            + (", ".join(identifiers) if identifiers
+               else self._("crowd_verify_identifiers_none")),
+        ]
+        for entry in sensitive:
+            lines.append(self._(
+            "crowd_verify_diversity",
+            col=entry.get("column"),
+            md=entry.get("min_distinct"),
+            bl=entry.get("classes_below_l")))
+        self.crowd_verify_result_label.setText("\n".join(lines))
 
 
 def main():
