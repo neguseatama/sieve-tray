@@ -1,5 +1,29 @@
 # Changelog
 
+## [2.33.1] - 2026-12-18
+
+### Fixed
+- **The macOS app ships sealed again**: the release build removes the
+  stray extended attributes, signs the bundle ad hoc after the build,
+  and verifies the seal before the zip and again after the zip
+  expands.
+
+### Added
+- **`--self-check` reports the app's own files**: the command checks
+  that the bundled manual chapters cover every registered screen and
+  that the startup icon and the bundled resource directories resolve,
+  prints each missing name on its own line, and every distribution
+  runs it right after the zip expands in the release build.
+
+### Changed
+- The manual travels as the whole directory (every language
+  subdirectory), and the manual page resolves the chapter language
+  per screen - the screen's language first, then English, then
+  Japanese, with the existing notice when a non-Japanese screen reads
+  the Japanese chapters.
+- The tests read and write their files with the explicit UTF-8
+  encoding.
+
 ## [2.33.0] - 2026-12-18
 
 ### Added
