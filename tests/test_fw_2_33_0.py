@@ -10,9 +10,16 @@ venv before implementation):
   - sieve-lens 0.25.0: the Markdown comment rules (%%..%% and
     <!-- .. --> comments become observed out-of-band segments and leave
     the visible text)
+
+The installed-wheel lane keeps its pipes UTF-8: the children start
+with PYTHONUTF8=1, the parent reads their output back with
+encoding="utf-8", and the smoke run reconfigures its own stdout
+before the JSON line - the Windows runners' legacy codepage never
+meets the receipt.
 """
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -631,6 +638,10 @@ from sieve_tray import (
     mask_folder_run,
 )
 
+# the result line rides stdout as UTF-8: the Windows pipes answer
+# with the legacy codepage unless the child pins the encoding
+sys.stdout.reconfigure(encoding="utf-8")
+
 out = {}
 out["version"] = sieve_tray.__version__
 out["argv"] = mask_folder_call_args(
@@ -697,7 +708,9 @@ def fw_wheel_path(tmp_path_factory):
     build = subprocess.run(
         [sys.executable, "-m", "pip", "wheel", "--no-deps",
          "--no-build-isolation", "-w", str(dist), str(REPO_ROOT)],
-        capture_output=True, text=True, cwd=str(REPO_ROOT))
+        capture_output=True, encoding="utf-8", cwd=str(REPO_ROOT),
+        env=dict(os.environ, PYTHONIOENCODING="utf-8",
+                 PYTHONUTF8="1"))
     assert build.returncode == 0, build.stdout + build.stderr
     wheels = list(dist.glob("sieve_tray-*.whl"))
     assert len(wheels) == 1
@@ -716,11 +729,15 @@ def test_fw_wheel_serves_the_new_lanes(fw_wheel_path, tmp_path):
     py = py / ("python.exe" if sys.platform == "win32" else "python")
     install = subprocess.run(
         [str(py), "-m", "pip", "install", "--no-deps", str(fw_wheel_path)],
-        capture_output=True, text=True)
+        capture_output=True, encoding="utf-8",
+        env=dict(os.environ, PYTHONIOENCODING="utf-8",
+                 PYTHONUTF8="1"))
     assert install.returncode == 0, install.stdout + install.stderr
     proc = subprocess.run(
         [str(py), "-c", _WHEEL_SMOKE_SCRIPT],
-        capture_output=True, text=True, cwd=str(tmp_path))
+        capture_output=True, encoding="utf-8", cwd=str(tmp_path),
+        env=dict(os.environ, PYTHONIOENCODING="utf-8",
+                 PYTHONUTF8="1"))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
     assert out["argv"] == [

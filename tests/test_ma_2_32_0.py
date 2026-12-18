@@ -451,7 +451,9 @@ def ma_wheel_path(tmp_path_factory):
     build = subprocess.run(
         [sys.executable, "-m", "pip", "wheel", "--no-deps",
          "--no-build-isolation", "-w", str(dist), str(REPO_ROOT)],
-        capture_output=True, text=True, cwd=str(REPO_ROOT))
+        capture_output=True, encoding="utf-8", cwd=str(REPO_ROOT),
+        env=dict(os.environ, PYTHONIOENCODING="utf-8",
+                 PYTHONUTF8="1"))
     assert build.returncode == 0, build.stdout + build.stderr
     wheels = list(dist.glob("sieve_tray-*.whl"))
     assert len(wheels) == 1
@@ -511,7 +513,13 @@ def test_ma_t15_wheel_requires_dist_gate(ma_wheel_path):
 
 _WHEEL_SMOKE_SCRIPT = """\
 import json
+import sys
+
 import sieve_tray_manual as manual
+
+# the result line rides stdout as UTF-8: the Windows pipes answer
+# with the legacy codepage unless the child pins the encoding
+sys.stdout.reconfigure(encoding="utf-8")
 
 chapters = manual.load_chapters(manual.default_manual_dir())
 hits = manual.search_chapters(chapters, "チェックサム")
@@ -536,13 +544,15 @@ def test_ma_t16_installed_wheel_serves_the_chapters(ma_wheel_path,
                      else "Scripts/python.exe")
     proc = subprocess.run(
         [str(py), "-m", "pip", "install", "--no-deps", str(ma_wheel_path)],
-        capture_output=True, text=True,
-        env=dict(os.environ, PYTHONPATH=""))
+        capture_output=True, encoding="utf-8",
+        env=dict(os.environ, PYTHONPATH="", PYTHONIOENCODING="utf-8",
+                 PYTHONUTF8="1"))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     proc = subprocess.run(
         [str(py), "-c", _WHEEL_SMOKE_SCRIPT],
-        capture_output=True, text=True,
-        env=dict(os.environ, PYTHONPATH=""))
+        capture_output=True, encoding="utf-8",
+        env=dict(os.environ, PYTHONPATH="", PYTHONIOENCODING="utf-8",
+                 PYTHONUTF8="1"))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
     assert out["count"] == 31
@@ -594,13 +604,16 @@ def test_ma_t17_frozen_build_carries_the_chapters(tmp_path):
          str(REPO_ROOT / "manual") + separator + "manual",
          "--name", "manual-replica",
          str(entry)],
-        capture_output=True, text=True, cwd=str(REPO_ROOT))
+        capture_output=True, encoding="utf-8", cwd=str(REPO_ROOT),
+        env=dict(os.environ, PYTHONIOENCODING="utf-8",
+                 PYTHONUTF8="1"))
     assert build.returncode == 0, build.stdout[-2000:] + build.stderr[-2000:]
     app = dist / ("manual-replica.exe" if _windows() else "manual-replica")
     assert app.is_file(), str(list(dist.iterdir()))
     proc = subprocess.run(
-        [str(app)], capture_output=True, text=True, timeout=300,
-        cwd=str(tmp_path))
+        [str(app)], capture_output=True, encoding="utf-8", timeout=300,
+        cwd=str(tmp_path),
+        env=dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1"))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
     assert out["count"] == 31

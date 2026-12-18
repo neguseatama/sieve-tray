@@ -226,7 +226,9 @@ def dm_wheel_path(tmp_path_factory):
     build = subprocess.run(
         [sys.executable, "-m", "pip", "wheel", "--no-deps",
          "--no-build-isolation", "-w", str(dist), str(copy)],
-        capture_output=True, text=True, cwd=str(copy))
+        capture_output=True, encoding="utf-8", cwd=str(copy),
+        env=dict(os.environ, PYTHONIOENCODING="utf-8",
+                 PYTHONUTF8="1"))
     assert build.returncode == 0, build.stdout[-2000:] + build.stderr[-2000:]
     wheels = list(dist.glob("sieve_tray-*.whl"))
     assert len(wheels) == 1
@@ -249,8 +251,14 @@ def test_dm_t12_wheel_bundles_every_language_subdirectory(dm_wheel_path):
 
 _DM_WHEEL_SCRIPT = """\
 import json
+import sys
+
 import sieve_tray as tray
 import sieve_tray_manual as manual
+
+# the result line rides stdout as UTF-8: the Windows pipes answer
+# with the legacy codepage unless the child pins the encoding
+sys.stdout.reconfigure(encoding="utf-8")
 
 directory, language = manual.resolve_manual_dir("en", manual.manual_base())
 missing = tray.distribution_self_check()
@@ -270,16 +278,18 @@ def test_dm_t13_installed_wheel_answers_self_check_ok(dm_wheel_path,
                      else "Scripts/python.exe")
     proc = subprocess.run(
         [str(py), "-m", "pip", "install", "--no-deps", str(dm_wheel_path)],
-        capture_output=True, text=True,
-        env=dict(os.environ, PYTHONPATH=""), cwd=str(tmp_path))
+        capture_output=True, encoding="utf-8",
+        env=dict(os.environ, PYTHONPATH="", PYTHONIOENCODING="utf-8",
+                 PYTHONUTF8="1"), cwd=str(tmp_path))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     # the scripts run with the venv folder as their working directory,
     # so an empty sys.path entry resolves to site-packages only (the
     # repository tree must not shadow the installed module)
     proc = subprocess.run(
         [str(py), "-c", _DM_WHEEL_SCRIPT],
-        capture_output=True, text=True,
-        env=dict(os.environ, PYTHONPATH=""), cwd=str(tmp_path))
+        capture_output=True, encoding="utf-8",
+        env=dict(os.environ, PYTHONPATH="", PYTHONIOENCODING="utf-8",
+                 PYTHONUTF8="1"), cwd=str(tmp_path))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
     assert out["en_language"] == "en"
@@ -291,8 +301,9 @@ def test_dm_t13_installed_wheel_answers_self_check_ok(dm_wheel_path,
         return  # the console-script lane rides the Windows CI runs
     exe = venv_dir / "bin" / "sieve-tray"
     proc = subprocess.run(
-        [str(exe), "--self-check"], capture_output=True, text=True,
-        env=dict(os.environ, PYTHONPATH=""), cwd=str(tmp_path))
+        [str(exe), "--self-check"], capture_output=True, encoding="utf-8",
+        env=dict(os.environ, PYTHONPATH="", PYTHONIOENCODING="utf-8",
+                 PYTHONUTF8="1"), cwd=str(tmp_path))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert "self-check ok" in proc.stdout
 
@@ -339,14 +350,16 @@ def test_dm_t14_frozen_replica_answers_self_check_ok(tmp_path):
     for lane in add_data:
         argv += ["--add-data", lane]
     argv += ["--name", "dist-replica", str(entry)]
-    build = subprocess.run(argv, capture_output=True, text=True,
-                           cwd=str(REPO_ROOT))
+    build = subprocess.run(argv, capture_output=True, encoding="utf-8",
+                           cwd=str(REPO_ROOT),
+                           env=dict(os.environ, PYTHONIOENCODING="utf-8",
+                                    PYTHONUTF8="1"))
     assert build.returncode == 0, build.stdout[-2000:] + build.stderr[-2000:]
     app = dist / ("dist-replica.exe" if _windows() else "dist-replica")
     assert app.is_file(), str(list(dist.iterdir()))
     proc = subprocess.run(
-        [str(app)], capture_output=True, text=True, timeout=300,
+        [str(app)], capture_output=True, encoding="utf-8", timeout=300,
         cwd=str(tmp_path),
-        env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+        env=dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1"))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert "self-check ok" in proc.stdout
