@@ -228,8 +228,10 @@ sieve_crowd = ["*.json", "*.txt", "*.csv"]
 "samples" = ["gate/*", "cohort/*", "notes_sample/*",
              "notes_sample/日記/*", "note_templates/*"]
 # 2.32.0: the manual's chapter files ride as package data of the
-# manual package (one directory, ja).
-"manual" = ["ja/*.md"]
+# manual package.  2.33.1: every language subdirectory travels (the
+# one pattern covers manual/ja today and manual/en when it lands) -
+# the resolution order picks the language at run time.
+"manual" = ["*/*.md"]
 
 [tool.setuptools.dynamic]
 version = { attr = "sieve_tray.__version__" }

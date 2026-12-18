@@ -14952,12 +14952,13 @@ class _SidebarList(QListWidget):
 
 
 class ManualPage(QWidget):
-    """The 2.32.0 manual page: the bundled chapters (``manual/ja``) on
-    the left, the chapter body on the right through the same offline
-    preview surface the notes use (nothing here loads from outside).
-    The search filters the chapter list in place (the chapter order
-    never changes), the ``[[...]]`` links jump between chapters, and a
-    chapter file that breaks the closed shape shows the one-line
+    """The 2.32.0 manual page: the bundled chapters on the left, the
+    chapter body on the right through the same offline preview surface
+    the notes use (nothing here loads from outside).  The language
+    resolves per screen (the locale's language, then ``en``, then
+    ``ja``), the search filters the chapter list in place (the chapter
+    order never changes), the ``[[...]]`` links jump between chapters,
+    and a chapter file that breaks the closed shape shows the one-line
     notice instead of raising - the page itself never fails."""
 
     def __init__(self, lang: str, manual_dir=None, parent=None):
@@ -14967,15 +14968,33 @@ class ManualPage(QWidget):
         self._chapters = ()
         self._shown = ()
         self._load_failed = False
+        # 2.33.1: the language resolution - the screen's locale reads
+        # first, then ``en``, then ``ja``; a fixture directory counts
+        # as the home language.  A base with no language directory
+        # falls back to the Japanese path, whose missing chapters show
+        # the load-failed notice instead of raising.
+        if manual_dir is not None:
+            self._manual_language = "ja"
+        else:
+            try:
+                manual_dir, self._manual_language = \
+                    sieve_tray_manual.resolve_manual_dir(
+                        lang, sieve_tray_manual.manual_base())
+            except ValueError:
+                manual_dir = sieve_tray_manual.default_manual_dir()
+                self._manual_language = "ja"
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 4, 8, 8)
-        # the English screen reads the Japanese chapters; the one-line
-        # notice rides on top in every language but Japanese
+        # a non-Japanese screen reading the Japanese chapters shows the
+        # one-line notice; an English screen reading English chapters
+        # shows none
         self.manual_notice_label = QLabel("")
-        self.manual_notice_label.setVisible(lang != "ja")
-        if lang != "ja":
+        if self._manual_language == "ja" and lang != "ja":
+            self.manual_notice_label.setVisible(True)
             self.manual_notice_label.setText(self._("manual_lang_notice"))
+        else:
+            self.manual_notice_label.setVisible(False)
         layout.addWidget(self.manual_notice_label)
 
         search_row = QHBoxLayout()
@@ -15008,7 +15027,7 @@ class ManualPage(QWidget):
             self._on_chapter_selected)
         self.manual_search_edit.textChanged.connect(self._apply_search)
 
-        self.load_chapters(manual_dir or sieve_tray_manual.default_manual_dir())
+        self.load_chapters(manual_dir)
 
     def load_chapters(self, manual_dir):
         """Read the chapter files; a broken file shows the one-line
@@ -17495,6 +17514,18 @@ def main():
     if len(sys.argv) > 2 and \
             sys.argv[1] in ("gate", "cohort", "manifest", "pack", "draw", "normalize", "clean", "table-diff") \
             and "--self-check" in sys.argv[2:]:
+        if sys.stdout is None:
+            sys.stdout = open(os.devnull, "w", encoding="utf-8")
+        if sys.stderr is None:
+            sys.stderr = open(os.devnull, "w", encoding="utf-8")
+        from sieve_tray import _gate_main
+        sys.exit(_gate_main(sys.argv[1:]))
+    # 2.33.1: the distribution self-check - `SieveTray --self-check`
+    # checks the bundled files (the manual chapters, the startup icon,
+    # the resource directories) and prints the missing names one per
+    # line; it runs headlessly before QApplication like the
+    # per-command shapes.
+    if len(sys.argv) == 2 and sys.argv[1] == "--self-check":
         if sys.stdout is None:
             sys.stdout = open(os.devnull, "w", encoding="utf-8")
         if sys.stderr is None:

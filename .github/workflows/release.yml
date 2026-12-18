@@ -59,7 +59,7 @@ jobs:
           --add-data "samples/cohort;samples/cohort"
           --add-data "samples/note_templates;samples/note_templates"
           --add-data "samples/notes_sample;samples/notes_sample"
-          --add-data "manual/ja;manual/ja"
+          --add-data "manual;manual"
           sieve_tray_gui.py
 
       - name: Build with PyInstaller (macOS)
@@ -75,7 +75,7 @@ jobs:
           --add-data "samples/cohort:samples/cohort"
           --add-data "samples/note_templates:samples/note_templates"
           --add-data "samples/notes_sample:samples/notes_sample"
-          --add-data "manual/ja:manual/ja"
+          --add-data "manual:manual"
           sieve_tray_gui.py
 
       - name: Self-check the frozen artifact (Windows)
@@ -245,6 +245,27 @@ jobs:
             exit 1
           fi
 
+      - name: Seal the app bundle (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          # 2.33.1 (the macOS distribution fix): the bundle's stray
+          # extended attributes go first, then the ad-hoc re-sign -
+          # and nothing touches the bundle after this step, so the
+          # seal covers exactly the shipped bytes (an unsealed bundle
+          # is what macOS reads as "damaged" on a quarantined
+          # download).
+          xattr -cr dist/SieveTray.app
+          codesign --force --deep --sign - --timestamp=none dist/SieveTray.app
+
+      - name: Verify the seal (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          # 2.33.1: the seal check is a required stage - a failing
+          # verify fails the release before anything ships, and the
+          # identity line rides the log for the release report
+          codesign --verify --deep --strict --verbose=2 dist/SieveTray.app
+          codesign -dv --verbose=2 dist/SieveTray.app
+
       - name: Package artifact (Windows)
         if: runner.os == 'Windows'
         run: |
@@ -256,6 +277,51 @@ jobs:
         run: |
           cd dist
           ditto -c -k --sequesterRsrc --keepParent SieveTray.app ${{ matrix.asset_name }}
+
+      - name: Round-trip verification of the zip (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          # 2.33.1: the shipped zip expands into an empty folder and
+          # the seal rides again on the extracted bundle; the
+          # quarantined copy's spctl verdict is logged (the ad-hoc
+          # signature carries no notarization, so "rejected" here is
+          # the expected reading, not a failure); the extracted app
+          # then answers the distribution self-check headlessly
+          room="$RUNNER_TEMP/zip-roundtrip"
+          rm -rf "$room" && mkdir -p "$room"
+          ditto -x -k dist/${{ matrix.asset_name }} "$room"
+          codesign --verify --deep --strict --verbose=2 \
+            "$room/SieveTray.app"
+          cp -R "$room/SieveTray.app" "$room/SieveTray-quarantine.app"
+          xattr -w com.apple.quarantine "0081;5f5e1000;Safari;" \
+            "$room/SieveTray-quarantine.app"
+          spctl --assess --type execute -vv \
+            "$room/SieveTray-quarantine.app" \
+            || echo "spctl verdict: $? (logged, not a gate)"
+          "$room/SieveTray.app/Contents/MacOS/SieveTray" --self-check
+
+      - name: Round-trip self-check of the zip (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # 2.33.1: the shipped zip expands into an empty folder and
+          # the expanded exe answers the distribution self-check
+          # headlessly (exit 1 = a bundled name is missing, and the
+          # step fails the release)
+          $room = Join-Path $env:RUNNER_TEMP "zip-roundtrip"
+          New-Item -ItemType Directory -Force -Path $room | Out-Null
+          Expand-Archive -Path dist/${{ matrix.asset_name }} -DestinationPath $room
+          $env:PYTHONIOENCODING = "utf-8"
+          $p = Start-Process -FilePath (Join-Path $room "SieveTray.exe") `
+            -ArgumentList "--self-check" -Wait -PassThru `
+            -RedirectStandardOutput zip-selfcheck.log `
+            -RedirectStandardError zip-selfcheck.err.log
+          Get-Content zip-selfcheck.log
+          Get-Content zip-selfcheck.err.log
+          if ($p.ExitCode -ne 0) {
+            Write-Host "::error::zip round-trip --self-check exited $($p.ExitCode)"
+            exit $p.ExitCode
+          }
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
@@ -303,6 +369,18 @@ jobs:
           # without its section fails here (exit 1), structurally - the
           # tag is cut only after the section exists
           python3 tools/extract_changelog.py "${GITHUB_REF_NAME#v}" > release_body.md
+          # 2.33.1: the macOS first-launch line rides every release
+          # body (the same one line the README and the manual carry)
+          {
+            echo ""
+            echo "macOS: if the app does not open right after the download, run"
+            echo "\`xattr -dr com.apple.quarantine /Applications/SieveTray.app\` in"
+            echo "Terminal (move the path to where you keep the app) and open it"
+            echo "again; this works for the \"unidentified developer\" note and"
+            echo "for the \"damaged\" note alike. The release also publishes"
+            echo "\`SHA256SUMS.txt\` and the build provenance, so the download"
+            echo "can be verified before the first start."
+          } >> release_body.md
 
       - name: Public-text watch on the release body
         if: github.event_name == 'push'

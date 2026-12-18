@@ -576,7 +576,8 @@ def _windows():
 def test_ma_t17_frozen_build_carries_the_chapters(tmp_path):
     """The frozen build's --add-data lane: a small replica entry built
     the way the release builds the app answers with the bundled
-    chapter files under sys._MEIPASS/manual/ja."""
+    chapter files under sys._MEIPASS/manual (the whole directory, the
+    language subdirectories included)."""
     dist = tmp_path / "dist"
     work = tmp_path / "build"
     entry = tmp_path / "manual_replica.py"
@@ -590,7 +591,7 @@ def test_ma_t17_frozen_build_carries_the_chapters(tmp_path):
          # the source side stays absolute (PyInstaller resolves the
          # relative --add-data source against the spec path, not cwd)
          "--add-data",
-         str(REPO_ROOT / "manual" / "ja") + separator + "manual/ja",
+         str(REPO_ROOT / "manual") + separator + "manual",
          "--name", "manual-replica",
          str(entry)],
         capture_output=True, text=True, cwd=str(REPO_ROOT))

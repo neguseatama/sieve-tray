@@ -6713,12 +6713,71 @@ def draw_self_check(progress: ProgressCallback = _silent) -> dict:
             "differences": diffs}
 
 
+def _distribution_root() -> Path:
+    """The directory the distribution's bundled files sit under: the
+    PyInstaller extraction root in the frozen app, this module's own
+    directory in the source tree and in an installed wheel."""
+    if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
+        return Path(sys._MEIPASS)
+    return Path(__file__).resolve().parent
+
+
+def distribution_self_check(manual_base_dir=None,
+                            bundled_root=None) -> list:
+    """The distribution self-check: the bundled files the app reads
+    resolve, and the manual's chapters cover every registered page.
+
+    Returns the missing names - file names and page ids, one line per
+    name is the caller's print; an empty list means the check passed.
+    The names stay distribution names (no body text, no user paths).
+    The two arguments exist for the tests; they default to the real
+    bases the app reads."""
+    import sieve_tray_manual as manual
+
+    missing = []
+    root = (Path(bundled_root) if bundled_root is not None
+            else _distribution_root())
+    base = (Path(manual_base_dir) if manual_base_dir is not None
+            else manual.manual_base())
+    # the manual: a language directory resolves, the chapter files
+    # read, and every registered page keeps its chapter
+    directory = None
+    try:
+        directory, _language = manual.resolve_manual_dir("ja", base)
+    except ValueError:
+        missing.append("manual")
+    if directory is not None:
+        try:
+            chapters = manual.load_chapters(directory)
+        except ValueError as e:
+            chapters = ()
+            missing.append("manual: %s" % e)
+        pages = {c["page"] for c in chapters}
+        missing.extend(key for key in manual.PAGE_KEYS
+                       if key not in pages)
+    # the startup icon (a frozen app always carries it; a source tree
+    # carries it when the assets folder is there - an installed wheel
+    # has never shipped it) and the bundled resource directories
+    if getattr(sys, "frozen", False) or (root / "assets").is_dir():
+        if not (root / "assets" / "icon.png").is_file():
+            missing.append("assets/icon.png")
+    for name in ("samples/gate", "samples/cohort",
+                 "samples/note_templates", "samples/notes_sample"):
+        if not (root / name).is_dir():
+            missing.append(name)
+    return missing
+
+
 def _gate_main(argv: List[str]) -> int:
     """The `gate` / `verify` shapes (request §3.6).  Only entered when
     sys.argv[1] is exactly one of those words, so the legacy
     `<input folder> -o report.html` shape keeps working."""
     parser = argparse.ArgumentParser(prog="sieve-tray")
-    sub = parser.add_subparsers(dest="cmd", required=True)
+    parser.add_argument("--self-check", action="store_true",
+                        dest="dist_self_check",
+                        help="check the bundled files this "
+                             "distribution reads")
+    sub = parser.add_subparsers(dest="cmd", required=False)
     g = sub.add_parser("gate", help="run the Gate over a folder")
     g.add_argument("input_dir", type=Path, nargs="?", default=None)
     g.add_argument("-o", "--output", type=Path, default=None)
@@ -6885,6 +6944,21 @@ def _gate_main(argv: List[str]) -> int:
     td.add_argument("--delimiter", default=",", metavar="CHAR")
     td.add_argument("--self-check", action="store_true")
     args = parser.parse_args(argv)
+
+    if args.dist_self_check and args.cmd is None:
+        # the distribution self-check: the missing names ride stdout
+        # one per line, the exit code is 1 when anything is missing
+        # (0 = self-check ok; the shape follows the 2026-11-10 exit-
+        # code contract)
+        missing = distribution_self_check()
+        for name in missing:
+            print(name)
+        if missing:
+            return 1
+        print("self-check ok")
+        return 0
+    if args.cmd is None:
+        parser.error("the following arguments are required: cmd")
 
     if args.cmd == "manifest":
         if args.self_check:
@@ -7199,6 +7273,8 @@ def main():
     # argument is exactly `gate` or `verify`; the legacy
     # `<input folder> -o report.html` shape keeps working unchanged
     # (a folder literally named `gate` is passed as `./gate`).
+    if len(sys.argv) > 1 and sys.argv[1] == "--self-check":
+        sys.exit(_gate_main(sys.argv[1:]))
     if len(sys.argv) > 1 and sys.argv[1] in ("gate", "verify",
                                              "cohort", "manifest",
                                              "rename", "audit-names",

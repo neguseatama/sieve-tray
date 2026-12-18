@@ -607,11 +607,15 @@ release version:
 | macOS (Apple Silicon / M-series) | `SieveTray-<version>-macos-arm64.zip` |
 | macOS (Intel) | `SieveTray-<version>-macos-intel.zip` |
 
-Unzip and run `SieveTray.exe` / `SieveTray.app`. On first launch, macOS will
-warn that the developer can't be verified (the app isn't code-signed yet) —
-go to **System Settings → Privacy & Security** and click **Open Anyway**.
-Windows SmartScreen may show a similar warning; choose **More info → Run
-anyway**.
+Unzip and run `SieveTray.exe` / `SieveTray.app`. If macOS does not open the
+app right after the download, run this one line in Terminal and open it
+again — it clears both the "unidentified developer" note and the "damaged"
+note:
+
+    xattr -dr com.apple.quarantine /Applications/SieveTray.app
+
+(move the path to where you keep the app). Windows SmartScreen may show a
+similar one-time note; choose **More info → Run anyway**.
 
 ### Option 2: Install from source
 
@@ -697,15 +701,17 @@ Path("report.html").write_text(render(result))
 
 Download the zip for your platform from the
 [latest release](https://github.com/neguseatama/sieve-tray/releases/latest),
-unzip it, and run `SieveTray`. macOS shows its Gatekeeper note once — open
-**System Settings → Privacy & Security** and click **Open Anyway**;
+unzip it, and run `SieveTray`. If macOS does not open the app right away,
+run `xattr -dr com.apple.quarantine /Applications/SieveTray.app` in
+Terminal (move the path to where you keep the app) and open it again — it
+clears both the "unidentified developer" note and the "damaged" note;
 Windows shows its SmartScreen note once — click **More info** →
-**Run anyway**; after that the app starts normally. Each release also
-publishes a `SHA256SUMS.txt` list next to the assets, so you can verify
-the download before the first start — `shasum -a 256
-SieveTray-<version>-macos-arm64.zip` (macOS/Linux) or `certutil -hashfile
-SieveTray-<version>-windows.zip SHA256` (Windows) — and compare it with
-the list.
+**Run anyway**, and after that the app starts normally. Each release also
+publishes a `SHA256SUMS.txt` list next to the assets and carries the build
+provenance, so you can verify the download before the first start —
+`shasum -a 256 SieveTray-<version>-macos-arm64.zip` (macOS/Linux) or
+`certutil -hashfile SieveTray-<version>-windows.zip SHA256` (Windows) —
+and compare it with the list.
 
 ---
 
