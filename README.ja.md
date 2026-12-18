@@ -1,6 +1,6 @@
 [English](README.md) | **日本語**
 
-# Sieve Tray v2.33.0
+# Sieve Tray v2.33.1
 
 **毎日のノートと、渡す前の確認を 1 つにまとめたデスクトップアプリ**
 
@@ -406,7 +406,7 @@ python3 sieve_tray.py table-diff <A.csv> <B.csv> --key id -o <出力先>
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.33.0
+    rev: v2.33.1
     hooks:
       - id: sieve-check
 ```
@@ -414,7 +414,7 @@ repos:
 ワークフローでは次のように呼びます。
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.33.0
+- uses: neguseatama/sieve-tray@v2.33.1
   with:
     paths: docs
 ```
@@ -561,11 +561,14 @@ Pythonのインストールは不要です。
 | macOS（Apple Silicon / M系） | `SieveTray-<version>-macos-arm64.zip` |
 | macOS（Intel） | `SieveTray-<version>-macos-intel.zip` |
 
-展開して`SieveTray.exe` / `SieveTray.app`を起動してください。初回起動時、macOSでは
-「開発元を確認できません」という警告が出ます（想定内です）。
-**システム設定 → プライバシーとセキュリティ**から「このまま開く」を選んでください。
-Windowsでも同様にSmartScreenの警告が出ることがあります。「詳細情報 → 実行」を
-選んでください。
+展開して`SieveTray.exe` / `SieveTray.app`を起動してください。ダウンロードの直後に
+macOSが開けないときは、ターミナルで次の1行を実行してから開いてください
+（「開発元を確認できません」も「壊れています」も、この1行で開けます）:
+
+    xattr -dr com.apple.quarantine /Applications/SieveTray.app
+
+（パスはアプリの置き場所に合わせて読み替えてください。）Windowsでも
+SmartScreenの注意が一度出ることがあります。「詳細情報 → 実行」を選んでください。
 
 ### 方法2: ソースからインストール
 
@@ -648,12 +651,13 @@ Path("report.html").write_text(render(result))
 ## 🚀 初回起動
 
 [最新リリース](https://github.com/neguseatama/sieve-tray/releases/latest) からプラットフォームに
-合うzipをダウンロードして展開し、`SieveTray` を起動します。macOSは初回だけ
-Gatekeeperの確認が出ます — **システム設定 → プライバシーとセキュリティ** で
-**このまま開く** を押してください。Windowsは初回だけSmartScreenの確認が出ます —
+合うzipをダウンロードして展開し、`SieveTray` を起動します。ダウンロードの直後に
+macOSが開けないときは、ターミナルで `xattr -dr com.apple.quarantine /Applications/SieveTray.app`
+を実行してから開いてください（パスは置き場所に合わせます。「開発元を確認できません」も
+「壊れています」も、この1行で開けます）。Windowsは初回だけSmartScreenの確認が出ます —
 **詳細情報** から **実行** を押してください。それ以降は普通に起動します。
-各リリースには成果物の **`SHA256SUMS.txt`** を添えてあるので、初回起動の前に
-`shasum -a 256 SieveTray-<version>-macos-arm64.zip`（macOS/Linux）や
+各リリースには成果物の **`SHA256SUMS.txt`** とビルド実績証明（provenance）を添えてあるので、
+初回起動の前に `shasum -a 256 SieveTray-<version>-macos-arm64.zip`（macOS/Linux）や
 `certutil -hashfile SieveTray-<version>-windows.zip SHA256`（Windows）で
 確かめられます。
 

@@ -1,10 +1,12 @@
 """sieve_tray_manual.py - the bundled manual's loader and pure helpers.
 
 The manual page reads the Markdown chapter files that travel inside
-the package (``manual/ja/*.md``).  This module keeps every decision
-pure and mechanical: read a directory, parse the closed frontmatter
-shape, sort, filter.  Nothing here writes, and nothing here reaches
-the network.
+the package (``manual/<language>/*.md`` - every language subdirectory
+under ``manual/`` rides the wheel and the frozen app).  This module
+keeps every decision pure and mechanical: resolve the language
+directory, read a directory, parse the closed frontmatter shape,
+sort, filter.  Nothing here writes, and nothing here reaches the
+network.
 
 Chapter shape (the closed frontmatter keys):
 
@@ -32,15 +34,58 @@ from pathlib import Path
 # the closed frontmatter key set, in the order the files carry them
 CHAPTER_KEYS = ("title", "page", "summary", "order")
 
+# the registered page keys the manual covers, in the sidebar order the
+# GUI's registration table carries them (the two standalone chapters
+# - the introduction and the reading guide - sit outside this tuple).
+# The GUI's table stays the richer source; the structural test ties
+# the two lists together, so a page key can only appear here together
+# with its registration.
+PAGE_KEYS = (
+    "start", "gate", "crowd", "mask", "doc", "cohort", "text",
+    "code", "audit", "table_diff", "rename", "clean", "normalize",
+    "pdf", "ocr", "editor", "notes", "pack", "reply_check",
+    "export_site", "slides", "attachments", "scratch", "manifest",
+    "draw", "probe", "history", "sanitize_history", "manual",
+)
+
+
+def manual_base() -> Path:
+    """The bundled ``manual`` directory (the language subdirectories'
+    parent) in the three layouts: next to this module in the source
+    tree and in an installed wheel, and ``sys._MEIPASS/manual`` in the
+    frozen app (the whole directory arrives through the
+    ``--add-data`` lane)."""
+    if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
+        return Path(sys._MEIPASS) / "manual"
+    return Path(__file__).resolve().parent / "manual"
+
 
 def default_manual_dir() -> Path:
-    """The bundled ``manual/ja`` directory in the three layouts: next
-    to this module in the source tree and in an installed wheel, and
-    ``sys._MEIPASS/manual/ja`` in the frozen app (the files arrive
-    there through the ``--add-data`` lane)."""
-    if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
-        return Path(sys._MEIPASS) / "manual" / "ja"
-    return Path(__file__).resolve().parent / "manual" / "ja"
+    """The Japanese manual directory - the app's home language and
+    the fallback the resolution order ends at."""
+    return manual_base() / "ja"
+
+
+def resolve_manual_dir(locale, base) -> tuple:
+    """The manual directory a UI locale reads, with the fallback
+    order: the locale's language first, then ``en``, then ``ja`` - the
+    first directory that exists wins.  The locale reads as its
+    language code (``ja-JP`` and ``ja_JP`` both read as ``ja``; an
+    empty or unknown locale falls straight to ``en`` then ``ja``).
+
+    Returns ``(path, language)`` - the language is the directory name
+    that answered, so the page can show its one-line notice when a
+    non-Japanese screen ends up reading the Japanese chapters.  A
+    ``base`` that carries no language directory at all raises
+    ``ValueError`` with the word ``manual_missing``."""
+    base = Path(base)
+    language = str(locale or "").strip().lower().replace("_", "-").split("-")[0]
+    for candidate in ([language] if language else []) + ["en", "ja"]:
+        directory = base / candidate
+        if directory.is_dir():
+            return directory, candidate
+    raise ValueError(
+        "manual_missing: %s carries no language directory" % base)
 
 
 def _parse_chapter(text: str, filename: str) -> dict:
