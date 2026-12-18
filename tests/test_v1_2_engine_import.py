@@ -49,7 +49,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # Upstream pins (measured 2026-11-05 at the tags named above).
 # ---------------------------------------------------------------------------
 
-# 0.10.0 since the 2.32.1 re-vendor (the verify module joins).
+# 0.10.0 since the 2.33.0 re-vendor (the verify module joins).
 CROWD_UPSTREAM_VERSION = "0.10.0"
 CHARTABLE_SHA256 = "c5ae4757bc9d07a2dcd1507d662460c3412c932d73318e54912569608242e605"
 BUILTIN_PACK_SHA = "1fae5827a7048ca1e4b92c7d12792a755f5b21e63d6392bc2a1fbdb4e3dc66c4"
@@ -57,7 +57,7 @@ TEMPLATE_SHA2 = "0d5c35d82dc54004ad7f34b80be69103a80a0d20dccc4dae22f7e6412ba6c65
 RUN_TABLE_SHA = "b58249febc35c4feb6f6bfe1632aab92ca802c611759d31138d8ae040061500e"
 
 REDACT_UPSTREAM_VERSION = "0.12.0"
-# 0.13.0 since the 2.32.1 re-vendor.
+# 0.13.0 since the 2.33.0 re-vendor.
 REDACT_0100_SHA256 = "5c7027d39bd76d6912652914a95457bf096153c68bdefc52b7ee39b130968981"
 
 FIXTURE_PINS = {
@@ -66,7 +66,7 @@ FIXTURE_PINS = {
 }
 
 # Every file of upstream sieve_crowd/ (sha256 per file; 0.10.0
-# since the 2.32.1 re-vendor - the verify module joins).
+# since the 2.33.0 re-vendor - the verify module joins).
 PINNED_CROWD_090_SHA256 = {
     "__init__.py": "9fc27636f82aaa56697c3dea5efc57051866076a182a76ab682c4550f3f931d1",
     "__main__.py": "935a1c1166b0c1ea35a82256345000bf2c73ded718d77773bc27a71ecce28f7d",
@@ -655,7 +655,7 @@ class TR2_T11_DependencyFloors(unittest.TestCase):
         # floor moves to the published 0.22.1.
         # v2.4.0 (the PDF exchange request 3.4): the floor moves to
         # the published 0.24.0 (the structured kind fields ride it).
-        # v2.32.1 (the Markdown comment observation): the floor moves
+        # v2.33.0 (the Markdown comment observation): the floor moves
         # to the published 0.25.0.
         deps = _load_pyproject()["project"]["dependencies"]
         self.assertIn("sieve-lens[pdf,html-css-full]>=0.25.0", deps)
@@ -677,7 +677,7 @@ class TR2_T12_Version140(unittest.TestCase):
     CHANGELOG (pin refreshed for the 2.2.1 release)."""
 
     def test_version_is_2_0_0(self):
-        self.assertEqual(sieve_tray.__version__, "2.32.1")
+        self.assertEqual(sieve_tray.__version__, "2.33.0")
 
     def test_pyproject_reads_version_from_module(self):
         text = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")

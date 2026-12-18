@@ -59,7 +59,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # ---------------------------------------------------------------------------
 
 CROWD_UPSTREAM_VERSION = "0.9.0"
-# v2.32.1: the re-vendor moves to the published 0.10.0 (the verify
+# v2.33.0: the re-vendor moves to the published 0.10.0 (the verify
 # subcommand joins; every other file keeps its 0.9.0 bytes, measured).
 CROWD_UPSTREAM_VERSION = "0.10.0"
 CLI_090_SHA256 = (
@@ -116,7 +116,7 @@ FROZEN_082_SHA256 = {
 }
 
 REDACT_UPSTREAM_VERSION = "0.12.0"
-# v2.32.1: the re-vendor moves to the published 0.13.0 (the folder
+# v2.33.0: the re-vendor moves to the published 0.13.0 (the folder
 # processing joins; the single-file path keeps its 0.12.0 outputs,
 # measured).
 REDACT_UPSTREAM_VERSION = "0.13.0"
@@ -1125,7 +1125,7 @@ class TR3_T18_DependencyFloorsStayPublished(unittest.TestCase):
         # - the floor is the measured 6.10.0 (the oldest published
         # release the whole suite passes on), the ceiling is the
         # next major's boundary.
-        # v2.32.1 (the Markdown comment observation): the lens floor
+        # v2.33.0 (the Markdown comment observation): the lens floor
         # moves to the published 0.25.0.
         self.assertEqual(
             proj["dependencies"],
@@ -1143,7 +1143,7 @@ class TR3_T19_Version140(unittest.TestCase):
     referee 1.6.0)."""
 
     def test_version_is_140(self):
-        self.assertEqual(sieve_tray.__version__, "2.32.1")
+        self.assertEqual(sieve_tray.__version__, "2.33.0")
 
     def test_changelog_has_140(self):
         text = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")

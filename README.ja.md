@@ -1,6 +1,6 @@
 [English](README.md) | **日本語**
 
-# Sieve Tray v2.32.1
+# Sieve Tray v2.33.0
 
 **毎日のノートと、渡す前の確認を 1 つにまとめたデスクトップアプリ**
 
@@ -247,7 +247,10 @@ python3 sieve_tray.py verify <出力先>/handoff/cohort-receipt.json
 領域エディタで PNG 画像の一部をマスクする操作です。ページには
 マスク件数・完全性の判定・失敗したファイル・対象外のファイルが出て、
 実行のたびにマスキング履歴に 1 行残ります。はじめにのページに落とした
-フォルダや PNG は、このページの入力欄に入ります。
+フォルダや PNG は、このページの入力欄に入ります。フォルダ全体の実行は
+テキストのファイルを 1 回でマスキングします（同じ値にはどのファイルでも
+同じ記号）。表の匿名化のページの最終確認は、渡す前にエンジンの verify を
+表に実行します。
 
 ![マスキングの画面](docs/screenshots/mask-page-ja.png)
 
@@ -403,7 +406,7 @@ python3 sieve_tray.py table-diff <A.csv> <B.csv> --key id -o <出力先>
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.32.1
+    rev: v2.33.0
     hooks:
       - id: sieve-check
 ```
@@ -411,7 +414,7 @@ repos:
 ワークフローでは次のように呼びます。
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.32.1
+- uses: neguseatama/sieve-tray@v2.33.0
   with:
     paths: docs
 ```

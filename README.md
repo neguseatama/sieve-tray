@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve Tray v2.32.1
+# Sieve Tray v2.33.0
 
 **A desktop app for everyday notes and for the checks you run before handing things over**
 
@@ -272,7 +272,10 @@ of files with a Redact rules file, and masking parts of a PNG image in the
 region editor. The page shows the masked item count, the integrity
 verdict, the failed files and the excluded files, and every run lands in
 the masking history. A folder or a PNG dropped on the start page lands in
-this page's fields.
+this page's fields. The whole-folder run masks every text file in one
+pass — the same value keeps the same symbol in every file — and the
+anonymize page's final check runs the engine's verify on a table before
+it travels.
 
 ![The masking page](docs/screenshots/mask-page-en.png)
 
@@ -428,7 +431,7 @@ The same check runs before every commit through the pre-commit hook:
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.32.1
+    rev: v2.33.0
     hooks:
       - id: sieve-check
 ```
@@ -436,7 +439,7 @@ repos:
 and inside a workflow:
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.32.1
+- uses: neguseatama/sieve-tray@v2.33.0
   with:
     paths: docs
 ```
