@@ -24,10 +24,19 @@ jobs:
         include:
           - os: windows-latest
             asset_name: SieveTray-${{ github.ref_name }}-windows.zip
+            artifact_name: SieveTray-windows.zip
           - os: macos-15
             asset_name: SieveTray-${{ github.ref_name }}-macos-arm64.zip
+            artifact_name: SieveTray-macos-arm64.zip
           - os: macos-15-intel
             asset_name: SieveTray-${{ github.ref_name }}-macos-intel.zip
+            artifact_name: SieveTray-macos-intel.zip
+      # the artifact name rides the run's build page and the artifact
+      # download, and an upload name may not carry a slash - a
+      # workflow_dispatch trial from a branch named release/... would
+      # put one into github.ref_name.  The shipped file name is the
+      # asset_name above and stays exactly what the tag (or branch)
+      # spelled.
 
     runs-on: ${{ matrix.os }}
 
@@ -248,14 +257,34 @@ jobs:
       - name: Seal the app bundle (macOS)
         if: runner.os == 'macOS'
         run: |
+          # 2.33.2: the PySide6 helper app trees the over-collection
+          # carries in (Assistant / Designer / Linguist) hold the
+          # cross-link symlinks the signing walk trips over ("Too many
+          # levels of symbolic links"); the frozen app never launches
+          # them, so the seal removes those trees before signing.
+          rm -rf dist/SieveTray.app/Contents/Frameworks/PySide6/*.app \
+            dist/SieveTray.app/Contents/Frameworks/PySide6/*__dot__app \
+            dist/SieveTray.app/Contents/Resources/PySide6/*.app
           # 2.33.1 (the macOS distribution fix): the bundle's stray
-          # extended attributes go first, then the ad-hoc re-sign -
-          # and nothing touches the bundle after this step, so the
-          # seal covers exactly the shipped bytes (an unsealed bundle
-          # is what macOS reads as "damaged" on a quarantined
-          # download).
+          # extended attributes go before the ad-hoc re-sign - and
+          # nothing touches the bundle after this step, so the seal
+          # covers exactly the shipped bytes (an unsealed bundle is
+          # what macOS reads as "damaged" on a quarantined download).
           xattr -cr dist/SieveTray.app
-          codesign --force --deep --sign - --timestamp=none dist/SieveTray.app
+          # 2.33.2: the signing walks the bundle itself instead of
+          # riding --deep: every binary first, every nested bundle
+          # next (find -depth walks the deepest path first), the
+          # outer bundle last.  The verify steps below still read the
+          # whole tree, so an unsigned piece fails the release there.
+          while IFS= read -r -d '' code; do
+            codesign --force --sign - --timestamp=none "$code"
+          done < <(find dist/SieveTray.app -depth -type f -perm -111 -print0)
+          while IFS= read -r -d '' code; do
+            codesign --force --sign - --timestamp=none "$code"
+          done < <(find dist/SieveTray.app -mindepth 1 -depth -type d \
+            \( -name "*.framework" -o -name "*.app" -o -name "*.bundle" \
+            -o -name "*.kext" \) -print0)
+          codesign --force --sign - --timestamp=none dist/SieveTray.app
 
       - name: Verify the seal (macOS)
         if: runner.os == 'macOS'
@@ -269,14 +298,24 @@ jobs:
       - name: Package artifact (Windows)
         if: runner.os == 'Windows'
         run: |
-          Compress-Archive -Path dist/SieveTray.exe -DestinationPath dist/${{ matrix.asset_name }}
+          # the output folder must exist first: Compress-Archive makes
+          # the zip file but never its parent folders, and a dispatch
+          # run from a branch named release/... nests the destination
+          # under dist/SieveTray-release/
+          $dest = "dist/${{ matrix.asset_name }}"
+          New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null
+          Compress-Archive -Path dist/SieveTray.exe -DestinationPath $dest
         shell: pwsh
 
       - name: Package artifact (macOS)
         if: runner.os == 'macOS'
         run: |
-          cd dist
-          ditto -c -k --sequesterRsrc --keepParent SieveTray.app ${{ matrix.asset_name }}
+          # the same output-folder rule the Windows leg follows: ditto
+          # does not create the parent folders either, and a dispatch
+          # run from a release/... branch nests the destination
+          name="${{ matrix.asset_name }}"
+          mkdir -p "dist/$(dirname "$name")"
+          ditto -c -k --sequesterRsrc --keepParent SieveTray.app "dist/$name"
 
       - name: Round-trip verification of the zip (macOS)
         if: runner.os == 'macOS'
@@ -326,7 +365,10 @@ jobs:
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.asset_name }}
+          # the slash-free artifact_name from the matrix (an upload
+          # name may not carry a slash; the shipped file keeps its
+          # asset_name)
+          name: ${{ matrix.artifact_name }}
           path: dist/${{ matrix.asset_name }}
 
       - name: Attach to GitHub Release
