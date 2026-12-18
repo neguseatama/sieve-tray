@@ -680,6 +680,13 @@ def test_pv_t06_update_decision(tmp_path, monkeypatch):
     try:
         page.open_note_relpath("はじめに.md")
         page._act_preview_side.trigger()
+        # the open arms the status singleShot through the text-change
+        # lane, and on a loaded runner its timeout lands inside the pump
+        # below; the window under test holds only the mode change, so
+        # the debounced timers stop before the pump (the timeout methods
+        # stay the driven entries)
+        page._status_timer.stop()
+        page._preview_timer.stop()
         assert _pump(lambda: page.preview_pane._links)
         # the mode change renders right away (no debounce); the debounced
         # lane drives the edits after it
