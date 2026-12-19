@@ -9,7 +9,10 @@ against the registration table: one chapter per page, valid page
 values, resolvable chapter links and the fixed section shape.  The GUI
 tests click the real page: the chapter rows, the search field, the
 zero-hit notice, the per-page ? button, a real chapter link inside the
-offline preview and the English screen's one-line notice.  The bundling
+offline preview and the English screen's chapters (the 2.35.0 English
+manual ships, so the English screen reads the English chapters and
+shows no notice; the 2.33.1 fixture lanes keep the fallback's notice).
+The bundling
 lanes prove the chapters travel: the wheel's package data (plus the
 Requires-Dist gate and the installed-wheel smoke) and the frozen
 build's --add-data lane.
@@ -412,13 +415,15 @@ def test_ma_t12_gui_english_screen_notice(tmp_path):
         win.show()
         win._select_page("manual")
         page = win.manual_page
-        assert page.manual_notice_label.isVisible()
-        assert page.manual_notice_label.text() == tr(
-            "en", "manual_lang_notice")
-        # the chapters stay Japanese; the count is untouched
+        # 2.35.0: the English chapters ship with the app, so the
+        # English screen reads them and the Japanese notice (the
+        # 2.32.0 wording) stays hidden
+        assert not page.manual_notice_label.isVisible()
+        assert page.manual_notice_label.text() == ""
+        # the chapters are the English ones now; the count is untouched
         assert page.chapter_count() == 31
-        assert page._shown[0]["title"] == "はじめに"
-        assert page._shown[1]["title"] == "結果の見かた"
+        assert page._shown[0]["title"] == "Introduction"
+        assert page._shown[1]["title"] == "Reading the results"
         # the English screen's own names are the English ones
         assert tr("en", "manual_tab") == "Manual"
     finally:
