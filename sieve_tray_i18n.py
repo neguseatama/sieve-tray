@@ -1804,7 +1804,7 @@ STRINGS: Dict[str, Dict[str, str]] = {
         # The closed words ride the engine's own constants (the
         # word_display_key map builds these keys from them); the
         # completeness test pins both sides against the same constants.
-        "probe_tab": "Probe",
+        "probe_tab": "Measure response distribution",
         "probe_tip": "Read observation files and see, as tables, how "
                      "close they stay to the declared references.",
         "probe_desc": "Pick observation files and read, as tables, how "
@@ -2181,6 +2181,14 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "manual_lang_notice": "The manual is available in Japanese.",
         "manual_jump_tip": "Open this page's manual",
         "manual_load_failed": "The manual chapters could not be read.",
+        # 2.34.0 (the quick-jump palette)
+        "palette_menu_action": "Quick jump...",
+        "palette_title": "Quick jump",
+        "palette_placeholder": "Jump to a page, a manual chapter, a note",
+        "palette_kind_page": "page",
+        "palette_kind_chapter": "manual",
+        "palette_kind_note": "note",
+        "palette_not_found": "No matching item",
     },
     "ja": {
         "window_title": "Sieve Tray",
@@ -3814,7 +3822,7 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "editor_attachments_tooltip": "添付のページへ移り、この vault を入力欄に"
                                       "入れます。観測は向こうのボタンを押した"
                                       "ときに走ります。",
-        "probe_tab": "Probe",
+        "probe_tab": "応答分布を測る",
         "probe_tip": "観測ファイルを読み、宣言した参照との近さを表で見ます。",
         "probe_desc": "観測ファイルを選ぶと、集まった 1 語回答の分布が宣言した"
                       "参照の分布にどれだけ近いかを表で読めます。このページは"
@@ -4135,6 +4143,14 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "manual_lang_notice": "マニュアルは日本語で表示されます。",
         "manual_jump_tip": "このページのマニュアルを開きます",
         "manual_load_failed": "マニュアルの章を読み込めませんでした。",
+        # 2.34.0（クイックジャンプ）
+        "palette_menu_action": "クイックジャンプ...",
+        "palette_title": "クイックジャンプ",
+        "palette_placeholder": "ページ・マニュアルの章・ノートを探す",
+        "palette_kind_page": "ページ",
+        "palette_kind_chapter": "マニュアル",
+        "palette_kind_note": "ノート",
+        "palette_not_found": "一致する項目はありません",
     },
 }
 

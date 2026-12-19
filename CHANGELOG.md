@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.34.0] - 2026-12-19
+
+### Added
+- The sidebar pages and the main action buttons carry single-color
+  icons drawn from one bundled set, and the icons follow the text
+  color of the light and the dark theme.
+- The quick-jump palette opens with Ctrl+K (Cmd+K on macOS): typing
+  narrows the pages, the manual chapters and the open notes, Enter
+  moves and Esc closes.
+
+### Changed
+- The Probe page is named 応答分布を測る in Japanese and Measure
+  response distribution in English; its page id and its manual
+  chapter stay unchanged.
+
 ## [2.33.2] - 2026-12-18
 
 ### Fixed

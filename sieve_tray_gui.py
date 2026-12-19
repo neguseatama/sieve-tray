@@ -20,6 +20,7 @@ dialog with version info and links to the other Sieve engines.
 import re
 import shutil
 import sys
+import unicodedata
 import threading
 import time
 from pathlib import Path
@@ -78,6 +79,10 @@ from sieve_canon import CN_CLEAN_EXTS, CN_TEXT_EXTS
 # display helpers.  The chapter files travel as package data (manual/ja)
 # in the wheel and the frozen build, so the page reads them offline.
 import sieve_tray_manual
+# 2.34.0 (the icon layer): the one-place icon definitions.  The SVGs
+# travel as strings inside the module, so the wheel and the frozen
+# build render them without reading an external file.
+import sieve_tray_icons as icons
 # v2.7.0 (the Notes page): the observation engine and the pure row
 # builders of its return values.  The closed vocabularies (the finding
 # kinds, the link reasons/states/types, the skip reasons, the plan
@@ -263,15 +268,15 @@ SIGNAL_FG = {
 # ===========================================================================
 
 PAGE_DEFS = (
-    {"kind": "page", "key": "start", "name_key": "start_tab",
+    {"kind": "page", "key": "start", "icon": "start", "name_key": "start_tab",
      "tip_key": "start_tip"},
     {"kind": "head", "key": "grp_before_ai", "name_key": "grp_before_ai_tab",
      "tip_key": "grp_before_ai_tip"},
-    {"kind": "page", "key": "gate", "name_key": "gate_tab",
+    {"kind": "page", "key": "gate", "icon": "gate", "name_key": "gate_tab",
      "tip_key": "gate_tip",
      "folder_input": True, "folder_delivers": True,
      "file_exts": GATE_DOC_EXTS, "file_delivers": False},
-    {"kind": "page", "key": "crowd", "name_key": "crowd_tab",
+    {"kind": "page", "key": "crowd", "icon": "crowd", "name_key": "crowd_tab",
      "tip_key": "crowd_tip",
      "folder_input": False,
      "file_exts": frozenset(CROWD_TABLE_EXTS), "file_delivers": True},
@@ -281,49 +286,49 @@ PAGE_DEFS = (
     # gate / cohort / notes shape); the file lane carries {".png"} -
     # the engine's image lane reads PNG only (the image-editor ruling),
     # and a matched PNG enters the image masking flow (file_delivers).
-    {"kind": "page", "key": "mask", "name_key": "mask_tab",
+    {"kind": "page", "key": "mask", "icon": "mask", "name_key": "mask_tab",
      "tip_key": "mask_tip",
      "folder_input": True, "folder_delivers": True,
      "file_exts": frozenset({".png"}), "file_delivers": True},
-    {"kind": "page", "key": "doc", "name_key": "doc_tab",
+    {"kind": "page", "key": "doc", "icon": "doc", "name_key": "doc_tab",
      "tip_key": "doc_tip",
      "folder_input": True, "folder_delivers": False,
      "file_exts": DOC_EXTS, "file_delivers": False},
     {"kind": "head", "key": "grp_compare", "name_key": "grp_compare_tab",
      "tip_key": "grp_compare_tip"},
-    {"kind": "page", "key": "cohort", "name_key": "cohort_tab",
+    {"kind": "page", "key": "cohort", "icon": "cohort", "name_key": "cohort_tab",
      "tip_key": "cohort_tip",
      "folder_input": True, "folder_delivers": True,
      "file_exts": frozenset(GATE_DOC_EXTS) | frozenset(CODE_EXTS)
                   | frozenset(COHORT_GENERIC_EXTENSIONS),
      "file_delivers": False},
-    {"kind": "page", "key": "text", "name_key": "text_tab",
+    {"kind": "page", "key": "text", "icon": "text", "name_key": "text_tab",
      "tip_key": "text_tip",
      "folder_input": True, "folder_delivers": False,
      "file_exts": TEXT_EXTS, "file_delivers": False},
-    {"kind": "page", "key": "code", "name_key": "code_tab",
+    {"kind": "page", "key": "code", "icon": "code", "name_key": "code_tab",
      "tip_key": "code_tip",
      "folder_input": True, "folder_delivers": False,
      "file_exts": CODE_EXTS, "file_delivers": False},
-    {"kind": "page", "key": "audit", "name_key": "audit_tab",
+    {"kind": "page", "key": "audit", "icon": "audit", "name_key": "audit_tab",
      "tip_key": "audit_tip",
      "folder_input": True, "folder_delivers": False,
      "file_exts": TEXT_EXTS, "file_delivers": False},
-    {"kind": "page", "key": "table_diff", "name_key": "table_diff_tab",
+    {"kind": "page", "key": "table_diff", "icon": "table_diff", "name_key": "table_diff_tab",
      "tip_key": "table_diff_tip",
      "folder_input": False,
      "file_exts": frozenset({".csv"}), "file_delivers": False},
     {"kind": "head", "key": "grp_tidy", "name_key": "grp_tidy_tab",
      "tip_key": "grp_tidy_tip"},
-    {"kind": "page", "key": "rename", "name_key": "rename_tab",
+    {"kind": "page", "key": "rename", "icon": "rename", "name_key": "rename_tab",
      "tip_key": "rename_tip",
      "folder_input": True, "folder_delivers": True,
      "file_exts": None, "file_delivers": False},
-    {"kind": "page", "key": "clean", "name_key": "clean_tab",
+    {"kind": "page", "key": "clean", "icon": "clean", "name_key": "clean_tab",
      "tip_key": "clean_tip",
      "folder_input": True, "folder_delivers": True,
      "file_exts": frozenset(CN_CLEAN_EXTS), "file_delivers": True},
-    {"kind": "page", "key": "normalize", "name_key": "normalize_tab",
+    {"kind": "page", "key": "normalize", "icon": "normalize", "name_key": "normalize_tab",
      "tip_key": "normalize_tip",
      "folder_input": True, "folder_delivers": True,
      "file_exts": CN_TEXT_EXTS, "file_delivers": False},
@@ -333,7 +338,7 @@ PAGE_DEFS = (
     # rides the pdf module's own constant - and a matched file only
     # opens the page (the notes ruling): the page fills its own
     # fields through its own buttons.
-    {"kind": "page", "key": "pdf", "name_key": "pdf_tab",
+    {"kind": "page", "key": "pdf", "icon": "pdf", "name_key": "pdf_tab",
      "tip_key": "pdf_tip",
      "folder_input": False,
      "file_exts": PDF_FILE_EXTS, "file_delivers": False},
@@ -343,7 +348,7 @@ PAGE_DEFS = (
     # module's own constant - the PDFs raster and the PNG/JPEG images
     # OCR - and a matched file only opens the page (the notes ruling):
     # the page fills its own fields through its own buttons.
-    {"kind": "page", "key": "ocr", "name_key": "ocr_tab",
+    {"kind": "page", "key": "ocr", "icon": "ocr", "name_key": "ocr_tab",
      "tip_key": "ocr_tip",
      "folder_input": False,
      "file_exts": OCR_FILE_EXTS, "file_delivers": False},
@@ -361,11 +366,11 @@ PAGE_DEFS = (
     # gate / cohort / notes shape); the file lane carries {".md"} like
     # notes - a matched file only opens the page, it never lands in a
     # text field (the 2.7.0 notes ruling).
-    {"kind": "page", "key": "editor", "name_key": "editor_tab",
+    {"kind": "page", "key": "editor", "icon": "editor", "name_key": "editor_tab",
      "tip_key": "editor_tip",
      "folder_input": True, "folder_delivers": True,
      "file_exts": frozenset({".md"}), "file_delivers": False},
-    {"kind": "page", "key": "notes", "name_key": "notes_tab",
+    {"kind": "page", "key": "notes", "icon": "notes", "name_key": "notes_tab",
      "tip_key": "notes_tip",
      "folder_input": True, "folder_delivers": True,
      "file_exts": frozenset({".md"}), "file_delivers": False},
@@ -374,16 +379,16 @@ PAGE_DEFS = (
     # lane carries {".md"} like notes - a matched file only opens the
     # page.  The reply check has no input lane of its own: its receipt
     # and its vault ride from the materials page's last build.
-    {"kind": "page", "key": "pack", "name_key": "pack_tab",
+    {"kind": "page", "key": "pack", "icon": "pack", "name_key": "pack_tab",
      "tip_key": "pack_tip",
      "folder_input": True, "folder_delivers": True,
      "file_exts": frozenset({".md"}), "file_delivers": False},
-    {"kind": "page", "key": "reply_check", "name_key": "reply_check_tab",
+    {"kind": "page", "key": "reply_check", "icon": "reply_check", "name_key": "reply_check_tab",
      "tip_key": "reply_check_tip"},
     # 2.13.0 (the export page): the site export walks the vault folder,
     # so the folder drop delivers (the notes shape); the file lane
     # carries {".md"} like notes - a matched file only opens the page.
-    {"kind": "page", "key": "export_site", "name_key": "export_site_tab",
+    {"kind": "page", "key": "export_site", "icon": "export_site", "name_key": "export_site_tab",
      "tip_key": "export_site_tip",
      "folder_input": True, "folder_delivers": True,
      "file_exts": frozenset({".md"}), "file_delivers": False},
@@ -392,7 +397,7 @@ PAGE_DEFS = (
     # lane carries {".md"} - a matched note fills the page's note input
     # (the one-note selection, the same relative-path writing the
     # materials page's starting notes use).
-    {"kind": "page", "key": "slides", "name_key": "slides_tab",
+    {"kind": "page", "key": "slides", "icon": "slides", "name_key": "slides_tab",
      "tip_key": "slides_tip",
      "folder_input": True, "folder_delivers": True,
      "file_exts": frozenset({".md"}), "file_delivers": True},
@@ -400,7 +405,7 @@ PAGE_DEFS = (
     # the vault folder, so the folder drop delivers (the notes shape);
     # the file lane carries {".md"} like notes - a matched file only
     # opens the page.
-    {"kind": "page", "key": "attachments", "name_key": "attachments_tab",
+    {"kind": "page", "key": "attachments", "icon": "attachments", "name_key": "attachments_tab",
      "tip_key": "attachments_tip",
      "folder_input": True, "folder_delivers": True,
      "file_exts": frozenset({".md"}), "file_delivers": False},
@@ -408,15 +413,15 @@ PAGE_DEFS = (
     # code comes from the page's own editor pane (the note flow fills
     # it through its own action), so no drop lane exists (the draw /
     # history shape: the page never joins the drop candidates).
-    {"kind": "page", "key": "scratch", "name_key": "scratch_tab",
+    {"kind": "page", "key": "scratch", "icon": "scratch", "name_key": "scratch_tab",
      "tip_key": "scratch_tip"},
     {"kind": "head", "key": "grp_records", "name_key": "grp_records_tab",
      "tip_key": "grp_records_tip"},
-    {"kind": "page", "key": "manifest", "name_key": "manifest_tab",
+    {"kind": "page", "key": "manifest", "icon": "manifest", "name_key": "manifest_tab",
      "tip_key": "manifest_tip",
      "folder_input": True, "folder_delivers": True,
      "file_exts": None, "file_delivers": False},
-    {"kind": "page", "key": "draw", "name_key": "draw_tab",
+    {"kind": "page", "key": "draw", "icon": "draw", "name_key": "draw_tab",
      "tip_key": "draw_tip"},
     # 2.22.0 (the Probe page): the read-only observation reader walks
     # no folder - the inputs are the observation and reference files
@@ -426,21 +431,21 @@ PAGE_DEFS = (
     # registered type is what the files actually are) - and a matched
     # file only opens the page (the notes ruling): the page fills its
     # own fields through its own buttons.
-    {"kind": "page", "key": "probe", "name_key": "probe_tab",
+    {"kind": "page", "key": "probe", "icon": "probe", "name_key": "probe_tab",
      "tip_key": "probe_tip",
      "folder_input": False,
      "file_exts": frozenset({".json"}), "file_delivers": False},
     {"kind": "head", "key": "grp_history", "name_key": "grp_history_tab",
      "tip_key": "grp_history_tip"},
-    {"kind": "page", "key": "history", "name_key": "history_tab",
+    {"kind": "page", "key": "history", "icon": "history", "name_key": "history_tab",
      "tip_key": "history_tip"},
-    {"kind": "page", "key": "sanitize_history",
+    {"kind": "page", "key": "sanitize_history", "icon": "sanitize_history",
      "name_key": "sanitize_history_tab", "tip_key": "sanitize_history_tip"},
     # 2.32.0 (the manual page): the bundled manual reads offline in the
     # app - the chapters travel as package data and no input lane of
     # its own exists (the draw / history shape: the page never joins
     # the drop candidates).
-    {"kind": "page", "key": "manual", "name_key": "manual_tab",
+    {"kind": "page", "key": "manual", "icon": "manual", "name_key": "manual_tab",
      "tip_key": "manual_tip"},
 )
 
@@ -448,6 +453,11 @@ PAGE_DEFS = (
 # only - the §3.2 clause-table correction of 2026-11-22.
 _COUNTED_PAGES = frozenset(
     {"doc", "code", "text", "audit", "history", "sanitize_history"})
+
+# 2.34.0: the sidebar's icon ink - the row text is the fixed #1a2029
+# on the fixed light #f5f6f8 strip (2.5.0), so the icons draw in the
+# same fixed ink instead of the changing palette colour.
+_SIDEBAR_INK = "#1a2029"
 
 # the はじめに cards (§3.3): the title key and the pages of the card,
 # in the registration-table order.  The cards carry no history.
@@ -526,6 +536,71 @@ def drop_candidates(paths, pages=None):
             mode = "open"
         out.append((d["key"], mode, "all" if hits_all else "some"))
     return out
+
+
+def _palette_fold(text: str) -> str:
+    """The palette's match key: the word folds both the letter case
+    and the full/half-width shapes away (NFKC, then casefold), so the
+    same input matches the same rows every time."""
+    return unicodedata.normalize("NFKC", text).casefold()
+
+
+def palette_rows(query, pages, chapters, recent_notes, bookmarked_notes,
+                 not_found_label):
+    """The quick-jump palette's rows (the 2.34.0 pure display).
+
+    The arguments carry everything: ``pages`` is the
+    ``((key, name, tip), ...)`` of the registration table's page rows,
+    ``chapters`` the bundled manual's chapters (the loader's dicts),
+    ``recent_notes`` the opened-note relative paths newest first and
+    ``bookmarked_notes`` the paths whose tab holds bookmarks - both
+    tuples, the caller reads them off the existing records.  The
+    ``not_found_label`` is the one row that stands in for the empty
+    list when the query matches nothing.
+
+    Returns the row tuples ``(kind, payload, label, detail)`` in one
+    fixed order: an empty query answers the recent items first (the
+    newest note, then the bookmarked notes, then every page, then
+    every chapter), a query narrows to the matching pages (name or
+    description), chapters (the manual's own ``search_chapters``) and
+    notes (the path) in that same order.  The match folds the letter
+    case and the full/half-width shapes away, the order never depends
+    on anything but the inputs, and the same query builds the same
+    rows.  ``kind`` reads "page" / "chapter" / "note"; the
+    not-found row reads "none" and carries the label alone."""
+    # the display rows the tables share: pages in the sidebar order,
+    # chapters in the bundled order, notes in the existing records'
+    # order (recent first, then the bookmarked ones not already there)
+    page_rows = tuple(
+        ("page", key, name, tip) for key, name, tip in pages)
+    chapter_rows = tuple(
+        ("chapter", chapter["chapter_id"], chapter["title"],
+         chapter["summary"])
+        for chapter in (chapters or ()))
+    note_order = list(dict.fromkeys(
+        list(recent_notes or ()) + list(bookmarked_notes or ())))
+    note_rows = tuple(
+        ("note", relpath, relpath, "") for relpath in note_order)
+    if not str(query).strip():
+        return note_rows + page_rows + chapter_rows
+    needle = _palette_fold(str(query)).strip()
+    if not needle:
+        return note_rows + page_rows + chapter_rows
+    picked_pages = tuple(
+        row for row in page_rows
+        if needle in _palette_fold(row[2])
+        or needle in _palette_fold(row[3]))
+    picked_chapters = tuple(
+        ("chapter", chapter["chapter_id"], chapter["title"],
+         chapter["summary"])
+        for chapter in sieve_tray_manual.search_chapters(chapters, needle))
+    picked_notes = tuple(
+        row for row in note_rows
+        if needle in _palette_fold(row[1]))
+    rows = picked_pages + picked_chapters + picked_notes
+    if not rows:
+        return (("none", "", not_found_label, ""),)
+    return rows
 
 
 class ScanWorker(QObject):
@@ -1080,10 +1155,13 @@ class ImageRegionEditorDialog(QDialog):
         self.spec_list = QListWidget()
 
         delete_btn = QPushButton(self._("image_delete_button"))
+        icons.attach(delete_btn, "delete")
         delete_btn.clicked.connect(self.delete_selected_region)
         save_btn = QPushButton(self._("image_save_config_button"))
+        icons.attach(save_btn, "save")
         save_btn.clicked.connect(self.save_config)
         preview_btn = QPushButton(self._("image_preview_button"))
+        icons.attach(preview_btn, "preview")
         preview_btn.clicked.connect(self.run_preview)
 
         self.integrity_label = QLabel("")
@@ -1697,6 +1775,7 @@ class GatePage(QScrollArea):
         # where it goes; the four must-have points ride verbatim.
         self.gate_input_edit.setToolTip(self._("gate_input_tooltip"))
         gate_browse = QPushButton(self._("browse_folder"))
+        icons.attach(gate_browse, "open")
         gate_browse.clicked.connect(self.choose_input)
         grid.addWidget(self.gate_input_edit, 0, 1)
         grid.addWidget(gate_browse, 0, 2)
@@ -1705,6 +1784,7 @@ class GatePage(QScrollArea):
         self.gate_output_edit.setReadOnly(True)
         self.gate_output_edit.setToolTip(self._("gate_output_tooltip"))
         gate_browse_out = QPushButton(self._("browse_folder"))
+        icons.attach(gate_browse_out, "open")
         gate_browse_out.clicked.connect(self.choose_output)
         grid.addWidget(self.gate_output_edit, 1, 1)
         grid.addWidget(gate_browse_out, 1, 2)
@@ -1731,6 +1811,7 @@ class GatePage(QScrollArea):
 
         row = QGridLayout()
         self.gate_run_button = QPushButton(self._("gate_run_button"))
+        icons.attach(self.gate_run_button, "run")
         self.gate_run_button.setToolTip(self._("gate_run_tooltip"))
         self.gate_run_button.clicked.connect(self.run_gate)
         self.gate_open_report_button = QPushButton(
@@ -1909,6 +1990,7 @@ class CohortPage(QScrollArea):
             self._("cohort_input_placeholder"))
         self.cohort_input_edit.setToolTip(self._("cohort_input_tooltip"))
         cohort_browse = QPushButton(self._("browse_folder"))
+        icons.attach(cohort_browse, "open")
         cohort_browse.clicked.connect(self.choose_input)
         grid.addWidget(self.cohort_input_edit, 0, 1)
         grid.addWidget(cohort_browse, 0, 2)
@@ -1917,6 +1999,7 @@ class CohortPage(QScrollArea):
         self.cohort_output_edit.setReadOnly(True)
         self.cohort_output_edit.setToolTip(self._("cohort_output_tooltip"))
         cohort_browse_out = QPushButton(self._("browse_folder"))
+        icons.attach(cohort_browse_out, "open")
         cohort_browse_out.clicked.connect(self.choose_output)
         grid.addWidget(self.cohort_output_edit, 1, 1)
         grid.addWidget(cohort_browse_out, 1, 2)
@@ -1928,6 +2011,7 @@ class CohortPage(QScrollArea):
         # not a folder - the wording says files, and the picker lives
         # on the page so the acceptance can reach it
         self.cohort_browse_base = QPushButton(self._("cohort_base_pick"))
+        icons.attach(self.cohort_browse_base, "open")
         self.cohort_browse_base.clicked.connect(self.choose_base)
         grid.addWidget(self.cohort_base_edit, 2, 1)
         grid.addWidget(self.cohort_browse_base, 2, 2)
@@ -1942,6 +2026,7 @@ class CohortPage(QScrollArea):
 
         row = QGridLayout()
         self.cohort_run_button = QPushButton(self._("cohort_run_button"))
+        icons.attach(self.cohort_run_button, "run")
         self.cohort_run_button.setToolTip(self._("cohort_run_tooltip"))
         self.cohort_run_button.clicked.connect(self.run_cohort)
         self.cohort_open_report_button = QPushButton(
@@ -2173,9 +2258,11 @@ class CleanPage(QScrollArea):
         self.clean_input_edit.setReadOnly(True)
         self.clean_input_edit.setToolTip(self._("clean_input_tooltip"))
         clean_browse = QPushButton(self._("browse_folder"))
+        icons.attach(clean_browse, "open")
         clean_browse.setToolTip(self._("clean_input_tooltip"))
         clean_browse.clicked.connect(self.choose_input)
         clean_browse_file = QPushButton(self._("browse_file"))
+        icons.attach(clean_browse_file, "open")
         clean_browse_file.setToolTip(self._("clean_input_tooltip"))
         clean_browse_file.clicked.connect(self.choose_input_file)
         grid.addWidget(self.clean_input_edit, 0, 1)
@@ -2186,6 +2273,7 @@ class CleanPage(QScrollArea):
         self.clean_output_edit.setReadOnly(True)
         self.clean_output_edit.setToolTip(self._("clean_output_tooltip"))
         clean_browse_out = QPushButton(self._("browse_folder"))
+        icons.attach(clean_browse_out, "open")
         clean_browse_out.setToolTip(self._("clean_output_tooltip"))
         clean_browse_out.clicked.connect(self.choose_output)
         grid.addWidget(self.clean_output_edit, 1, 1)
@@ -2197,6 +2285,7 @@ class CleanPage(QScrollArea):
 
         row = QHBoxLayout()
         self.clean_run_button = QPushButton(self._("clean_run_button"))
+        icons.attach(self.clean_run_button, "run")
         self.clean_run_button.setToolTip(self._("clean_run_tooltip"))
         self.clean_run_button.clicked.connect(self.run_clean)
         self.clean_open_local_button = QPushButton(
@@ -2326,6 +2415,7 @@ class NormalizePage(QScrollArea):
         self.normalize_input_edit.setToolTip(
             self._("normalize_input_tooltip"))
         norm_browse = QPushButton(self._("browse_folder"))
+        icons.attach(norm_browse, "open")
         norm_browse.setToolTip(self._("normalize_input_tooltip"))
         norm_browse.clicked.connect(self.choose_input)
         grid.addWidget(self.normalize_input_edit, 0, 1)
@@ -2336,6 +2426,7 @@ class NormalizePage(QScrollArea):
         self.normalize_output_edit.setToolTip(
             self._("normalize_output_tooltip"))
         norm_browse_out = QPushButton(self._("browse_folder"))
+        icons.attach(norm_browse_out, "open")
         norm_browse_out.setToolTip(self._("normalize_output_tooltip"))
         norm_browse_out.clicked.connect(self.choose_output)
         grid.addWidget(self.normalize_output_edit, 1, 1)
@@ -2470,6 +2561,7 @@ class TableDiffPage(QScrollArea):
         self.table_diff_a_edit.setReadOnly(True)
         self.table_diff_a_edit.setToolTip(self._("table_diff_a_tooltip"))
         td_a = QPushButton(self._("browse_folder"))
+        icons.attach(td_a, "open")
         td_a.setToolTip(self._("table_diff_a_tooltip"))
         td_a.clicked.connect(self.choose_a)
         grid.addWidget(self.table_diff_a_edit, 0, 1)
@@ -2479,6 +2571,7 @@ class TableDiffPage(QScrollArea):
         self.table_diff_b_edit.setReadOnly(True)
         self.table_diff_b_edit.setToolTip(self._("table_diff_b_tooltip"))
         td_b = QPushButton(self._("browse_folder"))
+        icons.attach(td_b, "open")
         td_b.setToolTip(self._("table_diff_b_tooltip"))
         td_b.clicked.connect(self.choose_b)
         grid.addWidget(self.table_diff_b_edit, 1, 1)
@@ -2496,6 +2589,7 @@ class TableDiffPage(QScrollArea):
         self.table_diff_output_edit.setToolTip(
             self._("table_diff_output_tooltip"))
         td_out = QPushButton(self._("browse_folder"))
+        icons.attach(td_out, "open")
         td_out.setToolTip(self._("table_diff_output_tooltip"))
         td_out.clicked.connect(self.choose_output)
         grid.addWidget(self.table_diff_output_edit, 3, 1)
@@ -2613,6 +2707,7 @@ class ManifestPage(QScrollArea):
         self.manifest_input_edit.setReadOnly(True)
         self.manifest_input_edit.setToolTip(self._("manifest_input_tooltip"))
         manifest_browse_in = QPushButton(self._("browse_folder"))
+        icons.attach(manifest_browse_in, "open")
         manifest_browse_in.setToolTip(self._("manifest_input_tooltip"))
         manifest_browse_in.clicked.connect(self.choose_input)
         grid.addWidget(self.manifest_input_edit, 0, 1)
@@ -2623,6 +2718,7 @@ class ManifestPage(QScrollArea):
         self.manifest_output_edit.setToolTip(
             self._("manifest_output_tooltip"))
         manifest_browse_out = QPushButton(self._("browse_folder"))
+        icons.attach(manifest_browse_out, "open")
         manifest_browse_out.setToolTip(self._("manifest_output_tooltip"))
         manifest_browse_out.clicked.connect(self.choose_output)
         grid.addWidget(self.manifest_output_edit, 1, 1)
@@ -2634,6 +2730,7 @@ class ManifestPage(QScrollArea):
             self._("manifest_key_placeholder"))
         self.manifest_key_edit.setToolTip(self._("manifest_key_tooltip"))
         manifest_browse_key = QPushButton(self._("browse_folder"))
+        icons.attach(manifest_browse_key, "open")
         manifest_browse_key.setToolTip(self._("manifest_key_tooltip"))
         manifest_browse_key.clicked.connect(self.choose_key)
         grid.addWidget(self.manifest_key_edit, 2, 1)
@@ -2648,6 +2745,7 @@ class ManifestPage(QScrollArea):
 
         row = QHBoxLayout()
         self.manifest_run_button = QPushButton(self._("manifest_run_button"))
+        icons.attach(self.manifest_run_button, "run")
         self.manifest_run_button.setToolTip(self._("manifest_run_tooltip"))
         self.manifest_run_button.clicked.connect(self.run_manifest)
         self.manifest_open_handoff_button = QPushButton(
@@ -2767,6 +2865,7 @@ class RenamePage(QScrollArea):
         self.rename_input_edit.setReadOnly(True)
         self.rename_input_edit.setToolTip(self._("rename_input_tooltip"))
         rename_browse_in = QPushButton(self._("browse_folder"))
+        icons.attach(rename_browse_in, "open")
         rename_browse_in.setToolTip(self._("rename_input_tooltip"))
         rename_browse_in.clicked.connect(self.choose_input)
         grid.addWidget(self.rename_input_edit, 0, 1)
@@ -2776,6 +2875,7 @@ class RenamePage(QScrollArea):
         self.rename_output_edit.setReadOnly(True)
         self.rename_output_edit.setToolTip(self._("rename_output_tooltip"))
         rename_browse_out = QPushButton(self._("browse_folder"))
+        icons.attach(rename_browse_out, "open")
         rename_browse_out.setToolTip(self._("rename_output_tooltip"))
         rename_browse_out.clicked.connect(self.choose_output)
         grid.addWidget(self.rename_output_edit, 1, 1)
@@ -2797,6 +2897,7 @@ class RenamePage(QScrollArea):
 
         row = QHBoxLayout()
         self.rename_run_button = QPushButton(self._("rename_run_button"))
+        icons.attach(self.rename_run_button, "run")
         self.rename_run_button.setToolTip(self._("rename_run_tooltip"))
         self.rename_run_button.clicked.connect(self.run_rename)
         row.addWidget(self.rename_run_button)
@@ -2877,6 +2978,7 @@ class DrawPage(QScrollArea):
         self.draw_roster_edit.setReadOnly(True)
         self.draw_roster_edit.setToolTip(self._("draw_roster_tooltip"))
         draw_browse = QPushButton(self._("browse_folder"))
+        icons.attach(draw_browse, "open")
         draw_browse.setToolTip(self._("draw_roster_tooltip"))
         draw_browse.clicked.connect(self.choose_roster)
         grid.addWidget(self.draw_roster_edit, 0, 1)
@@ -2900,6 +3002,7 @@ class DrawPage(QScrollArea):
         self.draw_output_edit.setReadOnly(True)
         self.draw_output_edit.setToolTip(self._("draw_output_tooltip"))
         draw_browse_out = QPushButton(self._("browse_folder"))
+        icons.attach(draw_browse_out, "open")
         draw_browse_out.setToolTip(self._("draw_output_tooltip"))
         draw_browse_out.clicked.connect(self.choose_output)
         grid.addWidget(self.draw_output_edit, 4, 1)
@@ -2908,6 +3011,7 @@ class DrawPage(QScrollArea):
 
         row = QHBoxLayout()
         self.draw_run_button = QPushButton(self._("draw_run_button"))
+        icons.attach(self.draw_run_button, "run")
         self.draw_run_button.setToolTip(self._("draw_run_tooltip"))
         self.draw_run_button.clicked.connect(self.run_draw)
         self.draw_open_local_button = QPushButton(
@@ -3034,10 +3138,12 @@ class NotesPage(QScrollArea):
             self._("notes_input_placeholder"))
         self.notes_input_edit.setToolTip(self._("notes_input_tooltip"))
         notes_browse = QPushButton(self._("browse_folder"))
+        icons.attach(notes_browse, "open")
         notes_browse.clicked.connect(self.choose_vault)
         # 2.9.0: the ファイルを選ぶ lane - the picked note file's
         # parent folder becomes the observation target.
         notes_choose_file = QPushButton(self._("notes_choose_file_button"))
+        icons.attach(notes_choose_file, "open")
         notes_choose_file.clicked.connect(self.choose_note_file)
         grid.addWidget(self.notes_input_edit, 0, 1)
         grid.addWidget(notes_browse, 0, 2)
@@ -3094,6 +3200,7 @@ class NotesPage(QScrollArea):
 
         run_row = QHBoxLayout()
         self.notes_run_button = QPushButton(self._("notes_run_button"))
+        icons.attach(self.notes_run_button, "run")
         self.notes_run_button.setToolTip(self._("notes_run_tooltip"))
         self.notes_run_button.clicked.connect(self.run_observe)
         self.notes_status_label = QLabel("")
@@ -3258,6 +3365,7 @@ class NotesPage(QScrollArea):
             self._on_graph_format_changed)
         graph_row.addWidget(self.notes_fmt_combo)
         self.notes_draw_button = QPushButton(self._("notes_graph_draw"))
+        icons.attach(self.notes_draw_button, "run")
         self.notes_draw_button.setToolTip(self._("notes_graph_draw_tooltip"))
         self.notes_draw_button.clicked.connect(self.run_graph)
         graph_row.addWidget(self.notes_draw_button)
@@ -3337,6 +3445,7 @@ class NotesPage(QScrollArea):
         self.notes_order_combo.setToolTip(self._("notes_plan_order_tooltip"))
         order_row.addWidget(self.notes_order_combo)
         self.notes_plan_run_button = QPushButton(self._("notes_plan_run"))
+        icons.attach(self.notes_plan_run_button, "run")
         self.notes_plan_run_button.setToolTip(self._("notes_plan_run_tooltip"))
         self.notes_plan_run_button.clicked.connect(self.run_plan)
         order_row.addWidget(self.notes_plan_run_button)
@@ -5603,6 +5712,7 @@ class PackPage(QScrollArea):
             self._("pack_vault_placeholder"))
         self.pack_vault_edit.setToolTip(self._("pack_vault_tooltip"))
         pack_browse = QPushButton(self._("browse_folder"))
+        icons.attach(pack_browse, "open")
         pack_browse.clicked.connect(self.choose_vault)
         grid.addWidget(self.pack_vault_edit, 0, 1)
         grid.addWidget(pack_browse, 0, 2)
@@ -5730,6 +5840,7 @@ class PackPage(QScrollArea):
         # -- the run row
         run_row = QHBoxLayout()
         self.pack_run_button = QPushButton(self._("pack_run_button"))
+        icons.attach(self.pack_run_button, "run")
         self.pack_run_button.setToolTip(self._("pack_run_tooltip"))
         self.pack_run_button.clicked.connect(self.run_build)
         self.pack_status_label = QLabel("")
@@ -5759,6 +5870,7 @@ class PackPage(QScrollArea):
         self.pack_copy_button.setEnabled(False)
         self.pack_copy_button.clicked.connect(self.copy_material)
         self.pack_save_button = QPushButton(self._("pack_save_button"))
+        icons.attach(self.pack_save_button, "save")
         self.pack_save_button.setToolTip(self._("pack_save_tooltip"))
         self.pack_save_button.setEnabled(False)
         self.pack_save_button.clicked.connect(self.save_material)
@@ -6220,6 +6332,7 @@ class ExportSitePage(QScrollArea):
         self.export_site_vault_edit.setToolTip(
             self._("export_site_vault_tooltip"))
         vault_browse = QPushButton(self._("browse_folder"))
+        icons.attach(vault_browse, "open")
         vault_browse.clicked.connect(self.choose_vault)
         grid.addWidget(self.export_site_vault_edit, 0, 1)
         grid.addWidget(vault_browse, 0, 2)
@@ -6634,6 +6747,7 @@ class ExportSitePage(QScrollArea):
             self._("export_site_outdir_placeholder"))
         out_row.addWidget(self.export_site_outdir_edit, stretch=1)
         self.export_site_outdir_button = QPushButton(self._("browse_folder"))
+        icons.attach(self.export_site_outdir_button, "open")
         self.export_site_outdir_button.clicked.connect(self.choose_out_dir)
         out_row.addWidget(self.export_site_outdir_button)
         self.export_site_overwrite_cb = QCheckBox(
@@ -7328,6 +7442,7 @@ class SlidesPage(QScrollArea):
         self.slides_vault_edit.setToolTip(
             self._("slides_vault_tooltip"))
         vault_browse = QPushButton(self._("browse_folder"))
+        icons.attach(vault_browse, "open")
         vault_browse.clicked.connect(self.choose_vault)
         grid.addWidget(self.slides_vault_edit, 0, 1)
         grid.addWidget(vault_browse, 0, 2)
@@ -7464,6 +7579,7 @@ class SlidesPage(QScrollArea):
             self._("slides_outdir_placeholder"))
         out_row.addWidget(self.slides_outdir_edit, stretch=1)
         self.slides_outdir_button = QPushButton(self._("browse_folder"))
+        icons.attach(self.slides_outdir_button, "open")
         self.slides_outdir_button.clicked.connect(self.choose_out_dir)
         out_row.addWidget(self.slides_outdir_button)
         self.slides_alias_cb = QCheckBox(self._("slides_alias_cb"))
@@ -7874,6 +7990,7 @@ class AttachmentsPage(QScrollArea):
         self.attachments_vault_edit.setToolTip(
             self._("attachments_vault_tooltip"))
         vault_browse = QPushButton(self._("browse_folder"))
+        icons.attach(vault_browse, "open")
         vault_browse.clicked.connect(self.choose_vault)
         grid.addWidget(self.attachments_vault_edit, 0, 1)
         grid.addWidget(vault_browse, 0, 2)
@@ -8395,6 +8512,7 @@ class ProbePage(QScrollArea):
             self._("probe_run_coverage_tooltip"))
         self.probe_run_coverage_button.clicked.connect(self.run_coverage)
         self.probe_run_series_button = QPushButton(self._("probe_run_series"))
+        icons.attach(self.probe_run_series_button, "run")
         self.probe_run_series_button.setToolTip(
             self._("probe_run_series_tooltip"))
         self.probe_run_series_button.clicked.connect(self.run_series)
@@ -8835,6 +8953,7 @@ class PdfPage(QScrollArea):
         self.pdf_input_edit.setToolTip(self._("pdf_input_tooltip"))
         src_row.addWidget(self.pdf_input_edit, stretch=1)
         self.pdf_input_pick_button = QPushButton(self._("pdf_input_pick"))
+        icons.attach(self.pdf_input_pick_button, "open")
         self.pdf_input_pick_button.clicked.connect(self.choose_input)
         src_row.addWidget(self.pdf_input_pick_button)
         self.pdf_input_clear_button = QPushButton(
@@ -8852,6 +8971,7 @@ class PdfPage(QScrollArea):
 
         run_row = QHBoxLayout()
         self.pdf_run_button = QPushButton(self._("pdf_run"))
+        icons.attach(self.pdf_run_button, "run")
         self.pdf_run_button.setToolTip(self._("pdf_run_tooltip"))
         self.pdf_run_button.clicked.connect(self.run_operation)
         run_row.addWidget(self.pdf_run_button)
@@ -8929,6 +9049,7 @@ class PdfPage(QScrollArea):
         layout.addWidget(self.pdf_merge_list)
         buttons = QHBoxLayout()
         self.pdf_merge_pick_button = QPushButton(self._("pdf_merge_pick"))
+        icons.attach(self.pdf_merge_pick_button, "open")
         self.pdf_merge_pick_button.clicked.connect(self.add_merge_pdfs)
         buttons.addWidget(self.pdf_merge_pick_button)
         self.pdf_merge_up_button = QPushButton(self._("pdf_merge_up"))
@@ -9313,10 +9434,12 @@ class ScratchPage(QScrollArea):
                 scratch_model.DEFAULT_TIMEOUT_S))
         controls.addWidget(self.scratch_timeout_combo)
         self.scratch_run_button = QPushButton(self._("scratch_run"))
+        icons.attach(self.scratch_run_button, "run")
         self.scratch_run_button.setToolTip(self._("scratch_run_tooltip"))
         self.scratch_run_button.clicked.connect(self.run_code)
         controls.addWidget(self.scratch_run_button)
         self.scratch_stop_button = QPushButton(self._("scratch_stop"))
+        icons.attach(self.scratch_stop_button, "stop")
         self.scratch_stop_button.setToolTip(self._("scratch_stop_tooltip"))
         self.scratch_stop_button.setEnabled(False)
         self.scratch_stop_button.clicked.connect(self.stop_run)
@@ -9548,6 +9671,7 @@ class OcrPage(QScrollArea):
         self.ocr_input_edit.setToolTip(self._("ocr_input_tooltip"))
         src_row.addWidget(self.ocr_input_edit, stretch=1)
         self.ocr_input_pick_button = QPushButton(self._("ocr_input_pick"))
+        icons.attach(self.ocr_input_pick_button, "open")
         self.ocr_input_pick_button.clicked.connect(self.choose_input)
         src_row.addWidget(self.ocr_input_pick_button)
         self.ocr_input_clear_button = QPushButton(
@@ -9575,10 +9699,12 @@ class OcrPage(QScrollArea):
 
         run_row = QHBoxLayout()
         self.ocr_run_button = QPushButton(self._("ocr_run"))
+        icons.attach(self.ocr_run_button, "run")
         self.ocr_run_button.setToolTip(self._("ocr_run_tooltip"))
         self.ocr_run_button.clicked.connect(self.run_operation)
         run_row.addWidget(self.ocr_run_button)
         self.ocr_stop_button = QPushButton(self._("ocr_stop"))
+        icons.attach(self.ocr_stop_button, "stop")
         self.ocr_stop_button.setToolTip(self._("ocr_stop_tooltip"))
         self.ocr_stop_button.setEnabled(False)
         self.ocr_stop_button.clicked.connect(self.stop_run)
@@ -9930,6 +10056,7 @@ class ReplyPage(QScrollArea):
 
         run_row = QHBoxLayout()
         self.reply_run_button = QPushButton(self._("reply_run_button"))
+        icons.attach(self.reply_run_button, "run")
         self.reply_run_button.setToolTip(self._("reply_run_tooltip"))
         self.reply_run_button.setEnabled(False)
         self.reply_run_button.clicked.connect(self.run_check)
@@ -10233,6 +10360,7 @@ class EditorPage(QScrollArea):
         # 2.10.0: the back-to-preview button of the switch mode - the
         # pane itself carries the way back to the editor
         self.preview_show_button = QPushButton(self._("editor_preview_show"))
+        icons.attach(self.preview_show_button, "preview")
         self.preview_show_button.clicked.connect(self._show_preview_pane)
         self.preview_show_button.setVisible(False)
         window_row.addWidget(self.preview_show_button)
@@ -12403,6 +12531,7 @@ class EditorPage(QScrollArea):
         self.html_dir_edit.setReadOnly(True)
         row.addWidget(self.html_dir_edit, stretch=1)
         self.html_dir_button = QPushButton(self._("browse_folder"))
+        icons.attach(self.html_dir_button, "open")
         self.html_dir_button.clicked.connect(self.choose_export_folder)
         row.addWidget(self.html_dir_button)
         self.html_alias_cb = QCheckBox(self._("editor_html_alias_cb"))
@@ -15003,6 +15132,10 @@ class ManualPage(QWidget):
             self._("manual_search_placeholder"))
         self.manual_search_edit.setClearButtonEnabled(True)
         self.manual_search_edit.setAccessibleName("chapter search")
+        # 2.34.0: the search glass rides the chapter search field.
+        self.manual_search_edit.addAction(
+            icons.icon("search", 16),
+            QLineEdit.ActionPosition.LeadingPosition)
         search_row.addWidget(self.manual_search_edit, stretch=1)
         layout.addLayout(search_row)
 
@@ -15101,6 +15234,167 @@ class ManualPage(QWidget):
         return len(self._chapters)
 
 
+class QuickJumpPalette(QDialog):
+    """The 2.34.0 quick-jump palette (Ctrl/Cmd+K): a small search
+    window over the pages, the manual chapters and the existing note
+    records - the open tabs (newest first) and the tabs that hold
+    bookmarks; the note bodies never take part.  Typing narrows
+    through the pure ``palette_rows`` (the same input always builds
+    the same rows), Up/Down move the selection, Enter jumps, Esc
+    closes.  The kind word (page / manual / note) rides every row."""
+
+    def __init__(self, win):
+        super().__init__(win)
+        self._win = win
+        self.setWindowTitle(win._("palette_title"))
+        self.setModal(True)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(10, 10, 10, 10)
+        self.jump_edit = QLineEdit()
+        self.jump_edit.setPlaceholderText(win._("palette_placeholder"))
+        self.jump_edit.setAccessibleName("quick jump search")
+        self.jump_edit.setClearButtonEnabled(True)
+        layout.addWidget(self.jump_edit)
+        self.jump_list = QListWidget()
+        self.jump_list.setAccessibleName("quick jump results")
+        self.jump_list.itemActivated.connect(self._jump)
+        self.jump_list.itemDoubleClicked.connect(self._jump)
+        layout.addWidget(self.jump_list, stretch=1)
+        # one row taller than the not-found screen: the palette stays
+        # a small window over every input
+        self.resize(460, 280)
+        self.jump_edit.textChanged.connect(self._rebuild)
+        self.jump_edit.installEventFilter(self)
+        self._rebuild()
+
+    # -- the sources (the existing records, read on each rebuild) ----
+    def _palette_pages(self) -> tuple:
+        """The registration table's page rows with their display
+        names, in the sidebar order."""
+        win = self._win
+        return tuple(
+            (d["key"],
+             win._(d["name_key"], n=0) if key in _COUNTED_PAGES
+             else win._(d["name_key"]),
+             win._(d["tip_key"]))
+            for key, d in ((d["key"], d) for d in PAGE_DEFS)
+            if d.get("kind") == "page")
+
+    def _palette_chapters(self) -> tuple:
+        """The bundled manual's chapters, in the bundled order."""
+        return tuple(getattr(self._win.manual_page, "_chapters", ()) or ())
+
+    def _palette_recent_notes(self) -> tuple:
+        """The open tabs' relative paths, newest first - the tabs are
+        the app's own record of what the reader opened last."""
+        win = self._win
+        page = win.editor_page
+        return tuple(
+            page.tabs.widget(i).relpath
+            for i in range(page.tabs.count() - 1, -1, -1)
+            if isinstance(page.tabs.widget(i), _NoteEditor))
+
+    def _palette_bookmarked_notes(self) -> tuple:
+        """The tabs that hold bookmarks, in the tab order - the marks
+        live in the tab's own state (the 2.26.0 records)."""
+        win = self._win
+        page = win.editor_page
+        return tuple(
+            page.tabs.widget(i).relpath
+            for i in range(page.tabs.count())
+            if isinstance(page.tabs.widget(i), _NoteEditor)
+            and page.tabs.widget(i).bookmarks)
+
+    # -- the build -----------------------------------------------------
+    def _rebuild(self) -> None:
+        """Fill the list from the pure rows: the label rides the
+        current language, the kind word follows it, the not-found row
+        is never selectable."""
+        win = self._win
+        rows = palette_rows(
+            self.jump_edit.text(), self._palette_pages(),
+            self._palette_chapters(), self._palette_recent_notes(),
+            self._palette_bookmarked_notes(), win._("palette_not_found"))
+        self.jump_list.clear()
+        kind_labels = {"page": win._("palette_kind_page"),
+                       "chapter": win._("palette_kind_chapter"),
+                       "note": win._("palette_kind_note")}
+        for kind, payload, label, detail in rows:
+            if kind == "none":
+                # the not-found row: the label carries the word, no
+                # kind follows it
+                item = QListWidgetItem(label)
+            else:
+                item = QListWidgetItem(
+                    "%s (%s)" % (label, kind_labels[kind]))
+            item.setData(QtCore.Qt.ItemDataRole.UserRole, (kind, payload))
+            if detail:
+                item.setToolTip(detail)
+            if kind == "none":
+                item.setFlags(item.flags()
+                              & ~QtCore.Qt.ItemFlag.ItemIsSelectable)
+                item.setForeground(QColor("#6b7480"))
+            self.jump_list.addItem(item)
+        if self.jump_list.count():
+            first = self.jump_list.item(0)
+            if first.flags() & QtCore.Qt.ItemFlag.ItemIsSelectable:
+                self.jump_list.setCurrentRow(0)
+            else:
+                self.jump_list.setCurrentRow(-1)
+
+    def reopen(self) -> None:
+        """Show the palette again: the input clears, the rows rebuild
+        (the newest records ride in), the window recentres."""
+        self.jump_edit.blockSignals(True)
+        self.jump_edit.clear()
+        self.jump_edit.blockSignals(False)
+        self._rebuild()
+        self.show()
+        self.raise_()
+        self.jump_edit.setFocus()
+
+    def eventFilter(self, obj, event):  # noqa: N802 - Qt naming
+        """The keyboard: Up/Down move the selection, Enter jumps with
+        the current row, Esc closes (the dialog's own handling)."""
+        if obj is self.jump_edit and event.type() \
+                == QtCore.QEvent.Type.KeyPress:
+            key = event.key()
+            if key in (QtCore.Qt.Key.Key_Down, QtCore.Qt.Key.Key_Up):
+                row = self.jump_list.currentRow()
+                step = 1 if key == QtCore.Qt.Key.Key_Down else -1
+                while True:
+                    row += step
+                    if not (0 <= row < self.jump_list.count()):
+                        break
+                    if self.jump_list.item(row).flags() \
+                            & QtCore.Qt.ItemFlag.ItemIsSelectable:
+                        self.jump_list.setCurrentRow(row)
+                        break
+                return True
+            if key in (QtCore.Qt.Key.Key_Return, QtCore.Qt.Key.Key_Enter):
+                self._jump(self.jump_list.currentItem())
+                return True
+        return super().eventFilter(obj, event)
+
+    def _jump(self, item) -> None:
+        """The chosen row moves the app: a page selects itself, a
+        chapter opens the manual page at that chapter, a note opens
+        its tab (the existing note records, no body search)."""
+        if item is None:
+            return
+        kind, payload = item.data(QtCore.Qt.ItemDataRole.UserRole)
+        win = self._win
+        if kind == "page":
+            win._select_page(payload)
+        elif kind == "chapter":
+            win._select_page("manual")
+            win.manual_page.select_chapter(payload)
+        elif kind == "note":
+            win._select_page("editor")
+            win.editor_page.open_note_relpath(payload)
+        self.accept()
+
+
 class MainWindow(QMainWindow):
     def __init__(self, storage: Storage | None = None, lang=None):
         super().__init__()
@@ -15140,6 +15434,22 @@ class MainWindow(QMainWindow):
         settings_action.setMenuRole(QAction.PreferencesRole)
         settings_action.triggered.connect(self.open_settings)
         window_menu.addAction(settings_action)
+        # 2.34.0 (the quick-jump palette): the Ctrl/Cmd+K shortcut
+        # opens the palette from anywhere - the application context
+        # keeps it alive while a text field holds the focus, and the
+        # menu item keeps it reachable without the keyboard.  The key
+        # stays free: the measured keyboard map holds no other
+        # Ctrl/Cmd+K (the editor's Ctrl+Shift+K deletes a line, a
+        # different key), so nothing else loses the shortcut, and Qt
+        # hands a future widget-scoped assignment priority over this
+        # one - the editor-first reading a future clash would follow.
+        self._act_palette = QAction(self._("palette_menu_action"), self)
+        self._act_palette.setMenuRole(QAction.NoRole)
+        self._act_palette.setShortcut(QKeySequence("Ctrl+K"))
+        self._act_palette.setShortcutContext(
+            Qt.ShortcutContext.ApplicationShortcut)
+        self._act_palette.triggered.connect(self.open_palette)
+        window_menu.addAction(self._act_palette)
 
         help_menu = self.menuBar().addMenu(self._("help_menu"))
         about_action = QAction(self._("about_action"), self)
@@ -15162,6 +15472,7 @@ class MainWindow(QMainWindow):
         self.path_edit.setReadOnly(True)
         self.path_edit.setPlaceholderText(self._("select_folder_placeholder"))
         browse_btn = QPushButton(self._("browse_folder"))
+        icons.attach(browse_btn, "open")
         browse_btn.clicked.connect(self.choose_folder)
         # v0.9.0: file-selection mode (audit lane works on a single
         # document, so users can pick a file without grouping).
@@ -15991,6 +16302,11 @@ class MainWindow(QMainWindow):
         item = QListWidgetItem(name)
         item.setData(QtCore.Qt.ItemDataRole.UserRole, key)
         item.setToolTip(self._(d["tip_key"]))
+        # 2.34.0: every page row carries its icon, drawn in the
+        # sidebar's own text colour - the fixed light sidebar (2.5.0)
+        # keeps the same #f5f6f8 background under both palettes, so
+        # the fixed dark ink stays readable and theme-proof.
+        item.setIcon(icons.icon(d["icon"], 16, _SIDEBAR_INK))
         self.sidebar.addItem(item)
         self.pages.addWidget(self._page_widgets[key])
         self._page_keys.append(key)
@@ -16410,6 +16726,15 @@ class MainWindow(QMainWindow):
             self.path_edit.setText(path)
             self.run_btn.setEnabled(True)
 
+    def open_palette(self):
+        """The 2.34.0 quick-jump palette: one instance per window,
+        raised fresh each time (the input clears, the rows read the
+        records anew).  The shortcut (Ctrl/Cmd+K) and the window-menu
+        item both land here."""
+        if getattr(self, "_palette", None) is None:
+            self._palette = QuickJumpPalette(self)
+        self._palette.reopen()
+
     def open_settings(self):
         dialog = SettingsDialog(self.storage, self.lang, self)
         if dialog.exec() == QDialog.Accepted:
@@ -16418,6 +16743,10 @@ class MainWindow(QMainWindow):
             # 2.24.0: the appearance follows the choice immediately
             apply_appearance(QApplication.instance(),
                              self.storage.get_setting("appearance"))
+            # 2.34.0: the palette-colour icons follow the theme on the
+            # next draw - every widget the icon layer attached
+            # re-renders with the new window-text colour.
+            icons.refresh_all()
             if hasattr(self, "editor_page"):
                 self.editor_page.refresh_appearance()
 
