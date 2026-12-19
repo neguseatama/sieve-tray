@@ -1,6 +1,6 @@
 [English](README.md) | **日本語**
 
-# Sieve Tray v2.33.1
+# Sieve Tray v2.33.2
 
 **毎日のノートと、渡す前の確認を 1 つにまとめたデスクトップアプリ**
 
@@ -406,7 +406,7 @@ python3 sieve_tray.py table-diff <A.csv> <B.csv> --key id -o <出力先>
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.33.1
+    rev: v2.33.2
     hooks:
       - id: sieve-check
 ```
@@ -414,7 +414,7 @@ repos:
 ワークフローでは次のように呼びます。
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.33.1
+- uses: neguseatama/sieve-tray@v2.33.2
   with:
     paths: docs
 ```

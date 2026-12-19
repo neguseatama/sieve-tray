@@ -363,3 +363,32 @@ def test_dm_t14_frozen_replica_answers_self_check_ok(tmp_path):
         env=dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1"))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert "self-check ok" in proc.stdout
+
+
+def _require_qt():
+    """Skip (not error) where a usable Qt is missing."""
+    try:
+        import PySide6.QtWidgets  # noqa: F401
+    except ImportError:
+        pytest.skip("PySide6.QtWidgets unusable in this environment")
+
+
+def test_dm_t15_english_chapters_show_no_notice(tmp_path, monkeypatch):
+    """The design value's quiet branch: an English screen reading the
+    English chapters shows the page without the one-line notice."""
+    _require_qt()
+    import sieve_tray_gui as gui
+    base = tmp_path / "manual"
+    (base / "en").mkdir(parents=True)
+    _write_chapter(base / "en", "introduction.md", "Introduction", "",
+                   "The English fixture chapter.", 1, "body")
+    monkeypatch.setattr(manual, "manual_base", lambda: base)
+    page = gui.ManualPage("en")
+    try:
+        page.show()
+        assert page._manual_language == "en"
+        assert page.chapter_count() == 1
+        assert not page.manual_notice_label.isVisible()
+        assert page.manual_notice_label.text() == ""
+    finally:
+        page.deleteLater()

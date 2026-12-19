@@ -648,7 +648,7 @@ def test_ol_t10_default_bytes_identical(tmp_path):
 
 def test_ol_t11_page_defs_version_and_i18n():
     import sieve_tray
-    assert sieve_tray.__version__ == "2.33.1"
+    assert sieve_tray.__version__ == "2.33.2"
     from sieve_tray_gui import PAGE_DEFS
     assert len(PAGE_DEFS) == 35
     keys = [d["key"] for d in PAGE_DEFS]

@@ -680,6 +680,13 @@ def test_pv_t06_update_decision(tmp_path, monkeypatch):
     try:
         page.open_note_relpath("はじめに.md")
         page._act_preview_side.trigger()
+        # the open arms the status singleShot through the text-change
+        # lane, and on a loaded runner its timeout lands inside the pump
+        # below; the window under test holds only the mode change, so
+        # the debounced timers stop before the pump (the timeout methods
+        # stay the driven entries)
+        page._status_timer.stop()
+        page._preview_timer.stop()
         assert _pump(lambda: page.preview_pane._links)
         # the mode change renders right away (no debounce); the debounced
         # lane drives the edits after it
@@ -797,9 +804,9 @@ def test_pv_t07_preview_never_writes(tmp_path, monkeypatch):
 def test_pv_t08_release_surface():
     import sieve_tray
     from tools.check_public_text import scan_repository
-    assert sieve_tray.__version__ == "2.33.1"
+    assert sieve_tray.__version__ == "2.33.2"
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert changelog.startswith("# Changelog\n\n## [2.33.1]")
+    assert changelog.startswith("# Changelog\n\n## [2.33.2]")
     section = changelog.split("\n## [", 1)[1]
     section = section.split("\n## [", 1)[0] if "\n## [" in section \
         else section
@@ -813,7 +820,7 @@ def test_pv_t08_release_surface():
     assert "editor_preview_mode" in editor_doc
     for name in ("README.md", "README.ja.md"):
         text = (REPO_ROOT / name).read_text(encoding="utf-8")
-        assert "# Sieve Tray v2.33.1" in text, name
+        assert "# Sieve Tray v2.33.2" in text, name
         assert "docs/screenshots/editor-preview-" + \
             ("ja" if name.endswith("ja.md") else "en") + ".png" in text
         assert "プレビュー" in text or "preview" in text.lower(), name
