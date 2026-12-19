@@ -2,10 +2,11 @@
 lanes and the footnote count rows of the returns.
 
 The pure layer runs without Qt against the installed engine (the
-0.19.1 floor) and re-pins the measured footnote values: the one-note
+0.25.0 floor) and re-pins the measured footnote values: the one-note
 HTML export renders 2 / 1 / 1, the three-note vault and the book carry
-5 / 1 / 1, the two-slide deck carries 2 / 1 / 0, and the calls without
-the choice answer without the ``footnotes`` key at all.  The argument
+5 / 1 / 1, the two-slide deck carries 2 / 1 / 0, and the engine 0.25.0
+answers its own defaults with the same counts (it draws the footnotes
+by default).  The argument
 builders pin that an off choice hands the engine no argument at all
 and an on one carries the engine's own draw word, read from the
 engine's ``EXPORT_FOOTNOTES`` - Tray carries no copy of the word.  The
@@ -82,13 +83,14 @@ def _sha256(path: Path) -> str:
 # ---------------------------------------------------------------------------
 
 def test_fn_t01_draw_word_and_call_args():
-    # the draw word: the one non-default entry of the engine's own
-    # closed list (the engine's call signature names its raw default)
+    # the draw word: the engine's own default word (the engine 0.25.0
+    # draws the footnotes on its own default), read from the engine's
+    # call signature at call time
     word = export_html_model.footnotes_draw_word()
     assert word == "render"
     assert word in sieve_notes.EXPORT_FOOTNOTES
     default = inspect_default()
-    assert word != default
+    assert word == default
 
     # the export lanes' call arguments: off hands no argument at all
     assert export_html_model.call_args(False, False) == {}
@@ -243,19 +245,25 @@ def test_fn_t03_engine_values(tmp_path):
     # definition has none of its own
     assert r4["footnotes"] == {"rendered": 2, "undefined": 1, "unused": 0}
 
-    # the defaults: every lane answers without the footnotes key
+    # the defaults: the engine 0.25.0 draws the footnotes on its own
+    # default, so every lane answers with the same counts the explicit
+    # render calls answer with
     out1b = tmp_path / "html-d"
     r1b = sieve_notes.export_html(vault, "n1.md", out1b)
-    assert "footnotes" not in r1b
+    assert r1b["footnotes"] == {"rendered": 2, "undefined": 1,
+                                "unused": 1}
     out2b = tmp_path / "site-d"
     r2b = sieve_notes.export_vault(vault, out2b)
-    assert "footnotes" not in r2b
+    assert r2b["footnotes"] == {"rendered": 5, "undefined": 1,
+                                "unused": 1}
     book2 = tmp_path / "book-d" / "notes.epub"
     r3b = sieve_notes.export_epub(vault, book2)
-    assert "footnotes" not in r3b
+    assert r3b["footnotes"] == {"rendered": 5, "undefined": 1,
+                                "unused": 1}
     out4b = tmp_path / "slides-d"
     r4b = sieve_notes.export_slides(vault, "deck.md", out4b)
-    assert "footnotes" not in r4b
+    assert r4b["footnotes"] == {"rendered": 2, "undefined": 1,
+                                "unused": 0}
 
     # the word completeness: the row words and the return's own keys
     # agree, and every word carries its display name in both languages
@@ -315,15 +323,23 @@ def test_fn_t04_default_bytes_identical(tmp_path):
                                  **epub_model.call_args(False, False))
     rh = sieve_notes.export_epub(vault, h)
     assert rg["sha256"] == rh["sha256"]
-    assert "footnotes" not in rg
+    assert rg["footnotes"] == {"rendered": 5, "undefined": 1,
+                               "unused": 1}
 
-    # the drawn footnotes change the bytes and carry the counts
+    # the drawn footnotes differ from the kept-raw bytes and carry the
+    # counts (the engine 0.25.0's own default draws them, so the drawn
+    # form is compared against the engine's explicit raw word)
+    raw = tmp_path / "raw"
+    rr = sieve_notes.export_html(vault, "n1.md", raw, footnotes="raw")
+    assert rr.get("error") is None
+    assert "footnotes" not in rr
     drawn = tmp_path / "drawn"
     rd = sieve_notes.export_html(
         vault, "n1.md", drawn,
         **export_html_model.call_args(False, False, footnotes=True))
     assert rd["footnotes"] == {"rendered": 2, "undefined": 1, "unused": 1}
-    assert _sha256(drawn / "n1.html") != _sha256(b / "n1.html")
+    assert _sha256(drawn / "n1.html") == _sha256(b / "n1.html")
+    assert _sha256(drawn / "n1.html") != _sha256(raw / "n1.html")
     html = (drawn / "n1.html").read_text(encoding="utf-8")
     assert '<section class="footnotes">' in html
     assert 'href="#fn-a"' in html
@@ -394,8 +410,8 @@ def test_fn_t06_editor_footnotes_gui(tmp_path, monkeypatch):
         page.open_note_relpath("check.md")
         _click(app, page.html_button)
         assert not page.export_panel.isHidden()
-        # the checkbox starts off (the engine's default keeps the
-        # previous bytes)
+        # the checkbox starts off (the off choice hands the engine no
+        # argument)
         assert page.html_footnotes_cb.isChecked() is False
 
         # the draw choice rides the settings (the real click on the
@@ -486,14 +502,15 @@ def test_fn_t07_export_page_footnotes_gui(tmp_path, monkeypatch):
         assert page.export_site_footnotes_cb.isChecked() is False
         page.export_site_vault_edit.setText(str(vault))
 
-        # the plain check: no argument, no count rows
+        # the plain check: no argument, and the engine 0.25.0's own
+        # default draws the footnotes, so the count rows ride already
         _click(app, page.export_site_confirm_button)
         assert _pump(lambda: page.export_site_confirm_button.isEnabled())
         assert page._export_worker.extra == {}
         rows = dict(_pairs(page.export_site_result_table))
-        for key in ("footnote_rendered", "footnote_undefined",
-                    "footnote_unused"):
-            assert tr("ja", key) not in rows
+        assert rows[tr("ja", "footnote_rendered")] == "5"
+        assert rows[tr("ja", "footnote_undefined")] == "1"
+        assert rows[tr("ja", "footnote_unused")] == "1"
 
         # draw the footnotes: the real click, the saved value (shared
         # by the two lanes), the check carries the draw word, the

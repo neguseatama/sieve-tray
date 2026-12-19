@@ -3,7 +3,7 @@ component, the where predicates and the exclude paths) on the export
 site lane, the export epub lane and the pack lane.
 
 The pure layer runs without Qt against the installed engine (the
-0.18.0 floor) and pins the request's Chapter 5 values: the export
+0.25.0 floor) and pins the request's Chapter 5 values: the export
 site's pages and manifest digest under each selection, the export
 epub's chapters and sha256, the pack's notes and totals, and the two
 refusal words (the export lanes' invalid_option and the pack lane's
@@ -54,10 +54,10 @@ def test_chapter5_export_vault_selection(tmp_path):
         out = tmp_path / f"v-{label}"
         return sieve_notes.export_vault(vault, str(out), **kwargs)
 
-    # no args: 4 pages, manifest starts 6c76c7fa091e
+    # no args: 4 pages, manifest starts a89e246e6158
     r = run("noargs")
     assert r.get("pages") == 4
-    assert r.get("manifest_sha256", "").startswith("6c76c7fa091e")
+    assert r.get("manifest_sha256", "").startswith("a89e246e6158")
 
     # where=['tag:t']: 1, 1f339046eefd (path:ideas/* the same)
     r = run("where-tag", where=["tag:t"])
@@ -72,31 +72,31 @@ def test_chapter5_export_vault_selection(tmp_path):
     assert r.get("pages") == 2
     assert r.get("manifest_sha256", "").startswith("0e804a2c57b8")
 
-    # where=['orphan']: 3, 30982b31117a
+    # where=['orphan']: 3, 63f5ae7ac5b7
     r = run("where-orphan", where=["orphan"])
     assert r.get("pages") == 3
-    assert r.get("manifest_sha256", "").startswith("30982b31117a")
+    assert r.get("manifest_sha256", "").startswith("63f5ae7ac5b7")
 
-    # where=['links-to:ideas/plan']: 1, 9c315dabd4f7
+    # where=['links-to:ideas/plan']: 1, 9032f8f99d62
     r = run("where-links", where=["links-to:ideas/plan"])
     assert r.get("pages") == 1
-    assert r.get("manifest_sha256", "").startswith("9c315dabd4f7")
+    assert r.get("manifest_sha256", "").startswith("9032f8f99d62")
 
-    # roots=['index.md'], component=True: 2, f78cbd5a95d5
+    # roots=['index.md'], component=True: 2, cc6e8ce762aa
     r = run("roots-component", roots=["index.md"], component=True)
     assert r.get("pages") == 2
-    assert r.get("manifest_sha256", "").startswith("f78cbd5a95d5")
+    assert r.get("manifest_sha256", "").startswith("cc6e8ce762aa")
 
-    # exclude=['dup1.md']: 3, 95acff8db8e1
+    # exclude=['dup1.md']: 3, a408dcb3113d
     r = run("exclude", exclude=["dup1.md"])
     assert r.get("pages") == 3
-    assert r.get("manifest_sha256", "").startswith("95acff8db8e1")
+    assert r.get("manifest_sha256", "").startswith("a408dcb3113d")
 
-    # roots=['index.md'], hops=1, exclude=['ideas/plan.md']: 1, 9c315dabd4f7
+    # roots=['index.md'], hops=1, exclude=['ideas/plan.md']: 1, 9032f8f99d62
     r = run("roots-hops-exclude", roots=["index.md"], hops=1,
             exclude=["ideas/plan.md"])
     assert r.get("pages") == 1
-    assert r.get("manifest_sha256", "").startswith("9c315dabd4f7")
+    assert r.get("manifest_sha256", "").startswith("9032f8f99d62")
 
     # the refusals: invalid_option (exit_code 2)
     for bad in (["bogus"], ["name:"], ["path:ideas/"]):
@@ -115,10 +115,10 @@ def test_chapter5_export_epub_selection(tmp_path):
         out = tmp_path / f"e-{label}.epub"
         return sieve_notes.export_epub(vault, str(out), **kwargs)
 
-    # roots=['index.md'], component=True: chapters 2, sha256 c5e13426181d…
+    # roots=['index.md'], component=True: chapters 2, sha256 bd145637c305…
     r = run("roots-component", roots=["index.md"], component=True)
     assert r.get("chapters") == 2
-    assert r.get("sha256", "").startswith("c5e13426181d")
+    assert r.get("sha256", "").startswith("bd145637c305")
 
     # where=['tag:t']: chapters 1, sha256 762b4d606168…
     r = run("where-tag", where=["tag:t"])

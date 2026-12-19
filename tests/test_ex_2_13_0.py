@@ -2,7 +2,7 @@
 document/outline conversion.
 
 The model layer runs without Qt against the installed engine (the
-0.11.0 floor) and pins the request's engine values on a copy of the
+0.25.0 floor) and pins the request's engine values on a copy of the
 bundled sample vault - the export counts, the two manifest digests,
 the converted text and the save-as-new verdicts.  The page tests ride
 the real inputs like the rest of the suite: QTest mouse clicks for the
@@ -34,10 +34,10 @@ from test_rn_2_12_0 import (_click, _commit_ime, _editor_window,
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
-# the request's Chapter 5 pins, measured against sieve-notes 0.11.0 on
+# the request's Chapter 5 pins, measured against sieve-notes 0.25.0 on
 # a copy of samples/notes_sample
-FULL_MANIFEST = "bb5399e75f31b3ad294072578d25d619e0882432df7794d06d90312e96c7c900"
-SEL_MANIFEST = "042ac2ff0494e40e12662145ba2ddd1b302368b2cf3f0d07198de6ad0119836b"
+FULL_MANIFEST = "b0b63f07d65abf83e13f7b43b64d5a16eebd7525d37f9f2b90c8f75292a6abb4"
+SEL_MANIFEST = "65cfd5d201813a3a6eef1bab7df4e99e25717bf3bc7c5d7b8e9ee19ed82103e2"
 FULL_FILES = ["sitemap.html", "はじめに.html", "使い方.html",
               "日記/2026-12-05.html", "用語.html"]
 SEL_FILES = ["sitemap.html", "はじめに.html", "使い方.html", "用語.html"]
@@ -86,7 +86,11 @@ def test_ex_t01_export_model(tmp_path):
     assert r1["attachments"] == 0
     assert r1["links"] == {"resolved": 5, "outside": 0, "broken": 1,
                            "ambiguous": 0, "fragment_missing": 0}
-    assert r1["embeds"] == {"attached": 0, "unresolved": 0}
+    assert r1["embeds"] == {"attached": 0, "unresolved": 0,
+                            "expanded": 0, "cycle": 0, "depth_limit": 0,
+                            "fragment_missing": 0}
+    assert r1["footnotes"] == {"rendered": 0, "undefined": 0,
+                               "unused": 0}
     assert r1["files"] == FULL_FILES
     assert r1["manifest_sha256"] == FULL_MANIFEST
     rows = export_site_model.result_rows(r1)
@@ -96,8 +100,15 @@ def test_ex_t01_export_model(tmp_path):
                         ("export_site_manifest", FULL_MANIFEST)]
     assert rows[4] == ("export_site_link_resolved", 5)
     assert rows[6] == ("export_site_link_broken", 1)
-    assert rows[-2:] == [("export_site_embed_attached", 0),
-                         ("export_site_embed_unresolved", 0)]
+    assert rows[9:11] == [("export_site_embed_attached", 0),
+                          ("export_site_embed_unresolved", 0)]
+    assert rows[11:15] == [("embed_expand_expanded", 0),
+                           ("embed_expand_cycle", 0),
+                           ("embed_expand_depth_limit", 0),
+                           ("embed_expand_fragment_missing", 0)]
+    assert rows[-3:] == [("footnote_rendered", 0),
+                         ("footnote_undefined", 0),
+                         ("footnote_unused", 0)]
     # the vault itself carries no html (the export wrote outside it)
     assert _vault_hashes(vault) == before
 

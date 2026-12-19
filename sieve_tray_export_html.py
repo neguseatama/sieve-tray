@@ -145,19 +145,18 @@ def speaker_notes_key(word):
 
 def footnotes_draw_word():
     """The word the draw choice hands the engine (``footnotes='render'``
-    in the 0.19.1 contract), read from the engine's own
-    ``EXPORT_FOOTNOTES`` at call time - Tray carries no copy of the
-    word.  The engine's own call signature names its raw default (the
-    word that keeps the previous bytes), so the draw word is the one
-    ``EXPORT_FOOTNOTES`` entry that is not that default."""
-    default = inspect.signature(sieve_notes.export_html).parameters[
+    in the 0.19.1 contract), read from the engine's own call signature
+    at call time - Tray carries no copy of the word.  The engine 0.25.0
+    draws the footnotes on its own default, so the draw word is the
+    signature default itself, checked against the engine's own closed
+    ``EXPORT_FOOTNOTES`` list."""
+    word = inspect.signature(sieve_notes.export_html).parameters[
         "footnotes"].default
-    rest = [w for w in sieve_notes.EXPORT_FOOTNOTES if w != default]
-    if len(rest) != 1:
+    if word not in sieve_notes.EXPORT_FOOTNOTES:
         raise RuntimeError(
-            "EXPORT_FOOTNOTES does not name one non-default word: "
-            + repr(sieve_notes.EXPORT_FOOTNOTES))
-    return rest[0]
+            "the engine's own footnotes default is not an "
+            "EXPORT_FOOTNOTES word: " + repr(word))
+    return word
 
 
 def highlight_words():
@@ -285,23 +284,22 @@ def call_args(math_on, toc_on, embeds_expand=False, *, theme=None,
               where_lines=(), exclude_lines=()):
     """The engine call arguments of the checkboxes and the combos: all
     off and on the defaults hands no argument at all (the engine's own
-    defaults keep the output byte-identical to the previous version),
-    each on one carries its own value.  The theme, speaker-notes and
-    color-coding words are the engine's own; the word the engine
-    itself starts on (its signature default, read at call time) rides
-    no argument, so the pages can hand the combo's current word as it
-    is.  The 2.20.0 selection parts (the connected component, the
-    where predicates and the exclude paths) ride the same rule through
-    the shared selection layer - every off or empty choice hands no
-    argument at all.  The 2.23.0 footnote draw choice rides the same
-    rule - off hands no argument at all, on carries the engine's own
-    draw word (read from the engine's EXPORT_FOOTNOTES, Tray carries
-    no copy).  The 2.27.0 color-coding choice rides the same rule -
-    the engine's own default word hands no argument.  The paper and
-    the orientation choices ride the unspecified entry: the combos'
-    first item carries no word (data None) and hands no argument, a
-    chosen word carries its own value.  The margin choice rides the
-    same unspecified-entry rule."""
+    defaults decide the output), each on one carries its own value.
+    The theme, speaker-notes and color-coding words are the engine's
+    own; the word the engine itself starts on (its signature default,
+    read at call time) rides no argument, so the pages can hand the
+    combo's current word as it is.  The 2.20.0 selection parts (the
+    connected component, the where predicates and the exclude paths)
+    ride the same rule through the shared selection layer - every off
+    or empty choice hands no argument at all.  The 2.23.0 footnote draw
+    choice rides the same rule - off hands no argument at all, on
+    carries the engine's own draw word (read from the engine at call
+    time, Tray carries no copy).  The 2.27.0 color-coding choice rides
+    the same rule - the engine's own default word hands no argument.
+    The paper and the orientation choices ride the unspecified entry:
+    the combos' first item carries no word (data None) and hands no
+    argument, a chosen word carries its own value.  The margin choice
+    rides the same unspecified-entry rule."""
     kwargs = {}
     if math_on:
         kwargs["math"] = "mathml"

@@ -604,6 +604,20 @@ def test_rn_t06_tasks_tab(tmp_path):
 # that only rides its own click (the call is replaced in the test).
 # ---------------------------------------------------------------------------
 
+def _export_status(tr, lang, name):
+    """The exported status text the editor page builds: the exported
+    line plus the embed expansion and footnote rows the engine 0.25.0's
+    own answer carries (all zero on the check note - the math and the
+    color-coding values stay out of it)."""
+    return "\n".join(
+        [tr(lang, "editor_html_status_exported", name=name)]
+        + [tr(lang, key) + ": 0" for key in (
+            "embed_expand_expanded", "embed_expand_cycle",
+            "embed_expand_depth_limit", "embed_expand_fragment_missing",
+            "footnote_rendered", "footnote_undefined",
+            "footnote_unused")])
+
+
 def test_rn_t07_html_export(tmp_path, monkeypatch):
     _require_qt()
     import sieve_tray_gui as gui  # noqa: F401
@@ -637,8 +651,11 @@ def test_rn_t07_html_export(tmp_path, monkeypatch):
         assert _pump(lambda: page.html_open_button.isEnabled())
         assert (out / "check.html").exists()
         assert b"\r" not in (out / "check.html").read_bytes()
-        assert page.html_status_label.text() == tr(
-            "ja", "editor_html_status_exported", name="check.html")
+        # the status carries the exported line plus the embed expansion
+        # and footnote rows the engine 0.25.0's own answer carries (all
+        # zero on this note)
+        assert page.html_status_label.text() == _export_status(
+            tr, "ja", "check.html")
         assert opened == []
 
         # the same name again: the engine's own refusal
@@ -653,8 +670,8 @@ def test_rn_t07_html_export(tmp_path, monkeypatch):
         _click(app, page.html_export_button)
         assert _pump(lambda: page.html_open_button.isEnabled())
         assert (out / "check-2.html").exists()
-        assert page.html_status_label.text() == tr(
-            "ja", "editor_html_status_exported", name="check-2.html")
+        assert page.html_status_label.text() == _export_status(
+            tr, "ja", "check-2.html")
 
         # the Open button rides its click only, and the click opens
         # the newest export

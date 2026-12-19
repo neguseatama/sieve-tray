@@ -64,7 +64,9 @@ MATH_COUNTS = {"rendered": 3, "not_rendered": 1,
                            "unsupported_command": 1,
                            "unsupported_environment": 0}}
 # the off call's output bytes: the 2.14.0 bytes, measured on the
-# published 0.13.0, 0.14.0, 0.14.1, 0.15.0, 0.16.0 and 0.17.0
+# published 0.13.0, 0.14.0, 0.14.1, 0.15.0, 0.16.0, 0.17.0 and 0.25.0
+# (the engine 0.25.0's own defaults leave them untouched: the note
+# carries no footnote, no embed and no alias link to draw)
 PLAIN_SHA256 = ("7a4661f386a2166dc4ce918b02387bc9a10050df7d75c93e4"
                 "5b41ed8029ab822")
 
@@ -157,14 +159,30 @@ def test_ma_t01_math_export_model(tmp_path):
                                       math="mathml")
     assert r_site.get("error") is None
     assert r_site["math"] == MATH_COUNTS
-    assert export_site_model.result_rows(r_site)[-3:] == [
+    # the math rows ride before the footnote rows (the engine 0.25.0's
+    # own default carries the footnote counts, zero on this vault)
+    site_rows = export_site_model.result_rows(r_site)
+    assert site_rows[-6:-3] == [
         ("math_rendered", 3), ("math_not_rendered", 1),
         ("math_reason_unsupported_command", 1)]
+    assert site_rows[-3:] == [("footnote_rendered", 0),
+                              ("footnote_undefined", 0),
+                              ("footnote_unused", 0)]
     r_plain = sieve_notes.export_vault(vault, tmp_path / "site-plain")
     assert "math" not in r_plain
-    assert export_site_model.result_rows(r_plain)[-2:] == [
-        ("export_site_embed_attached", 0),
-        ("export_site_embed_unresolved", 0)]
+    # the engine 0.25.0's own defaults carry the embed expansion states
+    # and the footnote counts, so the plain answer closes with the
+    # footnote rows and the embed block carries the four expansion rows
+    plain_rows = export_site_model.result_rows(r_plain)
+    assert plain_rows[-3:] == [("footnote_rendered", 0),
+                               ("footnote_undefined", 0),
+                               ("footnote_unused", 0)]
+    assert plain_rows[-9:-3] == [("export_site_embed_attached", 0),
+                                 ("export_site_embed_unresolved", 0),
+                                 ("embed_expand_expanded", 0),
+                                 ("embed_expand_cycle", 0),
+                                 ("embed_expand_depth_limit", 0),
+                                 ("embed_expand_fragment_missing", 0)]
 
     # the browser check folder: one fixed place per note under the
     # tray's own store, never inside a vault, swept at startup
@@ -245,12 +263,22 @@ def test_ma_t02_editor_browser_check(tmp_path, monkeypatch):
         assert b"annotation" in url_path.read_bytes()
         # the place sits in the tray's own store, outside the vault
         assert not check_root.resolve().is_relative_to(vault.resolve())
-        # the status line carries the counts only, no note body
-        expected = "\n".join([
-            tr("ja", "editor_html_status_exported", name="math.html"),
-            tr("ja", "math_rendered") + ": 3",
-            tr("ja", "math_not_rendered") + ": 1",
-            tr("ja", "math_reason_unsupported_command") + ": 1"])
+        # the status line carries the counts only, no note body (the
+        # math counts, then the embed expansion and footnote rows the
+        # engine 0.25.0's own answer carries - all zero on this note)
+        zero_rows = [("embed_expand_expanded", "0"),
+                     ("embed_expand_cycle", "0"),
+                     ("embed_expand_depth_limit", "0"),
+                     ("embed_expand_fragment_missing", "0"),
+                     ("footnote_rendered", "0"),
+                     ("footnote_undefined", "0"),
+                     ("footnote_unused", "0")]
+        expected = "\n".join(
+            [tr("ja", "editor_html_status_exported", name="math.html"),
+             tr("ja", "math_rendered") + ": 3",
+             tr("ja", "math_not_rendered") + ": 1",
+             tr("ja", "math_reason_unsupported_command") + ": 1"]
+            + [tr("ja", key) + ": " + value for key, value in zero_rows])
         assert page.html_status_label.text() == expected
         assert "x^2" not in page.html_status_label.text()
         assert "インライン" not in page.html_status_label.text()
@@ -331,11 +359,17 @@ def test_ma_t03_export_page_math_choice(tmp_path, monkeypatch):
         page.export_site_vault_edit.setText(str(vault))
         _click(app, page.export_site_confirm_button)
         assert _pump(lambda: page.export_site_confirm_button.isEnabled())
-        # the off check: no math rows - the plain return carries none
+        # the off check: no math rows - the plain return carries none;
+        # the footnote counts close the table as zero rows (the engine
+        # 0.25.0's own default draws the footnotes)
         rows = _pairs(page.export_site_result_table)
-        assert rows[-2:] == [(tr("ja", "export_site_embed_attached"), "0"),
-                             (tr("ja", "export_site_embed_unresolved"),
-                              "0")]
+        keys = [label for label, _ in rows]
+        for key in ("math_rendered", "math_not_rendered",
+                    "math_reason_unsupported_command"):
+            assert tr("ja", key) not in keys
+        assert rows[-3:] == [(tr("ja", "footnote_rendered"), "0"),
+                             (tr("ja", "footnote_undefined"), "0"),
+                             (tr("ja", "footnote_unused"), "0")]
         _set_out_dir(app, page, monkeypatch, out)
         assert page.export_site_run_button.isEnabled()
 
@@ -351,15 +385,19 @@ def test_ma_t03_export_page_math_choice(tmp_path, monkeypatch):
         assert page.export_site_run_button.isEnabled() is False
 
         # the next check runs with the on choice, the table carries
-        # the engine's counts
+        # the engine's counts (the math rows ride before the footnote
+        # rows the engine 0.25.0's own default adds, zero here)
         _click(app, page.export_site_math_cb)
         _click(app, page.export_site_confirm_button)
         assert _pump(lambda: page.export_site_confirm_button.isEnabled())
         rows = _pairs(page.export_site_result_table)
-        assert rows[-3:] == [(tr("ja", "math_rendered"), "3"),
-                             (tr("ja", "math_not_rendered"), "1"),
-                             (tr("ja", "math_reason_unsupported_command"),
-                              "1")]
+        assert rows[-6:-3] == [(tr("ja", "math_rendered"), "3"),
+                               (tr("ja", "math_not_rendered"), "1"),
+                               (tr("ja", "math_reason_unsupported_command"),
+                                "1")]
+        assert rows[-3:] == [(tr("ja", "footnote_rendered"), "0"),
+                             (tr("ja", "footnote_undefined"), "0"),
+                             (tr("ja", "footnote_unused"), "0")]
         _click(app, page.export_site_run_button)
         assert _pump(lambda: page.export_site_open_sitemap_button
                      .isEnabled())

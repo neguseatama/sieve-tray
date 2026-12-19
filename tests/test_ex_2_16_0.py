@@ -288,7 +288,10 @@ def test_sl_t02_embed_expand_model(tmp_path):
     assert expand_keys <= after_embed
 
     # export_vault with embeds='keep': no expand states in the return
-    r_sk = sieve_notes.export_vault(vault, tmp_path / "site-keep")
+    # (the keep word rides the call - the engine 0.25.0's own default
+    # is the expand one)
+    r_sk = sieve_notes.export_vault(vault, tmp_path / "site-keep",
+                                    embeds="keep")
     assert r_sk.get("error") is None
     embeds_k = r_sk.get("embeds") or {}
     for word in sieve_notes.EXPORT_SITE_EMBED_EXPAND_STATES:
@@ -303,8 +306,7 @@ def test_sl_t02_embed_expand_model(tmp_path):
             assert tr(lang, key) != key, (lang, word)
 
     # the call_args: the embeds checkbox off hands no argument (the
-    # engine's own default keeps the output byte-identical), on carries
-    # embeds='expand'
+    # engine's own default answers), on carries embeds='expand'
     assert export_html_model.call_args(False, False, False) == {}
     assert export_html_model.call_args(False, False, True) == {
         "embeds": "expand"}

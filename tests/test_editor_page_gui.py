@@ -1005,7 +1005,7 @@ def test_ed_t15_release_surface():
     # -- the version reads from the module (single-sourced)
     assert sieve_tray.__version__ == "2.35.0"
     pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert '"sieve-notes>=0.24.1"' in pyproject
+    assert '"sieve-notes>=0.25.0"' in pyproject
     assert 'version = { attr = "sieve_tray.__version__" }' in pyproject
     # -- the floor is the published 0.7.1, read as a floor: the
     # installed wheel moves with the engine's own releases (0.8.0
