@@ -1,7 +1,7 @@
 """The 2.19.0 tests: the export page's electronic book (EPUB) format.
 
 The model layer runs without Qt against the installed engine (the
-0.18.0 floor) and pins the request's Chapter 5 values: the book's
+0.25.0 floor) and pins the request's Chapter 5 values: the book's
 default return (the chapter, link, embed and sha256 values), the
 roots/hops/aliases selection, the title and language digest, the math
 summary on a vault without formulas, and the refusals (the second run
@@ -66,14 +66,14 @@ def _write_va2(root: Path) -> Path:
     return root
 
 
-# the request's Chapter 5 digests, measured with sieve-notes 0.18.0
+# the request's Chapter 5 digests, measured with sieve-notes 0.25.0
 # (the engine writes the zip with the fixed timestamp, so the same
 # vault always produces the same bytes)
-EPUB_DEFAULT_SHA256 = ("bacafaaec45975582e284860ee5335ba53ba444cb4000d"
-                       "9ce7fad91e1836df11")
-EPUB_ROOTS_SHA256 = ("194576f583f165904e8a7dabe2850e7b06cbe6bcaf5b662d"
-                     "80dc104da8e7eaba")
-EPUB_TITLE_SHA256_PREFIX = "cbceeabca4d4e075"
+EPUB_DEFAULT_SHA256 = ("5e609c1310828fd3a12e646ce98010fe95226fee41bdbb4"
+                       "fcc0bc4644e51c54c")
+EPUB_ROOTS_SHA256 = ("389bfd83bfe0a2dc6b55518c520d986bb57f6cf61767f7348"
+                     "6c2327b5cc3ddc2")
+EPUB_TITLE_SHA256_PREFIX = "806001624c099ec8"
 
 
 def _set_out_file(app, page, monkeypatch, path):

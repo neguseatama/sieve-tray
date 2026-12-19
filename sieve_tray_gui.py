@@ -13236,14 +13236,15 @@ class EditorPage(QScrollArea):
             text += "\n" + self._(row_key) + ": " + str(count)
         # v2.16.0: the embed expansion counts ride the status too - the
         # function reads the return as-is, so a return without the
-        # embeds value adds no line (the engine's export_html return
-        # does not yet carry the embeds value, so the rows stay empty
-        # until the engine adds them)
+        # embeds value adds no line (the engine 0.25.0 expands the
+        # embeds on its own default, so its export_html answer carries
+        # the four counts)
         for row_key, count in export_html_model.embed_expand_rows(result):
             text += "\n" + self._(row_key) + ": " + str(count)
         # v2.23.0: the footnote counts ride the status too - only the
-        # words the return carries (the engine's default answers
-        # without the footnotes value, so the rows stay out)
+        # words the return carries (the engine 0.25.0 draws the
+        # footnotes on its own default, so its own answer carries the
+        # counts)
         for row_key, count in export_html_model.footnote_rows(
                 result.get("footnotes")):
             text += "\n" + self._(row_key) + ": " + str(count)

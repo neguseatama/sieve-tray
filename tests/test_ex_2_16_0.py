@@ -288,7 +288,10 @@ def test_sl_t02_embed_expand_model(tmp_path):
     assert expand_keys <= after_embed
 
     # export_vault with embeds='keep': no expand states in the return
-    r_sk = sieve_notes.export_vault(vault, tmp_path / "site-keep")
+    # (the keep word rides the call - the engine 0.25.0's own default
+    # is the expand one)
+    r_sk = sieve_notes.export_vault(vault, tmp_path / "site-keep",
+                                    embeds="keep")
     assert r_sk.get("error") is None
     embeds_k = r_sk.get("embeds") or {}
     for word in sieve_notes.EXPORT_SITE_EMBED_EXPAND_STATES:
@@ -303,8 +306,7 @@ def test_sl_t02_embed_expand_model(tmp_path):
             assert tr(lang, key) != key, (lang, word)
 
     # the call_args: the embeds checkbox off hands no argument (the
-    # engine's own default keeps the output byte-identical), on carries
-    # embeds='expand'
+    # engine's own default answers), on carries embeds='expand'
     assert export_html_model.call_args(False, False, False) == {}
     assert export_html_model.call_args(False, False, True) == {
         "embeds": "expand"}
@@ -576,8 +578,8 @@ def test_sl_t05_registration_i18n_public_text():
     assert "2.16.0（スライドのページ）" in registry
 
     # the version in the README and the CHANGELOG
-    assert "v2.34.0" in (REPO_ROOT / "README.md").read_text(encoding="utf-8")
-    assert "v2.34.0" in (REPO_ROOT / "README.ja.md").read_text(encoding="utf-8")
+    assert "v2.35.0" in (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "v2.35.0" in (REPO_ROOT / "README.ja.md").read_text(encoding="utf-8")
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert "## [2.19.0]" in changelog
 

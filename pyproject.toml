@@ -162,7 +162,19 @@ requires-python = ">=3.10"
 # published wheels: 4.0.0, 5.0.0, 6.5.0, 6.8.0 and 6.9.2 fail the PDF
 # exchange lanes' content-stream checks, 6.10.0 through 7.4.0 pass
 # them all).  The ceiling is the next major's boundary.
-dependencies = ["sieve-lens[pdf,html-css-full]>=0.25.0", "sieve-scope>=1.5.0", "sieve-referee>=1.6.0", "sieve-notes>=0.24.1", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"]
+# v2.35.0 (the English manual): sieve-notes>=0.25.0 - the published
+# 0.25.0 draws the footnotes and expands the embeds on its own
+# defaults (footnotes render, embeds expand), so every off choice of
+# the export lanes rides the engine's new defaults and the re-pinned
+# digests and count rows follow them.  Measured in a fresh venv
+# against the PyPI 0.25.0 wheel: the default export answers carry the
+# footnotes counts and the embed expansion states (expanded, cycle,
+# depth_limit, fragment_missing), the plain one-note bytes of the math
+# fixture stay byte-identical, and the tray's own call (the pure
+# builder's empty dict) writes the same bytes the engine's plain call
+# writes.  Keeping the 0.24 floor would pin two engine behaviors at
+# once, so the floor follows the suite.
+dependencies = ["sieve-lens[pdf,html-css-full]>=0.25.0", "sieve-scope>=1.5.0", "sieve-referee>=1.6.0", "sieve-notes>=0.25.0", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",

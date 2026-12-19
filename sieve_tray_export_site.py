@@ -92,8 +92,8 @@ def result_rows(result, tr_fn=None):
         rows.append(("export_site_date_pages", result.get("date_pages")))
     rows.extend(math_rows(result.get("math")))
     # v2.23.0: the footnote counts ride the end - only the words the
-    # return carries (the engine's default, the raw call, answers
-    # without the footnotes key and the rows stay out)
+    # return carries (the engine 0.25.0 draws the footnotes on its own
+    # default, so its own answer carries the counts)
     rows.extend(footnote_rows(result.get("footnotes")))
     # v2.27.0: the color-coding counts ride after them - only the
     # values the return carries (the engine's default answers without

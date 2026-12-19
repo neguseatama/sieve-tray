@@ -9,7 +9,10 @@ against the registration table: one chapter per page, valid page
 values, resolvable chapter links and the fixed section shape.  The GUI
 tests click the real page: the chapter rows, the search field, the
 zero-hit notice, the per-page ? button, a real chapter link inside the
-offline preview and the English screen's one-line notice.  The bundling
+offline preview and the English screen's chapters (the 2.35.0 English
+manual ships, so the English screen reads the English chapters and
+shows no notice; the 2.33.1 fixture lanes keep the fallback's notice).
+The bundling
 lanes prove the chapters travel: the wheel's package data (plus the
 Requires-Dist gate and the installed-wheel smoke) and the frozen
 build's --add-data lane.
@@ -270,7 +273,7 @@ def test_ma_t07_registration_and_docs():
     # the page-registry wording stays in step with the table
     registry = (REPO_ROOT / "docs" / "page-registry.md").read_text(
         encoding="utf-8")
-    assert "Sieve Tray 2.34.0" in registry
+    assert "Sieve Tray 2.35.0" in registry
     assert "35 行（ページ 29 + 見出し 6）" in registry
     assert "2.32.0（マニュアルのページ）" in registry
     assert "`sanitize_history` の後に 1 行足る" in registry
@@ -412,13 +415,15 @@ def test_ma_t12_gui_english_screen_notice(tmp_path):
         win.show()
         win._select_page("manual")
         page = win.manual_page
-        assert page.manual_notice_label.isVisible()
-        assert page.manual_notice_label.text() == tr(
-            "en", "manual_lang_notice")
-        # the chapters stay Japanese; the count is untouched
+        # 2.35.0: the English chapters ship with the app, so the
+        # English screen reads them and the Japanese notice (the
+        # 2.32.0 wording) stays hidden
+        assert not page.manual_notice_label.isVisible()
+        assert page.manual_notice_label.text() == ""
+        # the chapters are the English ones now; the count is untouched
         assert page.chapter_count() == 31
-        assert page._shown[0]["title"] == "はじめに"
-        assert page._shown[1]["title"] == "結果の見かた"
+        assert page._shown[0]["title"] == "Introduction"
+        assert page._shown[1]["title"] == "Reading the results"
         # the English screen's own names are the English ones
         assert tr("en", "manual_tab") == "Manual"
     finally:
@@ -502,9 +507,10 @@ def test_ma_t15_wheel_requires_dist_gate(ma_wheel_path):
     base = {str(reqs_mod.Requirement(line)) for line in wheel_lines
             if reqs_mod.Requirement(line).marker is None}
     assert base == normalized
-    # the floor trail: sieve-notes rose to 0.24.1 (2.32.0) and the
-    # lens floor moved to 0.25.0 (2.33.0); the other floors stay
-    assert str(reqs_mod.Requirement("sieve-notes>=0.24.1")) in normalized
+    # the floor trail: sieve-notes rose to 0.24.1 (2.32.0) and then to
+    # 0.25.0 (2.35.0, the engine's own drawn defaults) and the lens
+    # floor moved to 0.25.0 (2.33.0); the other floors stay
+    assert str(reqs_mod.Requirement("sieve-notes>=0.25.0")) in normalized
     for floor in ("sieve-lens[pdf,html-css-full]>=0.25.0",
                   "sieve-scope>=1.5.0", "sieve-referee>=1.6.0",
                   "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"):
