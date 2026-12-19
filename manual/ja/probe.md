@@ -1,5 +1,5 @@
 ---
-title: Probe
+title: 応答分布を測る
 page: probe
 summary: 集めた 1 語回答の観測ファイルを読み、参照の分布との距離を読む。
 order: 28

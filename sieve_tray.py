@@ -53,7 +53,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 # this dynamically (see [tool.setuptools.dynamic]) instead of duplicating
 # the number, since keeping two copies in sync has already caused drift
 # more than once during development.
-__version__ = "2.33.2"
+__version__ = "2.34.0"
 
 
 CODE_EXTS = {".py"}
@@ -6733,6 +6733,11 @@ def distribution_self_check(manual_base_dir=None,
     The two arguments exist for the tests; they default to the real
     bases the app reads."""
     import sieve_tray_manual as manual
+    # 2.34.0 (the icon layer): the closed icon vocabulary resolves -
+    # every bundled SVG keeps a drawing (a path), read as strings, no
+    # Qt needed.  The page-to-icon pairing itself is the GUI's own
+    # registration-table shape and rides the GUI tests.
+    import sieve_tray_icons as tray_icons
 
     missing = []
     root = (Path(bundled_root) if bundled_root is not None
@@ -6765,6 +6770,9 @@ def distribution_self_check(manual_base_dir=None,
                  "samples/note_templates", "samples/notes_sample"):
         if not (root / name).is_dir():
             missing.append(name)
+    for name in tray_icons.icon_names():
+        if not tray_icons.svg_has_drawing(name):
+            missing.append("icons: %s" % name)
     return missing
 
 
