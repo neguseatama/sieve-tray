@@ -1,6 +1,6 @@
 [English](README.md) | **日本語**
 
-# Sieve Tray v2.35.0
+# Sieve Tray v2.36.0
 
 **毎日のノートと、渡す前の確認を 1 つにまとめたデスクトップアプリ**
 
@@ -13,6 +13,8 @@ Sieve Tray は、ノートを書くことと、ファイルを渡す前に必要
 個人情報のマスキング。**Cohort**タブはフォルダ内の提出物を互いに比較し、
 プライバシーを確認済みの書き出し記録を書き出します（報告一式は手元に残ります）。
 **ファイルの整理** — チェックサム付きのファイル一覧、名前の整理、表の比較。
+**やりたいことから探す** — ヘルプのページは、目的のカードと質問の文で、
+画面とマニュアルの節を案内します。
 
 [![Test](https://github.com/neguseatama/sieve-tray/actions/workflows/test.yml/badge.svg)](https://github.com/neguseatama/sieve-tray/actions/workflows/test.yml)
 [![Release](https://github.com/neguseatama/sieve-tray/actions/workflows/release.yml/badge.svg)](https://github.com/neguseatama/sieve-tray/actions/workflows/release.yml)
@@ -406,7 +408,7 @@ python3 sieve_tray.py table-diff <A.csv> <B.csv> --key id -o <出力先>
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.35.0
+    rev: v2.36.0
     hooks:
       - id: sieve-check
 ```
@@ -414,7 +416,7 @@ repos:
 ワークフローでは次のように呼びます。
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.35.0
+- uses: neguseatama/sieve-tray@v2.36.0
   with:
     paths: docs
 ```

@@ -59,7 +59,7 @@ def test_ic_t02_page_rows_pair_with_the_vocabulary():
     page_keys = [d["key"] for d in gui.PAGE_DEFS
                  if d.get("kind") == "page"]
     head_keys = [d["key"] for d in gui.PAGE_DEFS if d.get("kind") == "head"]
-    assert len(page_keys) == 29 and len(head_keys) == 6
+    assert len(page_keys) == 30 and len(head_keys) == 6
     for d in gui.PAGE_DEFS:
         if d.get("kind") == "page":
             assert "icon" in d, d["key"]

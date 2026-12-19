@@ -45,7 +45,7 @@ PAGE_KEYS = (
     "code", "audit", "table_diff", "rename", "clean", "normalize",
     "pdf", "ocr", "editor", "notes", "pack", "reply_check",
     "export_site", "slides", "attachments", "scratch", "manifest",
-    "draw", "probe", "history", "sanitize_history", "manual",
+    "draw", "probe", "history", "sanitize_history", "manual", "help",
 )
 
 

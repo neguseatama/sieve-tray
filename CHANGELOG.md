@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.36.0] - 2026-12-19
+
+### Added
+- The Help page finds a screen by what you want to do: purpose cards
+  move straight to their page, and a typed question answers with up
+  to three cards whose excerpts are the bundled manual's own
+  sentences (the same question always gives the same answer).
+- The manual gains the ヘルプ / Help chapter in both languages, and
+  "Open this chapter" on an answer brings that section up in the
+  manual page.
+
 ## [2.35.0] - 2026-12-19
 
 ### Added

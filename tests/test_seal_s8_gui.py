@@ -47,7 +47,7 @@ ALL_KEYS = ("start", "gate", "crowd", "mask", "doc", "cohort", "text",
             "editor", "notes", "pack", "reply_check", "export_site",
             "slides", "attachments", "scratch",
             "manifest", "draw", "probe", "history", "sanitize_history",
-            "manual")
+            "manual", "help")
 # 2.9.0: the masking page joins between crowd and doc
 MASK_KEYS = ("mask",)
 # 2.13.0: the export page joins after the reply check
@@ -64,6 +64,8 @@ PDF_KEYS = ("pdf",)
 OCR_KEYS = ("ocr",)
 # 2.32.0: the manual page closes the sidebar
 MANUAL_KEYS = ("manual",)
+# 2.36.0: the help page closes the sidebar after the manual
+HELP_KEYS = ("help",)
 # 2.30.0: the scratch run page closes the notes card
 SCRATCH_KEYS = ("scratch",)
 assert sorted(ALL_KEYS) == sorted(EXISTING_KEYS + NEW_KEYS + CANON_KEYS
@@ -72,7 +74,7 @@ assert sorted(ALL_KEYS) == sorted(EXISTING_KEYS + NEW_KEYS + CANON_KEYS
                                   + SLIDES_KEYS + ATTACHMENTS_KEYS
                                   + PROBE_KEYS + PDF_KEYS + OCR_KEYS
                                   + SCRATCH_KEYS + MANUAL_KEYS
-                                  + ("start",))
+                                  + HELP_KEYS + ("start",))
 # §3.7 plan B: the scan operation row lives on the scan pages only.
 SCAN_PAGE_KEYS = ("doc", "code", "text", "audit")
 

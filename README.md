@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve Tray v2.35.0
+# Sieve Tray v2.36.0
 
 **A desktop app for everyday notes and for the checks you run before handing things over**
 
@@ -14,6 +14,8 @@ personal information masked in folders and PNG images (the **Cohort** tab
 compares the submissions of a folder against each other and writes a
 privacy-checked sharing record; the full report stays on your machine).
 **Tidy files** — file lists with checksums, renames and table comparison.
+**Find the right screen** — the Help page lists what you want to do and
+answers a typed question with sentences from the bundled manual.
 
 [![Test](https://github.com/neguseatama/sieve-tray/actions/workflows/test.yml/badge.svg)](https://github.com/neguseatama/sieve-tray/actions/workflows/test.yml)
 [![Release](https://github.com/neguseatama/sieve-tray/actions/workflows/release.yml/badge.svg)](https://github.com/neguseatama/sieve-tray/actions/workflows/release.yml)
@@ -431,7 +433,7 @@ The same check runs before every commit through the pre-commit hook:
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.35.0
+    rev: v2.36.0
     hooks:
       - id: sieve-check
 ```
@@ -439,7 +441,7 @@ repos:
 and inside a workflow:
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.35.0
+- uses: neguseatama/sieve-tray@v2.36.0
   with:
     paths: docs
 ```

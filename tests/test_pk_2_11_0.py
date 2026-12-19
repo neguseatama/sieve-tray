@@ -689,8 +689,15 @@ def _stage_smoke_modules(dest: Path) -> None:
             continue
         staged.add(name)
         mod = __import__(name)
-        src = Path(mod.__file__)
-        if src.name == "__init__.py":
+        # PySide6 6.12 ships as a namespace package (no __init__.py, a
+        # None __file__): the package directory itself stages as-is,
+        # the single-file modules keep their one-file copy
+        src = Path(mod.__file__) if mod.__file__ else None
+        if src is None and getattr(mod, "__path__", None):
+            _shutil.copytree(list(mod.__path__)[0], dest / name,
+                             ignore=_shutil.ignore_patterns("__pycache__"))
+            src = None
+        elif src is not None and src.name == "__init__.py":
             _shutil.copytree(src.parent, dest / name,
                              ignore=_shutil.ignore_patterns("__pycache__"))
         else:
@@ -770,7 +777,7 @@ def test_pk_t10_wheel_page_list(tmp_path):
         env=dict(os.environ, PYTHONPATH=str(staging)))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
-    assert out["rows"] == 35
+    assert out["rows"] == 36
     assert out["has_pack"] is True
     assert out["has_reply_check"] is True
     assert out["pages_registered"] is True

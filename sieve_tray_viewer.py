@@ -252,6 +252,10 @@ class OfflineViewer(QWidget):
         self._scheme_html = b""
         self._base_html = ""
         self._fragment_load = False
+        # 2.36.0: the caller's own anchor (the help page's "open this
+        # chapter" names one section): the load URL carries that
+        # fragment and the browser brings the element with the id up
+        self._named_fragment = None
         self._scroll_y = 0.0
         self._load_seq = 0
         self._load_in_flight = False
@@ -331,7 +335,7 @@ class OfflineViewer(QWidget):
         self._load_in_flight = False
         self._load_settled = True
 
-    def set_html(self, html: str):
+    def set_html(self, html: str, fragment: str = None):
         """Render the in-memory HTML string through the in-process
         scheme handler - the load path the component owns, so link
         clicks reach the page hook while the page stays.
@@ -342,12 +346,19 @@ class OfflineViewer(QWidget):
         path, so a second render of the same document is a new document
         for the browser (an identical url would read as the same page
         and never load).
+
+        ``fragment`` names one anchor id in the document instead: the
+        load URL carries that fragment and the browser brings the
+        element with the id up (the restore marker has no part there).
+        The caller guarantees the id exists - a fragment without its
+        element simply loads the document at the top.
         """
         if self._page is None:
             return
         text = insert_csp_meta(html or "")
         text = _IN_PAGE_HREF.sub(r'\1"' + _ANCHOR_PATH, text)
         self._base_html = text
+        self._named_fragment = str(fragment) if fragment else None
         self._fragment_load = _BODY_OPEN.search(text) is not None
         self._load_settled = False
         self._start_load()
@@ -363,7 +374,14 @@ class OfflineViewer(QWidget):
         scheme_name = VIEWER_SCHEME.decode()
         self._load_seq += 1
         self._load_in_flight = False
-        if self._fragment_load:
+        if self._named_fragment:
+            # the caller's own anchor: the served bytes stay as they
+            # are and the fragment does the bringing-up
+            self._scheme_html = self._base_html.encode("utf-8")
+            url = "%s://%s/note-%d#%s" % (scheme_name, self._host,
+                                          self._load_seq,
+                                          self._named_fragment)
+        elif self._fragment_load:
             offset = int(round(self._scroll_y))
             match = _BODY_OPEN.search(self._base_html)
             index = match.end()
