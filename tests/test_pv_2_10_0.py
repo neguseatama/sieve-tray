@@ -227,6 +227,32 @@ def test_pv_t01_link_text_for():
     assert editor.link_text_for("a/x.md", paths) == "a/x"
 
 
+def test_pv_t01_resolve_link_target():
+    assert editor.resolve_link_target("使い方", SAMPLE_PATHS) == \
+        ("使い方.md", [])
+    assert editor.resolve_link_target("まだ無い", SAMPLE_PATHS) == \
+        (None, [])
+    # the fragment drops before the mapping
+    assert editor.resolve_link_target("使い方#保存と復旧", SAMPLE_PATHS) \
+        == ("使い方.md", [])
+    assert editor.resolve_link_target("日記/2026-12-05#リンク",
+                                      SAMPLE_PATHS) == \
+        ("日記/2026-12-05.md", [])
+    # the engine's 0.26.0 answer: the shared name rides the shortest
+    # vault path (the root note wins), a depth tie keeps the
+    # ambiguous state with the candidate paths for the picker
+    dup = ["sub/使い方.md", "使い方.md"]
+    assert editor.resolve_link_target("使い方", dup) == ("使い方.md", [])
+    nested = ["a/x.md", "a/b/x.md"]
+    assert editor.resolve_link_target("x", nested) == ("a/x.md", [])
+    tie = ["a/x.md", "b/x.md"]
+    assert editor.resolve_link_target("x", tie) == \
+        (None, ["a/x.md", "b/x.md"])
+    # the path-shaped target keeps the direct mapping
+    assert editor.resolve_link_target("sub/使い方", dup) == \
+        ("sub/使い方.md", [])
+
+
 # ===========================================================================
 # PV-T02 - the completion screen: the real key events open the popup,
 # the IME commit narrows it, Enter confirms through the closed bracket,

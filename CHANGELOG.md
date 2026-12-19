@@ -11,6 +11,13 @@
   "Open this chapter" on an answer brings that section up in the
   manual page.
 
+### Changed
+- A link that names a note two folders share follows the notes
+  engine's 0.26.0 answer: the note of the shortest vault path opens
+  (the preview's link reads resolved and the click opens that note),
+  a same-depth pair keeps asking with the candidates, and the notes
+  engine floor rose to 0.26.0.
+
 ## [2.35.0] - 2026-12-19
 
 ### Added

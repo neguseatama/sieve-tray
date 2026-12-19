@@ -174,7 +174,18 @@ requires-python = ">=3.10"
 # builder's empty dict) writes the same bytes the engine's plain call
 # writes.  Keeping the 0.24 floor would pin two engine behaviors at
 # once, so the floor follows the suite.
-dependencies = ["sieve-lens[pdf,html-css-full]>=0.25.0", "sieve-scope>=1.5.0", "sieve-referee>=1.6.0", "sieve-notes>=0.25.0", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"]
+# v2.36.0 (the engine's shortest-path link): sieve-notes>=0.26.0 - the
+# published 0.26.0 answers a name-only link with several file hits by
+# the shortest vault path (a depth tie keeps the ambiguous state), so
+# the preview's link states and the click's resolver share one answer
+# (the tray's resolve_link_target follows the same default).  Measured
+# in a fresh venv against the PyPI 0.26.0 wheel: the shared name's
+# link reads resolved with the root note as its note, the same-depth
+# pair stays ambiguous with the engine's own candidates, and the
+# click on the resolved span opens the root note.  Keeping the 0.25
+# floor would pin two engine behaviors at once, so the floor follows
+# the suite.
+dependencies = ["sieve-lens[pdf,html-css-full]>=0.25.0", "sieve-scope>=1.5.0", "sieve-referee>=1.6.0", "sieve-notes>=0.26.0", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
