@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.35.0] - 2026-12-19
+
+### Added
+- The manual ships 31 English chapters that mirror the Japanese ones:
+  an English screen reads the English chapters, a Japanese screen
+  keeps the Japanese ones.
+- docs/glossary.md collects the English words the manual and the
+  English screens use.
+
+### Changed
+- `--self-check` inspects the English chapters too, so a distribution
+  that lost them says so instead of quietly reading the Japanese ones.
+
 ## [2.34.0] - 2026-12-19
 
 ### Added

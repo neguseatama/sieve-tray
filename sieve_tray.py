@@ -53,7 +53,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 # this dynamically (see [tool.setuptools.dynamic]) instead of duplicating
 # the number, since keeping two copies in sync has already caused drift
 # more than once during development.
-__version__ = "2.34.0"
+__version__ = "2.35.0"
 
 
 CODE_EXTS = {".py"}
@@ -6725,7 +6725,9 @@ def _distribution_root() -> Path:
 def distribution_self_check(manual_base_dir=None,
                             bundled_root=None) -> list:
     """The distribution self-check: the bundled files the app reads
-    resolve, and the manual's chapters cover every registered page.
+    resolve, and the manual's chapters cover every registered page -
+    the Japanese chapters and, since the English screen is the app's
+    default language, the English ones too.
 
     Returns the missing names - file names and page ids, one line per
     name is the caller's print; an empty list means the check passed.
@@ -6760,6 +6762,24 @@ def distribution_self_check(manual_base_dir=None,
         pages = {c["page"] for c in chapters}
         missing.extend(key for key in manual.PAGE_KEYS
                        if key not in pages)
+        # 2.35.0 (the English chapters): the same inspection rides the
+        # English directory - the chapters read and every registered
+        # page keeps its chapter there too.  The directory is read
+        # directly (no fallback), so a distribution that lost it is
+        # reported instead of silently reading the Japanese chapters.
+        en_dir = base / "en"
+        if en_dir.is_dir():
+            try:
+                en_chapters = manual.load_chapters(en_dir)
+            except ValueError as e:
+                missing.append("manual: %s" % e)
+            else:
+                en_pages = {c["page"] for c in en_chapters}
+                missing.extend("en: %s" % key
+                               for key in manual.PAGE_KEYS
+                               if key not in en_pages)
+        else:
+            missing.append("manual: en")
     # the startup icon (a frozen app always carries it; a source tree
     # carries it when the assets folder is there - an installed wheel
     # has never shipped it) and the bundled resource directories

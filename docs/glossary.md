@@ -33,6 +33,25 @@ Seal 2.2.0 の対応表を引き継ぎ、Canon 2.3.0 の分を追記した。
 | mojibake signs | 文字化けの兆候 | 閉じた 5 種（replacement_char・c1_controls・nul_bytes・utf8_invalid・mixed_newlines） |
 | in_content | 本文の中にあるもの | コメント・変更履歴・非表示のシート / スライド（観測のみ） |
 
+## 英語のマニュアルで使う言葉（2.35.0）
+
+`manual/en/` の章と、英語の画面の文言で使う言葉。画面の言葉は、英語の
+i18n の文言と一字一句同じにする（試験で確かめる）。
+
+| 日本語 | 英語のマニュアルで使う言葉 | 備考 |
+| --- | --- | --- |
+| 観測 | observation | 動詞は observe |
+| 未観測 | unobserved | 3 段階の色の行の語 |
+| マスキング | masking | 記号（`[REDACTED]1`）の表記はそのまま |
+| 匿名化 | anonymization | 状態の語（`anonymized` / `refused`）はそのまま |
+| 仮名化 | pseudonymization | キーの語は key |
+| 同値類 | equivalence class | 最終確認の表の語 |
+| 裏付け | backing | `theorem` / `enumerated` / `sample` はそのまま |
+| 完全性 | integrity | `handoff/`・`local/` もそのまま |
+| 処理記録 | record | receipt。ファイル名（`*-receipt.json`）は変えない |
+| チェックサム（ハッシュ値） | checksum (hash value) | SHA-256 の値 |
+| 確認 | verify | コマンド名はそのまま |
+
 ## 使わない言葉
 
 設計側の古い呼び名（帳簿を指す語・閉じることを指す語・キーを指す

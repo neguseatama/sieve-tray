@@ -6,12 +6,14 @@ The pure layer is measured against the design values of the request:
 the resolution order (the locale's language, then ``en``, then
 ``ja``), the returned language, the ``manual_missing`` refusal, and
 the missing-name listing of the self-check (an empty chapter
-directory prints every page id and exits 1).  The bundling lanes
-prove the chapters travel as the whole directory: a wheel built from
-a tree that carries an extra language subdirectory still bundles it,
-the installed wheel answers ``--self-check`` with ``self-check ok``,
-and a frozen replica built the way the release builds the app passes
-the same check headlessly.
+directory prints every page id and exits 1).  Since 2.35.0 the
+self-check also inspects the English chapters, so a fixture with no
+English directory reports ``manual: en`` ahead of the missing page
+ids.  The bundling lanes prove the chapters travel as the whole
+directory: a wheel built from this tree still bundles every language
+subdirectory, the installed wheel answers ``--self-check`` with
+``self-check ok``, and a frozen replica built the way the release
+builds the app passes the same check headlessly.
 
 Every file this module reads or writes carries the explicit UTF-8
 encoding, so the Windows runs read the same bytes.
@@ -33,19 +35,6 @@ import sieve_tray  # noqa: E402
 import sieve_tray_manual as manual  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-
-_EN_CHAPTER = """---
-title: Introduction
-page:
-summary: The English fixture chapter.
-order: 1
----
-
-## What it does
-
-The fixture chapter exists so the bundling lane can prove that a
-future language subdirectory rides the wheel and the frozen build.
-"""
 
 
 def _write_chapter(directory: Path, name: str, title: str, page: str,
@@ -157,13 +146,16 @@ def test_dm_t09_empty_chapter_directory_prints_every_page_id(
     monkeypatch.setattr(manual, "manual_base", lambda: base)
     monkeypatch.setattr(sieve_tray, "_distribution_root", lambda: root)
     missing = sieve_tray.distribution_self_check()
-    # every registered page id is a missing name, one per line
-    assert missing == list(manual.PAGE_KEYS)
+    # the English directory rides the same inspection since 2.35.0:
+    # the Japanese lane reports first (every registered page id is a
+    # missing name, one per line), then the English absence is one
+    # missing name
+    assert missing == list(manual.PAGE_KEYS) + ["manual: en"]
     rc = sieve_tray._gate_main(["--self-check"])
     assert rc == 1
     out = capsys.readouterr().out
     lines = [line for line in out.splitlines() if line.strip()]
-    assert lines == list(manual.PAGE_KEYS)
+    assert lines == list(manual.PAGE_KEYS) + ["manual: en"]
     assert "self-check ok" not in out
 
 
@@ -181,7 +173,9 @@ def test_dm_t10_missing_bundled_files_print_their_names(
     monkeypatch.setattr(manual, "manual_base", lambda: base)
     monkeypatch.setattr(sieve_tray, "_distribution_root", lambda: root)
     missing = sieve_tray.distribution_self_check()
-    assert missing == ["assets/icon.png", "samples/gate",
+    # the English chapters joined the inspection (2.35.0), so their
+    # absence is a missing name of its own, ahead of the other files
+    assert missing == ["manual: en", "assets/icon.png", "samples/gate",
                        "samples/cohort", "samples/note_templates",
                        "samples/notes_sample"]
 
@@ -213,15 +207,12 @@ _COPY_IGNORE = shutil.ignore_patterns(
 
 @pytest.fixture(scope="module")
 def dm_wheel_path(tmp_path_factory):
-    """Build the wheel once from a tree that carries an extra language
-    subdirectory (manual/en with one fixture chapter) - the build runs
-    the way the release builds the wheel."""
+    """Build the wheel once from this tree - the build runs the way
+    the release builds the wheel.  Since 2.35.0 the tree itself
+    carries the English chapters, so no fixture directory rides in."""
     source = tmp_path_factory.mktemp("dm-tree")
     copy = source / "repo"
     shutil.copytree(REPO_ROOT, copy, ignore=_COPY_IGNORE)
-    (copy / "manual" / "en").mkdir()
-    (copy / "manual" / "en" / "introduction.md").write_text(
-        _EN_CHAPTER, encoding="utf-8")
     dist = tmp_path_factory.mktemp("dm-wheel-dist")
     build = subprocess.run(
         [sys.executable, "-m", "pip", "wheel", "--no-deps",
@@ -245,8 +236,10 @@ def test_dm_t12_wheel_bundles_every_language_subdirectory(dm_wheel_path):
                 and n.endswith(".md"))
     assert len(ja) == 31
     assert "manual/ja/introduction.md" in ja
-    # the future language rides the same pattern, no per-language list
-    assert en == ["manual/en/introduction.md"]
+    # every language subdirectory rides the same pattern, no
+    # per-language list; the English chapters number 31 since 2.35.0
+    assert len(en) == 31
+    assert "manual/en/introduction.md" in en
 
 
 _DM_WHEEL_SCRIPT = """\
@@ -293,7 +286,7 @@ def test_dm_t13_installed_wheel_answers_self_check_ok(dm_wheel_path,
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
     assert out["en_language"] == "en"
-    assert out["en_count"] == 1
+    assert out["en_count"] == 31
     assert out["missing"] == []
     # the installed console script answers the same check (the
     # sieve-tray entry point rides main's dispatch lane)
