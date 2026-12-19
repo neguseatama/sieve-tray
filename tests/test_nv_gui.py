@@ -96,6 +96,8 @@ SIDEBAR_ROWS = (
     ("page", "sanitize_history", "sanitize_history_tab"),
     # 2.32.0: the manual page closes the sidebar
     ("page", "manual", "manual_tab"),
+    # 2.36.0: the help page closes the sidebar after the manual
+    ("page", "help", "help_tab"),
 )
 
 PAGE_KEYS_19 = tuple(k for kind, k, _n in SIDEBAR_ROWS if kind == "page")
@@ -275,7 +277,7 @@ def test_nv_t01_sidebar_structure(tmp_path):
     try:
         # 29 rows = 6 headings + 23 pages (the §2-6 ruling's count and
         # the 2.7.0 Notes group)
-        assert win.sidebar.count() == 35, win.sidebar.count()
+        assert win.sidebar.count() == 36, win.sidebar.count()
         for lang in ("en", "ja"):
             w = _make_window(tmp_path, lang=lang)
             try:
@@ -818,7 +820,7 @@ def test_nv_t09_min_size_renders_every_row_and_page(tmp_path):
         # the width rule (§2-7: the clamp stays)
         assert 160 <= sb.width() <= 240, (label, sb.width())
         # (2) all 29 rows are reachable by scroll
-        assert sb.count() == 35, (label, sb.count())
+        assert sb.count() == 36, (label, sb.count())
         vh = sb.viewport().height()
         assert vh > 0, (label, vh)
         for row in range(sb.count()):
@@ -1200,12 +1202,12 @@ def test_nv_t12_release_pack_2_6_0(tmp_path):
     import hashlib
     import sieve_tray
     # the version
-    assert sieve_tray.__version__ == "2.35.0", sieve_tray.__version__
+    assert sieve_tray.__version__ == "2.36.0", sieve_tray.__version__
     # the READMEs: the title, the Start/drop sentence
     readme_ja = (REPO / "README.ja.md").read_text(encoding="utf-8")
     readme_en = (REPO / "README.md").read_text(encoding="utf-8")
     for text in (readme_ja, readme_en):
-        assert "# Sieve Tray v2.35.0" in text
+        assert "# Sieve Tray v2.36.0" in text
     assert "はじめに" in readme_ja and "ドロップすると" in readme_ja
     assert "**Start**" in readme_en \
         and "dropping a file or a folder on it lists the pages" in readme_en

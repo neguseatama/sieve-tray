@@ -626,7 +626,9 @@ def test_pane_ambiguous_and_broken_click_nothing(tmp_path):
     vault = _pane_vault(
         tmp_path,
         {"sub/使い方.md": "# 使い方\n\n二つ目の使い方。\n",
-         "壊れの頁.md": "[[まだ無い]] と [[使い方]] の行。\n"})
+         "a/案内.md": "# 案内\n\nこちらの案内。\n",
+         "b/案内.md": "# 案内\n\nあちらの案内。\n",
+         "壊れの頁.md": "[[まだ無い]] と [[使い方]] と [[案内]] の行。\n"})
     page = _shown_page(tmp_path, vault)
     try:
         page.open_note_relpath("壊れの頁.md")
@@ -635,7 +637,12 @@ def test_pane_ambiguous_and_broken_click_nothing(tmp_path):
         assert _pump(lambda: pane._links)
         states = {link["target"]: link["state"] for link in pane._links}
         assert states["まだ無い"] == "broken"
-        assert states["使い方"] == "ambiguous"
+        # the shared name rides the engine's 0.26.0 answer: the root
+        # note owns the shortest vault path and the state reads
+        # resolved
+        assert states["使い方"] == "resolved"
+        # the same-depth pair keeps the ambiguous state, as before
+        assert states["案内"] == "ambiguous"
         _pane_text(pane, "まだ無い")
         hits = []
         pane.link_activated.connect(lambda entry: hits.append(entry))
@@ -648,6 +655,37 @@ def test_pane_ambiguous_and_broken_click_nothing(tmp_path):
                          Qt.KeyboardModifier.NoModifier, point)
         _settle(QApplication.instance(), 40)
         assert hits == []
+    finally:
+        page.shutdown_thread()
+        page.close()
+
+
+def test_pane_shortest_path_click_opens_the_root_note(tmp_path):
+    _require_viewer()
+    vault = _pane_vault(
+        tmp_path,
+        {"sub/使い方.md": "# 使い方\n\n二つ目の使い方。\n",
+         "リンクの頁.md": "[[使い方]] の最初の行です。\n"})
+    page = _shown_page(tmp_path, vault)
+    try:
+        page.open_note_relpath("リンクの頁.md")
+        page._act_preview_side.trigger()
+        pane = page.preview_pane
+        assert _pump(lambda: pane._links)
+        # the shared name's link state rides the engine's shortest
+        # vault path (0.26.0): resolved - and the click opens the note
+        # that state names, the root one
+        states = {link["target"]: link["state"] for link in pane._links}
+        assert states["使い方"] == editor.STATE_RESOLVED
+        _pane_text(pane, "使い方")
+        view = pane._viewer._view
+        point = _first_text_point(view)
+        QTest.mouseClick(view.focusProxy() or view,
+                         Qt.MouseButton.LeftButton,
+                         Qt.KeyboardModifier.NoModifier, point)
+        assert _pump(lambda: page._current_editor() is not None
+                     and page._current_editor().relpath == "使い方.md")
+        assert page._current_editor().relpath == "使い方.md"
     finally:
         page.shutdown_thread()
         page.close()

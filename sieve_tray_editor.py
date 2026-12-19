@@ -1058,8 +1058,9 @@ def resolve_link_target(target, note_paths):
     the leading ``../`` / ``./`` segments shave off; a path-shaped
     target (it holds a ``/``) matches the vault paths, a bare name
     matches the note names - one name picks the note, several names
-    return the candidate paths for the picker, none returns
-    ``(None, [])``."""
+    follow the engine's own answer (the shortest vault path wins when
+    one note owns it, a depth tie returns the candidate paths for the
+    picker), none returns ``(None, [])``."""
     text = str(target).partition("#")[0].strip()
     while text.startswith("../") or text.startswith("./"):
         text = text[3:]
@@ -1075,6 +1076,14 @@ def resolve_link_target(target, note_paths):
     if len(hits) == 1:
         return (hits[0], [])
     if len(hits) > 1:
+        # the engine's 0.26.0 answer: a name-only match with several
+        # file hits picks the note of the shortest vault path (a depth
+        # tie keeps the ambiguous state, as before) - the click opens
+        # the note the pane's resolved state already names
+        depth = min(p.count("/") for p in hits)
+        shortest = [p for p in hits if p.count("/") == depth]
+        if len(shortest) == 1:
+            return (shortest[0], [])
         return (None, sorted(hits))
     return (None, [])
 

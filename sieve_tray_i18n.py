@@ -2189,6 +2189,19 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "palette_kind_chapter": "manual",
         "palette_kind_note": "note",
         "palette_not_found": "No matching item",
+        # 2.36.0 (the help page)
+        "help_tab": "Help",
+        "help_tip": "Find a screen by what you want to do, and reach the "
+                    "manual's sections through a typed question.",
+        "help_intents_caption": "Find it by what you want to do",
+        "help_search_placeholder": "Type what you want to do and press "
+                                   "Enter",
+        "help_search_button": "Search",
+        "help_results_caption": "Sections found in the manual",
+        "help_not_found": "Nothing matched. Pick a card below, or look "
+                          "through the manual's chapter list.",
+        "help_open_chapter": "Open this chapter",
+        "help_open_page": "Go to this page",
     },
     "ja": {
         "window_title": "Sieve Tray",
@@ -4151,6 +4164,18 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "palette_kind_chapter": "マニュアル",
         "palette_kind_note": "ノート",
         "palette_not_found": "一致する項目はありません",
+        # 2.36.0（ヘルプ）
+        "help_tab": "ヘルプ",
+        "help_tip": "やりたいことのカードと質問の文で、画面とマニュアルの"
+                    "節を探します。",
+        "help_intents_caption": "やりたいことから探す",
+        "help_search_placeholder": "やりたいことを入れて Enter",
+        "help_search_button": "探す",
+        "help_results_caption": "マニュアルから見つけた節",
+        "help_not_found": "見つかりませんでした。下のカードか、マニュアルの"
+                          "目次から探してください。",
+        "help_open_chapter": "この章を開く",
+        "help_open_page": "このページへ移動",
     },
 }
 

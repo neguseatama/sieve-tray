@@ -174,7 +174,18 @@ requires-python = ">=3.10"
 # builder's empty dict) writes the same bytes the engine's plain call
 # writes.  Keeping the 0.24 floor would pin two engine behaviors at
 # once, so the floor follows the suite.
-dependencies = ["sieve-lens[pdf,html-css-full]>=0.25.0", "sieve-scope>=1.5.0", "sieve-referee>=1.6.0", "sieve-notes>=0.25.0", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"]
+# v2.36.0 (the engine's shortest-path link): sieve-notes>=0.26.0 - the
+# published 0.26.0 answers a name-only link with several file hits by
+# the shortest vault path (a depth tie keeps the ambiguous state), so
+# the preview's link states and the click's resolver share one answer
+# (the tray's resolve_link_target follows the same default).  Measured
+# in a fresh venv against the PyPI 0.26.0 wheel: the shared name's
+# link reads resolved with the root note as its note, the same-depth
+# pair stays ambiguous with the engine's own candidates, and the
+# click on the resolved span opens the root note.  Keeping the 0.25
+# floor would pin two engine behaviors at once, so the floor follows
+# the suite.
+dependencies = ["sieve-lens[pdf,html-css-full]>=0.25.0", "sieve-scope>=1.5.0", "sieve-referee>=1.6.0", "sieve-notes>=0.26.0", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -222,7 +233,10 @@ packages = ["sieve_crowd", "sieve_order", "samples", "manual"]
 # sieve_tray_icons joins py-modules for 2.34.0 (the icon layer): the
 # SVGs ride the module as strings, so the wheel and the frozen build
 # carry them without data files.
-py-modules = ["sieve_tray", "sieve_tray_gui", "sieve_tray_viewer", "sieve_tray_storage", "sieve_tray_i18n", "sieve_tray_notes", "sieve_tray_pack", "sieve_tray_rename", "sieve_tray_editor", "sieve_tray_convert", "sieve_tray_export_site", "sieve_tray_export_slides", "sieve_tray_export_epub", "sieve_tray_export_html", "sieve_tray_attachments", "sieve_tray_selection", "sieve_tray_probe", "sieve_tray_pdf", "sieve_tray_scratch", "sieve_tray_ocr", "sieve_tray_manual", "sieve_tray_icons", "sieve_redact", "sieve_canon"]
+# sieve_tray_help joins py-modules for 2.36.0 (the help page): the
+# purpose cards' registration and the question search read the manual
+# package's chapters, so the wheel carries the module with them.
+py-modules = ["sieve_tray", "sieve_tray_gui", "sieve_tray_viewer", "sieve_tray_storage", "sieve_tray_i18n", "sieve_tray_notes", "sieve_tray_pack", "sieve_tray_rename", "sieve_tray_editor", "sieve_tray_convert", "sieve_tray_export_site", "sieve_tray_export_slides", "sieve_tray_export_epub", "sieve_tray_export_html", "sieve_tray_attachments", "sieve_tray_selection", "sieve_tray_probe", "sieve_tray_pdf", "sieve_tray_scratch", "sieve_tray_ocr", "sieve_tray_manual", "sieve_tray_icons", "sieve_tray_help", "sieve_redact", "sieve_canon"]
 # v1.1.0: the vendored sieve_crowd may carry data files
 # (.json etc.) in a future vendor update (v1.2.0). Declaring the patterns
 # now keeps such files from silently dropping out of wheels/sdists; with

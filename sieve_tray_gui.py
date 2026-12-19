@@ -79,6 +79,10 @@ from sieve_canon import CN_CLEAN_EXTS, CN_TEXT_EXTS
 # display helpers.  The chapter files travel as package data (manual/ja)
 # in the wheel and the frozen build, so the page reads them offline.
 import sieve_tray_manual
+# 2.36.0 (the help page): the purpose cards' registration and the pure
+# question search.  The answers are the bundled manual's own sections,
+# so the same chapters the manual page reads are the only source.
+import sieve_tray_help
 # 2.34.0 (the icon layer): the one-place icon definitions.  The SVGs
 # travel as strings inside the module, so the wheel and the frozen
 # build render them without reading an external file.
@@ -447,6 +451,12 @@ PAGE_DEFS = (
     # the drop candidates).
     {"kind": "page", "key": "manual", "icon": "manual", "name_key": "manual_tab",
      "tip_key": "manual_tip"},
+    # 2.36.0 (the help page): the find-a-screen page - the purpose
+    # cards and the typed question read the bundled manual only, so no
+    # input lane of its own exists either (the manual shape: the page
+    # never joins the drop candidates).
+    {"kind": "page", "key": "help", "icon": "search", "name_key": "help_tab",
+     "tip_key": "help_tip"},
 )
 
 # the counted display (the (n) suffix) rides the six measured pages
@@ -5615,12 +5625,18 @@ class _PreviewPane(QWidget):
             self._surface = self.browser
         self.layout().addWidget(self._surface, 1)
 
-    def set_result(self, out):
+    def set_result(self, out, fragment=None):
         self._links = list(out.get("links") or [])
         self._build_surface()
         html = out.get("html") or ""
         if self._viewer is not None:
-            self._viewer.set_html(html)
+            self._viewer.set_html(html, fragment=fragment)
+            return
+        if fragment:
+            # the anchor brings its own position up - the kept scroll
+            # offset has no part in this render
+            self.browser.setHtml(html)
+            self.browser.scrollToAnchor(str(fragment))
             return
         bar = self.browser.verticalScrollBar()
         keep = bar.value()
@@ -15098,6 +15114,11 @@ class ManualPage(QWidget):
         self._chapters = ()
         self._shown = ()
         self._load_failed = False
+        # 2.36.0: the help page's "open this chapter" names one section
+        # - the pending heading rides the next chapter render and the
+        # last opened heading stays readable for the display
+        self._pending_section = None
+        self._last_section = None
         # 2.33.1: the language resolution - the screen's locale reads
         # first, then ``en``, then ``ja``; a fixture directory counts
         # as the home language.  A base with no language directory
@@ -15200,7 +15221,20 @@ class ManualPage(QWidget):
         chapter = self._shown[row]
         self.manual_preview.set_title(chapter["title"])
         out = editor.render_preview(chapter["body"], {"broken_links": []})
-        self.manual_preview.set_result(out)
+        # 2.36.0: every heading carries its anchor id, so a fragment
+        # can bring one section up; a pending section from the help
+        # page's "open this chapter" rides this render once
+        out = dict(out, html=sieve_tray_help.inject_section_anchors(
+            out["html"]))
+        fragment = None
+        if self._pending_section is not None:
+            fragment = sieve_tray_help.section_fragment(
+                out["headings"], self._pending_section)
+            self._last_section = self._pending_section
+            self._pending_section = None
+        else:
+            self._last_section = None
+        self.manual_preview.set_result(out, fragment=fragment)
 
     def _on_chapter_link(self, link: dict) -> None:
         # the click rides the viewer's own signal; the chapter switch
@@ -15230,9 +15264,228 @@ class ManualPage(QWidget):
         if chapter is not None:
             self.select_chapter(chapter["chapter_id"])
 
+    def select_chapter_section(self, chapter_id, heading_text) -> None:
+        """2.36.0: the help page's "open this chapter" - the chapter
+        selects as usual and the preview brings the section's heading
+        up (the render loads with the heading's own anchor fragment).
+        A chapter the current search hides comes back by clearing the
+        search first, like ``select_chapter``; a chapter that is not
+        there at all leaves no pending section behind."""
+        if not chapter_id:
+            return
+        self._pending_section = str(heading_text or "")
+        self.select_chapter(chapter_id)
+        row = self.manual_chapter_list.currentRow()
+        current = self._shown[row] if 0 <= row < len(self._shown) else None
+        if current is None or current["chapter_id"] != chapter_id:
+            self._pending_section = None
+
     def chapter_count(self) -> int:
         """The loaded chapters' count (the structural check's read)."""
         return len(self._chapters)
+
+
+class HelpPage(QWidget):
+    """The 2.36.0 help page: the screen that finds a screen.  From the
+    top, the purpose cards (the registered intents of
+    ``sieve_tray_help.HELP_INTENTS``, in the table's own order - the
+    cards move straight to their page), the question line (Enter or
+    the search button) and the answer cards (at most three sections of
+    the bundled manual, with the excerpt and the two buttons).
+
+    The answers come from the pure ``sieve_tray_help.help_answers``
+    over the same chapters the manual page reads, so the screen's
+    language decides the searched manual and a Japanese screen never
+    shows an English section.  Nothing here reaches outside the app,
+    reads a file's contents or keeps an earlier question; the same
+    question always builds the same cards.  When nothing matches, the
+    one-line notice appears and the purpose cards stay.
+    """
+
+    def __init__(self, lang: str, parent=None):
+        super().__init__(parent)
+        self.lang = lang
+        self._ = lambda key, **kw: tr(lang, key, **kw)
+        self._win = None
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(8, 4, 8, 8)
+        caption = QLabel(self._("help_intents_caption"))
+        caption.setTextFormat(Qt.TextFormat.PlainText)
+        layout.addWidget(caption)
+
+        # the purpose cards: one push button per registered intent, in
+        # the registration table's own fixed order (the grid carries
+        # three columns; the button's tooltip names the page it opens)
+        grid = QGridLayout()
+        grid.setSpacing(6)
+        self.help_intent_buttons = {}
+        for position, (intent_id, text, page) in enumerate(
+                sieve_tray_help.intent_rows(self.lang)):
+            button = QPushButton(text)
+            button.setAccessibleName("help purpose card")
+            button.setToolTip(self._page_name(lang, page))
+            button.clicked.connect(
+                lambda _checked=False, k=page: self._open_page(k))
+            grid.addWidget(button, position // 3, position % 3)
+            self.help_intent_buttons[intent_id] = button
+        layout.addLayout(grid)
+
+        # the question line: Enter or the button runs the search
+        search_row = QHBoxLayout()
+        self.help_search_edit = QLineEdit()
+        self.help_search_edit.setPlaceholderText(
+            self._("help_search_placeholder"))
+        self.help_search_edit.setClearButtonEnabled(True)
+        self.help_search_edit.setAccessibleName("help question")
+        self.help_search_edit.addAction(
+            icons.icon("search", 16),
+            QLineEdit.ActionPosition.LeadingPosition)
+        self.help_search_edit.returnPressed.connect(self.run_search)
+        self.help_search_btn = QPushButton(self._("help_search_button"))
+        self.help_search_btn.setAccessibleName("help search")
+        self.help_search_btn.clicked.connect(self.run_search)
+        search_row.addWidget(self.help_search_edit, stretch=1)
+        search_row.addWidget(self.help_search_btn)
+        layout.addLayout(search_row)
+
+        # the answers: the notice for the zero-hit screen, the caption
+        # and one card per answer, rebuilt on every search
+        self.help_not_found_label = QLabel("")
+        self.help_not_found_label.setTextFormat(Qt.TextFormat.PlainText)
+        self.help_not_found_label.setVisible(False)
+        layout.addWidget(self.help_not_found_label)
+        self.help_answers_caption = QLabel("")
+        self.help_answers_caption.setTextFormat(Qt.TextFormat.PlainText)
+        self.help_answers_caption.setVisible(False)
+        layout.addWidget(self.help_answers_caption)
+        self.help_answer_cards = []
+        self.help_answers_area = QWidget()
+        self.help_answers_layout = QVBoxLayout(self.help_answers_area)
+        self.help_answers_layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(self.help_answers_area)
+        layout.addStretch(1)
+
+    # -- helpers --------------------------------------------------------
+
+    def _(self, key, **kwargs):
+        return tr(self.lang, key, **kwargs)
+
+    @staticmethod
+    def _page_name(lang, page):
+        """The page's display name for the card tooltip; a name the
+        registration table does not carry (a broken intent) reads as
+        the page key itself."""
+        for d in PAGE_DEFS:
+            if d["kind"] == "page" and d["key"] == page:
+                name_key = d["name_key"]
+                return tr(lang, name_key, n=0) \
+                    if page in _COUNTED_PAGES else tr(lang, name_key)
+        return str(page)
+
+    def set_window(self, win) -> None:
+        """The MainWindow callback (the card moves and the answer's
+        two buttons read the manual page's chapters off it)."""
+        self._win = win
+
+    def _open_page(self, key: str) -> None:
+        if self._win is not None:
+            self._win._select_page(key)
+
+    def _chapters(self) -> tuple:
+        """The manual page's chapters - the screen language's manual
+        (the same source the quick-jump palette reads)."""
+        if self._win is None:
+            return ()
+        return getattr(self._win.manual_page, "_chapters", ()) or ()
+
+    # -- the search -----------------------------------------------------
+
+    def run_search(self) -> None:
+        """One question: the pure answers build the cards.  A blank
+        line searches nothing - the cards-only screen comes back with
+        neither answers nor the zero-hit notice."""
+        query = self.help_search_edit.text()
+        if not query.strip():
+            self._show_answers((), searched=False)
+            return
+        self._show_answers(sieve_tray_help.help_answers(
+            query, self._chapters(), self.lang), searched=True)
+
+    def _clear_answer_cards(self) -> None:
+        while self.help_answers_layout.count():
+            item = self.help_answers_layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+        self.help_answer_cards = []
+
+    def _show_answers(self, answers, searched=True) -> None:
+        """Rebuild the answer area: the notice rides the searched
+        screen that found nothing, the caption and the cards ride the
+        answers.  The purpose cards above stay put in every case."""
+        self._clear_answer_cards()
+        found = bool(answers)
+        self.help_not_found_label.setVisible(searched and not found)
+        if searched and not found:
+            self.help_not_found_label.setText(self._("help_not_found"))
+        self.help_answers_caption.setVisible(found)
+        if found:
+            self.help_answers_caption.setText(self._("help_results_caption"))
+        for answer in answers:
+            card = QFrame()
+            card.setFrameShape(QFrame.Shape.StyledPanel)
+            card_layout = QVBoxLayout(card)
+            card_layout.setContentsMargins(8, 6, 8, 6)
+            chapter_label = QLabel(answer["chapter_title"])
+            chapter_label.setTextFormat(Qt.TextFormat.PlainText)
+            chapter_label.setStyleSheet("color: #6b7480;")
+            card_layout.addWidget(chapter_label)
+            heading_label = QLabel(answer["heading"])
+            heading_label.setTextFormat(Qt.TextFormat.PlainText)
+            heading_label.setAccessibleName("help answer heading")
+            font = heading_label.font()
+            font.setBold(True)
+            heading_label.setFont(font)
+            card_layout.addWidget(heading_label)
+            excerpt_label = QLabel(answer["excerpt"])
+            excerpt_label.setTextFormat(Qt.TextFormat.PlainText)
+            excerpt_label.setWordWrap(True)
+            card_layout.addWidget(excerpt_label)
+            buttons = QHBoxLayout()
+            open_btn = QPushButton(self._("help_open_chapter"))
+            open_btn.setAccessibleName("open help chapter")
+            open_btn.clicked.connect(
+                lambda _checked=False, a=dict(answer):
+                self._open_chapter(a))
+            buttons.addWidget(open_btn)
+            page_btn = None
+            if answer["page"]:
+                page_btn = QPushButton(self._("help_open_page"))
+                page_btn.setAccessibleName("go to help page")
+                page_btn.clicked.connect(
+                    lambda _checked=False, k=answer["page"]:
+                    self._open_page(k))
+                buttons.addWidget(page_btn)
+            buttons.addStretch(1)
+            card_layout.addLayout(buttons)
+            self.help_answers_layout.addWidget(card)
+            self.help_answer_cards.append({
+                "frame": card,
+                "chapter_id": answer["chapter_id"],
+                "heading": answer["heading"],
+                "open_btn": open_btn,
+                "page_btn": page_btn,
+            })
+
+    def _open_chapter(self, answer) -> None:
+        """The 「この章を開く」 click: the manual page opens with the
+        answer's section brought up."""
+        if self._win is None:
+            return
+        self._win._select_page("manual")
+        self._win.manual_page.select_chapter_section(
+            answer["chapter_id"], answer["heading"])
 
 
 class QuickJumpPalette(QDialog):
@@ -16008,6 +16261,11 @@ class MainWindow(QMainWindow):
         # data; the page never raises on a broken chapter file
         self.manual_page = ManualPage(self.lang)
         self._register_page("manual", self.manual_page)
+        # 2.36.0 (the help page): the cards and the question read the
+        # manual page's chapters, so the page registers after it
+        self.help_page = HelpPage(self.lang)
+        self.help_page.set_window(self)
+        self._register_page("help", self.help_page)
         self._register_page("start", self.start_page)
         self._sidebar_rows: list = []  # (kind, key) parallel to the rows
         for d in PAGE_DEFS:

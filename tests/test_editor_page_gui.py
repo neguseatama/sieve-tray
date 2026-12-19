@@ -142,10 +142,10 @@ def test_ed_t02_registration_table(tmp_path):
                                 START_CARDS, drop_candidates)
     from sieve_tray_i18n import tr
     _require_qt()
-    assert len(PAGE_DEFS) == 35
+    assert len(PAGE_DEFS) == 36
     pages = [d for d in PAGE_DEFS if d["kind"] == "page"]
     heads = [d for d in PAGE_DEFS if d["kind"] == "head"]
-    assert len(pages) == 29 and len(heads) == 6
+    assert len(pages) == 30 and len(heads) == 6
     keys = [d["key"] for d in PAGE_DEFS]
     assert keys.index("editor") == keys.index("grp_notes") + 1
     assert keys[keys.index("editor") + 1] == "notes"
@@ -1003,9 +1003,9 @@ def test_ed_t14_writes_through_the_engine(tmp_path):
 def test_ed_t15_release_surface():
     import sieve_tray
     # -- the version reads from the module (single-sourced)
-    assert sieve_tray.__version__ == "2.35.0"
+    assert sieve_tray.__version__ == "2.36.0"
     pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert '"sieve-notes>=0.25.0"' in pyproject
+    assert '"sieve-notes>=0.26.0"' in pyproject
     assert 'version = { attr = "sieve_tray.__version__" }' in pyproject
     # -- the floor is the published 0.7.1, read as a floor: the
     # installed wheel moves with the engine's own releases (0.8.0
@@ -1027,11 +1027,11 @@ def test_ed_t15_release_surface():
         assert hasattr(sieve_notes.VaultIndex, name), name
     # -- the CHANGELOG and the registry
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert changelog.startswith("# Changelog\n\n## [2.35.0] - 2026-12-19")
+    assert changelog.startswith("# Changelog\n\n## [2.36.0] - 2026-12-19")
     registry = (REPO_ROOT / "docs" / "page-registry.md").read_text(
         encoding="utf-8")
-    assert "Sieve Tray 2.35.0" in registry
-    assert "35 行（ページ 29 + 見出し 6）" in registry
+    assert "Sieve Tray 2.36.0" in registry
+    assert "36 行（ページ 30 + 見出し 6）" in registry
     assert (REPO_ROOT / "docs" / "editor-page.md").is_file()
     # -- the bundled sample and the templates travel with the tree
     for name in ("はじめに.md", "使い方.md", "用語.md", "日記/2026-12-05.md"):

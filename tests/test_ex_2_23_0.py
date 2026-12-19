@@ -776,7 +776,7 @@ def test_fn_t10_wheel_smoke(tmp_path):
         env=dict(os.environ, PYTHONPATH=str(staging)))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
-    assert out["rows"] == 35
+    assert out["rows"] == 36
     assert out["editor_footnotes"] is True
     assert out["site_footnotes"] is True
     assert out["slides_footnotes"] is True

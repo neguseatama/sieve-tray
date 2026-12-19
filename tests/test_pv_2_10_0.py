@@ -227,6 +227,32 @@ def test_pv_t01_link_text_for():
     assert editor.link_text_for("a/x.md", paths) == "a/x"
 
 
+def test_pv_t01_resolve_link_target():
+    assert editor.resolve_link_target("使い方", SAMPLE_PATHS) == \
+        ("使い方.md", [])
+    assert editor.resolve_link_target("まだ無い", SAMPLE_PATHS) == \
+        (None, [])
+    # the fragment drops before the mapping
+    assert editor.resolve_link_target("使い方#保存と復旧", SAMPLE_PATHS) \
+        == ("使い方.md", [])
+    assert editor.resolve_link_target("日記/2026-12-05#リンク",
+                                      SAMPLE_PATHS) == \
+        ("日記/2026-12-05.md", [])
+    # the engine's 0.26.0 answer: the shared name rides the shortest
+    # vault path (the root note wins), a depth tie keeps the
+    # ambiguous state with the candidate paths for the picker
+    dup = ["sub/使い方.md", "使い方.md"]
+    assert editor.resolve_link_target("使い方", dup) == ("使い方.md", [])
+    nested = ["a/x.md", "a/b/x.md"]
+    assert editor.resolve_link_target("x", nested) == ("a/x.md", [])
+    tie = ["a/x.md", "b/x.md"]
+    assert editor.resolve_link_target("x", tie) == \
+        (None, ["a/x.md", "b/x.md"])
+    # the path-shaped target keeps the direct mapping
+    assert editor.resolve_link_target("sub/使い方", dup) == \
+        ("sub/使い方.md", [])
+
+
 # ===========================================================================
 # PV-T02 - the completion screen: the real key events open the popup,
 # the IME commit narrows it, Enter confirms through the closed bracket,
@@ -804,9 +830,9 @@ def test_pv_t07_preview_never_writes(tmp_path, monkeypatch):
 def test_pv_t08_release_surface():
     import sieve_tray
     from tools.check_public_text import scan_repository
-    assert sieve_tray.__version__ == "2.35.0"
+    assert sieve_tray.__version__ == "2.36.0"
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert changelog.startswith("# Changelog\n\n## [2.35.0]")
+    assert changelog.startswith("# Changelog\n\n## [2.36.0]")
     section = changelog.split("\n## [", 1)[1]
     section = section.split("\n## [", 1)[0] if "\n## [" in section \
         else section
@@ -820,7 +846,7 @@ def test_pv_t08_release_surface():
     assert "editor_preview_mode" in editor_doc
     for name in ("README.md", "README.ja.md"):
         text = (REPO_ROOT / name).read_text(encoding="utf-8")
-        assert "# Sieve Tray v2.35.0" in text, name
+        assert "# Sieve Tray v2.36.0" in text, name
         assert "docs/screenshots/editor-preview-" + \
             ("ja" if name.endswith("ja.md") else "en") + ".png" in text
         assert "プレビュー" in text or "preview" in text.lower(), name

@@ -53,7 +53,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 # this dynamically (see [tool.setuptools.dynamic]) instead of duplicating
 # the number, since keeping two copies in sync has already caused drift
 # more than once during development.
-__version__ = "2.35.0"
+__version__ = "2.36.0"
 
 
 CODE_EXTS = {".py"}
@@ -6749,6 +6749,10 @@ def distribution_self_check(manual_base_dir=None,
     # the manual: a language directory resolves, the chapter files
     # read, and every registered page keeps its chapter
     directory = None
+    ja_chapters = ()
+    en_chapters = ()
+    ja_ok = False
+    en_ok = False
     try:
         directory, _language = manual.resolve_manual_dir("ja", base)
     except ValueError:
@@ -6756,6 +6760,8 @@ def distribution_self_check(manual_base_dir=None,
     if directory is not None:
         try:
             chapters = manual.load_chapters(directory)
+            ja_chapters = chapters
+            ja_ok = True
         except ValueError as e:
             chapters = ()
             missing.append("manual: %s" % e)
@@ -6771,6 +6777,7 @@ def distribution_self_check(manual_base_dir=None,
         if en_dir.is_dir():
             try:
                 en_chapters = manual.load_chapters(en_dir)
+                en_ok = True
             except ValueError as e:
                 missing.append("manual: %s" % e)
             else:
@@ -6780,6 +6787,14 @@ def distribution_self_check(manual_base_dir=None,
                                if key not in en_pages)
         else:
             missing.append("manual: en")
+        # 2.36.0 (the help page): the purpose cards resolve and the
+        # representative questions reach their chapters - the lanes
+        # run only when both chapter sets read cleanly, so a manual
+        # already reported missing is not reported twice
+        if ja_ok and en_ok:
+            import sieve_tray_help as tray_help
+            missing.extend(
+                tray_help.self_check_missing(ja_chapters, en_chapters))
     # the startup icon (a frozen app always carries it; a source tree
     # carries it when the assets folder is there - an installed wheel
     # has never shipped it) and the bundled resource directories

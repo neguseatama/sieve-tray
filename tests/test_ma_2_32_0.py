@@ -256,13 +256,13 @@ def test_ma_t06_manual_never_joins_the_drop_candidates(tmp_path):
 
 
 def test_ma_t07_registration_and_docs():
-    assert len(gui.PAGE_DEFS) == 35
+    assert len(gui.PAGE_DEFS) == 36
     pages = [d for d in gui.PAGE_DEFS if d["kind"] == "page"]
     heads = [d for d in gui.PAGE_DEFS if d["kind"] == "head"]
-    assert len(pages) == 29 and len(heads) == 6
+    assert len(pages) == 30 and len(heads) == 6
     keys = [d["key"] for d in gui.PAGE_DEFS]
     assert keys[keys.index("sanitize_history") + 1] == "manual"
-    assert keys[-1] == "manual"
+    assert keys[-2] == "manual" and keys[-1] == "help"
     d = next(d for d in gui.PAGE_DEFS if d["key"] == "manual")
     assert d["name_key"] == "manual_tab" and d["tip_key"] == "manual_tip"
     assert "folder_input" not in d and "file_exts" not in d
@@ -273,8 +273,8 @@ def test_ma_t07_registration_and_docs():
     # the page-registry wording stays in step with the table
     registry = (REPO_ROOT / "docs" / "page-registry.md").read_text(
         encoding="utf-8")
-    assert "Sieve Tray 2.35.0" in registry
-    assert "35 行（ページ 29 + 見出し 6）" in registry
+    assert "Sieve Tray 2.36.0" in registry
+    assert "36 行（ページ 30 + 見出し 6）" in registry
     assert "2.32.0（マニュアルのページ）" in registry
     assert "`sanitize_history` の後に 1 行足る" in registry
 
@@ -296,9 +296,9 @@ def test_ma_t09_gui_chapter_rows_search_and_zero_hits(tmp_path):
         win.show()
         win._select_page("manual")
         page = win.manual_page
-        assert page.chapter_count() == 31
+        assert page.chapter_count() == 32
         listing = page.manual_chapter_list
-        assert listing.count() == 31
+        assert listing.count() == 32
         # one real click on the third chapter row selects it and
         # renders the body (the preview's title carries the chapter)
         _click_row(QApplication.instance(), listing, 2)
@@ -332,7 +332,7 @@ def test_ma_t09_gui_chapter_rows_search_and_zero_hits(tmp_path):
                                                     "manual_search_empty")
         # clearing the search brings every chapter back
         page.manual_search_edit.clear()
-        assert _pump(lambda: listing.count() == 31)
+        assert _pump(lambda: listing.count() == 32)
     finally:
         win.close()
 
@@ -421,7 +421,7 @@ def test_ma_t12_gui_english_screen_notice(tmp_path):
         assert not page.manual_notice_label.isVisible()
         assert page.manual_notice_label.text() == ""
         # the chapters are the English ones now; the count is untouched
-        assert page.chapter_count() == 31
+        assert page.chapter_count() == 32
         assert page._shown[0]["title"] == "Introduction"
         assert page._shown[1]["title"] == "Reading the results"
         # the English screen's own names are the English ones
@@ -473,7 +473,7 @@ def test_ma_t14_wheel_bundles_the_chapters(ma_wheel_path):
     assert "sieve_tray_manual.py" in names
     chapters = sorted(n for n in names if n.startswith("manual/ja/")
                       and n.endswith(".md"))
-    assert len(chapters) == 31
+    assert len(chapters) == 32
     assert "manual/ja/introduction.md" in chapters
     assert "manual/ja/reading-results.md" in chapters
     assert "manual/ja/manual.md" in chapters
@@ -508,9 +508,10 @@ def test_ma_t15_wheel_requires_dist_gate(ma_wheel_path):
             if reqs_mod.Requirement(line).marker is None}
     assert base == normalized
     # the floor trail: sieve-notes rose to 0.24.1 (2.32.0) and then to
-    # 0.25.0 (2.35.0, the engine's own drawn defaults) and the lens
+    # 0.25.0 (2.35.0, the engine's own drawn defaults) and then to
+    # 0.26.0 (2.36.0, the engine's shortest-path link) and the lens
     # floor moved to 0.25.0 (2.33.0); the other floors stay
-    assert str(reqs_mod.Requirement("sieve-notes>=0.25.0")) in normalized
+    assert str(reqs_mod.Requirement("sieve-notes>=0.26.0")) in normalized
     for floor in ("sieve-lens[pdf,html-css-full]>=0.25.0",
                   "sieve-scope>=1.5.0", "sieve-referee>=1.6.0",
                   "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"):
@@ -561,7 +562,7 @@ def test_ma_t16_installed_wheel_serves_the_chapters(ma_wheel_path,
                  PYTHONUTF8="1"))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
-    assert out["count"] == 31
+    assert out["count"] == 32
     assert out["first_two"] == ["introduction", "reading-results"]
     assert out["search_hits"] >= 1
     assert out["gate_page"] == "gate"
@@ -622,6 +623,6 @@ def test_ma_t17_frozen_build_carries_the_chapters(tmp_path):
         env=dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1"))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
-    assert out["count"] == 31
+    assert out["count"] == 32
     assert "introduction.md" in out["names"]
     assert "manual.md" in out["names"]

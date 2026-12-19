@@ -829,7 +829,7 @@ def test_eb_t15_appearance(tmp_path):
 
 def test_eb_t16_page_defs_and_i18n():
     from sieve_tray_gui import PAGE_DEFS
-    assert len(PAGE_DEFS) == 35
+    assert len(PAGE_DEFS) == 36
     keys = [d["key"] for d in PAGE_DEFS]
     assert keys == ["start", "grp_before_ai", "gate", "crowd", "mask",
                     "doc", "grp_compare", "cohort", "text", "code",
@@ -839,7 +839,8 @@ def test_eb_t16_page_defs_and_i18n():
                     "reply_check", "export_site", "slides", "attachments",
                     "scratch",
                     "grp_records", "manifest", "draw", "probe",
-                    "grp_history", "history", "sanitize_history", "manual"]
+                    "grp_history", "history", "sanitize_history", "manual",
+                    "help"]
     from sieve_tray_i18n import tr
     for lang in ("ja", "en"):
         assert tr(lang, "editor_menu_current_line") not in (
@@ -936,7 +937,7 @@ def test_eb_t17_wheel_smoke(tmp_path):
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
     # 2.31.0: the page-images-and-OCR page joins the sidebar
-    assert out["rows"] == 35
+    assert out["rows"] == 36
     for key in ("has_current_line", "has_invisible", "has_bracket_jump",
                 "has_list_continue", "has_auto_bracket",
                 "has_enc_button", "has_newline_button"):
