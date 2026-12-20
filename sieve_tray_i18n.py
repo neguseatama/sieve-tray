@@ -238,6 +238,43 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "mask_folder_redactions_header": "Masked items",
         "mask_folder_integrity_header": "Integrity check",
         "mask_folder_integrity_fail": "FAILED",
+        # 2.37.0 (the Word document masking): one .docx or a folder of
+        # them, the same rules file as the other lanes; the two keep
+        # choices ride the engine's own flags and stay off by default.
+        # The receipt item rows follow the receipt's docx block's own
+        # words; the part words (body, footnotes, ...) are the engine's
+        # own and show as they are.
+        "mask_docx_label": "Mask a Word document (.docx) through the "
+                           "same rules file. Choose one file or a "
+                           "folder: a file writes a new .docx into the "
+                           "export folder (an output of the same name "
+                           "is replaced), a folder runs the "
+                           "whole-folder masking.",
+        "mask_docx_input_label": "Word document (.docx) or folder",
+        "mask_docx_file_browse": "Choose a .docx...",
+        "mask_keep_properties": "Keep the document properties",
+        "mask_keep_properties_tooltip": "When on, the output keeps the "
+                                        "document properties (the author "
+                                        "and the last modifier among "
+                                        "them). Off - the default - "
+                                        "empties them.",
+        "mask_keep_comments": "Keep the comments",
+        "mask_keep_comments_tooltip": "When on, the comments stay and "
+                                      "their text is masked through the "
+                                      "same rules. Off - the default - "
+                                      "removes them.",
+        "mask_docx_run_button": "Run the Word document",
+        "mask_docx_failed": "Word document masking failed (rc {rc})",
+        "mask_docx_item_header": "Item",
+        "mask_docx_value_header": "Value",
+        "mask_docx_item_removed_comments": "Comments removed",
+        "mask_docx_item_removed_revisions": "Revisions accepted",
+        "mask_docx_item_emptied_properties": "Properties emptied",
+        "mask_docx_item_unprocessed_parts": "Parts not processed",
+        "mask_docx_item_integrity": "docx integrity",
+        "mask_docx_integrity_ok": "verified",
+        "mask_docx_integrity_bad": "NOT verified",
+        "mask_docx_item_residue": "Pattern residue in the output",
         "crowd_tab": "Anonymize Tables",
         "crowd_file_select": "Select data file",
         "crowd_file_filter": "Table Files ({pattern});;All Files (*)",
@@ -2412,6 +2449,40 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "mask_folder_redactions_header": "マスキング数",
         "mask_folder_integrity_header": "整合の確認結果",
         "mask_folder_integrity_fail": "失敗",
+        # 2.37.0（Word 文書のマスキング）：.docx を 1 つかフォルダを、
+        # ほかの処理と同じルールのファイルで処理する。残す 2 つの選択は
+        # エンジンの旗号に乗り、既定はオフ。受領書の項目の行は、受領書の
+        # docx の項の語のとおり。部品の語（body・footnotes など）は
+        # エンジンの語のままで出る。
+        "mask_docx_label": "Word 文書（.docx）を、ほかの処理と同じルールの"
+                           "ファイルでマスクします。入力は 1 つのファイルか"
+                           "フォルダ: ファイルのときは書き出しフォルダに新しい"
+                           " .docx を出力し（同じ名前の出力があれば置き換えます）、"
+                           "フォルダのときはフォルダ全体のマスキングとして"
+                           "動きます。",
+        "mask_docx_input_label": "Word 文書（.docx）またはフォルダ",
+        "mask_docx_file_browse": ".docx を選ぶ...",
+        "mask_keep_properties": "文書のプロパティを残す",
+        "mask_keep_properties_tooltip": "オンのとき、出力にも文書のプロパティ"
+                                        "（作成者・最終更新者など）が残ります。"
+                                        "既定のオフでは、プロパティを空にして"
+                                        "出力します。",
+        "mask_keep_comments": "コメントを残す",
+        "mask_keep_comments_tooltip": "オンのとき、コメントも残り、コメントの中も"
+                                      "同じ規則でマスキングします。既定のオフでは、"
+                                      "コメントを除いて出力します。",
+        "mask_docx_run_button": "Word 文書を実行",
+        "mask_docx_failed": "Word 文書のマスキングが失敗しました（rc {rc}）",
+        "mask_docx_item_header": "項目",
+        "mask_docx_value_header": "値",
+        "mask_docx_item_removed_comments": "除いたコメント",
+        "mask_docx_item_removed_revisions": "承諾した変更履歴",
+        "mask_docx_item_emptied_properties": "空にしたプロパティ",
+        "mask_docx_item_unprocessed_parts": "処理しなかった部品",
+        "mask_docx_item_integrity": "docx 完全性",
+        "mask_docx_integrity_ok": "検証済み",
+        "mask_docx_integrity_bad": "未検証",
+        "mask_docx_item_residue": "出力内パターン残留",
         "crowd_tab": "表の匿名化",
         "crowd_file_select": "データファイルを選択",
         "crowd_file_filter": "表ファイル ({pattern});;すべてのファイル (*)",

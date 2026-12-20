@@ -202,6 +202,10 @@ from sieve_tray import (
     remove_scan_temp_file,
     sweep_scan_temp_files,
     unobserved_stage,
+    # 2.37.0: the Word document masking's engine call and the receipt's
+    # display rows (the docx block's own words, nothing recomputed).
+    mask_docx_run,
+    docx_receipt_rows,
 )
 from sieve_crowd import ConfigError, InputError, Role, parse_key
 from sieve_crowd.hints import hint as crowd_hint
@@ -679,23 +683,29 @@ class SanitizeWorker(QObject):
 class MaskFolderWorker(QObject):
     """Runs the 2.33.0 whole-folder masking on a background thread (the
     SanitizeWorker pattern): one engine call for the whole folder, the
-    engine's own receipt back for the display rows."""
+    engine's own receipt back for the display rows.  The 2.37.0 docx
+    lane rides the same worker with the two keep choices."""
 
     progress = Signal(str)
     finished = Signal(object)   # mask_folder_run result dict
     failed = Signal(str)
 
-    def __init__(self, input_dir: Path, config_path: Path, out_root: Path):
+    def __init__(self, input_dir: Path, config_path: Path, out_root: Path,
+                 keep_properties=False, keep_comments=False):
         super().__init__()
         self.input_dir = input_dir
         self.config_path = config_path
         self.out_root = out_root
+        self.keep_properties = bool(keep_properties)
+        self.keep_comments = bool(keep_comments)
 
     def run(self):
         try:
             from sieve_tray import mask_folder_run
             result = mask_folder_run(self.input_dir, self.config_path,
-                                     self.out_root)
+                                     self.out_root,
+                                     keep_properties=self.keep_properties,
+                                     keep_comments=self.keep_comments)
             self.finished.emit(result)
         except Exception as e:
             self.failed.emit(f"{type(e).__name__}: {e}")
@@ -14569,6 +14579,68 @@ class MaskPage(QScrollArea):
         wide_run_row.addWidget(self.mask_folder_wide_status_label, stretch=1)
         layout.addLayout(wide_run_row)
 
+        # -- the 2.37.0 Word document masking: one .docx file or a
+        # folder of them, the same rules file as the other lanes, and
+        # the two keep choices riding the engine's own flags (both
+        # stay off by default).  A file writes a new .docx into the
+        # export folder (an output of the same name is replaced, the
+        # image lane's single-file convention); a folder runs the
+        # whole-folder masking and shows its receipt.
+        self.mask_docx_label = QLabel(self._("mask_docx_label"))
+        self.mask_docx_label.setWordWrap(True)
+        layout.addWidget(self.mask_docx_label)
+        docx_grid = QGridLayout()
+        docx_grid.addWidget(QLabel(self._("mask_docx_input_label")), 0, 0)
+        self.mask_docx_edit = QLineEdit()
+        self.mask_docx_edit.setReadOnly(True)
+        self.mask_docx_edit.setPlaceholderText(
+            self._("mask_docx_input_label"))
+        self.mask_docx_file_browse = QPushButton(
+            self._("mask_docx_file_browse"))
+        self.mask_docx_file_browse.clicked.connect(
+            self.choose_mask_docx_file)
+        self.mask_docx_folder_browse = QPushButton(
+            self._("mask_folder_browse"))
+        self.mask_docx_folder_browse.clicked.connect(
+            self.choose_mask_docx_folder)
+        docx_grid.addWidget(self.mask_docx_edit, 0, 1)
+        docx_grid.addWidget(self.mask_docx_file_browse, 0, 2)
+        docx_grid.addWidget(self.mask_docx_folder_browse, 0, 3)
+        layout.addLayout(docx_grid)
+        self.mask_keep_properties_cb = QCheckBox(
+            self._("mask_keep_properties"))
+        self.mask_keep_properties_cb.setToolTip(
+            self._("mask_keep_properties_tooltip"))
+        self.mask_keep_comments_cb = QCheckBox(
+            self._("mask_keep_comments"))
+        self.mask_keep_comments_cb.setToolTip(
+            self._("mask_keep_comments_tooltip"))
+        layout.addWidget(self.mask_keep_properties_cb)
+        layout.addWidget(self.mask_keep_comments_cb)
+        docx_run_row = QHBoxLayout()
+        self.mask_docx_run_button = QPushButton(
+            self._("mask_docx_run_button"))
+        self.mask_docx_run_button.setEnabled(False)
+        self.mask_docx_run_button.clicked.connect(self.run_docx_masking)
+        self.mask_docx_status_label = QLabel("")
+        docx_run_row.addWidget(self.mask_docx_run_button)
+        docx_run_row.addWidget(self.mask_docx_status_label, stretch=1)
+        layout.addLayout(docx_run_row)
+        self.mask_docx_result_label = QLabel("")
+        self.mask_docx_result_label.setWordWrap(True)
+        layout.addWidget(self.mask_docx_result_label)
+        self.mask_docx_table = self._mask_page_table(
+            ["mask_docx_item_header", "mask_docx_value_header"])
+        layout.addWidget(self.mask_docx_table)
+        self.mask_docx_edit.textChanged.connect(
+            lambda _t: self._sync_run_enabled())
+        # the 2.37.0 docx folder run's own worker pair
+        self._mask_docx_thread: QThread | None = None
+        self._mask_docx_worker: MaskFolderWorker | None = None
+        self._mask_docx_input = None
+        self._mask_docx_config_path = None
+        self._mask_docx_out_root = None
+
         # -- the image masking: PNG -> the region editor -> run
         image_row = QHBoxLayout()
         self.mask_image_btn = QPushButton(self._("mask_image_button"))
@@ -14648,6 +14720,9 @@ class MaskPage(QScrollArea):
         wide_ready = bool(self.mask_folder_wide_edit.text()) \
             and bool(self.mask_rules_edit.text())
         self.mask_folder_wide_run_button.setEnabled(wide_ready)
+        docx_ready = bool(self.mask_docx_edit.text()) \
+            and bool(self.mask_rules_edit.text())
+        self.mask_docx_run_button.setEnabled(docx_ready)
 
     def _set_running(self, running: bool):
         self.mask_run_button.setEnabled(
@@ -14656,10 +14731,15 @@ class MaskPage(QScrollArea):
         self.mask_folder_wide_run_button.setEnabled(
             not running and bool(self.mask_folder_wide_edit.text())
             and bool(self.mask_rules_edit.text()))
+        self.mask_docx_run_button.setEnabled(
+            not running and bool(self.mask_docx_edit.text())
+            and bool(self.mask_rules_edit.text()))
         self.mask_image_btn.setEnabled(not running)
         self.mask_status_label.setText(
             self._("mask_running") if running else "")
         self.mask_folder_wide_status_label.setText(
+            self._("mask_running") if running else "")
+        self.mask_docx_status_label.setText(
             self._("mask_running") if running else "")
 
     def run_folder_masking(self):
@@ -14822,11 +14902,195 @@ class MaskPage(QScrollArea):
         self._set_running(False)
         QMessageBox.critical(self, self._("error_title"), message)
 
+    # ------------------------------------------------------------------
+    # the 2.37.0 Word document masking
+    # ------------------------------------------------------------------
+
+    def choose_mask_docx_file(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self, self._("mask_docx_input_label"), "",
+            "Word Documents (*.docx);;All Files (*)")
+        if path:
+            self.mask_docx_edit.setText(path)
+            self._sync_run_enabled()
+
+    def choose_mask_docx_folder(self):
+        path = QFileDialog.getExistingDirectory(
+            self, self._("mask_docx_input_label"))
+        if path:
+            self.mask_docx_edit.setText(path)
+            self._sync_run_enabled()
+
+    def _fill_docx_table(self, rows):
+        """Fill the docx receipt table: one row per item, the part
+        words in the engine's own order first, then the receipt's own
+        counts, the integrity and the residue."""
+        table = self.mask_docx_table
+        table.setRowCount(len(rows))
+        for r, (item, value) in enumerate(rows):
+            table.setItem(r, 0, QTableWidgetItem(str(item)))
+            table.setItem(r, 1, QTableWidgetItem(str(value)))
+
+    def run_docx_masking(self):
+        """The Word document flow: a .docx file runs in one engine call
+        (the image lane's single-file shape - the output lands in the
+        export folder and an output of the same name is replaced), a
+        folder rides the whole-folder worker with the two keep
+        choices."""
+        raw = self.mask_docx_edit.text()
+        if not raw or not self.mask_rules_edit.text():
+            return
+        source = Path(raw)
+        if source.is_dir():
+            self._run_docx_folder(source)
+            return
+        if not source.is_file() or source.suffix.lower() != ".docx":
+            QMessageBox.warning(
+                self, self._("error_title"),
+                self._("error_select_valid_folder"))
+            return
+        config_path = Path(self.mask_rules_edit.text())
+        export_dir = Path(self.storage.get_setting("export_dir"))
+        output_path = export_dir / (source.stem + "_sanitized.docx")
+        self._set_running(True)
+        self.mask_docx_status_label.setText(self._("mask_running"))
+        result = mask_docx_run(
+            source, config_path, output_path,
+            keep_properties=self.mask_keep_properties_cb.isChecked(),
+            keep_comments=self.mask_keep_comments_cb.isChecked())
+        self._set_running(False)
+        self.mask_docx_status_label.setText("")
+        if result.get("skipped"):
+            self.mask_docx_result_label.setText(
+                self._("sanitize_skipped"))
+            return
+        if result.get("config_error"):
+            self.mask_docx_result_label.setText(self._(
+                "sanitize_config_error", err=result["config_error"]))
+            return
+        if not result["ok"]:
+            message = self._("mask_docx_failed", rc=result["rc"])
+            if result.get("stderr_line"):
+                message += "\n" + result["stderr_line"]
+            self.mask_docx_result_label.setText(message)
+            return
+        rows = docx_receipt_rows(result["receipt"])
+        display = ([(name, count) for name, count in rows["parts"]]
+                   + [(self._("mask_folder_total_redactions"),
+                       rows["total_redactions"]),
+                      (self._("mask_docx_item_removed_comments"),
+                       rows["removed_comments"]),
+                      (self._("mask_docx_item_removed_revisions"),
+                       rows["removed_revisions"]),
+                      (self._("mask_docx_item_emptied_properties"),
+                       rows["emptied_properties"]),
+                      (self._("mask_docx_item_unprocessed_parts"),
+                       rows["unprocessed_parts"]),
+                      (self._("mask_docx_item_integrity"),
+                       self._("mask_docx_integrity_ok")
+                       if rows["integrity_verified"]
+                       else self._("mask_docx_integrity_bad")),
+                      (self._("mask_docx_item_residue"), rows["residue"])])
+        self._fill_docx_table(display)
+        self.mask_docx_result_label.setText(self._("sanitize_done_label",
+                                                   n=1, ok=1,
+                                                   masked=rows["total_redactions"],
+                                                   integrity=self._(
+                                                       "sanitize_integrity_ok")
+                                                   if rows["integrity_verified"]
+                                                   else self._(
+                                                       "sanitize_integrity_fail")))
+        # the history row lands in the same history page (the image
+        # lane's single-file convention: failures are recorded too)
+        summary = {"n_files": 1, "ok_count": 1, "masked_total":
+                   rows["total_redactions"], "integrity_bad_count":
+                   0 if rows["integrity_verified"] else 1,
+                   "failed": [], "skipped": False}
+        self.storage.save_sanitization(
+            summary, source.parent, config_path, export_dir)
+        self.history_changed.emit()
+
+    def _run_docx_folder(self, input_dir: Path):
+        """The folder input rides the whole-folder worker with the two
+        keep choices; the receipt shows in the folder-wide tables."""
+        config_path = Path(self.mask_rules_edit.text())
+        export_dir = Path(self.storage.get_setting("export_dir"))
+        out_root = export_dir / (input_dir.name + "_masked")
+        self._mask_docx_input = input_dir
+        self._mask_docx_config_path = config_path
+        self._mask_docx_out_root = out_root
+        self._set_running(True)
+        self.mask_docx_status_label.setText(self._("mask_running"))
+        self.mask_docx_result_label.setText("")
+        self.mask_docx_table.setRowCount(0)
+        self._mask_docx_thread = QThread(self)
+        self._mask_docx_worker = MaskFolderWorker(
+            input_dir, config_path, out_root,
+            keep_properties=self.mask_keep_properties_cb.isChecked(),
+            keep_comments=self.mask_keep_comments_cb.isChecked())
+        self._mask_docx_worker.moveToThread(self._mask_docx_thread)
+        self._mask_docx_thread.started.connect(self._mask_docx_worker.run)
+        self._mask_docx_worker.progress.connect(
+            self.mask_docx_status_label.setText)
+        self._mask_docx_worker.finished.connect(
+            self._on_mask_docx_finished)
+        self._mask_docx_worker.failed.connect(self._on_mask_docx_failed)
+        self._mask_docx_worker.finished.connect(
+            self._mask_docx_thread.quit)
+        self._mask_docx_worker.failed.connect(
+            self._mask_docx_thread.quit)
+        self._mask_docx_thread.finished.connect(
+            self._mask_docx_thread.deleteLater)
+        self._mask_docx_thread.start()
+
+    def _on_mask_docx_finished(self, result):
+        self._set_running(False)
+        self.mask_docx_status_label.setText("")
+        if result.get("skipped"):
+            self.mask_docx_result_label.setText(self._("sanitize_skipped"))
+            return
+        if result.get("config_error"):
+            self.mask_docx_result_label.setText(self._(
+                "sanitize_config_error", err=result["config_error"]))
+            return
+        if not result["ok"]:
+            message = self._("mask_docx_failed", rc=result["rc"])
+            if result.get("stderr_line"):
+                message += "\n" + result["stderr_line"]
+            self.mask_docx_result_label.setText(message)
+            return
+        receipt = result["receipt"]
+        self._fill_mask_wide_result(mask_folder_rows(receipt))
+        self.mask_docx_result_label.setText("")
+        # the folder run's history lands in the same history page (the
+        # whole-folder lane's convention)
+        summary = {
+            "n_files": receipt.get("totals", {}).get("files", 0),
+            "ok_count": receipt.get("totals", {}).get("files", 0),
+            "masked_total": receipt.get("totals", {}).get("redactions", 0),
+            "integrity_bad_count": sum(
+                1 for f in receipt.get("files", [])
+                if not f.get("byte_integrity_verified")),
+            "failed": [], "skipped": False, "excluded": [],
+            "config_error": None,
+        }
+        self.storage.save_sanitization(
+            summary, self._mask_docx_input,
+            self._mask_docx_config_path, self._mask_docx_out_root)
+        self.history_changed.emit()
+
+    def _on_mask_docx_failed(self, message: str):
+        self.mask_docx_result_label.setText(message)
+        self._set_running(False)
+        QMessageBox.critical(self, self._("error_title"), message)
+
     def shutdown_thread(self):
         """The window-close wind-down (the notes-page shape)."""
         for thread_attr, worker_attr in (("_mask_thread", "_mask_worker"),
                                          ("_mask_wide_thread",
-                                          "_mask_wide_worker")):
+                                          "_mask_wide_worker"),
+                                         ("_mask_docx_thread",
+                                          "_mask_docx_worker")):
             try:
                 thread = getattr(self, thread_attr, None)
                 running = thread is not None and thread.isRunning()

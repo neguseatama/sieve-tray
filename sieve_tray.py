@@ -1032,19 +1032,25 @@ MASK_FOLDER_TOTALS_ORDER = (
 
 
 def mask_folder_call_args(input_dir, rule_specs, builtin_specs, output_dir,
-                          receipt_path=None) -> list:
+                          receipt_path=None, keep_properties=False,
+                          keep_comments=False) -> list:
     """The engine call arguments of the folder-wide masking selection.
 
     The same shape the pack lane's call_args keeps: the selection parts
     in, the engine argv out. Every empty selection hands no argument at
     all (the engine's own defaults keep the run unchanged); the receipt
-    argument only appears when a receipt path is given."""
+    argument only appears when a receipt path is given. The two keep
+    choices ride the engine's own flags and stay off by default."""
     argv = [str(input_dir)]
     for spec in (rule_specs or []):
         argv += ["--rule", str(spec)]
     for spec in (builtin_specs or []):
         argv += ["--builtin", str(spec)]
     argv += ["--output", str(output_dir)]
+    if keep_properties:
+        argv += ["--keep-properties"]
+    if keep_comments:
+        argv += ["--keep-comments"]
     if receipt_path is not None:
         argv += ["--receipt", str(receipt_path)]
     return argv
@@ -1072,7 +1078,8 @@ def mask_folder_rows(receipt) -> dict:
     return {"totals": total_rows, "symbols": symbol_rows, "files": file_rows}
 
 
-def mask_folder_run(input_dir, config_path, output_dir) -> dict:
+def mask_folder_run(input_dir, config_path, output_dir, *,
+                    keep_properties=False, keep_comments=False) -> dict:
     """Run the vendored Redact engine's folder processing in one call
     (the folder-wide lane of the mask page).
 
@@ -1122,7 +1129,9 @@ def mask_folder_run(input_dir, config_path, output_dir) -> dict:
     region_specs = [spec for kind, spec in matchers if kind == "region"]
     receipt_path = output_dir / MASK_FOLDER_RECEIPT_NAME
     argv = mask_folder_call_args(input_dir, rule_specs, builtin_specs,
-                                 output_dir, receipt_path=receipt_path)
+                                 output_dir, receipt_path=receipt_path,
+                                 keep_properties=keep_properties,
+                                 keep_comments=keep_comments)
     for spec in region_specs:
         argv += ["--region", str(spec)]
 
@@ -1157,6 +1166,158 @@ def mask_folder_run(input_dir, config_path, output_dir) -> dict:
             base["receipt"] = None
             base["ok"] = False
     return base
+
+
+# ---------------------------------------------------------------------------
+# 2.37.0 (the Word document masking): the mask page's docx lane runs
+# the vendored Redact engine's docx processing - one document in one
+# call, with the two keep choices riding the engine's own flags. The
+# receipt's docx block carries the items the page displays; nothing is
+# recomputed on this side.
+# ---------------------------------------------------------------------------
+
+def mask_docx_call_args(input_path, rule_specs, builtin_specs, output_path,
+                        receipt_path=None, keep_properties=False,
+                        keep_comments=False) -> list:
+    """The engine call arguments of one Word document's masking
+    selection.  The same shape the folder-wide lane's call_args keeps:
+    the selection parts in, the engine argv out.  Every off choice
+    hands no argument at all (the engine's own defaults keep the run
+    unchanged); the receipt argument only appears when a receipt path
+    is given."""
+    argv = [str(input_path), "-o", str(output_path)]
+    for spec in (rule_specs or []):
+        argv += ["--rule", str(spec)]
+    for spec in (builtin_specs or []):
+        argv += ["--builtin", str(spec)]
+    if keep_properties:
+        argv += ["--keep-properties"]
+    if keep_comments:
+        argv += ["--keep-comments"]
+    if receipt_path is not None:
+        argv += ["--receipt", str(receipt_path)]
+    return argv
+
+
+def mask_docx_run(input_path, config_path, output_path, *,
+                  keep_properties=False, keep_comments=False) -> dict:
+    """Mask one Word document through the vendored Redact engine (the
+    docx lane of the mask page).
+
+    The rules file is read through the same parse the other lanes use
+    (parse_config_lines); the rule/builtin lines ride the engine's
+    --rule/--builtin arguments and a region line rides --region, so the
+    engine itself refuses the region combination for a docx input with
+    its own message.  The two keep choices ride the engine's own flags
+    and default to off.  The engine's exit-code contract maps like
+    mask_folder_run's (0 ok / 1 read or write / 2 usage / 3 strict);
+    the engine writes nothing when it refuses.  On success the engine's
+    own receipt JSON comes back parsed as `receipt` for the display
+    rows."""
+    import contextlib
+    import io
+    import json as _json
+
+    try:
+        import sieve_redact
+    except ImportError:
+        return {"ok": False, "rc": None, "skipped": True, "receipt": None,
+                "stdout": "", "stderr": "", "config_error": None,
+                "stderr_line": "sieve-redact is not available; "
+                               "nothing was masked."}
+
+    input_path = Path(input_path)
+    config_path = Path(config_path)
+    output_path = Path(output_path)
+    base = {"ok": False, "rc": None, "skipped": False, "receipt": None,
+            "stdout": "", "stderr": "", "config_error": None,
+            "stderr_line": None}
+
+    try:
+        cfg_text = config_path.read_text(encoding="utf-8")
+    except (OSError, ValueError) as exc:
+        base["config_error"] = "cannot read config: %s" % exc
+        return base
+    try:
+        matchers = sieve_redact.parse_config_lines(cfg_text, str(config_path))
+    except sieve_redact.UsageError as exc:
+        base["config_error"] = str(exc)
+        return base
+
+    rule_specs = [spec for kind, spec in matchers if kind == "rule"]
+    builtin_specs = [spec for kind, spec in matchers if kind == "builtin"]
+    region_specs = [spec for kind, spec in matchers if kind == "region"]
+    receipt_path = output_path.with_name(output_path.name + ".receipt.json")
+    argv = mask_docx_call_args(input_path, rule_specs, builtin_specs,
+                               output_path, receipt_path=receipt_path,
+                               keep_properties=keep_properties,
+                               keep_comments=keep_comments)
+    for spec in region_specs:
+        argv += ["--region", str(spec)]
+
+    out_buf, err_buf = io.StringIO(), io.StringIO()
+    rc = None
+    try:
+        with contextlib.redirect_stdout(out_buf), \
+                contextlib.redirect_stderr(err_buf):
+            rc = sieve_redact.main(argv)
+    except SystemExit as exc:
+        code = exc.code
+        if code is None:
+            rc = 0
+        elif isinstance(code, int):
+            rc = code
+        else:
+            rc = 1
+    if rc is None:
+        rc = 0
+
+    base["rc"] = rc
+    base["ok"] = rc == 0
+    base["stdout"] = out_buf.getvalue()
+    base["stderr"] = err_buf.getvalue()
+    lines = [ln for ln in err_buf.getvalue().splitlines() if ln.strip()]
+    base["stderr_line"] = lines[0] if lines else None
+    if rc == 0:
+        try:
+            base["receipt"] = _json.loads(
+                receipt_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            base["receipt"] = None
+            base["ok"] = False
+    return base
+
+
+def docx_receipt_parts() -> tuple:
+    """The engine's own closed docx part vocabulary - the words the
+    receipt's processed-parts block carries, in the engine's own
+    order."""
+    import sieve_redact
+    return tuple(sieve_redact.DOCX_PART_TYPES)
+
+
+def docx_receipt_rows(receipt) -> dict:
+    """The docx receipt items of one Word document's masking, shaped
+    for the display: the per-part counts in the engine's own part
+    order, the removed comments, the accepted revisions, the emptied
+    properties and the unprocessed parts (the receipt's docx block's
+    own words), plus the byte integrity and the output residue the
+    receipt records.  Nothing is recomputed; a receipt without the
+    docx block yields None values the display leaves empty."""
+    docx = (receipt or {}).get("docx") or {}
+    parts = docx.get("processed_parts") or {}
+    return {
+        "parts": [(name, parts.get(name))
+                  for name in docx_receipt_parts()],
+        "removed_comments": docx.get("removed_comments"),
+        "removed_revisions": docx.get("removed_revisions"),
+        "emptied_properties": docx.get("emptied_properties"),
+        "unprocessed_parts": docx.get("unprocessed_parts"),
+        "total_redactions": (receipt or {}).get("total_redactions"),
+        "integrity_verified": bool((receipt or {})
+                                   .get("byte_integrity_verified")),
+        "residue": (receipt or {}).get("pattern_appearance_in_output"),
+    }
 
 
 def crowd_read_table(path: Path) -> Tuple[list, list, list]:
