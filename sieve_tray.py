@@ -7030,50 +7030,74 @@ LINK_FINDINGS_KEYS = (
 def self_check_vocabulary_words() -> list:
     """The vocabulary lane of the distribution self-check: the office
     kinds, the docx receipt words and the matching findings keys, each
-    resolved against the engine module that owns it.  The missing
-    names come back one per line (``office: `` / ``receipt: `` /
-    ``matching: `` + the word), names only - no body text and no user
-    paths."""
+    resolved against the engine module that owns it.  An engine the
+    environment does not carry stays silent (the same boat the GUI
+    extras ride); an engine that IS importable must answer every word
+    the new displays read, and the missing names come back one per
+    line (``office: `` / ``receipt: `` / ``matching: `` + the word),
+    names only - no body text and no user paths."""
     missing = []
+    sieve_lens = None
     try:
-        import sieve_lens
-        kinds = set(sieve_lens.OFFICE_EVIDENCE_KINDS)
-        missing.extend("office: %s" % word
-                       for word in OFFICE_DISPLAY_KINDS
-                       if word not in kinds)
-    except Exception:  # noqa: BLE001
-        missing.append("office: OFFICE_EVIDENCE_KINDS")
+        import sieve_lens  # noqa: F401
+    except ImportError:
+        pass
+    else:
+        kinds = getattr(sieve_lens, "OFFICE_EVIDENCE_KINDS", None)
+        if not isinstance(kinds, tuple):
+            missing.append("office: OFFICE_EVIDENCE_KINDS")
+        else:
+            present = set(kinds)
+            missing.extend("office: %s" % word
+                           for word in OFFICE_DISPLAY_KINDS
+                           if word not in present)
+    sieve_redact = None
     try:
-        import sieve_redact
-        receipt_keys = set(sieve_redact.DOCX_RECEIPT_KEYS)
-        missing.extend("receipt: %s" % word
-                       for word in DOCX_DISPLAY_RECEIPT_KEYS
-                       if word not in receipt_keys)
-        if not isinstance(sieve_redact.DOCX_PART_TYPES, tuple) \
-                or not sieve_redact.DOCX_PART_TYPES:
+        import sieve_redact  # noqa: F401
+    except ImportError:
+        pass
+    else:
+        receipt_keys = getattr(sieve_redact, "DOCX_RECEIPT_KEYS", None)
+        if not isinstance(receipt_keys, tuple):
+            missing.append("receipt: DOCX_RECEIPT_KEYS")
+        else:
+            present = set(receipt_keys)
+            missing.extend("receipt: %s" % word
+                           for word in DOCX_DISPLAY_RECEIPT_KEYS
+                           if word not in present)
+        parts = getattr(sieve_redact, "DOCX_PART_TYPES", None)
+        if not isinstance(parts, tuple) or not parts:
             missing.append("receipt: DOCX_PART_TYPES")
-    except Exception:  # noqa: BLE001
-        missing.append("receipt: DOCX_RECEIPT_KEYS")
+    sieve_crowd = None
     try:
-        import sieve_crowd
-        from sieve_crowd.link import link_table
-        cfg = sieve_crowd.parse_config({
-            "k": 2,
-            "columns": {"a": {"role": "qi", "type": "exact"},
-                        "b": {"role": "qi", "type": "exact"}},
-        })
-        findings = link_table(
-            ["a", "b"], [["1", "x"]], ["a", "b"], [["1", "x"]],
-            cfg, ["a", "b"])
-        missing.extend("matching: %s" % key
-                       for key in LINK_FINDINGS_KEYS
-                       if key not in findings)
-        buckets = findings.get("matches") or {}
-        missing.extend("matching: matches.%s" % word
-                       for word in ("zero", "one", "two_or_more")
-                       if word not in buckets)
-    except Exception:  # noqa: BLE001
-        missing.append("matching: link_table")
+        import sieve_crowd  # noqa: F401
+    except ImportError:
+        pass
+    else:
+        link_table = None
+        try:
+            from sieve_crowd.link import link_table
+        except Exception:  # noqa: BLE001
+            missing.append("matching: link_table")
+        if link_table is not None:
+            try:
+                cfg = sieve_crowd.parse_config({
+                    "k": 2,
+                    "columns": {"a": {"role": "qi", "type": "exact"},
+                                "b": {"role": "qi", "type": "exact"}},
+                })
+                findings = link_table(
+                    ["a", "b"], [["1", "x"]], ["a", "b"], [["1", "x"]],
+                    cfg, ["a", "b"])
+                missing.extend("matching: %s" % key
+                               for key in LINK_FINDINGS_KEYS
+                               if key not in findings)
+                buckets = findings.get("matches") or {}
+                missing.extend("matching: matches.%s" % word
+                               for word in ("zero", "one", "two_or_more")
+                               if word not in buckets)
+            except Exception:  # noqa: BLE001
+                missing.append("matching: link_table")
     return missing
 
 
