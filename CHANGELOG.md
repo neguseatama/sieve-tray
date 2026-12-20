@@ -1,5 +1,33 @@
 # Changelog
 
+## [2.37.0] - 2026-12-20
+
+### Added
+- The document page observes Excel workbooks (.xlsx) and PowerPoint
+  presentations (.pptx) next to Word documents: the evidence table
+  answers the hidden sheets, the hidden rows and columns, the speaker
+  notes, the cell comments, the defined names, the hidden slides and
+  the document properties as counts, positions and state words, and
+  the body text stays out of it.
+- The masking page masks Word documents (.docx) through the same rules
+  file as the other lanes: the receipt reports the masked counts per
+  part, the removed comments, the emptied properties, the byte
+  integrity and the residue, and the two keep choices leave the
+  properties and the comments in the output.
+- The anonymize page gains the external-table matching: it observes
+  how far an external table reaches into a published one on the
+  matched columns, and it reports the 0 / 1 / 2-or-more match counts,
+  the per-mille share and every column's leave-one-out count.
+- The help page's search reaches the purpose cards too, and English
+  questions match on word units, so a question in either language
+  lands on the same chapter.
+
+### Changed
+- The bundled Redact and Crowd engines follow their 0.14.0 and 0.11.0
+  releases, the Sieve Lens floor rose to 0.26.0 and the Sieve Notes
+  floor to 0.26.2, and `--self-check` resolves the new vocabularies
+  against the engines.
+
 ## [2.36.0] - 2026-12-19
 
 ### Added
