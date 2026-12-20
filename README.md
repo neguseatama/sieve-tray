@@ -42,7 +42,9 @@ output yourself.
 
 **Sieve Tray** removes that step. Point it at a directory containing one
 subfolder per submission, and it automatically routes each file to the right
-engine: documents go to Sieve Lens, `.py` files go to Sieve Scope's pairwise
+engine: documents go to Sieve Lens (the Excel workbooks and PowerPoint
+presentations included — the detail dialog reads their hidden sheets, notes
+and properties as its own kind table), `.py` files go to Sieve Scope's pairwise
 comparison, and plain-text files (`.txt`/`.md`) additionally go to Sieve
 Referee's pairwise paraphrase comparison **and** Sieve Referee's quantifier
 audit lane (new in v0.8.0, powered by Sieve Referee >=1.3.0). Results land in
@@ -50,8 +52,8 @@ a single window, with local history so nothing has to be re-run, and a detail
 view showing exactly which observation axis fired and why — never a bare
 verdict, only what the underlying engines actually observed. The **Anonymize Tables**
 page additionally puts Sieve Crowd one click away for table files, and the
-Masking page puts Sieve Redact one click away for folders of text files
-and for images.
+Masking page puts Sieve Redact one click away for folders of text files,
+for images and for Word documents.
 
 > Like the rest of the Sieve series, this is an **observation tool, not a
 > judgment tool**. A flagged item means "this deserves a human look", not
@@ -277,7 +279,11 @@ the masking history. A folder or a PNG dropped on the start page lands in
 this page's fields. The whole-folder run masks every text file in one
 pass — the same value keeps the same symbol in every file — and the
 anonymize page's final check runs the engine's verify on a table before
-it travels.
+it travels, with the matching under it observing how far an external
+table reaches into a published one. A Word document (`.docx`) or a folder
+of them joins the same rules file — the run reports the per-part counts,
+the comments it removed and the properties it emptied, and the two keep
+choices leave the properties and the comments in the output.
 
 ![The masking page](docs/screenshots/mask-page-en.png)
 

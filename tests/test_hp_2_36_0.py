@@ -199,7 +199,7 @@ def test_hp_t03_ranking_ties_floor_and_the_empty_input(tmp_path):
 
 def test_hp_t04_intent_registration_ties_to_the_pages():
     intents = help_mod.HELP_INTENTS
-    assert 8 <= len(intents) <= 12
+    assert 8 <= len(intents) <= 14
     ids = [i["id"] for i in intents]
     assert len(set(ids)) == len(ids)
     page_keys = [d["key"] for d in gui.PAGE_DEFS if d["kind"] == "page"]
