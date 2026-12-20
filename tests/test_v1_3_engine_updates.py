@@ -120,6 +120,8 @@ REDACT_UPSTREAM_VERSION = "0.12.0"
 # v2.33.0: the re-vendor moves to the published 0.13.0 (the folder
 # processing joins; the single-file path keeps its 0.12.0 outputs,
 # measured).
+# v2.37.0: the re-vendor moves to the published 0.14.0 (the folder
+# default extensions gain .docx).
 REDACT_UPSTREAM_VERSION = "0.14.0"
 REDACT_0100_SHA256 = (
     "4fcd4c1b2dfb02f47aab6d61fb330ce3305dbcb73f67b6ddaf63154264e0d806")

@@ -140,7 +140,7 @@ def test_ck_t07_handoff_receipt_keeps_its_shape(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# CK-T08: the vendored Redact (0.13.0 since 2.33.0) and the
+# CK-T08: the vendored Redact (0.14.0 since 2.37.0) and the
 # same-value choice
 
 def test_ck_t08_vendored_redact_is_0_12_0():

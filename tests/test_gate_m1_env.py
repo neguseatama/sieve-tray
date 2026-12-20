@@ -37,8 +37,8 @@ TRAY = REPO_ROOT / "sieve_tray.py"
 # (tag 62c433bd), dependency floors.
 # ---------------------------------------------------------------------------
 
-# 0.13.0 since the 2.33.0 re-vendor (the folder processing joins;
-# the single-file outputs keep their 0.12.0 shapes, measured).
+# 0.14.0 since the 2.37.0 re-vendor (the folder default extensions
+# gain .docx; the 2.33.0 re-vendor joined the folder processing).
 REDACT_0120_SHA = (
     "4fcd4c1b2dfb02f47aab6d61fb330ce3305dbcb73f67b6ddaf63154264e0d806")
 
