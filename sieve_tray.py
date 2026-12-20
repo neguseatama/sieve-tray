@@ -7004,6 +7004,79 @@ def _distribution_root() -> Path:
     return Path(__file__).resolve().parent
 
 
+# 2.37.0: the words the three new displays read, resolved against the
+# engines that own them (the distribution self-check's vocabulary
+# lane).  The office kinds are the document page's table rows, the
+# receipt words are the masking page's docx block items, and the
+# matching keys are the crowd page's findings display - a distribution
+# whose engine cannot answer one of them prints its name and the run
+# fails with exit code 1.
+OFFICE_DISPLAY_KINDS = (
+    "docx_comment", "docx_insertion", "docx_property",
+    "xlsx_hidden_sheet", "xlsx_hidden_row", "xlsx_hidden_col",
+    "xlsx_comment", "xlsx_defined_name", "xlsx_property",
+    "pptx_note", "pptx_hidden_slide", "pptx_property",
+)
+DOCX_DISPLAY_RECEIPT_KEYS = (
+    "processed_parts", "removed_comments", "removed_revisions",
+    "emptied_properties", "unprocessed_parts",
+)
+LINK_FINDINGS_KEYS = (
+    "public_records", "external_records", "on", "matches",
+    "one_match_permille", "leave_one_out",
+)
+
+
+def self_check_vocabulary_words() -> list:
+    """The vocabulary lane of the distribution self-check: the office
+    kinds, the docx receipt words and the matching findings keys, each
+    resolved against the engine module that owns it.  The missing
+    names come back one per line (``office: `` / ``receipt: `` /
+    ``matching: `` + the word), names only - no body text and no user
+    paths."""
+    missing = []
+    try:
+        import sieve_lens
+        kinds = set(sieve_lens.OFFICE_EVIDENCE_KINDS)
+        missing.extend("office: %s" % word
+                       for word in OFFICE_DISPLAY_KINDS
+                       if word not in kinds)
+    except Exception:  # noqa: BLE001
+        missing.append("office: OFFICE_EVIDENCE_KINDS")
+    try:
+        import sieve_redact
+        receipt_keys = set(sieve_redact.DOCX_RECEIPT_KEYS)
+        missing.extend("receipt: %s" % word
+                       for word in DOCX_DISPLAY_RECEIPT_KEYS
+                       if word not in receipt_keys)
+        if not isinstance(sieve_redact.DOCX_PART_TYPES, tuple) \
+                or not sieve_redact.DOCX_PART_TYPES:
+            missing.append("receipt: DOCX_PART_TYPES")
+    except Exception:  # noqa: BLE001
+        missing.append("receipt: DOCX_RECEIPT_KEYS")
+    try:
+        import sieve_crowd
+        from sieve_crowd.link import link_table
+        cfg = sieve_crowd.parse_config({
+            "k": 2,
+            "columns": {"a": {"role": "qi", "type": "exact"},
+                        "b": {"role": "qi", "type": "exact"}},
+        })
+        findings = link_table(
+            ["a", "b"], [["1", "x"]], ["a", "b"], [["1", "x"]],
+            cfg, ["a", "b"])
+        missing.extend("matching: %s" % key
+                       for key in LINK_FINDINGS_KEYS
+                       if key not in findings)
+        buckets = findings.get("matches") or {}
+        missing.extend("matching: matches.%s" % word
+                       for word in ("zero", "one", "two_or_more")
+                       if word not in buckets)
+    except Exception:  # noqa: BLE001
+        missing.append("matching: link_table")
+    return missing
+
+
 def distribution_self_check(manual_base_dir=None,
                             bundled_root=None) -> list:
     """The distribution self-check: the bundled files the app reads
@@ -7090,6 +7163,9 @@ def distribution_self_check(manual_base_dir=None,
     for name in tray_icons.icon_names():
         if not tray_icons.svg_has_drawing(name):
             missing.append("icons: %s" % name)
+    # 2.37.0: the vocabulary lane - the office kinds, the docx receipt
+    # words and the matching findings keys resolve against the engines
+    missing.extend(self_check_vocabulary_words())
     return missing
 
 
