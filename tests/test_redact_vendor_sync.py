@@ -1,4 +1,5 @@
-"""Vendored sieve_redact.py must byte-match the pinned upstream release.
+"""Vendored sieve_redact.py must byte-match the pinned upstream release
+(v0.14.0).
 
 The pin below is refreshed only when the vendored copy is intentionally
 re-vendored from the published Sieve Redact repository. CI re-checks the
@@ -11,7 +12,7 @@ import hashlib
 import pathlib
 
 VENDORED = pathlib.Path(__file__).resolve().parent.parent / "sieve_redact.py"
-PINNED_SHA256 = "5c7027d39bd76d6912652914a95457bf096153c68bdefc52b7ee39b130968981"
+PINNED_SHA256 = "4fcd4c1b2dfb02f47aab6d61fb330ce3305dbcb73f67b6ddaf63154264e0d806"
 
 
 def test_vendored_module_matches_pin():

@@ -579,7 +579,9 @@ def test_t14_dependency_floors_are_published_versions():
     # published 0.24.0 (the structured kind fields ride it).
     # v2.33.0 (the Markdown comment observation): the floor moves to
     # the published 0.25.0.
-    assert '"sieve-lens[pdf,html-css-full]>=0.25.0"' in text
+    # v2.37.0 (the Office observation): the floor moves to the
+    # published 0.26.0.
+    assert '"sieve-lens[pdf,html-css-full]>=0.26.0"' in text
     assert '"sieve-scope>=1.5.0"' in text
     assert '"sieve-referee>=1.6.0"' in text
 

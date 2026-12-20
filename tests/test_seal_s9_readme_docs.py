@@ -195,7 +195,7 @@ def test_t19_dependency_carries_the_lens_pdf_and_html_css_full_extra():
     assert dep_line, "no dependencies list in pyproject.toml"
     # the floor moved to the published 0.25.0 with the 2.33.0
     # Markdown comment rules
-    assert "sieve-lens[pdf,html-css-full]>=0.25.0" in dep_line[0], dep_line[0]
+    assert "sieve-lens[pdf,html-css-full]>=0.26.0" in dep_line[0], dep_line[0]
     # the decision is stated in the install note of both READMEs
     assert "## 📦 インストール" in _read("README.ja.md")
     assert "## 📦 Installation" in _read("README.md")

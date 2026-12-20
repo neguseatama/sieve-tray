@@ -185,7 +185,16 @@ requires-python = ">=3.10"
 # click on the resolved span opens the root note.  Keeping the 0.25
 # floor would pin two engine behaviors at once, so the floor follows
 # the suite.
-dependencies = ["sieve-lens[pdf,html-css-full]>=0.25.0", "sieve-scope>=1.5.0", "sieve-referee>=1.6.0", "sieve-notes>=0.26.0", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"]
+# v2.37.0 (the Office observation and the Word masking): sieve-lens
+# gains >=0.26.0 - the published 0.26.0 carries the Office evidence
+# (the closed OFFICE_EVIDENCE_KINDS vocabulary and the office evidence
+# rows the document page's new table reads).  sieve-notes gains
+# >=0.26.2 - the published 0.26.2 carries the export-lane fixes the
+# suite runs on.  Both floors are published on PyPI.  The Redact and
+# the Crowd floors ride the vendored copies, which follow the published
+# 0.14.0 and 0.11.0 releases byte for byte (the vendor sync tests pin
+# the release trees), so no Requires-Dist entries exist for them.
+dependencies = ["sieve-lens[pdf,html-css-full]>=0.26.0", "sieve-scope>=1.5.0", "sieve-referee>=1.6.0", "sieve-notes>=0.26.2", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",

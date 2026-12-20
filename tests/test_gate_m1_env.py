@@ -40,7 +40,7 @@ TRAY = REPO_ROOT / "sieve_tray.py"
 # 0.13.0 since the 2.33.0 re-vendor (the folder processing joins;
 # the single-file outputs keep their 0.12.0 shapes, measured).
 REDACT_0120_SHA = (
-    "5c7027d39bd76d6912652914a95457bf096153c68bdefc52b7ee39b130968981")
+    "4fcd4c1b2dfb02f47aab6d61fb330ce3305dbcb73f67b6ddaf63154264e0d806")
 
 ORDER_V110_SHA = {
     "sieve_order/__init__.py": (
@@ -375,7 +375,9 @@ def test_t20_dependency_floors():
     # published 0.24.0 (the structured kind fields ride it).
     # v2.33.0 (the Markdown comment observation): the floor moves to
     # the published 0.25.0.
-    assert "sieve-lens[pdf,html-css-full]>=0.25.0" in pyproject
+    # v2.37.0 (the Office observation): the floor moves to the
+    # published 0.26.0.
+    assert "sieve-lens[pdf,html-css-full]>=0.26.0" in pyproject
 
 
 # ---------------------------------------------------------------------------

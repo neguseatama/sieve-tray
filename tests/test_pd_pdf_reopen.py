@@ -217,7 +217,7 @@ def test_pd_t06_dependency_floor_pins():
     2.29.0 (the measured 6.10.0 floor, the Tidy PDF page's own
     dependency)."""
     pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert '"sieve-lens[pdf,html-css-full]>=0.25.0"' in pyproject
+    assert '"sieve-lens[pdf,html-css-full]>=0.26.0"' in pyproject
     assert '"sieve-lens[pdf,html-css-full]>=0.22.1"' not in pyproject
     deps_line = pyproject.split("dependencies = ", 1)[1].splitlines()[0]
     assert '"pypdf>=6.10.0,<8"' in deps_line
@@ -240,8 +240,8 @@ def test_pd_t06_wheel_metadata_requires_dist(wheel_path):
     extras, _, floor = lens_req.partition("]")
     assert set(extras.split(",")) == {"pdf", "html-css-full"}
     # the floor moved to the published 0.25.0 with the 2.33.0
-    # Markdown comment rules
-    assert floor == ">=0.25.0"
+    # Markdown comment rules, then to the 0.26.0 Office evidence
+    assert floor == ">=0.26.0"
     assert "Requires-Dist: pypdf<8,>=6.10.0" in reqs
 
 

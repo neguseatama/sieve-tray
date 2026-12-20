@@ -1173,7 +1173,7 @@ def test_ch_t17_dependency_floors():
     # published 0.24.0 (the structured kind fields ride it).
     # v2.33.0 (the Markdown comment observation): the floor moves to
     # the published 0.25.0.
-    assert "sieve-lens[pdf,html-css-full]>=0.25.0" in text
+    assert "sieve-lens[pdf,html-css-full]>=0.26.0" in text
 
 
 def test_ch_t19_readme_spans_unit():
