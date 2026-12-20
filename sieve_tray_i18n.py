@@ -129,6 +129,10 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "detail_not_detected": "Not detected",
         "detail_section_label": "Details",
         "detail_no_extra_info": "No additional details.",
+        "detail_office_section": "Office document observation",
+        "office_kind_header": "Kind",
+        "office_position_header": "Position",
+        "office_count_header": "Count",
         "detail_scores_label": "Scores:",
         "detail_reason_label": "Reason (from the engine, Japanese only):",
         "detail_doc_title": "Document Detail: {name}",
@@ -2305,6 +2309,10 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "detail_not_detected": "検出なし",
         "detail_section_label": "詳細",
         "detail_no_extra_info": "追加の詳細情報はありません。",
+        "detail_office_section": "Office 文書の観測",
+        "office_kind_header": "種別",
+        "office_position_header": "位置",
+        "office_count_header": "件数",
         "detail_scores_label": "スコア:",
         "detail_reason_label": "理由（エンジンからの出力、日本語のみ）:",
         "detail_doc_title": "ドキュメントの詳細: {name}",
@@ -4239,6 +4247,58 @@ TEXT_AXIS_LABELS = {
         "H4": "Cluster Membership（3件以上のクラスタ所属）",
     },
 }
+
+# 2.37.0: the office evidence kinds' own explanations, one entry per
+# word of the engine's closed OFFICE_EVIDENCE_KINDS vocabulary (the
+# words themselves are read from the engine at run time - this table
+# only carries the two languages' explanations, and a word without an
+# entry here shows on its own).
+OFFICE_KIND_LABELS = {
+    "en": {
+        "docx_comment": "Comment in a Word document",
+        "docx_insertion": "Tracked insertion in a Word document",
+        "docx_field": "Field in a Word document",
+        "docx_property": "Property of a Word document",
+        "xlsx_hidden_sheet": "Hidden sheet in a workbook",
+        "xlsx_hidden_row": "Hidden row in a sheet",
+        "xlsx_hidden_col": "Hidden column in a sheet",
+        "xlsx_comment": "Cell note in a sheet",
+        "xlsx_defined_name": "Defined name in a workbook",
+        "xlsx_property": "Property of a workbook",
+        "pptx_note": "Slide note",
+        "pptx_hidden_slide": "Hidden slide",
+        "pptx_shape_out_of_bounds": "Shape outside the slide",
+        "pptx_comment": "Comment on a slide",
+        "pptx_property": "Property of a presentation",
+    },
+    "ja": {
+        "docx_comment": "Word 文書のコメント",
+        "docx_insertion": "Word 文書の変更履歴の挿入",
+        "docx_field": "Word 文書のフィールド",
+        "docx_property": "Word 文書のプロパティ",
+        "xlsx_hidden_sheet": "ブックの非表示シート",
+        "xlsx_hidden_row": "シートの非表示行",
+        "xlsx_hidden_col": "シートの非表示列",
+        "xlsx_comment": "シートのセルのメモ",
+        "xlsx_defined_name": "ブックの定義名",
+        "xlsx_property": "ブックのプロパティ",
+        "pptx_note": "スライドのノート",
+        "pptx_hidden_slide": "非表示スライド",
+        "pptx_shape_out_of_bounds": "スライドの外の図形",
+        "pptx_comment": "スライドのコメント",
+        "pptx_property": "プレゼンテーションのプロパティ",
+    },
+}
+
+
+def office_kind_label(word: str, lang: str) -> str:
+    """The one-cell text of an office-kind row: the engine's own word,
+    with the language's explanation when the table carries it."""
+    explanation = OFFICE_KIND_LABELS.get(normalize_language(lang),
+                                         {}).get(str(word))
+    if explanation:
+        return "%s (%s)" % (word, explanation)
+    return str(word)
 
 
 def normalize_language(lang: str) -> str:

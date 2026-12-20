@@ -73,6 +73,10 @@ from sieve_tray import (
     DOC_EXTS,
     GATE_DOC_EXTS,
     COHORT_GENERIC_EXTENSIONS,
+    # 2.37.0: the office evidence rows of one observation, shaped for
+    # the detail dialog's kind table (the kind words ride the engine's
+    # own closed vocabulary).
+    office_rows,
 )
 from sieve_canon import CN_CLEAN_EXTS, CN_TEXT_EXTS
 # 2.32.0 (the manual page): the bundled chapters' loader and the pure
@@ -181,6 +185,9 @@ from sieve_tray_i18n import (
     tr, normalize_language, SUPPORTED_LANGUAGES, LANGUAGE_NAMES,
     DOC_AXIS_LABELS, CODE_AXIS_LABELS, TEXT_AXIS_LABELS,
     neutral_unobserved_text,
+    # 2.37.0: the office kinds' two-language explanations for the
+    # detail dialog's kind table.
+    office_kind_label,
 )
 
 from sieve_tray import (
@@ -1532,6 +1539,35 @@ class DetailDialog(QDialog):
                 result_item.setBackground(FLAGGED_BG)
             axis_table.setItem(row, 1, result_item)
         layout.addWidget(axis_table)
+
+        # 2.37.0: the office evidence rides its own kind table - one
+        # row per kind, the engine's kind word with the language's own
+        # explanation, the positions in the row order and the count.
+        # The rows stay the engine's own words: a row carries the
+        # engine's hash or state word and never the body text.
+        office_items = office_rows((evidence or {}).get("office")) \
+            if evidence else []
+        if office_items:
+            layout.addWidget(QLabel(self._("detail_office_section")))
+            office_table = QTableWidget(len(office_items), 3)
+            office_table.setHorizontalHeaderLabels([
+                self._("office_kind_header"),
+                self._("office_position_header"),
+                self._("office_count_header"),
+            ])
+            office_table.horizontalHeader().setSectionResizeMode(
+                QHeaderView.ResizeToContents)
+            office_table.setEditTriggers(QTableWidget.NoEditTriggers)
+            office_table.setSelectionBehavior(QTableWidget.SelectRows)
+            office_table.setMaximumHeight(160)
+            for row, item in enumerate(office_items):
+                office_table.setItem(row, 0, QTableWidgetItem(
+                    office_kind_label(item["kind"], lang)))
+                office_table.setItem(row, 1, QTableWidgetItem(
+                    ", ".join(item["positions"])))
+                office_table.setItem(row, 2, QTableWidgetItem(
+                    str(item["count"])))
+            layout.addWidget(office_table)
 
         lines: list[str] = []
         if evidence:

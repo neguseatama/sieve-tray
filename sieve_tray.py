@@ -61,6 +61,10 @@ DOC_EXTS = {
     ".txt", ".md", ".html", ".htm", ".docx", ".pdf",
     ".png", ".jpg", ".jpeg", ".gif", ".bmp",
     ".tif", ".tiff", ".webp",
+    # 2.37.0: the Office documents join the document observation - the
+    # workbook and the presentation observe through the same Lens
+    # engine lane the Word document already rides.
+    ".xlsx", ".pptx",
 }
 # Plain-text subset of DOC_EXTS that Sieve-Referee can additionally compare
 # pairwise. Referee only accepts plain text, so rich formats (.docx, .pdf,
@@ -280,6 +284,48 @@ def split_files(files: List[Path]) -> Tuple[List[Path], List[Path]]:
     code = [f for f in files if f.suffix.lower() in CODE_EXTS]
     doc = [f for f in files if f.suffix.lower() in DOC_EXTS]
     return code, doc
+
+
+# The office evidence kinds of Lens 0.26.0 (the engine's closed
+# OFFICE_EVIDENCE_KINDS vocabulary), read at call time - Tray carries
+# no copy of the words.
+def office_evidence_kinds() -> tuple:
+    """The engine's own closed office-kind vocabulary - the words the
+    office evidence rows carry, in the engine's own order."""
+    import sieve_lens
+    return tuple(sieve_lens.OFFICE_EVIDENCE_KINDS)
+
+
+def office_rows(office_evidence) -> List[dict]:
+    """One observation's office evidence rows, shaped for the detail
+    display: one row per kind, in the kind's first-appearance order,
+    each with the engine's kind word, the positions in the row order
+    and the row count.  The row strings stay the engine's own - the
+    kind is the segment that names itself in the engine's closed
+    vocabulary (the property labels carry colons of their own, so the
+    position keeps them whole), and the display never reads the detail
+    that follows the kind: a row carries the engine's hash or state
+    word and no body text."""
+    kinds = set(office_evidence_kinds())
+    rows = []
+    index_of = {}
+    for raw in office_evidence or ():
+        segments = str(raw).split(": ")
+        kind_at = None
+        for index, segment in enumerate(segments):
+            if segment in kinds:
+                kind_at = index
+                break
+        if kind_at is None:
+            continue
+        kind = segments[kind_at]
+        position = ": ".join(segments[:kind_at])
+        if kind not in index_of:
+            index_of[kind] = len(rows)
+            rows.append({"kind": kind, "positions": [], "count": 0})
+        rows[index_of[kind]]["positions"].append(position)
+        rows[index_of[kind]]["count"] += 1
+    return rows
 
 
 def observe_documents(doc_paths: List[Path],
