@@ -28,6 +28,10 @@ Reads a CSV, JSON, XML or Excel table, rearranges the rows so that no single per
 - Reason: the one line that says why a run refused.
 - The final check's verdict: `satisfied` meets the request, `not_satisfied` does not. It reports the record counts, the number of equivalence classes, the smallest equivalence class, the unique rows, the rows and classes below k, the columns still standing as identifiers and the diversity of the sensitive columns (the smallest number of distinct values, the classes below l). No cell value of the table comes out.
 
+## Matching against an external table
+
+"Matching against an external table" sits under the final check: it observes how far one of your own tables reaches into a published one. Pick the published table and the external table and type the match columns, one per line (a COLUMN name, or PUBLIC=EXTERNAL when the names differ). The settings ride the page's own anonymization config, the same JSON the editor carries. "Run the matching" answers the matched columns, the two tables' row counts, the rows matching 0 / exactly 1 / 2 or more external rows, the single-match share in per mille and the single-match rows without one column. No cell value ever leaves the tables. A settings or column mismatch surfaces the engine's own one-line refusal.
+
 ## Tips
 
 - The protection aims at a reader who knows the columns you declared as qi. Guesses from the columns you did not declare stay outside the protection.

@@ -24,6 +24,10 @@ Give the screen a folder and every document inside is sorted and observed one by
 - Mask: the short name and state of the file behind the row.
 - The detail window: the backing, the score and the reason the engine recorded, per observation axis.
 
+## Office document observation
+
+Excel workbooks (`.xlsx`) and PowerPoint presentations (`.pptx`) join the Word document in the same observation. The kinds are the workbook's hidden sheet, hidden row, hidden column, cell note and defined name, the presentation's hidden slide and slide note, and the document properties (the author and the last modifier) the three formats share. The detail window a double-click opens carries the "Office document observation" table: the kind (with its own explanation), the position and the count. They read the engine's observation rows as they are, and the text of a comment, a note or a memo never appears.
+
 ## Tips
 
 - A run of the same folder stays in [[history]], so the results read again without a new run.

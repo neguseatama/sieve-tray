@@ -67,9 +67,16 @@ SCREEN_WORDS = {
              "gate_selfcheck_button"),
     "crowd": ("crowd_inspect_button", "crowd_config_label",
               "crowd_dry_run_button", "crowd_keygen_button",
-              "crowd_verify_title"),
-    "mask": ("mask_folder_wide_run_button",),
-    "doc": ("run_scan", "flagged_only"),
+              "crowd_verify_title",
+              # 2.37.0: the external-table matching's own words
+              "crowd_match_title", "crowd_match_run"),
+    "mask": ("mask_folder_wide_run_button",
+             # 2.37.0: the Word document masking's own words
+             "mask_docx_run_button", "mask_keep_properties",
+             "mask_keep_comments"),
+    "doc": ("run_scan", "flagged_only",
+            # 2.37.0: the office observation's own words
+            "detail_office_section"),
     "cohort": ("cohort_base_label", "cohort_run_button",
                "cohort_verify_button"),
     "text": ("run_scan",),

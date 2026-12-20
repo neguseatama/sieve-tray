@@ -73,6 +73,10 @@ from sieve_tray import (
     DOC_EXTS,
     GATE_DOC_EXTS,
     COHORT_GENERIC_EXTENSIONS,
+    # 2.37.0: the office evidence rows of one observation, shaped for
+    # the detail dialog's kind table (the kind words ride the engine's
+    # own closed vocabulary).
+    office_rows,
 )
 from sieve_canon import CN_CLEAN_EXTS, CN_TEXT_EXTS
 # 2.32.0 (the manual page): the bundled chapters' loader and the pure
@@ -181,6 +185,9 @@ from sieve_tray_i18n import (
     tr, normalize_language, SUPPORTED_LANGUAGES, LANGUAGE_NAMES,
     DOC_AXIS_LABELS, CODE_AXIS_LABELS, TEXT_AXIS_LABELS,
     neutral_unobserved_text,
+    # 2.37.0: the office kinds' two-language explanations for the
+    # detail dialog's kind table.
+    office_kind_label,
 )
 
 from sieve_tray import (
@@ -195,6 +202,13 @@ from sieve_tray import (
     remove_scan_temp_file,
     sweep_scan_temp_files,
     unobserved_stage,
+    # 2.37.0: the Word document masking's engine call and the receipt's
+    # display rows (the docx block's own words, nothing recomputed).
+    mask_docx_run,
+    docx_receipt_rows,
+    # 2.37.0: the external-table matching's display rows (the
+    # findings' own keys, nothing recomputed).
+    crowd_link_rows,
 )
 from sieve_crowd import ConfigError, InputError, Role, parse_key
 from sieve_crowd.hints import hint as crowd_hint
@@ -672,23 +686,29 @@ class SanitizeWorker(QObject):
 class MaskFolderWorker(QObject):
     """Runs the 2.33.0 whole-folder masking on a background thread (the
     SanitizeWorker pattern): one engine call for the whole folder, the
-    engine's own receipt back for the display rows."""
+    engine's own receipt back for the display rows.  The 2.37.0 docx
+    lane rides the same worker with the two keep choices."""
 
     progress = Signal(str)
     finished = Signal(object)   # mask_folder_run result dict
     failed = Signal(str)
 
-    def __init__(self, input_dir: Path, config_path: Path, out_root: Path):
+    def __init__(self, input_dir: Path, config_path: Path, out_root: Path,
+                 keep_properties=False, keep_comments=False):
         super().__init__()
         self.input_dir = input_dir
         self.config_path = config_path
         self.out_root = out_root
+        self.keep_properties = bool(keep_properties)
+        self.keep_comments = bool(keep_comments)
 
     def run(self):
         try:
             from sieve_tray import mask_folder_run
             result = mask_folder_run(self.input_dir, self.config_path,
-                                     self.out_root)
+                                     self.out_root,
+                                     keep_properties=self.keep_properties,
+                                     keep_comments=self.keep_comments)
             self.finished.emit(result)
         except Exception as e:
             self.failed.emit(f"{type(e).__name__}: {e}")
@@ -719,16 +739,23 @@ class CrowdWorker(QObject):
     v2.33.0: the "verify" mode runs the engine's final check on the
     table file the verify target names (read through the same input
     layer, checked with the same config the measure/run lanes parse) -
-    the worker reads none of the widgets."""
+    the worker reads none of the widgets.
+
+    2.37.0: the "link" mode runs the engine's external-table matching
+    on the two table files the section names (the same input layer, the
+    same config text the page's own editor carries) - the engine's own
+    findings come back unchanged, a refusal as its one-line sentence."""
 
     progress = Signal(str)
     finished = Signal(object)   # crowd summary dict
     failed = Signal(str)
 
     def __init__(self, mode: str, header, rows, cfg, *, io=None,
-                 output_path=None, lang="en", verify_path=None):
+                 output_path=None, lang="en", verify_path=None,
+                 link_public=None, link_external=None, link_on=None,
+                 link_config_text=None):
         super().__init__()
-        self.mode = mode                # "dry_run" | "run" | "verify"
+        self.mode = mode    # "dry_run" | "run" | "verify" | "link"
         self.header = header
         self.rows = rows
         self.cfg = cfg
@@ -736,6 +763,10 @@ class CrowdWorker(QObject):
         self.output_path = output_path
         self.lang = lang
         self.verify_path = verify_path
+        self.link_public = link_public
+        self.link_external = link_external
+        self.link_on = link_on
+        self.link_config_text = link_config_text
 
     def run(self):
         try:
@@ -747,6 +778,11 @@ class CrowdWorker(QObject):
                 header, rows, _notices = crowd_read_table(
                     Path(self.verify_path))
                 summary = crowd_verify(header, rows, self.cfg)
+            elif self.mode == "link":
+                from sieve_tray import crowd_link_findings
+                summary = crowd_link_findings(
+                    self.link_public, self.link_external, self.link_on,
+                    self.link_config_text)
             else:
                 summary = crowd_anonymize(self.header, self.rows, self.cfg,
                                           io=self.io,
@@ -1532,6 +1568,35 @@ class DetailDialog(QDialog):
                 result_item.setBackground(FLAGGED_BG)
             axis_table.setItem(row, 1, result_item)
         layout.addWidget(axis_table)
+
+        # 2.37.0: the office evidence rides its own kind table - one
+        # row per kind, the engine's kind word with the language's own
+        # explanation, the positions in the row order and the count.
+        # The rows stay the engine's own words: a row carries the
+        # engine's hash or state word and never the body text.
+        office_items = office_rows((evidence or {}).get("office")) \
+            if evidence else []
+        if office_items:
+            layout.addWidget(QLabel(self._("detail_office_section")))
+            office_table = QTableWidget(len(office_items), 3)
+            office_table.setHorizontalHeaderLabels([
+                self._("office_kind_header"),
+                self._("office_position_header"),
+                self._("office_count_header"),
+            ])
+            office_table.horizontalHeader().setSectionResizeMode(
+                QHeaderView.ResizeToContents)
+            office_table.setEditTriggers(QTableWidget.NoEditTriggers)
+            office_table.setSelectionBehavior(QTableWidget.SelectRows)
+            office_table.setMaximumHeight(160)
+            for row, item in enumerate(office_items):
+                office_table.setItem(row, 0, QTableWidgetItem(
+                    office_kind_label(item["kind"], lang)))
+                office_table.setItem(row, 1, QTableWidgetItem(
+                    ", ".join(item["positions"])))
+                office_table.setItem(row, 2, QTableWidgetItem(
+                    str(item["count"])))
+            layout.addWidget(office_table)
 
         lines: list[str] = []
         if evidence:
@@ -14533,6 +14598,68 @@ class MaskPage(QScrollArea):
         wide_run_row.addWidget(self.mask_folder_wide_status_label, stretch=1)
         layout.addLayout(wide_run_row)
 
+        # -- the 2.37.0 Word document masking: one .docx file or a
+        # folder of them, the same rules file as the other lanes, and
+        # the two keep choices riding the engine's own flags (both
+        # stay off by default).  A file writes a new .docx into the
+        # export folder (an output of the same name is replaced, the
+        # image lane's single-file convention); a folder runs the
+        # whole-folder masking and shows its receipt.
+        self.mask_docx_label = QLabel(self._("mask_docx_label"))
+        self.mask_docx_label.setWordWrap(True)
+        layout.addWidget(self.mask_docx_label)
+        docx_grid = QGridLayout()
+        docx_grid.addWidget(QLabel(self._("mask_docx_input_label")), 0, 0)
+        self.mask_docx_edit = QLineEdit()
+        self.mask_docx_edit.setReadOnly(True)
+        self.mask_docx_edit.setPlaceholderText(
+            self._("mask_docx_input_label"))
+        self.mask_docx_file_browse = QPushButton(
+            self._("mask_docx_file_browse"))
+        self.mask_docx_file_browse.clicked.connect(
+            self.choose_mask_docx_file)
+        self.mask_docx_folder_browse = QPushButton(
+            self._("mask_folder_browse"))
+        self.mask_docx_folder_browse.clicked.connect(
+            self.choose_mask_docx_folder)
+        docx_grid.addWidget(self.mask_docx_edit, 0, 1)
+        docx_grid.addWidget(self.mask_docx_file_browse, 0, 2)
+        docx_grid.addWidget(self.mask_docx_folder_browse, 0, 3)
+        layout.addLayout(docx_grid)
+        self.mask_keep_properties_cb = QCheckBox(
+            self._("mask_keep_properties"))
+        self.mask_keep_properties_cb.setToolTip(
+            self._("mask_keep_properties_tooltip"))
+        self.mask_keep_comments_cb = QCheckBox(
+            self._("mask_keep_comments"))
+        self.mask_keep_comments_cb.setToolTip(
+            self._("mask_keep_comments_tooltip"))
+        layout.addWidget(self.mask_keep_properties_cb)
+        layout.addWidget(self.mask_keep_comments_cb)
+        docx_run_row = QHBoxLayout()
+        self.mask_docx_run_button = QPushButton(
+            self._("mask_docx_run_button"))
+        self.mask_docx_run_button.setEnabled(False)
+        self.mask_docx_run_button.clicked.connect(self.run_docx_masking)
+        self.mask_docx_status_label = QLabel("")
+        docx_run_row.addWidget(self.mask_docx_run_button)
+        docx_run_row.addWidget(self.mask_docx_status_label, stretch=1)
+        layout.addLayout(docx_run_row)
+        self.mask_docx_result_label = QLabel("")
+        self.mask_docx_result_label.setWordWrap(True)
+        layout.addWidget(self.mask_docx_result_label)
+        self.mask_docx_table = self._mask_page_table(
+            ["mask_docx_item_header", "mask_docx_value_header"])
+        layout.addWidget(self.mask_docx_table)
+        self.mask_docx_edit.textChanged.connect(
+            lambda _t: self._sync_run_enabled())
+        # the 2.37.0 docx folder run's own worker pair
+        self._mask_docx_thread: QThread | None = None
+        self._mask_docx_worker: MaskFolderWorker | None = None
+        self._mask_docx_input = None
+        self._mask_docx_config_path = None
+        self._mask_docx_out_root = None
+
         # -- the image masking: PNG -> the region editor -> run
         image_row = QHBoxLayout()
         self.mask_image_btn = QPushButton(self._("mask_image_button"))
@@ -14612,6 +14739,9 @@ class MaskPage(QScrollArea):
         wide_ready = bool(self.mask_folder_wide_edit.text()) \
             and bool(self.mask_rules_edit.text())
         self.mask_folder_wide_run_button.setEnabled(wide_ready)
+        docx_ready = bool(self.mask_docx_edit.text()) \
+            and bool(self.mask_rules_edit.text())
+        self.mask_docx_run_button.setEnabled(docx_ready)
 
     def _set_running(self, running: bool):
         self.mask_run_button.setEnabled(
@@ -14620,10 +14750,15 @@ class MaskPage(QScrollArea):
         self.mask_folder_wide_run_button.setEnabled(
             not running and bool(self.mask_folder_wide_edit.text())
             and bool(self.mask_rules_edit.text()))
+        self.mask_docx_run_button.setEnabled(
+            not running and bool(self.mask_docx_edit.text())
+            and bool(self.mask_rules_edit.text()))
         self.mask_image_btn.setEnabled(not running)
         self.mask_status_label.setText(
             self._("mask_running") if running else "")
         self.mask_folder_wide_status_label.setText(
+            self._("mask_running") if running else "")
+        self.mask_docx_status_label.setText(
             self._("mask_running") if running else "")
 
     def run_folder_masking(self):
@@ -14786,11 +14921,195 @@ class MaskPage(QScrollArea):
         self._set_running(False)
         QMessageBox.critical(self, self._("error_title"), message)
 
+    # ------------------------------------------------------------------
+    # the 2.37.0 Word document masking
+    # ------------------------------------------------------------------
+
+    def choose_mask_docx_file(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self, self._("mask_docx_input_label"), "",
+            "Word Documents (*.docx);;All Files (*)")
+        if path:
+            self.mask_docx_edit.setText(path)
+            self._sync_run_enabled()
+
+    def choose_mask_docx_folder(self):
+        path = QFileDialog.getExistingDirectory(
+            self, self._("mask_docx_input_label"))
+        if path:
+            self.mask_docx_edit.setText(path)
+            self._sync_run_enabled()
+
+    def _fill_docx_table(self, rows):
+        """Fill the docx receipt table: one row per item, the part
+        words in the engine's own order first, then the receipt's own
+        counts, the integrity and the residue."""
+        table = self.mask_docx_table
+        table.setRowCount(len(rows))
+        for r, (item, value) in enumerate(rows):
+            table.setItem(r, 0, QTableWidgetItem(str(item)))
+            table.setItem(r, 1, QTableWidgetItem(str(value)))
+
+    def run_docx_masking(self):
+        """The Word document flow: a .docx file runs in one engine call
+        (the image lane's single-file shape - the output lands in the
+        export folder and an output of the same name is replaced), a
+        folder rides the whole-folder worker with the two keep
+        choices."""
+        raw = self.mask_docx_edit.text()
+        if not raw or not self.mask_rules_edit.text():
+            return
+        source = Path(raw)
+        if source.is_dir():
+            self._run_docx_folder(source)
+            return
+        if not source.is_file() or source.suffix.lower() != ".docx":
+            QMessageBox.warning(
+                self, self._("error_title"),
+                self._("error_select_valid_folder"))
+            return
+        config_path = Path(self.mask_rules_edit.text())
+        export_dir = Path(self.storage.get_setting("export_dir"))
+        output_path = export_dir / (source.stem + "_sanitized.docx")
+        self._set_running(True)
+        self.mask_docx_status_label.setText(self._("mask_running"))
+        result = mask_docx_run(
+            source, config_path, output_path,
+            keep_properties=self.mask_keep_properties_cb.isChecked(),
+            keep_comments=self.mask_keep_comments_cb.isChecked())
+        self._set_running(False)
+        self.mask_docx_status_label.setText("")
+        if result.get("skipped"):
+            self.mask_docx_result_label.setText(
+                self._("sanitize_skipped"))
+            return
+        if result.get("config_error"):
+            self.mask_docx_result_label.setText(self._(
+                "sanitize_config_error", err=result["config_error"]))
+            return
+        if not result["ok"]:
+            message = self._("mask_docx_failed", rc=result["rc"])
+            if result.get("stderr_line"):
+                message += "\n" + result["stderr_line"]
+            self.mask_docx_result_label.setText(message)
+            return
+        rows = docx_receipt_rows(result["receipt"])
+        display = ([(name, count) for name, count in rows["parts"]]
+                   + [(self._("mask_folder_total_redactions"),
+                       rows["total_redactions"]),
+                      (self._("mask_docx_item_removed_comments"),
+                       rows["removed_comments"]),
+                      (self._("mask_docx_item_removed_revisions"),
+                       rows["removed_revisions"]),
+                      (self._("mask_docx_item_emptied_properties"),
+                       rows["emptied_properties"]),
+                      (self._("mask_docx_item_unprocessed_parts"),
+                       rows["unprocessed_parts"]),
+                      (self._("mask_docx_item_integrity"),
+                       self._("mask_docx_integrity_ok")
+                       if rows["integrity_verified"]
+                       else self._("mask_docx_integrity_bad")),
+                      (self._("mask_docx_item_residue"), rows["residue"])])
+        self._fill_docx_table(display)
+        self.mask_docx_result_label.setText(self._("sanitize_done_label",
+                                                   n=1, ok=1,
+                                                   masked=rows["total_redactions"],
+                                                   integrity=self._(
+                                                       "sanitize_integrity_ok")
+                                                   if rows["integrity_verified"]
+                                                   else self._(
+                                                       "sanitize_integrity_fail")))
+        # the history row lands in the same history page (the image
+        # lane's single-file convention: failures are recorded too)
+        summary = {"n_files": 1, "ok_count": 1, "masked_total":
+                   rows["total_redactions"], "integrity_bad_count":
+                   0 if rows["integrity_verified"] else 1,
+                   "failed": [], "skipped": False}
+        self.storage.save_sanitization(
+            summary, source.parent, config_path, export_dir)
+        self.history_changed.emit()
+
+    def _run_docx_folder(self, input_dir: Path):
+        """The folder input rides the whole-folder worker with the two
+        keep choices; the receipt shows in the folder-wide tables."""
+        config_path = Path(self.mask_rules_edit.text())
+        export_dir = Path(self.storage.get_setting("export_dir"))
+        out_root = export_dir / (input_dir.name + "_masked")
+        self._mask_docx_input = input_dir
+        self._mask_docx_config_path = config_path
+        self._mask_docx_out_root = out_root
+        self._set_running(True)
+        self.mask_docx_status_label.setText(self._("mask_running"))
+        self.mask_docx_result_label.setText("")
+        self.mask_docx_table.setRowCount(0)
+        self._mask_docx_thread = QThread(self)
+        self._mask_docx_worker = MaskFolderWorker(
+            input_dir, config_path, out_root,
+            keep_properties=self.mask_keep_properties_cb.isChecked(),
+            keep_comments=self.mask_keep_comments_cb.isChecked())
+        self._mask_docx_worker.moveToThread(self._mask_docx_thread)
+        self._mask_docx_thread.started.connect(self._mask_docx_worker.run)
+        self._mask_docx_worker.progress.connect(
+            self.mask_docx_status_label.setText)
+        self._mask_docx_worker.finished.connect(
+            self._on_mask_docx_finished)
+        self._mask_docx_worker.failed.connect(self._on_mask_docx_failed)
+        self._mask_docx_worker.finished.connect(
+            self._mask_docx_thread.quit)
+        self._mask_docx_worker.failed.connect(
+            self._mask_docx_thread.quit)
+        self._mask_docx_thread.finished.connect(
+            self._mask_docx_thread.deleteLater)
+        self._mask_docx_thread.start()
+
+    def _on_mask_docx_finished(self, result):
+        self._set_running(False)
+        self.mask_docx_status_label.setText("")
+        if result.get("skipped"):
+            self.mask_docx_result_label.setText(self._("sanitize_skipped"))
+            return
+        if result.get("config_error"):
+            self.mask_docx_result_label.setText(self._(
+                "sanitize_config_error", err=result["config_error"]))
+            return
+        if not result["ok"]:
+            message = self._("mask_docx_failed", rc=result["rc"])
+            if result.get("stderr_line"):
+                message += "\n" + result["stderr_line"]
+            self.mask_docx_result_label.setText(message)
+            return
+        receipt = result["receipt"]
+        self._fill_mask_wide_result(mask_folder_rows(receipt))
+        self.mask_docx_result_label.setText("")
+        # the folder run's history lands in the same history page (the
+        # whole-folder lane's convention)
+        summary = {
+            "n_files": receipt.get("totals", {}).get("files", 0),
+            "ok_count": receipt.get("totals", {}).get("files", 0),
+            "masked_total": receipt.get("totals", {}).get("redactions", 0),
+            "integrity_bad_count": sum(
+                1 for f in receipt.get("files", [])
+                if not f.get("byte_integrity_verified")),
+            "failed": [], "skipped": False, "excluded": [],
+            "config_error": None,
+        }
+        self.storage.save_sanitization(
+            summary, self._mask_docx_input,
+            self._mask_docx_config_path, self._mask_docx_out_root)
+        self.history_changed.emit()
+
+    def _on_mask_docx_failed(self, message: str):
+        self.mask_docx_result_label.setText(message)
+        self._set_running(False)
+        QMessageBox.critical(self, self._("error_title"), message)
+
     def shutdown_thread(self):
         """The window-close wind-down (the notes-page shape)."""
         for thread_attr, worker_attr in (("_mask_thread", "_mask_worker"),
                                          ("_mask_wide_thread",
-                                          "_mask_wide_worker")):
+                                          "_mask_wide_worker"),
+                                         ("_mask_docx_thread",
+                                          "_mask_docx_worker")):
             try:
                 thread = getattr(self, thread_attr, None)
                 running = thread is not None and thread.isRunning()
@@ -16083,6 +16402,64 @@ class MainWindow(QMainWindow):
         self.crowd_verify_result_label.setWordWrap(True)
         crowd_layout.addWidget(self.crowd_verify_result_label)
         self._crowd_verify_target = None
+
+        # -- 2.37.0 (the external-table matching): the engine's link
+        # observation next to the final check.  The two tables are
+        # picked here, the match columns ride one line each (a column
+        # name, or PUBLIC=EXTERNAL when the names differ), and the
+        # settings stay the same anonymization config the page's own
+        # editor carries.  The engine's findings fill the table as they
+        # are: integers and column names, no judgment word, no colour
+        # and no cell value; a refusal surfaces its one-line sentence.
+        self.crowd_match_title_label = QLabel(self._("crowd_match_title"))
+        crowd_layout.addWidget(self.crowd_match_title_label)
+        match_public_row = QHBoxLayout()
+        self.crowd_match_public_label = QLabel(
+            self._("crowd_match_public_label"))
+        self.crowd_match_public_path = QLabel("")
+        self.crowd_match_public_browse = QPushButton(
+            self._("crowd_verify_browse"))
+        self.crowd_match_public_browse.clicked.connect(
+            self.crowd_match_choose_public)
+        match_public_row.addWidget(self.crowd_match_public_label)
+        match_public_row.addWidget(self.crowd_match_public_path, stretch=1)
+        match_public_row.addWidget(self.crowd_match_public_browse)
+        crowd_layout.addLayout(match_public_row)
+        match_ext_row = QHBoxLayout()
+        self.crowd_match_external_label = QLabel(
+            self._("crowd_match_external_label"))
+        self.crowd_match_external_path = QLabel("")
+        self.crowd_match_external_browse = QPushButton(
+            self._("crowd_verify_browse"))
+        self.crowd_match_external_browse.clicked.connect(
+            self.crowd_match_choose_external)
+        match_ext_row.addWidget(self.crowd_match_external_label)
+        match_ext_row.addWidget(self.crowd_match_external_path, stretch=1)
+        match_ext_row.addWidget(self.crowd_match_external_browse)
+        crowd_layout.addLayout(match_ext_row)
+        self.crowd_match_on_edit = QPlainTextEdit()
+        self.crowd_match_on_edit.setPlaceholderText(
+            self._("crowd_match_on_hint"))
+        self.crowd_match_on_edit.setMaximumHeight(72)
+        crowd_layout.addWidget(self.crowd_match_on_edit)
+        match_run_row = QHBoxLayout()
+        self.crowd_match_btn = QPushButton(self._("crowd_match_run"))
+        self.crowd_match_btn.setEnabled(False)
+        self.crowd_match_btn.clicked.connect(self.crowd_start_match)
+        self.crowd_match_status_label = QLabel("")
+        match_run_row.addWidget(self.crowd_match_btn)
+        match_run_row.addWidget(self.crowd_match_status_label, stretch=1)
+        crowd_layout.addLayout(match_run_row)
+        self.crowd_match_result_label = QLabel("")
+        self.crowd_match_result_label.setWordWrap(True)
+        crowd_layout.addWidget(self.crowd_match_result_label)
+        self.crowd_match_table = self._make_table([
+            self._("crowd_match_item_header"),
+            self._("crowd_match_value_header"),
+        ])
+        crowd_layout.addWidget(self.crowd_match_table)
+        self._crowd_match_public = None
+        self._crowd_match_external = None
 
         # v1.0.0 (spec 5.4, D138/D140): the crowd run history lives in
         # the Crowd tab as an 8-column view (newest first) fed by
@@ -17916,6 +18293,15 @@ class MainWindow(QMainWindow):
         self.crowd_verify_browse_btn.setEnabled(not running)
         self.crowd_verify_btn.setEnabled(
             not running and self._crowd_verify_target is not None)
+        # 2.37.0: the matching section follows the same running state
+        self.crowd_match_public_browse.setEnabled(not running)
+        self.crowd_match_external_browse.setEnabled(not running)
+        if running:
+            self.crowd_match_btn.setEnabled(False)
+        else:
+            self._sync_crowd_match_ready()
+        self.crowd_match_status_label.setText(
+            self._("crowd_running") if running else "")
 
     def _on_crowd_dry_run_finished(self, summary):
         self._crowd_last_dry_run = summary
@@ -18086,6 +18472,101 @@ class MainWindow(QMainWindow):
             md=entry.get("min_distinct"),
             bl=entry.get("classes_below_l")))
         self.crowd_verify_result_label.setText("\n".join(lines))
+
+    # ------------------------------------------------------------------
+    # 2.37.0 (the external-table matching): the engine's link
+    # observation on the two picked tables, the settings riding the
+    # page's own config editor.
+    # ------------------------------------------------------------------
+
+    def _crowd_match_pick(self, which):
+        pattern = " ".join("*" + e for e in sorted(CROWD_TABLE_EXTS))
+        path, _ = QFileDialog.getOpenFileName(
+            self, self._("crowd_match_title"), "",
+            self._("crowd_file_filter").format(pattern=pattern))
+        if not path:
+            return
+        setattr(self, which, Path(path))
+        self.crowd_match_public_path.setText(
+            str(self._crowd_match_public) if self._crowd_match_public
+            else "")
+        self.crowd_match_external_path.setText(
+            str(self._crowd_match_external) if self._crowd_match_external
+            else "")
+        self._sync_crowd_match_ready()
+        self.crowd_match_result_label.setText("")
+        self.crowd_match_table.setRowCount(0)
+
+    def crowd_match_choose_public(self):
+        self._crowd_match_pick("_crowd_match_public")
+
+    def crowd_match_choose_external(self):
+        self._crowd_match_pick("_crowd_match_external")
+
+    def _sync_crowd_match_ready(self):
+        ready = (self._crowd_match_public is not None
+                 and self._crowd_match_external is not None)
+        self.crowd_match_btn.setEnabled(ready)
+
+    def crowd_start_match(self):
+        if self._crowd_match_public is None \
+                or self._crowd_match_external is None:
+            return
+        on_texts = [line.strip()
+                    for line in self.crowd_match_on_edit.toPlainText()
+                    .splitlines() if line.strip()]
+        if not on_texts:
+            self.crowd_match_result_label.setText(
+                self._("crowd_match_on_hint"))
+            return
+        self.crowd_match_result_label.setText("")
+        self.crowd_match_table.setRowCount(0)
+        self._crowd_set_running(True)
+        self._crowd_thread = QThread(self)
+        self._crowd_worker = CrowdWorker(
+            "link", None, None, None,
+            link_public=self._crowd_match_public,
+            link_external=self._crowd_match_external,
+            link_on=on_texts,
+            link_config_text=self.crowd_config_edit.toPlainText())
+        self._crowd_worker.moveToThread(self._crowd_thread)
+        self._crowd_thread.started.connect(self._crowd_worker.run)
+        self._crowd_worker.finished.connect(self._on_crowd_match_finished)
+        self._crowd_worker.failed.connect(self._on_crowd_match_failed)
+        self._crowd_worker.finished.connect(self._crowd_thread.quit)
+        self._crowd_worker.failed.connect(self._crowd_thread.quit)
+        self._crowd_thread.finished.connect(self._crowd_thread.deleteLater)
+        self._crowd_thread.start()
+
+    def _on_crowd_match_finished(self, result):
+        self._crowd_set_running(False)
+        if result.get("error"):
+            # the engine's own refusal sentence, one line, as-is
+            self.crowd_match_result_label.setText(result["error"])
+            return
+        rows = crowd_link_rows(result["findings"])
+        table = self.crowd_match_table
+        # the fill rides its own order: sorting stops for the fill and
+        # comes back after it (the history table's convention)
+        table.setSortingEnabled(False)
+        table.setRowCount(len(rows))
+        for r, (key, value) in enumerate(rows):
+            label = QTableWidgetItem(
+                self._(key) if str(key).startswith("crowd_match_")
+                else str(key))
+            cell = QTableWidgetItem(str(value))
+            for item_cell in (label, cell):
+                item_cell.setFlags(item_cell.flags()
+                                   & ~Qt.ItemFlag.ItemIsEditable)
+            table.setItem(r, 0, label)
+            table.setItem(r, 1, cell)
+        table.setSortingEnabled(True)
+        self.crowd_match_result_label.setText("")
+
+    def _on_crowd_match_failed(self, message):
+        self._crowd_set_running(False)
+        self.crowd_match_result_label.setText(message)
+        QMessageBox.critical(self, self._("error_title"), message)
 
 
 def main():

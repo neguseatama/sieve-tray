@@ -12,15 +12,21 @@ Everything here is pure and mechanical, and it answers without Qt
 - ``HELP_INTENTS`` is the one registration table of the purpose
   cards: the id, the Japanese and the English sentence, and the page
   the card moves to.  The order of the table is the order of the
-  cards on the screen.
+  cards on the screen.  The cards join the question search: a
+  question that meets a card's sentence answers with the card's
+  page's chapter, at the chapter's first section.
 - ``chapter_sections`` splits one chapter's body into its ``##``
   sections (the heading and the body under it, in appearance order).
 - ``section_excerpt`` returns the section body's first sentences,
   the body's own text, cut after a fixed sentence count.
 - ``help_answers`` scores the question against every section of the
   chapters the caller hands in, with exact rational numbers, and
-  returns the ranked answers.  The same input always builds the same
-  answers; nothing here reads the clock, the network or a file.
+  returns the ranked answers.  A Japanese (non-ASCII) question
+  matches character pairs; an English question matches word units
+  (a question word meets the manual words that start with it), so a
+  random string's weak pair matches stay out of the English answers.
+  The same input always builds the same answers; nothing here reads
+  the clock, the network or a file.
 
 The vocabulary of the answers is the manual's own words.  The
 searched language is the chapters' language: the caller passes the
@@ -42,11 +48,27 @@ import sieve_tray_manual as manual
 # and the ratio of the weighted matched grams to the question's grams
 # must reach the floor for an answer to come back at all.  The raw
 # matched gram count also carries its own floor, so a short question
-# cannot ride one stray pair of letters into an answer.
+# cannot ride one stray pair of letters into an answer.  The floor is
+# 1/2: a match that rides character pairs alone (the weak matches a
+# random string picks up inside long text) stays below it, while the
+# design questions clear it with room to spare.
 HELP_HEAD_WEIGHT = 2
 HELP_BODY_WEIGHT = 1
-HELP_MATCH_MIN = Fraction(1, 4)
+HELP_MATCH_MIN = Fraction(1, 2)
 HELP_MIN_HITS = 2
+
+# the English question lane: a folded question made of ASCII letters
+# and digits answers on word units instead of character pairs - a
+# question word hits a manual word that starts with it (the question
+# stem "mask" meets the manual's "Masking" and "Masked"), the heading
+# words weigh twice the body words, and the same two floors apply.
+# Word-unit matching keeps the weak pair-only matches out of the
+# English answers.
+_HELP_EN_CHARS = re.compile(r"[a-z0-9]+")
+HELP_EN_HEAD_WEIGHT = 2
+HELP_EN_BODY_WEIGHT = 1
+HELP_EN_MATCH_MIN = Fraction(1, 2)
+HELP_EN_MIN_HITS = 2
 
 # the answer cards: at most three, the excerpt cut after two
 # sentence ends and never longer than the character cap (the cap is
@@ -72,9 +94,16 @@ HELP_INTENTS = (
     {"id": "hide_personal", "page": "mask",
      "ja": "個人情報を隠したい",
      "en": "Hide personal information"},
+    {"id": "hide_word_info", "page": "mask",
+     "ja": "Word 文書のコメントや作成者の情報を消したい",
+     "en": "Remove the comments and the author information of a "
+           "Word document"},
     {"id": "anonymize_table", "page": "crowd",
      "ja": "表を匿名化したい",
      "en": "Anonymize a table"},
+    {"id": "match_tables", "page": "crowd",
+     "ja": "公開する表と手元の表を突き合わせたい",
+     "en": "Match a published table against your own table"},
     {"id": "split_merge_pdf", "page": "pdf",
      "ja": "PDF を分けたい・つなげたい",
      "en": "Split or merge PDF files"},
@@ -195,6 +224,83 @@ def _char_grams(text) -> frozenset:
                      for i in range(len(compact) - 1))
 
 
+def _word_units(text) -> frozenset:
+    """The word-unit set of the folded text: the runs of ASCII letters
+    and digits.  The English lane matches on these instead of the
+    character pairs."""
+    return frozenset(_HELP_EN_CHARS.findall(_match_key(text)))
+
+
+def _is_english_question(folded) -> bool:
+    """True when the folded question is made of ASCII letters, digits
+    and blanks only - the shape the word lane can answer."""
+    return bool(folded.strip()) and all(
+        ("a" <= ch <= "z") or ("0" <= ch <= "9") or ch.isspace()
+        for ch in folded)
+
+
+def _question_lane(question, locale) -> "_Lane":
+    """The lane one question runs on.  The word lane serves the
+    English screen's natural-language questions - a folded question of
+    ASCII letters and digits that carries more than one word; every
+    other question (the Japanese screen's questions, one-word lookups
+    like an acronym, anything with non-ASCII letters) runs the
+    character-pair lane."""
+    english = (str(locale).strip().lower() == "en"
+               and _is_english_question(question)
+               and len(_word_units(question)) > 1)
+    return _Lane(english)
+
+
+class _Lane:
+    """One question's match lane: the question's match set, the set
+    builder for the section texts, and the two weights.  The gram lane
+    (the default, and every question with non-ASCII letters) cuts
+    character pairs; the word lane (a folded question of ASCII letters
+    and digits) matches question words against the manual words that
+    start with them."""
+
+    def __init__(self, english):
+        self.english = bool(english)
+
+    def question_set(self, question) -> frozenset:
+        if self.english:
+            return _word_units(question)
+        return _char_grams(question)
+
+    def text_set(self, text) -> frozenset:
+        if self.english:
+            return _word_units(text)
+        return _char_grams(text)
+
+    def hits(self, qset, text) -> int:
+        """The matched units of one text.  On the word lane a question
+        word hits when a manual word starts with it (the stem
+        "mask" meets "Masking"), so the pair direction flips: the
+        manual words are matched against each question word."""
+        if self.english:
+            units = _HELP_EN_CHARS.findall(_match_key(text))
+            return sum(1 for unit in set(qset)
+                       if any(u.startswith(unit) for u in units))
+        return len(qset & self.text_set(text))
+
+    @property
+    def head_weight(self) -> int:
+        return HELP_EN_HEAD_WEIGHT if self.english else HELP_HEAD_WEIGHT
+
+    @property
+    def body_weight(self) -> int:
+        return HELP_EN_BODY_WEIGHT if self.english else HELP_BODY_WEIGHT
+
+    @property
+    def match_min(self) -> Fraction:
+        return HELP_EN_MATCH_MIN if self.english else HELP_MATCH_MIN
+
+    @property
+    def min_hits(self) -> int:
+        return HELP_EN_MIN_HITS if self.english else HELP_MIN_HITS
+
+
 def help_answers(query, chapters, locale) -> tuple:
     """The answers for one typed question, ranked.
 
@@ -205,14 +311,28 @@ def help_answers(query, chapters, locale) -> tuple:
     language, so the caller's choice of chapters is what keeps a
     Japanese screen free of English sections.
 
-    Every section of every chapter scores once: the question's
-    character 2-grams (after the fold above) match the section's
-    heading grams and body grams, the heading matches count the
-    heading weight and the body matches the body weight, and the
-    score is the weighted matched grams divided by the question's
-    gram count - an exact ``Fraction``, no floating point anywhere.
-    A section answers only when its raw matched gram count reaches
-    ``HELP_MIN_HITS`` and its score reaches ``HELP_MATCH_MIN``.
+    Every section of every chapter scores once: the question's match
+    units (the character 2-grams of the fold above, or the word units
+    of the English lane) meet the section's heading units and body
+    units, the heading matches count the heading weight and the body
+    matches the body weight, and the score is the weighted matched
+    units divided by the question's unit count - an exact
+    ``Fraction``, no floating point anywhere.  A section answers only
+    when its raw matched unit count reaches ``HELP_MIN_HITS`` and its
+    score reaches ``HELP_MATCH_MIN`` (the English lane's own floors).
+
+    The purpose cards join the search: each card's sentence in the
+    screen language scores like a heading, and a card that clears the
+    floors answers with its destination page's chapter - the answer
+    opens the chapter's first section, the manual's own words.  A
+    card's answer and the chapter's own first-section answer are one
+    answer (the higher score stays).
+
+    Sections of one chapter that match at the same strength stand in
+    the chapter's reading order, and the chapter's first section - the
+    one that names what the chapter can do - carries the chapter's
+    best score, so the similar-strength matches meet the chapter at
+    its first section first.
 
     The ranking is the score descending, ties by the chapter's own
     ``order`` ascending, then by the section's appearance order; at
@@ -227,8 +347,9 @@ def help_answers(query, chapters, locale) -> tuple:
     question = _match_key(query).strip()
     if not question:
         return ()
-    q_grams = _char_grams(question)
-    total = len(q_grams)
+    lane = _question_lane(question, locale)
+    q_units = lane.question_set(question)
+    total = len(q_units)
     if total == 0:
         return ()
     answers = []
@@ -237,16 +358,14 @@ def help_answers(query, chapters, locale) -> tuple:
         order = int(chapter["order"])
         for index, section in enumerate(chapter_sections(chapter)):
             heading = str(section["heading"])
-            head_grams = _char_grams(title + " " + heading)
-            body_grams = _char_grams(section["body"])
-            head_hits = len(q_grams & head_grams)
-            body_hits = len(q_grams & body_grams)
+            head_hits = lane.hits(q_units, title + " " + heading)
+            body_hits = lane.hits(q_units, section["body"])
             hits = head_hits + body_hits
-            if hits < HELP_MIN_HITS:
+            if hits < lane.min_hits:
                 continue
-            score = Fraction(HELP_BODY_WEIGHT * body_hits
-                             + HELP_HEAD_WEIGHT * head_hits, total)
-            if score < HELP_MATCH_MIN:
+            score = Fraction(lane.body_weight * body_hits
+                             + lane.head_weight * head_hits, total)
+            if score < lane.match_min:
                 continue
             answers.append({
                 "chapter_id": chapter["chapter_id"],
@@ -258,6 +377,59 @@ def help_answers(query, chapters, locale) -> tuple:
                 "excerpt": section_excerpt(section["body"]),
                 "score": score,
             })
+    # the purpose cards: one registration row per card, scored like a
+    # heading on the same lane; a passing card answers with its page's
+    # chapter's first section
+    page_chapters = {}
+    for chapter in chapters or ():
+        if chapter.get("page"):
+            page_chapters.setdefault(str(chapter["page"]), chapter)
+    for intent in HELP_INTENTS:
+        sentence = str(intent.get(str(locale)) or "")
+        card_hits = lane.hits(q_units, sentence)
+        if card_hits < lane.min_hits:
+            continue
+        card_score = Fraction(lane.head_weight * card_hits, total)
+        if card_score < lane.match_min:
+            continue
+        chapter = page_chapters.get(str(intent["page"]))
+        if chapter is None:
+            continue
+        sections = chapter_sections(chapter)
+        if not sections:
+            continue
+        first = sections[0]
+        answers.append({
+            "chapter_id": chapter["chapter_id"],
+            "page": chapter["page"],
+            "chapter_title": str(chapter["title"]),
+            "chapter_order": int(chapter["order"]),
+            "section_index": 0,
+            "heading": str(first["heading"]),
+            "excerpt": section_excerpt(first["body"]),
+            "score": card_score,
+        })
+    # one answer per chapter and section (a card's answer merges into
+    # the chapter's own first-section answer when both cleared the
+    # floors - the higher score stays)
+    merged = {}
+    for answer in answers:
+        key = (answer["chapter_id"], answer["section_index"])
+        kept = merged.get(key)
+        if kept is None or answer["score"] > kept["score"]:
+            merged[key] = answer
+    answers = list(merged.values())
+    # the chapter's first section carries the chapter's best score, so
+    # the similar-strength matches of one chapter meet the chapter at
+    # its first section first
+    by_chapter = {}
+    for answer in answers:
+        by_chapter.setdefault(answer["chapter_id"], []).append(answer)
+    for group in by_chapter.values():
+        best = max(answer["score"] for answer in group)
+        for answer in group:
+            if answer["section_index"] == 0:
+                answer["score"] = best
     answers.sort(key=lambda a: (-a["score"], a["chapter_order"],
                                 a["section_index"]))
     return tuple(answers[:HELP_ANSWER_LIMIT])

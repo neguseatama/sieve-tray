@@ -61,9 +61,9 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 CROWD_UPSTREAM_VERSION = "0.9.0"
 # v2.33.0: the re-vendor moves to the published 0.10.0 (the verify
 # subcommand joins; every other file keeps its 0.9.0 bytes, measured).
-CROWD_UPSTREAM_VERSION = "0.10.0"
+CROWD_UPSTREAM_VERSION = "0.11.0"
 CLI_090_SHA256 = (
-    "7e8a8af71608d774e44459c9329f051af4fd18df79f31554d544c2ed59f2863e")
+    "cb1c4d934783adb12292051759dc5d643289a0adf3db43a6db26499b042fffef")
 BUILTIN_PACK_SHA = (
     "1fae5827a7048ca1e4b92c7d12792a755f5b21e63d6392bc2a1fbdb4e3dc66c4")
 TEMPLATE_SHA2 = (
@@ -73,13 +73,12 @@ RUN_TABLE_SHA = (
 
 # Every file of upstream sieve_crowd/ at v0.9.0 (sha256 per file).
 PINNED_CROWD_090_SHA256 = {
-    "__init__.py": "9fc27636f82aaa56697c3dea5efc57051866076a182a76ab682c4550f3f931d1",
+    "__init__.py": "320d6462ab0d2253f3870badb8d75306cf89638e201735a0245679d5c3f393a7",
     "__main__.py": "935a1c1166b0c1ea35a82256345000bf2c73ded718d77773bc27a71ecce28f7d",
     "audit.py": "ccbe07c7f0e1a647bea7b64aaa785264b517484961bfdc6e1a62253ac4f21684",
     "chartable.py": "4a01afa04a9678d86a0562ae48a2b578b2dd547247d941762088fcf32405b7a5",
     "chartable_v1.json": "c5ae4757bc9d07a2dcd1507d662460c3412c932d73318e54912569608242e605",
-    "cli.py": "7e8a8af71608d774e44459c9329f051af4fd18df79f31554d544c2ed59f2863e",
-    "verify.py": "70524638a0442761b2baf50d2fc8d4850b953755c0b81504a1710f6cc4e8994d",
+    "cli.py": "cb1c4d934783adb12292051759dc5d643289a0adf3db43a6db26499b042fffef",
     "config.py": "3fc0b1f9e95b7f05c88b4bf00f37faa6f529fd9e1c3fa000c54c137bd16d3a3d",
     "csvio.py": "80a90e8e714093e385a1245e53ab1c83bc942b81c5fb0a1359f817beb2a985b5",
     "derived.py": "2123cc0d4b2ef5dc5e2ecccf718827512278339e7cf3e02379fa4518e82076f8",
@@ -90,6 +89,7 @@ PINNED_CROWD_090_SHA256 = {
     "hintpack_builtin.py": "6af10633a228aa5fd0f58312af63e120ff5d1a72153db1eac22eadd2b281aed9",
     "hints.py": "a0d79c844380a2ac0d21900be0ad7d7d65a64f064266516a5674cf23ff8271d3",
     "jsonio.py": "60a5b1ea05137ad3f6ab710eb11879b19b528658e95452db7c15f98cc8891cd9",
+    "link.py": "e6b7970e034ef19b269563e6a3e326ecc08312f61998ac95706cba996623d35c",
     "measure.py": "21ed70795ae40971c3447674736e58f06c0569cab14b8c3c52d946231b853a15",
     "model.py": "620bb06b38a17a264e01853d7458b0a8fcc9e32ddbb9d4cd547ed8a79a9a6a0f",
     "prng.py": "8e8eefe63cb711c72e5bd2da43ea198245361692796a1529b402d72bc5728594",
@@ -99,6 +99,7 @@ PINNED_CROWD_090_SHA256 = {
     "search.py": "b782ecb5a9c771e325782a6d08bc4081cde21bb1dbc98f00dc94c2e6967efbb4",
     "tableio.py": "cdd8ae2722e1ffb2f18f9e5e084c80a3caffabaac0f37db0fc8970f1b88ff6b4",
     "tabular.py": "b838bf53429320f42c7d4a10be640e233dd41bd2c00648ff56f66530996c9179",
+    "verify.py": "70524638a0442761b2baf50d2fc8d4850b953755c0b81504a1710f6cc4e8994d",
     "xlsx_reader.py": "a7c6e8c3a4aa6dad1d56fcaf9b457ab3aad7d995781e529a3886e215fdee4da9",
     "xmlio.py": "640eb6c9714f8b3396f175d5e1a3b36ada9d9e852d5943036ef1722dde3cebac",
 }
@@ -119,9 +120,11 @@ REDACT_UPSTREAM_VERSION = "0.12.0"
 # v2.33.0: the re-vendor moves to the published 0.13.0 (the folder
 # processing joins; the single-file path keeps its 0.12.0 outputs,
 # measured).
-REDACT_UPSTREAM_VERSION = "0.13.0"
+# v2.37.0: the re-vendor moves to the published 0.14.0 (the folder
+# default extensions gain .docx).
+REDACT_UPSTREAM_VERSION = "0.14.0"
 REDACT_0100_SHA256 = (
-    "5c7027d39bd76d6912652914a95457bf096153c68bdefc52b7ee39b130968981")
+    "4fcd4c1b2dfb02f47aab6d61fb330ce3305dbcb73f67b6ddaf63154264e0d806")
 
 # Golden molds (TR3-T03): the TR2-T04/T05 values, which also hold on the
 # v1.2.0 base (160 passed includes them) and must keep holding after the
@@ -1135,8 +1138,8 @@ class TR3_T18_DependencyFloorsStayPublished(unittest.TestCase):
         # file hits resolves by the shortest vault path).
         self.assertEqual(
             proj["dependencies"],
-            ["sieve-lens[pdf,html-css-full]>=0.25.0", "sieve-scope>=1.5.0",
-             "sieve-referee>=1.6.0", "sieve-notes>=0.26.0",
+            ["sieve-lens[pdf,html-css-full]>=0.26.0", "sieve-scope>=1.5.0",
+             "sieve-referee>=1.6.0", "sieve-notes>=0.26.2",
              "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"])
         gui = proj["optional-dependencies"]["gui"]
         self.assertIn("Pillow>=10.0", gui)
@@ -1149,7 +1152,7 @@ class TR3_T19_Version140(unittest.TestCase):
     referee 1.6.0)."""
 
     def test_version_is_140(self):
-        self.assertEqual(sieve_tray.__version__, "2.36.0")
+        self.assertEqual(sieve_tray.__version__, "2.37.0")
 
     def test_changelog_has_140(self):
         text = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")

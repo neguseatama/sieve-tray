@@ -579,7 +579,9 @@ def test_t14_dependency_floors_are_published_versions():
     # published 0.24.0 (the structured kind fields ride it).
     # v2.33.0 (the Markdown comment observation): the floor moves to
     # the published 0.25.0.
-    assert '"sieve-lens[pdf,html-css-full]>=0.25.0"' in text
+    # v2.37.0 (the Office observation): the floor moves to the
+    # published 0.26.0.
+    assert '"sieve-lens[pdf,html-css-full]>=0.26.0"' in text
     assert '"sieve-scope>=1.5.0"' in text
     assert '"sieve-referee>=1.6.0"' in text
 
@@ -665,7 +667,7 @@ def test_t15_golden_mold_v130_unchanged():
 # ---------------------------------------------------------------------------
 
 def test_t16_version_pins():
-    assert sieve_tray.__version__ == "2.36.0"
+    assert sieve_tray.__version__ == "2.37.0"
     # pyproject keeps the single-source wiring (dynamic version read
     # from sieve_tray.__version__)
     text = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")

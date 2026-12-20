@@ -142,14 +142,14 @@ def test_hp_t02_the_questions_rank_the_manuals_own_sections():
         for answer in answers:
             assert isinstance(answer["score"], Fraction)
             assert answer["score"] >= help_mod.HELP_MATCH_MIN
-    # the measured ranking: the personal-information question reads
-    # the gate chapter first - the gate chapter's own sentences carry
-    # the words, and the masking chapter's text talks about hiding
-    # without the personal-information wording.  The purpose card
-    # carries the intent itself; the answer cards stay the manual's
-    # own words.
+    # the measured ranking: the personal-information question meets
+    # the purpose card's own sentence (the card's wording joins the
+    # search), so the answer opens the masking chapter - the chapter
+    # the card points at - at its first section, the manual's own
+    # words.
     answers = help_mod.help_answers("個人情報を隠したい", ja, "ja")
-    assert answers[0]["page"] == "gate", answers[0]
+    assert answers[0]["page"] == "mask", answers[0]
+    assert answers[0]["section_index"] == 0, answers[0]
     # the excerpt is the section body's own text (verbatim, in the
     # chapter the answer names)
     by_id = _load_chapters(JA_DIR)
@@ -199,7 +199,7 @@ def test_hp_t03_ranking_ties_floor_and_the_empty_input(tmp_path):
 
 def test_hp_t04_intent_registration_ties_to_the_pages():
     intents = help_mod.HELP_INTENTS
-    assert 8 <= len(intents) <= 12
+    assert 8 <= len(intents) <= 14
     ids = [i["id"] for i in intents]
     assert len(set(ids)) == len(ids)
     page_keys = [d["key"] for d in gui.PAGE_DEFS if d["kind"] == "page"]

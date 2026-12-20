@@ -65,15 +65,18 @@ jobs:
           # 2.33.0 (the whole-folder masking): the re-vendor moves the
           # bundled sieve_redact.py to the published 0.13.0 sdist and
           # refreshes the pin - the reference below moves with it.
+          # 2.37.0 (the Word masking): the re-vendor moves the bundled
+          # sieve_redact.py to the published 0.14.0 sdist and refreshes
+          # the pin - the reference below moves with it.
           import hashlib, io, json, pathlib, re, sys, tarfile
           import urllib.request
           meta = json.load(urllib.request.urlopen(
-              "https://pypi.org/pypi/sieve-redact/0.13.0/json"))
+              "https://pypi.org/pypi/sieve-redact/0.14.0/json"))
           sdist = None
           for f in meta["urls"]:
               if f["filename"].endswith(".tar.gz"):
                   sdist = f
-          assert sdist is not None, "no sdist on the 0.13.0 release"
+          assert sdist is not None, "no sdist on the 0.14.0 release"
           blob = urllib.request.urlopen(sdist["url"]).read()
           got = hashlib.sha256(blob).hexdigest()
           assert got == sdist["digests"]["sha256"], (

@@ -129,6 +129,10 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "detail_not_detected": "Not detected",
         "detail_section_label": "Details",
         "detail_no_extra_info": "No additional details.",
+        "detail_office_section": "Office document observation",
+        "office_kind_header": "Kind",
+        "office_position_header": "Position",
+        "office_count_header": "Count",
         "detail_scores_label": "Scores:",
         "detail_reason_label": "Reason (from the engine, Japanese only):",
         "detail_doc_title": "Document Detail: {name}",
@@ -234,9 +238,64 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "mask_folder_redactions_header": "Masked items",
         "mask_folder_integrity_header": "Integrity check",
         "mask_folder_integrity_fail": "FAILED",
+        # 2.37.0 (the Word document masking): one .docx or a folder of
+        # them, the same rules file as the other lanes; the two keep
+        # choices ride the engine's own flags and stay off by default.
+        # The receipt item rows follow the receipt's docx block's own
+        # words; the part words (body, footnotes, ...) are the engine's
+        # own and show as they are.
+        "mask_docx_label": "Mask a Word document (.docx) through the "
+                           "same rules file. Choose one file or a "
+                           "folder: a file writes a new .docx into the "
+                           "export folder (an output of the same name "
+                           "is replaced), a folder runs the "
+                           "whole-folder masking.",
+        "mask_docx_input_label": "Word document (.docx) or folder",
+        "mask_docx_file_browse": "Choose a .docx...",
+        "mask_keep_properties": "Keep the document properties",
+        "mask_keep_properties_tooltip": "When on, the output keeps the "
+                                        "document properties (the author "
+                                        "and the last modifier among "
+                                        "them). Off - the default - "
+                                        "empties them.",
+        "mask_keep_comments": "Keep the comments",
+        "mask_keep_comments_tooltip": "When on, the comments stay and "
+                                      "their text is masked through the "
+                                      "same rules. Off - the default - "
+                                      "removes them.",
+        "mask_docx_run_button": "Run the Word document",
+        "mask_docx_failed": "Word document masking failed (rc {rc})",
+        "mask_docx_item_header": "Item",
+        "mask_docx_value_header": "Value",
+        "mask_docx_item_removed_comments": "Comments removed",
+        "mask_docx_item_removed_revisions": "Revisions accepted",
+        "mask_docx_item_emptied_properties": "Properties emptied",
+        "mask_docx_item_unprocessed_parts": "Parts not processed",
+        "mask_docx_item_integrity": "docx integrity",
+        "mask_docx_integrity_ok": "verified",
+        "mask_docx_integrity_bad": "NOT verified",
+        "mask_docx_item_residue": "Pattern residue in the output",
         "crowd_tab": "Anonymize Tables",
         "crowd_file_select": "Select data file",
         "crowd_file_filter": "Table Files ({pattern});;All Files (*)",
+        # 2.37.0 (the external-table matching): the words follow the
+        # engine's own findings keys and its report lines.
+        "crowd_match_title": "Matching against an external table",
+        "crowd_match_public_label": "Published table",
+        "crowd_match_external_label": "External table",
+        "crowd_match_on_hint": "One match column per line: COLUMN, or "
+                               "PUBLIC=EXTERNAL when the names differ.",
+        "crowd_match_run": "Run the matching",
+        "crowd_match_item_header": "Item",
+        "crowd_match_value_header": "Value",
+        "crowd_match_public_rows": "Public table rows",
+        "crowd_match_external_rows": "External table rows",
+        "crowd_match_on": "Matched columns",
+        "crowd_match_zero": "Rows matching 0 external rows",
+        "crowd_match_one": "Rows matching exactly 1 external row",
+        "crowd_match_two": "Rows matching 2 or more external rows",
+        "crowd_match_share": "Single-match share (per mille)",
+        "crowd_match_loo": "Single-match rows without one column",
         "crowd_notes_label": "Engine notices",
         "crowd_refusal_not_regular_file": "Not a regular file",
         "crowd_refusal_file_too_large": "File too large",
@@ -2305,6 +2364,10 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "detail_not_detected": "検出なし",
         "detail_section_label": "詳細",
         "detail_no_extra_info": "追加の詳細情報はありません。",
+        "detail_office_section": "Office 文書の観測",
+        "office_kind_header": "種別",
+        "office_position_header": "位置",
+        "office_count_header": "件数",
         "detail_scores_label": "スコア:",
         "detail_reason_label": "理由（エンジンからの出力、日本語のみ）:",
         "detail_doc_title": "ドキュメントの詳細: {name}",
@@ -2404,9 +2467,61 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "mask_folder_redactions_header": "マスキング数",
         "mask_folder_integrity_header": "整合の確認結果",
         "mask_folder_integrity_fail": "失敗",
+        # 2.37.0（Word 文書のマスキング）：.docx を 1 つかフォルダを、
+        # ほかの処理と同じルールのファイルで処理する。残す 2 つの選択は
+        # エンジンの旗号に乗り、既定はオフ。受領書の項目の行は、受領書の
+        # docx の項の語のとおり。部品の語（body・footnotes など）は
+        # エンジンの語のままで出る。
+        "mask_docx_label": "Word 文書（.docx）を、ほかの処理と同じルールの"
+                           "ファイルでマスクします。入力は 1 つのファイルか"
+                           "フォルダ: ファイルのときは書き出しフォルダに新しい"
+                           " .docx を出力し（同じ名前の出力があれば置き換えます）、"
+                           "フォルダのときはフォルダ全体のマスキングとして"
+                           "動きます。",
+        "mask_docx_input_label": "Word 文書（.docx）またはフォルダ",
+        "mask_docx_file_browse": ".docx を選ぶ...",
+        "mask_keep_properties": "文書のプロパティを残す",
+        "mask_keep_properties_tooltip": "オンのとき、出力にも文書のプロパティ"
+                                        "（作成者・最終更新者など）が残ります。"
+                                        "既定のオフでは、プロパティを空にして"
+                                        "出力します。",
+        "mask_keep_comments": "コメントを残す",
+        "mask_keep_comments_tooltip": "オンのとき、コメントも残り、コメントの中も"
+                                      "同じ規則でマスキングします。既定のオフでは、"
+                                      "コメントを除いて出力します。",
+        "mask_docx_run_button": "Word 文書を実行",
+        "mask_docx_failed": "Word 文書のマスキングが失敗しました（rc {rc}）",
+        "mask_docx_item_header": "項目",
+        "mask_docx_value_header": "値",
+        "mask_docx_item_removed_comments": "除いたコメント",
+        "mask_docx_item_removed_revisions": "承諾した変更履歴",
+        "mask_docx_item_emptied_properties": "空にしたプロパティ",
+        "mask_docx_item_unprocessed_parts": "処理しなかった部品",
+        "mask_docx_item_integrity": "docx 完全性",
+        "mask_docx_integrity_ok": "検証済み",
+        "mask_docx_integrity_bad": "未検証",
+        "mask_docx_item_residue": "出力内パターン残留",
         "crowd_tab": "表の匿名化",
         "crowd_file_select": "データファイルを選択",
         "crowd_file_filter": "表ファイル ({pattern});;すべてのファイル (*)",
+        # 2.37.0（外部の表との突き合わせ）：語はエンジンの答えの項目と
+        # 報告行のとおり。
+        "crowd_match_title": "外部の表との突き合わせ",
+        "crowd_match_public_label": "公開する表",
+        "crowd_match_external_label": "外部の表",
+        "crowd_match_on_hint": "1 行に 1 列: 列名、または名前が違うときは "
+                               "公開側=外部側。",
+        "crowd_match_run": "突き合わせを実行",
+        "crowd_match_item_header": "項目",
+        "crowd_match_value_header": "値",
+        "crowd_match_public_rows": "公開する表の行数",
+        "crowd_match_external_rows": "外部の表の行数",
+        "crowd_match_on": "突き合わせの列",
+        "crowd_match_zero": "外部の 0 行に一致する行",
+        "crowd_match_one": "外部の 1 行にだけ一致する行",
+        "crowd_match_two": "外部の 2 行以上に一致する行",
+        "crowd_match_share": "1 件一致の割合（千分率）",
+        "crowd_match_loo": "列を 1 つ除いたときの 1 件一致の行",
         "crowd_notes_label": "エンジンの通知",
         "crowd_refusal_not_regular_file": "通常のファイルではありません",
         "crowd_refusal_file_too_large": "ファイルが大きすぎます",
@@ -4239,6 +4354,58 @@ TEXT_AXIS_LABELS = {
         "H4": "Cluster Membership（3件以上のクラスタ所属）",
     },
 }
+
+# 2.37.0: the office evidence kinds' own explanations, one entry per
+# word of the engine's closed OFFICE_EVIDENCE_KINDS vocabulary (the
+# words themselves are read from the engine at run time - this table
+# only carries the two languages' explanations, and a word without an
+# entry here shows on its own).
+OFFICE_KIND_LABELS = {
+    "en": {
+        "docx_comment": "Comment in a Word document",
+        "docx_insertion": "Tracked insertion in a Word document",
+        "docx_field": "Field in a Word document",
+        "docx_property": "Property of a Word document",
+        "xlsx_hidden_sheet": "Hidden sheet in a workbook",
+        "xlsx_hidden_row": "Hidden row in a sheet",
+        "xlsx_hidden_col": "Hidden column in a sheet",
+        "xlsx_comment": "Cell note in a sheet",
+        "xlsx_defined_name": "Defined name in a workbook",
+        "xlsx_property": "Property of a workbook",
+        "pptx_note": "Slide note",
+        "pptx_hidden_slide": "Hidden slide",
+        "pptx_shape_out_of_bounds": "Shape outside the slide",
+        "pptx_comment": "Comment on a slide",
+        "pptx_property": "Property of a presentation",
+    },
+    "ja": {
+        "docx_comment": "Word 文書のコメント",
+        "docx_insertion": "Word 文書の変更履歴の挿入",
+        "docx_field": "Word 文書のフィールド",
+        "docx_property": "Word 文書のプロパティ",
+        "xlsx_hidden_sheet": "ブックの非表示シート",
+        "xlsx_hidden_row": "シートの非表示行",
+        "xlsx_hidden_col": "シートの非表示列",
+        "xlsx_comment": "シートのセルのメモ",
+        "xlsx_defined_name": "ブックの定義名",
+        "xlsx_property": "ブックのプロパティ",
+        "pptx_note": "スライドのノート",
+        "pptx_hidden_slide": "非表示スライド",
+        "pptx_shape_out_of_bounds": "スライドの外の図形",
+        "pptx_comment": "スライドのコメント",
+        "pptx_property": "プレゼンテーションのプロパティ",
+    },
+}
+
+
+def office_kind_label(word: str, lang: str) -> str:
+    """The one-cell text of an office-kind row: the engine's own word,
+    with the language's explanation when the table carries it."""
+    explanation = OFFICE_KIND_LABELS.get(normalize_language(lang),
+                                         {}).get(str(word))
+    if explanation:
+        return "%s (%s)" % (word, explanation)
+    return str(word)
 
 
 def normalize_language(lang: str) -> str:
