@@ -1504,6 +1504,81 @@ def crowd_verify(header, rows, cfg) -> dict:
 
 
 # ---------------------------------------------------------------------------
+# 2.37.0 (the external-table matching): the crowd page runs the vendored
+# engine's link observation - how many rows of the published table match
+# the rows of one external table, on the named columns.  Observation
+# only: the engine's own findings come back unchanged, and Tray displays
+# them without a judgment word, a colour or a cell value.
+# ---------------------------------------------------------------------------
+
+def crowd_link_findings(public_path, external_path, on_texts,
+                        config_text) -> dict:
+    """Run the vendored Crowd engine's link observation (the matching
+    section of the crowd page).
+
+    Both tables are read through crowd_read_table like every other
+    crowd lane; the settings ride the anonymization config text the
+    page's own editor carries (the same file the measure and run lanes
+    parse).  The engine's findings dict comes back unchanged under
+    `findings`; a refusal (an unreadable input, a configuration or a
+    column mismatch) surfaces the engine's own one-line sentence as-is
+    in `error`, and nothing else runs.  The observation is the
+    engine's own answer, displayed as it is - no Tray-side matching."""
+    from sieve_crowd.link import link_table
+    from sieve_crowd import ConfigError, InputError
+    try:
+        pub_header, pub_rows, _notices = crowd_read_table(
+            Path(public_path))
+        ext_header, ext_rows, _notices = crowd_read_table(
+            Path(external_path))
+        cfg = crowd_parse_config(config_text)
+        findings = link_table(pub_header, pub_rows, ext_header, ext_rows,
+                              cfg, [str(t) for t in on_texts])
+    except (ConfigError, InputError) as exc:
+        return {"error": str(exc)}
+    except OSError as exc:
+        return {"error": "cannot read the input (%s)" % exc.strerror}
+    return {"findings": findings}
+
+
+def crowd_link_pair_text(pair) -> str:
+    """One matched column's display text: the column name, or the
+    PUBLIC=EXTERNAL form when the names differ (the engine's own pair
+    shape, read - never reworded)."""
+    table, external = pair.get("table"), pair.get("external")
+    if table == external:
+        return str(table)
+    return "%s=%s" % (table, external)
+
+
+def crowd_link_rows(findings) -> list:
+    """The matching display rows, in the findings' own order: the two
+    tables' row counts, the matched columns, the 0 / 1 / 2-or-more
+    match counts, the single-match share in per mille and, when the
+    engine answers them, the leave-one-out rows (the engine's own
+    column names as the labels).  Integers and column names only - no
+    judgment word and no cell value."""
+    matches = findings.get("matches") or {}
+    rows = [
+        ("crowd_match_public_rows", findings.get("public_records")),
+        ("crowd_match_external_rows", findings.get("external_records")),
+        ("crowd_match_on", ", ".join(crowd_link_pair_text(p)
+                                     for p in findings.get("on") or [])),
+        ("crowd_match_zero", matches.get("zero")),
+        ("crowd_match_one", matches.get("one")),
+        ("crowd_match_two", matches.get("two_or_more")),
+        ("crowd_match_share", findings.get("one_match_permille")),
+    ]
+    leave_one_out = findings.get("leave_one_out") or []
+    if leave_one_out:
+        rows.append(("crowd_match_loo", ""))
+        for entry in leave_one_out:
+            rows.append((str(entry.get("without")),
+                         entry.get("single_match")))
+    return rows
+
+
+# ---------------------------------------------------------------------------
 # v1.4.0 (design §3.1): the table observation (scan).  The Crowd tab can
 # open Crowd 0.9.0's one-page HTML view of the current table in the
 # system browser.  Tray never post-processes the bytes: the vendored CLI

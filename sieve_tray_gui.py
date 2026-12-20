@@ -206,6 +206,9 @@ from sieve_tray import (
     # display rows (the docx block's own words, nothing recomputed).
     mask_docx_run,
     docx_receipt_rows,
+    # 2.37.0: the external-table matching's display rows (the
+    # findings' own keys, nothing recomputed).
+    crowd_link_rows,
 )
 from sieve_crowd import ConfigError, InputError, Role, parse_key
 from sieve_crowd.hints import hint as crowd_hint
@@ -736,16 +739,23 @@ class CrowdWorker(QObject):
     v2.33.0: the "verify" mode runs the engine's final check on the
     table file the verify target names (read through the same input
     layer, checked with the same config the measure/run lanes parse) -
-    the worker reads none of the widgets."""
+    the worker reads none of the widgets.
+
+    2.37.0: the "link" mode runs the engine's external-table matching
+    on the two table files the section names (the same input layer, the
+    same config text the page's own editor carries) - the engine's own
+    findings come back unchanged, a refusal as its one-line sentence."""
 
     progress = Signal(str)
     finished = Signal(object)   # crowd summary dict
     failed = Signal(str)
 
     def __init__(self, mode: str, header, rows, cfg, *, io=None,
-                 output_path=None, lang="en", verify_path=None):
+                 output_path=None, lang="en", verify_path=None,
+                 link_public=None, link_external=None, link_on=None,
+                 link_config_text=None):
         super().__init__()
-        self.mode = mode                # "dry_run" | "run" | "verify"
+        self.mode = mode    # "dry_run" | "run" | "verify" | "link"
         self.header = header
         self.rows = rows
         self.cfg = cfg
@@ -753,6 +763,10 @@ class CrowdWorker(QObject):
         self.output_path = output_path
         self.lang = lang
         self.verify_path = verify_path
+        self.link_public = link_public
+        self.link_external = link_external
+        self.link_on = link_on
+        self.link_config_text = link_config_text
 
     def run(self):
         try:
@@ -764,6 +778,11 @@ class CrowdWorker(QObject):
                 header, rows, _notices = crowd_read_table(
                     Path(self.verify_path))
                 summary = crowd_verify(header, rows, self.cfg)
+            elif self.mode == "link":
+                from sieve_tray import crowd_link_findings
+                summary = crowd_link_findings(
+                    self.link_public, self.link_external, self.link_on,
+                    self.link_config_text)
             else:
                 summary = crowd_anonymize(self.header, self.rows, self.cfg,
                                           io=self.io,
@@ -16384,6 +16403,64 @@ class MainWindow(QMainWindow):
         crowd_layout.addWidget(self.crowd_verify_result_label)
         self._crowd_verify_target = None
 
+        # -- 2.37.0 (the external-table matching): the engine's link
+        # observation next to the final check.  The two tables are
+        # picked here, the match columns ride one line each (a column
+        # name, or PUBLIC=EXTERNAL when the names differ), and the
+        # settings stay the same anonymization config the page's own
+        # editor carries.  The engine's findings fill the table as they
+        # are: integers and column names, no judgment word, no colour
+        # and no cell value; a refusal surfaces its one-line sentence.
+        self.crowd_match_title_label = QLabel(self._("crowd_match_title"))
+        crowd_layout.addWidget(self.crowd_match_title_label)
+        match_public_row = QHBoxLayout()
+        self.crowd_match_public_label = QLabel(
+            self._("crowd_match_public_label"))
+        self.crowd_match_public_path = QLabel("")
+        self.crowd_match_public_browse = QPushButton(
+            self._("crowd_verify_browse"))
+        self.crowd_match_public_browse.clicked.connect(
+            self.crowd_match_choose_public)
+        match_public_row.addWidget(self.crowd_match_public_label)
+        match_public_row.addWidget(self.crowd_match_public_path, stretch=1)
+        match_public_row.addWidget(self.crowd_match_public_browse)
+        crowd_layout.addLayout(match_public_row)
+        match_ext_row = QHBoxLayout()
+        self.crowd_match_external_label = QLabel(
+            self._("crowd_match_external_label"))
+        self.crowd_match_external_path = QLabel("")
+        self.crowd_match_external_browse = QPushButton(
+            self._("crowd_verify_browse"))
+        self.crowd_match_external_browse.clicked.connect(
+            self.crowd_match_choose_external)
+        match_ext_row.addWidget(self.crowd_match_external_label)
+        match_ext_row.addWidget(self.crowd_match_external_path, stretch=1)
+        match_ext_row.addWidget(self.crowd_match_external_browse)
+        crowd_layout.addLayout(match_ext_row)
+        self.crowd_match_on_edit = QPlainTextEdit()
+        self.crowd_match_on_edit.setPlaceholderText(
+            self._("crowd_match_on_hint"))
+        self.crowd_match_on_edit.setMaximumHeight(72)
+        crowd_layout.addWidget(self.crowd_match_on_edit)
+        match_run_row = QHBoxLayout()
+        self.crowd_match_btn = QPushButton(self._("crowd_match_run"))
+        self.crowd_match_btn.setEnabled(False)
+        self.crowd_match_btn.clicked.connect(self.crowd_start_match)
+        self.crowd_match_status_label = QLabel("")
+        match_run_row.addWidget(self.crowd_match_btn)
+        match_run_row.addWidget(self.crowd_match_status_label, stretch=1)
+        crowd_layout.addLayout(match_run_row)
+        self.crowd_match_result_label = QLabel("")
+        self.crowd_match_result_label.setWordWrap(True)
+        crowd_layout.addWidget(self.crowd_match_result_label)
+        self.crowd_match_table = self._make_table([
+            self._("crowd_match_item_header"),
+            self._("crowd_match_value_header"),
+        ])
+        crowd_layout.addWidget(self.crowd_match_table)
+        self._crowd_match_public = None
+        self._crowd_match_external = None
+
         # v1.0.0 (spec 5.4, D138/D140): the crowd run history lives in
         # the Crowd tab as an 8-column view (newest first) fed by
         # load_crowd_runs; refreshed at startup and after each run.
@@ -18216,6 +18293,15 @@ class MainWindow(QMainWindow):
         self.crowd_verify_browse_btn.setEnabled(not running)
         self.crowd_verify_btn.setEnabled(
             not running and self._crowd_verify_target is not None)
+        # 2.37.0: the matching section follows the same running state
+        self.crowd_match_public_browse.setEnabled(not running)
+        self.crowd_match_external_browse.setEnabled(not running)
+        if running:
+            self.crowd_match_btn.setEnabled(False)
+        else:
+            self._sync_crowd_match_ready()
+        self.crowd_match_status_label.setText(
+            self._("crowd_running") if running else "")
 
     def _on_crowd_dry_run_finished(self, summary):
         self._crowd_last_dry_run = summary
@@ -18386,6 +18472,101 @@ class MainWindow(QMainWindow):
             md=entry.get("min_distinct"),
             bl=entry.get("classes_below_l")))
         self.crowd_verify_result_label.setText("\n".join(lines))
+
+    # ------------------------------------------------------------------
+    # 2.37.0 (the external-table matching): the engine's link
+    # observation on the two picked tables, the settings riding the
+    # page's own config editor.
+    # ------------------------------------------------------------------
+
+    def _crowd_match_pick(self, which):
+        pattern = " ".join("*" + e for e in sorted(CROWD_TABLE_EXTS))
+        path, _ = QFileDialog.getOpenFileName(
+            self, self._("crowd_match_title"), "",
+            self._("crowd_file_filter").format(pattern=pattern))
+        if not path:
+            return
+        setattr(self, which, Path(path))
+        self.crowd_match_public_path.setText(
+            str(self._crowd_match_public) if self._crowd_match_public
+            else "")
+        self.crowd_match_external_path.setText(
+            str(self._crowd_match_external) if self._crowd_match_external
+            else "")
+        self._sync_crowd_match_ready()
+        self.crowd_match_result_label.setText("")
+        self.crowd_match_table.setRowCount(0)
+
+    def crowd_match_choose_public(self):
+        self._crowd_match_pick("_crowd_match_public")
+
+    def crowd_match_choose_external(self):
+        self._crowd_match_pick("_crowd_match_external")
+
+    def _sync_crowd_match_ready(self):
+        ready = (self._crowd_match_public is not None
+                 and self._crowd_match_external is not None)
+        self.crowd_match_btn.setEnabled(ready)
+
+    def crowd_start_match(self):
+        if self._crowd_match_public is None \
+                or self._crowd_match_external is None:
+            return
+        on_texts = [line.strip()
+                    for line in self.crowd_match_on_edit.toPlainText()
+                    .splitlines() if line.strip()]
+        if not on_texts:
+            self.crowd_match_result_label.setText(
+                self._("crowd_match_on_hint"))
+            return
+        self.crowd_match_result_label.setText("")
+        self.crowd_match_table.setRowCount(0)
+        self._crowd_set_running(True)
+        self._crowd_thread = QThread(self)
+        self._crowd_worker = CrowdWorker(
+            "link", None, None, None,
+            link_public=self._crowd_match_public,
+            link_external=self._crowd_match_external,
+            link_on=on_texts,
+            link_config_text=self.crowd_config_edit.toPlainText())
+        self._crowd_worker.moveToThread(self._crowd_thread)
+        self._crowd_thread.started.connect(self._crowd_worker.run)
+        self._crowd_worker.finished.connect(self._on_crowd_match_finished)
+        self._crowd_worker.failed.connect(self._on_crowd_match_failed)
+        self._crowd_worker.finished.connect(self._crowd_thread.quit)
+        self._crowd_worker.failed.connect(self._crowd_thread.quit)
+        self._crowd_thread.finished.connect(self._crowd_thread.deleteLater)
+        self._crowd_thread.start()
+
+    def _on_crowd_match_finished(self, result):
+        self._crowd_set_running(False)
+        if result.get("error"):
+            # the engine's own refusal sentence, one line, as-is
+            self.crowd_match_result_label.setText(result["error"])
+            return
+        rows = crowd_link_rows(result["findings"])
+        table = self.crowd_match_table
+        # the fill rides its own order: sorting stops for the fill and
+        # comes back after it (the history table's convention)
+        table.setSortingEnabled(False)
+        table.setRowCount(len(rows))
+        for r, (key, value) in enumerate(rows):
+            label = QTableWidgetItem(
+                self._(key) if str(key).startswith("crowd_match_")
+                else str(key))
+            cell = QTableWidgetItem(str(value))
+            for item_cell in (label, cell):
+                item_cell.setFlags(item_cell.flags()
+                                   & ~Qt.ItemFlag.ItemIsEditable)
+            table.setItem(r, 0, label)
+            table.setItem(r, 1, cell)
+        table.setSortingEnabled(True)
+        self.crowd_match_result_label.setText("")
+
+    def _on_crowd_match_failed(self, message):
+        self._crowd_set_running(False)
+        self.crowd_match_result_label.setText(message)
+        QMessageBox.critical(self, self._("error_title"), message)
 
 
 def main():
