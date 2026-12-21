@@ -547,7 +547,7 @@ def test_t13_readme_first_launch_section_en_ja():
     ja = (REPO_ROOT / "README.ja.md").read_text(encoding="utf-8")
     assert any(line.startswith("## ") and "First launch" in line
                for line in en.splitlines())
-    assert any(line.startswith("## ") and "初回起動" in line
+    assert any(line.startswith("## ") and "はじめて起動するとき" in line
                for line in ja.splitlines())
     en_heads = [line for line in en.splitlines()
                 if line.startswith("## ")]
@@ -667,7 +667,7 @@ def test_t15_golden_mold_v130_unchanged():
 # ---------------------------------------------------------------------------
 
 def test_t16_version_pins():
-    assert sieve_tray.__version__ == "2.37.0"
+    assert sieve_tray.__version__ == "2.38.0"
     # pyproject keeps the single-source wiring (dynamic version read
     # from sieve_tray.__version__)
     text = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
