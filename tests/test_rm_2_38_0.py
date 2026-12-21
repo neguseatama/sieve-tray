@@ -191,3 +191,60 @@ class TestScreenNames:
             intro = _read(name).split("\n## ", 1)[0]
             assert "new in" not in intro.lower(), name
             assert "新登場" not in intro, name
+
+
+class TestCaptureSamples:
+    """The bundled office pack: the capture's fixed data (the pack
+    regenerates byte-identical, and the pages' observations read it)."""
+
+    def test_office_pack_rebuilds_byte_identical(self, tmp_path):
+        import subprocess
+        import sys
+        gen = ROOT / "samples" / "office" / "generate.py"
+        outs = []
+        for name in ("a", "b"):
+            out = tmp_path / name
+            proc = subprocess.run(
+                [sys.executable, str(gen), str(out)],
+                capture_output=True, text=True)
+            assert proc.returncode == 0, proc.stderr
+            outs.append(out)
+        names = ("survey.xlsx", "talk.pptx", "minutes.docx", "rules.txt",
+                 "key.txt", "published.csv", "external.csv", "handout.pdf")
+        for name in names:
+            first = (outs[0] / name).read_bytes()
+            assert first == (outs[1] / name).read_bytes(), name
+
+    def test_office_pack_answers_the_office_observation(self):
+        from sieve_lens import SieveLensEngine
+        engine = SieveLensEngine()
+        office = engine.observe(
+            ROOT / "samples" / "office" / "survey.xlsx").evidence["office"]
+        kinds = {row.split(": ")[1] for row in office}
+        assert "xlsx_hidden_sheet" in kinds
+        assert "xlsx_comment" in kinds
+        assert "xlsx_property" in kinds
+
+
+class TestGateRun:
+    """The gate page's run button (the capture drives the same path)."""
+
+    def test_gate_page_run_answers_the_log(self, tmp_path):
+        import shutil
+        from sieve_tray_gui import MainWindow
+        from sieve_tray_storage import Storage
+        shutil.copytree(ROOT / "samples" / "gate", tmp_path / "in")
+        win = MainWindow(storage=Storage(str(tmp_path / "history.db")),
+                         lang="en")
+        try:
+            gate = win.gate_page
+            gate.gate_input_edit.setText(str(tmp_path / "in"))
+            gate.gate_output_edit.setText(str(tmp_path / "out"))
+            gate.run_gate()
+            log = gate.gate_log.toPlainText()
+            assert "Gate finished." in log, log[-400:]
+            assert "handoff/gate-receipt.json" in log, log[-400:]
+            gate.verify_receipt()
+            assert "Verification:" in gate.gate_log.toPlainText()
+        finally:
+            win.close()
