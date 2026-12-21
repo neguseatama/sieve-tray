@@ -27,7 +27,7 @@ python3 sieve_tray.py check docs
 ```yaml
 repos:
   - repo: https://github.com/neguseatama/sieve-tray
-    rev: v2.38.0
+    rev: v2.38.1
     hooks:
       - id: sieve-check
 ```
@@ -37,7 +37,7 @@ repos:
 GitHub Actions のワークフローからは、アクションとして呼べます:
 
 ```yaml
-- uses: neguseatama/sieve-tray@v2.38.0
+- uses: neguseatama/sieve-tray@v2.38.1
   with:
     paths: docs
 ```

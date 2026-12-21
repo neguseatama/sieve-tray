@@ -1003,7 +1003,7 @@ def test_ed_t14_writes_through_the_engine(tmp_path):
 def test_ed_t15_release_surface():
     import sieve_tray
     # -- the version reads from the module (single-sourced)
-    assert sieve_tray.__version__ == "2.38.0"
+    assert sieve_tray.__version__ == "2.38.1"
     pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert '"sieve-notes>=0.26.2"' in pyproject
     assert 'version = { attr = "sieve_tray.__version__" }' in pyproject
@@ -1027,10 +1027,10 @@ def test_ed_t15_release_surface():
         assert hasattr(sieve_notes.VaultIndex, name), name
     # -- the CHANGELOG and the registry
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert changelog.startswith("# Changelog\n\n## [2.38.0] - 2026-12-21")
+    assert changelog.startswith("# Changelog\n\n## [2.38.1] - 2026-12-21")
     registry = (REPO_ROOT / "docs" / "page-registry.md").read_text(
         encoding="utf-8")
-    assert "Sieve Tray 2.38.0" in registry
+    assert "Sieve Tray 2.38.1" in registry
     assert "36 行（ページ 30 + 見出し 6）" in registry
     assert (REPO_ROOT / "docs" / "editor-page.md").is_file()
     # -- the bundled sample and the templates travel with the tree
