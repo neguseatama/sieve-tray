@@ -46,6 +46,7 @@ The expectation values were measured before the red commit
 (``scripts/tray221_modes_probe.py`` / ``tray221_ocr_probe.py``
 against sieve-lens 0.22.1 / pypdf 6.6.0).
 """
+import re
 import subprocess
 import sys
 import zipfile
@@ -307,13 +308,16 @@ def test_pd_t10_readme_documents_the_reopen():
     judgment rides it."""
     en = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
     ja = (REPO_ROOT / "README.ja.md").read_text(encoding="utf-8")
-    # the five kinds, both languages (the old single sentence is gone)
-    assert "five kinds of invisible text" in en
-    assert "render modes 3 and 7" in en
-    assert "White text standing on a painted rectangle stays visible" in en
-    assert "5 種類の不可視テキスト" in ja
-    assert "描画モード 3 と 7" in ja
-    assert "色つきの矩形の上に描かれた白い文字は可視として扱い" in ja
+    # the five kinds moved with the gate details into docs/features.md
+    # (2.38.0: the README walks by purpose)
+    features = (REPO_ROOT / "docs" / "features.md").read_text(
+        encoding="utf-8")
+    # the doc's lines wrap with an indent, so the Japanese sentence
+    # joins with nothing at all
+    flat = re.sub(r"\n\s*", "", features)
+    assert "5 種類の不可視テキスト" in flat
+    assert "描画モード 3 と 7" in flat
+    assert "色つきの矩形の上に描かれた白い文字は可視として扱い" in flat
     # the install note names the PDF and HTML reading (option 2 area)
     en_install = en.split("### Option 2", 1)[1].split("\n## ", 1)[0]
     ja_install = ja.split("### 方法2", 1)[1].split("\n## ", 1)[0]

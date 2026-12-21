@@ -28,37 +28,30 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 README_EN = REPO_ROOT / "README.md"
 README_JA = REPO_ROOT / "README.ja.md"
 
-# the §3.8-1 addendum words: the replaced sections are recognized by
-# the exact subtitles the addendum writes (the section is swapped, not
-# merely retitled, so the body wording rides along).
-JA_GATE_SUBTITLE = "Gate（共有前の書き出し）"
-JA_COHORT_SUBTITLE = "Cohort（提出物の比較）"
-EN_GATE_SUBTITLE = "Gate (Export for Sharing)"
-EN_COHORT_SUBTITLE = "Cohort (Compare Submissions)"
+# the 2.38.0 README carries the Gate and the Cohort screens by their
+# on-screen names inside the sharing purpose section; the commands and
+# the procedures live in docs/features.md and the docs pages.
+JA_GATE_NAME = "共有前の書き出し"
+JA_COHORT_NAME = "提出物の比較"
+EN_GATE_NAME = "Export for Sharing"
+EN_COHORT_NAME = "Compare Submissions"
 
-# the three new-feature sections join after Cohort with the same
-# manners ((a) what it does in 1-2 sentences, (b) up to 3 numbered
-# steps, (c) one command block, (d) one docs link line).
-JA_NEW_SECTIONS = ("📋 ファイル一覧と照合コード",
-                   "🧹 名前の整理",
-                   "🎲 抽選・班分け")
-EN_NEW_SECTIONS = ("📋 File List and Check Code",
-                   "🧹 Rename",
-                   "🎲 Draw")
+# the procedures the three new-feature sections used to carry, and the
+# docs pages the README links for them
+PROCEDURE_DOCS = ("docs/manifest-format.md",
+                  "docs/rename-procedure.md",
+                  "docs/draw-procedure.md")
+PROCEDURE_COMMANDS = ("sieve_tray.py manifest", "sieve_tray.py rename",
+                      "sieve_tray.py draw")
 
-NEW_SECTION_DOCS = {
-    "ja": {"docs/manifest-format.md",
-           "docs/rename-procedure.md",
-           "docs/draw-procedure.md"},
-    "en": {"docs/manifest-format.md",
-           "docs/rename-procedure.md",
-           "docs/draw-procedure.md"},
-}
-
-# the §3.8-6 screenshots: the 2.2.0 screens (the sidebar and the new
-# pages) re-shot offscreen, one set per README language.
+# the screenshots: the full offscreen set, one per README language
+# (the same set tests/test_readme_screenshots.py pins).
 EXPECTED_SHOTS = ("main-window", "anonymize-tab", "manifest-page",
-                  "draw-page")
+                  "draw-page", "clean-page", "normalize-page",
+                  "table-diff-page", "editor-page", "notes-page",
+                  "mask-page", "editor-preview", "gate-result",
+                  "office-detail", "docx-mask", "crowd-link",
+                  "rename-plan", "pdf-page", "help-page")
 SHOT_LANGS = ("ja", "en")
 
 # the SL-T18 forbidden screen words: the M2 vocabulary list plus the
@@ -88,17 +81,21 @@ def _section(text: str, heading: str) -> str:
 # the moved technical words, the three new sections, the icon, the
 # screenshots.
 
-def test_t17_gate_cohort_sections_replaced_en_ja():
-    ja = _read("README.ja.md")
-    en = _read("README.md")
-    assert JA_GATE_SUBTITLE in ja, "ja Gate section is not the addendum one"
-    assert JA_COHORT_SUBTITLE in ja, "ja Cohort section is not the addendum"
-    assert EN_GATE_SUBTITLE in en, "en Gate section is not the addendum one"
-    assert EN_COHORT_SUBTITLE in en, "en Cohort section is not the addendum"
-    # the addendum manners: the command block per section
-    for body in (_section(ja, "🚪 Gate"), _section(ja, "👥 Cohort"),
-                 _section(en, "🚪 Gate"), _section(en, "👥 Cohort")):
-        assert body.count("```") >= 2, "the command block is missing"
+def test_t17_gate_cohort_sections_carry_the_screens():
+    # the prose wraps: the Latin name joins with the wrapped space,
+    # the Japanese name joins with nothing
+    ja = _read("README.ja.md").replace("\n", "")
+    en = _read("README.md").replace("\n", " ")
+    assert JA_GATE_NAME in ja, "ja README does not name the gate screen"
+    assert JA_COHORT_NAME in ja, "ja README does not name the cohort screen"
+    assert EN_GATE_NAME in en, "en README does not name the gate screen"
+    assert EN_COHORT_NAME in en, "en README does not name the cohort screen"
+    # the addendum manners moved with the details: the command block
+    # rides docs/features.md now
+    features = (REPO_ROOT / "docs" / "features.md").read_text(
+        encoding="utf-8")
+    for command in ("sieve_tray.py gate", "sieve_tray.py cohort"):
+        assert command in features, command
 
 
 def test_t17_receipt_reference_doc_exists_and_linked():
@@ -119,21 +116,15 @@ def test_t17_technical_words_moved_to_docs():
         assert word in doc, f"docs/receipt-reference.md lost {word!r}"
 
 
-def test_t17_new_feature_sections_follow_the_manners():
-    for name, sections, lang in (("README.ja.md", JA_NEW_SECTIONS, "ja"),
-                                 ("README.md", EN_NEW_SECTIONS, "en")):
+def test_t17_new_feature_procedures_follow_the_manners():
+    features = (REPO_ROOT / "docs" / "features.md").read_text(
+        encoding="utf-8")
+    for command in PROCEDURE_COMMANDS:
+        assert command in features, command
+    for name in ("README.ja.md", "README.md"):
         text = _read(name)
-        for heading in sections:
-            body = _section(text, heading)
-            # (b) numbered steps: at least one "1. " line
-            assert any(ln.startswith("1. ") for ln in body.splitlines()), \
-                f"{name}: {heading} has no numbered steps"
-            # (c) one command block
-            assert body.count("```") >= 2, \
-                f"{name}: {heading} has no command block"
-            # (d) the docs link line
-            linked = [d for d in NEW_SECTION_DOCS[lang] if d in body]
-            assert linked, f"{name}: {heading} has no docs link"
+        for doc in PROCEDURE_DOCS:
+            assert doc in text, (name, doc)
 
 
 def test_t17_icon_renders_at_96px():

@@ -390,15 +390,18 @@ def _h2_heads(path: Path):
 
 
 def test_t21_readme_gate_section():
-    for name in ("README.md", "README.ja.md"):
+    # 2.38.0: the README walks by purpose - the gate screen rides the
+    # sharing purpose section by its on-screen name, and that section
+    # stays near the top (the first five sections are the purposes)
+    for name, gate_name in (("README.md", "Export for Sharing"),
+                            ("README.ja.md", "共有前の書き出し")):
+        text = (REPO_ROOT / name).read_text(encoding="utf-8")
+        assert gate_name in text, f"{name} has no gate screen"
         heads = _h2_heads(REPO_ROOT / name)
-        gate = [h for h in heads if "Gate" in h]
-        assert gate, f"{name} has no Gate section"
-        # Gate sits near the top (§3.6: right after the intro block)
-        assert heads.index(gate[0]) <= 5, f"{name}: Gate not near top"
-        # (2.13.0: the export site section joins before the Gate group,
-        # so the Gate heading moved one slot down; 2.16.0: the slides
-        # section joins between export site and Gate, one more slot)
+        purpose = [h for h in heads if "hand things over" in h
+                   or "渡す前に" in h]
+        assert purpose and heads.index(purpose[0]) <= 4, \
+            f"{name}: the sharing purpose section is not near the top"
 
 
 def test_t21_readme_headline_alignment():
@@ -424,7 +427,7 @@ def test_t21_readme_no_limits_section_added():
 # ---------------------------------------------------------------------------
 
 def test_t22_version_consistency():
-    assert sieve_tray.__version__ == "2.37.0"
+    assert sieve_tray.__version__ == "2.38.0"
     pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert 'dynamic = ["version"]' in pyproject or \
         'version = "2.7.0"' in pyproject

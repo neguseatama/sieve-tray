@@ -478,9 +478,11 @@ def test_ch_t08_cohort_strings_en_ja():
 def test_ch_t08_readme_intro_lists_cohort():
     en = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
     ja = (REPO_ROOT / "README.ja.md").read_text(encoding="utf-8")
-    # the intro enumerates what the tools do before anything else
-    assert "Cohort" in en[:2000]
-    assert "Cohort" in ja[:2000]
+    # the intro enumerates what the screens do before anything else
+    # (2.38.0: the purposes ride the top, the screen name rides the
+    # sharing section right after)
+    assert "Compare Submissions" in en[:2000].replace("\n", " ")
+    assert "提出物の比較" in ja[:2000]
 
 
 def test_ch_t08_readme_verify_vocabulary():
@@ -1227,10 +1229,16 @@ def test_ch_t18_readme_no_limitations():
 
 
 def test_ch_t18_readme_cohort_section():
+    # 2.38.0: the README walks by purpose - the cohort screen rides
+    # the sharing section by its on-screen name, and the receipt
+    # commands ride docs/features.md
     en = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
     ja = (REPO_ROOT / "README.ja.md").read_text(encoding="utf-8")
-    assert "## 👥 Cohort" in en
-    assert "## 👥 Cohort" in ja
+    assert "Compare Submissions" in en.replace("\n", " ")
+    assert "提出物の比較" in ja.replace("\n", "")
+    features = (REPO_ROOT / "docs" / "features.md").read_text(
+        encoding="utf-8")
+    assert "sieve_tray.py cohort" in features
 
 
 # ---------------------------------------------------------------------------

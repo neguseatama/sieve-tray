@@ -446,7 +446,10 @@ SHOT_KEYS = ("main-window", "anonymize-tab", "manifest-page", "draw-page",
              "clean-page", "normalize-page", "table-diff-page",
              "editor-page", "notes-page", "mask-page",
              # 2.10.0: the write-notes page with the preview beside it
-             "editor-preview")
+             "editor-preview",
+             # 2.38.0: the purpose sections' result screens
+             "gate-result", "office-detail", "docx-mask", "crowd-link",
+             "rename-plan", "pdf-page", "help-page")
 
 
 def test_mw_t08_screenshots_and_readme_head():
@@ -465,22 +468,22 @@ def test_mw_t08_screenshots_and_readme_head():
         for rel in found:
             assert (REPO_ROOT / rel).is_file(), rel
     assert refs == expected, sorted(refs ^ expected)
-    # the intro structure: the top carries the feature sentences (the
-    # note screens first), no "new in" chain there, and the two note
-    # sections sit ahead of the gate section
-    for name, intro_word, write_head, browse_head in (
-            ("README.md", "Write notes", "## 📝 Write Notes",
-             "## 👀 Browse Notes"),
-            ("README.ja.md", "ノートを書く", "## 📝 ノートを書く",
-             "## 👀 ノートを見る")):
+    # the intro structure: the top carries the purpose sentences (the
+    # note screens first), no "new in" chain there, and the note
+    # purpose section is the README's first section
+    for name, intro_word, notes_head, gate_word in (
+            ("README.md", "Write and view notes",
+             "## ✍️ Write and view notes", "Export for Sharing"),
+            ("README.ja.md", "ノートを書く", "## ✍️ ノートを書く・見る",
+             "共有前の書き出し")):
         text = (REPO_ROOT / name).read_text(encoding="utf-8")
         first_section = text.find("\n## ")
         intro = text[:first_section]
         assert intro_word in intro, name
         assert "new in" not in intro, name
-        assert write_head in text and browse_head in text, name
-        # the note sections come before the gate section
-        assert text.find(write_head) < text.find("Gate"), name
+        assert notes_head in text, name
+        # the notes purpose section sits ahead of the sharing export
+        assert text.find(notes_head) < text.find(gate_word), name
 
 
 # ===========================================================================
@@ -492,23 +495,23 @@ def test_mw_t08_screenshots_and_readme_head():
 def test_mw_t09_release_surface():
     import sieve_tray
     from tools.check_public_text import scan_repository
-    assert sieve_tray.__version__ == "2.37.0"
+    assert sieve_tray.__version__ == "2.38.0"
     pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert '"sieve-notes>=0.26.2"' in pyproject
     assert 'version = { attr = "sieve_tray.__version__" }' in pyproject
     for name in ("README.md", "README.ja.md"):
         text = (REPO_ROOT / name).read_text(encoding="utf-8")
-        assert text.startswith("**") or "# Sieve Tray v2.37.0" in text
-        assert "# Sieve Tray v2.37.0" in text, name
+        assert text.startswith("**") or "# Sieve Tray v2.38.0" in text
+        assert "# Sieve Tray v2.38.0" in text, name
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert changelog.startswith("# Changelog\n\n## [2.37.0] - 2026-12-20")
+    assert changelog.startswith("# Changelog\n\n## [2.38.0] - 2026-12-21")
     section = changelog.split("## [2.9.0] - 2026-12-07", 1)[1] \
         .split("\n## [", 1)[0]
     items = [ln for ln in section.splitlines() if ln.startswith("- ")]
     assert 3 <= len(items) <= 5, items
     registry = (REPO_ROOT / "docs" / "page-registry.md") \
         .read_text(encoding="utf-8")
-    assert "Sieve Tray 2.37.0" in registry
+    assert "Sieve Tray 2.38.0" in registry
     assert "36 行（ページ 30 + 見出し 6）" in registry
     editor_doc = (REPO_ROOT / "docs" / "editor-page.md") \
         .read_text(encoding="utf-8")

@@ -125,33 +125,27 @@ def test_glossary_exists_and_carries_the_new_words():
 
 
 # ---------------------------------------------------------------------------
-# the README sections (§3.8-1: (a) 1-2 sentences, (b) the steps,
-# (c) the command block, (d) the docs link - in both languages)
+# the three canon features (2.38.0: the README walks by purpose - the
+# metadata removal rides the sharing section, the normalization and the
+# table comparison ride the tidy-files and table sections - and the
+# command blocks ride docs/features.md; the docs links stay in the
+# README, in both languages)
 
-EN_HEADINGS = ("## 🧼 Clean Metadata", "## 🧽 Normalize",
-               "## 📊 Compare Tables")
-JA_HEADINGS = ("## 🧼 メタデータの除去",
-               "## 🧽 テキストと JSON / CSV の整理",
-               "## 📊 表の比較")
+CANON_DOCS = ("docs/clean-metadata.md", "docs/normalize-format.md",
+              "docs/table-diff.md")
+CANON_COMMANDS = ("sieve_tray.py clean", "sieve_tray.py normalize",
+                  "sieve_tray.py table-diff")
 
 
-@pytest.mark.parametrize("name,headings", [
-    ("README.md", EN_HEADINGS),
-    ("README.ja.md", JA_HEADINGS),
-])
-def test_readme_carries_the_three_new_sections(name, headings):
+@pytest.mark.parametrize("name", ["README.md", "README.ja.md"])
+def test_readme_carries_the_three_new_sections(name):
     text = (REPO / name).read_text(encoding="utf-8")
-    for heading in headings:
-        assert heading in text, heading
-    for link in ("docs/clean-metadata.md", "docs/normalize-format.md",
-                 "docs/table-diff.md"):
+    for link in CANON_DOCS:
         assert link in text, (name, link)
         assert (REPO / link).is_file(), link
-    # each new section has a command block (the (c) rule)
-    for heading in headings:
-        section = text.split(heading, 1)[1]
-        section = section.split("\n## ", 1)[0]
-        assert section.count("```") >= 2, heading
+    features = (REPO / "docs" / "features.md").read_text(encoding="utf-8")
+    for command in CANON_COMMANDS:
+        assert command in features, command
 
 
 def test_docs_carry_no_new_forbidden_words():

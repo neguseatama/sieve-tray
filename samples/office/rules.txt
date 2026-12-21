@@ -1,0 +1,4 @@
+# ひなげし会議メモのサンプルの規則（架空の値）
+rule 山田 花子:same-value
+builtin phone-jp:same-value
+builtin email:same-value

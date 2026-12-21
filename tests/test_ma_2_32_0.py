@@ -273,7 +273,7 @@ def test_ma_t07_registration_and_docs():
     # the page-registry wording stays in step with the table
     registry = (REPO_ROOT / "docs" / "page-registry.md").read_text(
         encoding="utf-8")
-    assert "Sieve Tray 2.37.0" in registry
+    assert "Sieve Tray 2.38.0" in registry
     assert "36 行（ページ 30 + 見出し 6）" in registry
     assert "2.32.0（マニュアルのページ）" in registry
     assert "`sanitize_history` の後に 1 行足る" in registry

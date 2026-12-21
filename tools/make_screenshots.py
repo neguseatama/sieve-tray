@@ -1,24 +1,37 @@
 """Generate the README screenshots offscreen (no user interaction).
 
-2.9.0: one script for the whole set - the fourteen existing screens
-(7 screens x ja/en) re-shot under the same conditions, plus the three
-new screens (write notes / browse notes / masking).  2.10.0 adds the
-write-notes page with the preview beside it (one shot per language).  The bundled
-sample (samples/notes_sample, four notes) is opened through the
-editor's own seeding, the run pumps the queued signal deliveries with
-the test suite's 10 ms breath, and every image is an offscreen
-widget.grab().
+2.38.0: one script for the whole set.  The 2.9.0 screens (the pages the
+README's purpose sections carry) are re-shot under the same conditions
+as before, the 2.10.0 write-notes preview pair rides along, and the
+results the purpose sections talk about join as their own shots: the
+gate run with its verification, the document detail dialog's Office
+table, the Word-document masking result, the external-table matching,
+the file list with the key file, the rename plan, the tidy-PDF split
+and the help page with a question answered.
 
-Conditions (the 2.2.0 offscreen set, kept): the main window at
-960x640, the default (light) palette, one run per language, the page
-shots grab the page widget itself.
+The capture rides the bundled samples only: the notes sample and the
+office sample pack (samples/office), copied into one fixed work folder
+under the system temporary directory.  Every path a screen shows is
+that capture path - fixed between runs, and carrying no user name.
+
+Conditions (the 2.2.0 offscreen set, kept): the main window at its
+default offscreen size, the default (light) palette, one run per
+language, the page shots grab the page widget itself, the detail
+dialog grabs the dialog widget.  The capture is shot on the Linux
+offscreen platform; the CI runs the image-set checks only, never the
+capture.
 
 Usage:  python tools/make_screenshots.py [--out docs/screenshots]
 """
 import argparse
+import json
+import shutil
 import sys
 import tempfile
 from pathlib import Path
+
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtGui import QTextCursor
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
@@ -37,7 +50,38 @@ PAGE_SHOTS = (
     ("notes", "notes-page"),
 )
 
-MAIN_WINDOW_SIZE = (960, 640)
+WORKDIR = Path(tempfile.gettempdir()) / "sieve-tray-shots"
+
+# the anonymize page's matching section reads the same anonymization
+# config the page's editor carries; the sample config declares the
+# published table's columns (the external table's names differ, the
+# on lines pair them)
+CROWD_CONFIG = {
+    "columns": {
+        "名前": {"role": "id", "action": "drop"},
+        "電話番号": {"role": "qi", "type": "exact"},
+        "都道府県": {"role": "qi", "type": "exact"},
+    },
+}
+
+
+def build_workdir():
+    """Rebuild the fixed capture folder from the bundled samples."""
+    if WORKDIR.exists():
+        shutil.rmtree(WORKDIR)
+    WORKDIR.mkdir(parents=True)
+    shutil.copytree(REPO / "samples" / "notes_sample", WORKDIR / "notes")
+    shutil.copytree(REPO / "samples" / "office", WORKDIR / "office")
+    shutil.copytree(REPO / "samples" / "gate", WORKDIR / "gate-in")
+    shutil.copytree(REPO / "samples" / "note_templates", WORKDIR / "rename-in")
+    # the scan reads one submission per subfolder; the three office
+    # samples ride one sample submission
+    submission = WORKDIR / "scan-in" / "submission"
+    submission.mkdir(parents=True)
+    for name in ("survey.xlsx", "talk.pptx", "minutes.docx"):
+        shutil.copy2(WORKDIR / "office" / name, submission / name)
+    (WORKDIR / "out").mkdir()
+    return WORKDIR
 
 
 def _pump(app, ready, limit=2000):
@@ -59,6 +103,97 @@ def _notes_filled(page):
     return page.notes_totals_table.rowCount() > 0
 
 
+def _save(pix, out_dir, name, lang):
+    out_dir_path = out_dir / ("%s-%s.png" % (name, lang))
+    pix.save(str(out_dir_path))
+    print("%s-%s.png %dx%d" % (name, lang, pix.width(), pix.height()))
+
+
+def _grab_page(widget):
+    return widget.grab()
+
+
+def _scroll_bottom(area, app):
+    bar = area.verticalScrollBar()
+    bar.setValue(bar.maximum())
+    app.processEvents()
+
+
+# the content-heavy page shots (the run results and the answered
+# question) ride a taller window, so the sections they name fit the
+# viewport; the plain pages keep the default window shape
+TALL_SHOTS = ("docx-mask", "crowd-link", "pdf-page", "help-page")
+
+
+def _resize_tall(win, app, name, on):
+    if name in TALL_SHOTS:
+        win.resize(960, 880 if on else 640)
+        _pump(app, lambda: True, limit=30)
+
+
+def _scroll_to(win, app, widget, margin=8):
+    """Scroll the page's own scroll area so the widget sits at the
+    top of the viewport (the result sections sit below the fold)."""
+    area = win.pages.currentWidget()
+    content = area.widget()
+    y = widget.mapTo(content, QPoint(0, 0)).y() - margin
+    area.verticalScrollBar().setValue(max(0, y))
+    _pump(app, lambda: True, limit=10)
+
+
+def _scroll_bottom_at(win, app, widget, pad=12):
+    """Scroll the page's own scroll area so the widget's bottom sits
+    at the viewport's bottom (the result tables end the run)."""
+    area = win.pages.currentWidget()
+    content = area.widget()
+    bottom = (widget.mapTo(content, QPoint(0, 0)).y() + widget.height()
+              + pad)
+    viewport = area.viewport().height()
+    area.verticalScrollBar().setValue(max(0, bottom - viewport))
+    _pump(app, lambda: True, limit=10)
+
+
+def _run_scan(app, win, lang):
+    """The scan over the sample submission folder; returns the result
+    rows of the document page (the detail dialog reads its row data)."""
+    win.path_edit.setText(str(WORKDIR / "scan-in"))
+    win.start_scan()
+    ok = _pump(app, lambda: win.doc_table.rowCount() > 0
+               and not getattr(win, "_scan_running", False))
+    if not ok:
+        raise SystemExit("the scan never arrived (%s)" % lang)
+    rows = []
+    for row in range(win.doc_table.rowCount()):
+        item = win.doc_table.item(row, 0)
+        if item is not None:
+            rows.append((item.text(), item.data(Qt.UserRole)))
+    return rows
+
+
+def _office_dialog(app, win, lang, rows):
+    """The document detail dialog over the workbook row (the same
+    construction the double-click handler runs)."""
+    from sieve_tray_gui import DOC_AXIS_LABELS, DetailDialog
+    data = None
+    for text, payload in rows:
+        if payload and Path(text).name == "survey.xlsx":
+            data = payload
+            break
+    if data is None:
+        raise SystemExit("the workbook row never arrived (%s)" % lang)
+    dialog = DetailDialog(
+        win._("detail_doc_title", name="survey.xlsx"),
+        data.get("h_states", {}), DOC_AXIS_LABELS[lang], lang,
+        evidence=data.get("evidence"), parent=win)
+    dialog.resize(620, 700)
+    dialog.show()
+    _pump(app, lambda: True)
+    pix = dialog.grab()
+    dialog.close()
+    dialog.deleteLater()
+    return pix
+
+
 def shoot(lang, out_dir, app):
     from sieve_tray_storage import Storage
     import sieve_tray_gui as gui
@@ -66,43 +201,164 @@ def shoot(lang, out_dir, app):
     tmp = Path(tempfile.mkdtemp(prefix="shots_%s_" % lang))
     win = gui.MainWindow(storage=Storage(str(tmp / "history.db")),
                          lang=lang)
-    win.resize(*MAIN_WINDOW_SIZE)
+    win.resize(960, 640)
     win.show()
     _pump(app, lambda: True)
 
-    # the sample opened on the editor page: the seeding copies the
-    # bundled four notes under the settings store, outside the tree
+    # the whole window on the start page (the historical main-window
+    # shot keeps the window in its start state)
+    _save(win.grab(), out_dir, "main-window", lang)
+
+    # -- the write-notes page: the fixed notes folder opens through the
+    # editor's own vault switch, one note per tab
     editor_page = win.editor_page
-    editor_page.open_sample()
-    seeded = editor_page._settings_dir / "notes_sample"
+    editor_page._set_vault(WORKDIR / "notes")
     ok = _pump(app, lambda: _tree_filled(editor_page))
     if not ok:
         raise SystemExit("the editor index never arrived (%s)" % lang)
     editor_page.open_note_relpath("はじめに.md")
     _pump(app, lambda: editor_page.tabs.count() == 1)
 
-    # the notes page observes the same seeded sample
+    # the notes page observes the same fixed folder
     notes_page = win.notes_page
-    notes_page.notes_input_edit.setText(str(seeded))
+    notes_page.notes_input_edit.setText(str(WORKDIR / "notes"))
     notes_page.run_observe()
     ok = _pump(app, lambda: _notes_filled(notes_page))
     if not ok:
         raise SystemExit("the notes observation never arrived (%s)" % lang)
-    notes_page.notes_input_edit.setText(str(seeded))
 
-    # the whole window on the start page (the historical main-window
-    # shot keeps the window in its start state)
-    win.grab().save(str(out_dir / ("main-window-%s.png" % lang)))
+    # -- the gate run: the bundled gate samples travel to the fixed
+    # output folder, and the verification reads the receipt back
+    gate = win.gate_page
+    gate.gate_input_edit.setText(str(WORKDIR / "gate-in"))
+    gate.gate_output_edit.setText(str(WORKDIR / "out" / ("gate-%s" % lang)))
+    gate.run_gate()
+    gate.verify_receipt()
+    win._select_page("gate")
+    app.processEvents()
+    gate.gate_log.verticalScrollBar().setValue(
+        gate.gate_log.verticalScrollBar().maximum())
+    area = win.pages.currentWidget()
+    area.verticalScrollBar().setValue(area.verticalScrollBar().maximum())
+    _pump(app, lambda: True, limit=10)
+    _save(_grab_page(win.pages.currentWidget()), out_dir, "gate-result", lang)
 
+    # -- the document page's scan over the office sample, then the
+    # detail dialog the workbook's row opens
+    rows = _run_scan(app, win, lang)
+    win._select_page("doc")
+    app.processEvents()
+    pix = _office_dialog(app, win, lang, rows)
+    _save(pix, out_dir, "office-detail", lang)
+
+    # -- the masking page: the plain page shot comes first, then the
+    # Word run - one sample document through the sample rules, the
+    # receipt's counts stay in the result table
+    mask = win.mask_page
+    win._select_page("mask")
+    app.processEvents()
+    _save(_grab_page(win.pages.currentWidget()), out_dir, "mask-page", lang)
+    mask.mask_rules_edit.setText(str(WORKDIR / "office" / "rules.txt"))
+    mask.mask_docx_edit.setText(str(WORKDIR / "office" / "minutes.docx"))
+    mask.run_docx_masking()
+    app.processEvents()
+    _resize_tall(win, app, "docx-mask", True)
+    # the result table rides its own 120 px viewport; the comments and
+    # the properties rows are the ones the run answers, so the table's
+    # own view joins them at the top
+    from sieve_tray_i18n import tr
+    from PySide6.QtWidgets import QAbstractItemView
+    table = mask.mask_docx_table
+    want = tr(lang, "mask_docx_item_removed_comments")
+    for row in range(table.rowCount()):
+        item = table.item(row, 0)
+        if item is not None and item.text() == want:
+            table.scrollToItem(item,
+                               QAbstractItemView.ScrollHint.PositionAtTop)
+            break
+    _pump(app, lambda: True, limit=10)
+    _save(_grab_page(win.pages.currentWidget()), out_dir, "docx-mask", lang)
+    _resize_tall(win, app, "docx-mask", False)
+
+    # -- the anonymize page's own shot rides at the top of the page,
+    # then the external matching: the two sample tables meet on the
+    # matched columns, the settings ride the sample config
+    win._select_page("crowd")
+    app.processEvents()
+    _save(_grab_page(win.pages.currentWidget()), out_dir,
+          "anonymize-tab", lang)
+    crowd_json = json.dumps(CROWD_CONFIG, ensure_ascii=False)
+    win.crowd_config_edit.setPlainText(crowd_json)
+    win._crowd_match_public = WORKDIR / "office" / "published.csv"
+    win._crowd_match_external = WORKDIR / "office" / "external.csv"
+    win.crowd_match_public_path.setText(str(win._crowd_match_public))
+    win.crowd_match_external_path.setText(str(win._crowd_match_external))
+    win._sync_crowd_match_ready()
+    win.crowd_match_on_edit.setPlainText("名前=氏名\n電話番号=電話番号")
+    win.crowd_start_match()
+    ok = _pump(app, lambda: win.crowd_match_table.rowCount() > 0)
+    if not ok:
+        raise SystemExit("the matching never arrived (%s)" % lang)
+    _resize_tall(win, app, "crowd-link", True)
+    _scroll_to(win, app, win.crowd_match_title_label)
+    win.crowd_match_table.sortItems(0, Qt.AscendingOrder)
+    _pump(app, lambda: True, limit=10)
+    _save(_grab_page(win.pages.currentWidget()), out_dir, "crowd-link", lang)
+    _resize_tall(win, app, "crowd-link", False)
+
+    # -- the file list with the key file: the sample folder and the
+    # sample key produce the check code the record carries
+    manifest = win.manifest_page
+    manifest.manifest_input_edit.setText(str(WORKDIR / "office"))
+    manifest.manifest_output_edit.setText(str(WORKDIR / "out"
+                                              / ("manifest-%s" % lang)))
+    manifest.manifest_key_edit.setText(str(WORKDIR / "office" / "key.txt"))
+    manifest.run_manifest()
+    win._select_page("manifest")
+    app.processEvents()
+    _save(_grab_page(win.pages.currentWidget()), out_dir,
+          "manifest-page", lang)
+
+    # -- the rename plan: the sample templates folder under the sample
+    # rule; the default draws up the plan only
+    rename = win.rename_page
+    rename.rename_input_edit.setText(str(WORKDIR / "rename-in"))
+    rename.rename_output_edit.setText(str(WORKDIR / "out"
+                                          / ("rename-%s" % lang)))
+    rename.rename_pattern_edit.setText("{seq:3}_{stem}{ext}")
+    rename.run_rename()
+    win._select_page("rename")
+    app.processEvents()
+    _save(_grab_page(win.pages.currentWidget()), out_dir,
+          "rename-plan", lang)
+
+    # -- the tidy-PDF split: the three-page sample splits at the range
+    pdf = win.pdf_page
+    pdf_out = WORKDIR / "out" / ("pdf-%s" % lang)
+    pdf_out.mkdir(parents=True, exist_ok=True)
+    pdf.pdf_op_combo.setCurrentIndex(0)
+    pdf.pdf_input_edit.setText(str(WORKDIR / "office" / "handout.pdf"))
+    pdf.pdf_output_edit.setText(str(pdf_out))
+    pdf.pdf_ranges_edit.setText("1-2,3")
+    pdf.run_operation()
+    _pump(app, lambda: pdf.pdf_result_table.rowCount() > 0)
+    win._select_page("pdf")
+    app.processEvents()
+    _resize_tall(win, app, "pdf-page", True)
+    _scroll_to(win, app, pdf.pdf_result_table, margin=300)
+    _save(_grab_page(win.pages.currentWidget()), out_dir, "pdf-page", lang)
+    _resize_tall(win, app, "pdf-page", False)
+
+    # -- the plain pages (the shots the purpose sections keep for the
+    # operations that need no run first)
     for key, name in PAGE_SHOTS:
+        if name in ("anonymize-tab", "manifest-page", "mask-page"):
+            continue  # this run's page shots are already taken
         win._select_page(key)
         app.processEvents()
-        # every registered page is the page object itself (the editor,
-        # the notes page and the mask page included)
         page = win.pages.currentWidget()
         pix = page.grab()
-        pix.save(str(out_dir / ("%s-%s.png" % (name, lang))))
-        print("%s-%s.png %dx%d" % (name, lang, pix.width(), pix.height()))
+        _save(pix, out_dir, name, lang)
 
     # 2.10.0: the write-notes page with the preview beside it - the
     # pane renders the sample's own links (the shot comes after the
@@ -112,12 +368,25 @@ def shoot(lang, out_dir, app):
     editor_page._act_preview_side.trigger()
     _pump(app, lambda: editor_page.preview_pane._links)
     pix = win.pages.currentWidget().grab()
-    pix.save(str(out_dir / ("editor-preview-%s.png" % lang)))
-    print("editor-preview-%s.png %dx%d" % (lang, pix.width(), pix.height()))
+    _save(pix, out_dir, "editor-preview", lang)
 
-    win.editor_page.shutdown_thread()
-    win.notes_page.shutdown_thread()
-    win.mask_page.shutdown_thread()
+    # -- the help page with one question answered
+    win._select_page("help")
+    app.processEvents()
+    question = ("個人情報を隠したい" if lang == "ja"
+                else "hide personal information")
+    win.help_page.help_search_edit.setText(question)
+    win.help_page.run_search()
+    _pump(app, lambda: win.help_page.help_answers_area.isVisible()
+          and bool(win.help_page.help_answer_cards))
+    _resize_tall(win, app, "help-page", True)
+    app.processEvents()
+    pix = win.pages.currentWidget().grab()
+    _save(pix, out_dir, "help-page", lang)
+    _resize_tall(win, app, "help-page", False)
+
+    for page in (win.editor_page, win.notes_page, win.mask_page):
+        page.shutdown_thread()
     win.close()
 
 
@@ -127,6 +396,8 @@ def main(argv):
     args = parser.parse_args(argv)
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
+
+    build_workdir()
 
     from PySide6.QtWidgets import QApplication
     app = QApplication.instance() or QApplication([])

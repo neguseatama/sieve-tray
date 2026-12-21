@@ -2,13 +2,15 @@
 
 Guards the docs/screenshots directory against stale references: the set
 of png references in README.md and README.ja.md must equal the expected
-twenty-two-screenshot set (the 2.2.0 screens re-shot offscreen, the
-three Canon pages, the 2.9.0 screens - write notes / browse notes /
-masking - one set per README language, and the 2.10.0 preview pair;
-2.9.0 re-shoots the whole set from tools/make_screenshots.py, and
-2.10.0 adds the write-notes page with the preview beside it), and the
-files present under
-docs/screenshots must contain no unreferenced (stale) images.
+set (the historical pages re-shot offscreen from the bundled samples,
+the write-notes preview pair, and the result screens the purpose
+sections carry - the gate run, the Office evidence dialog, the Word
+masking result, the external-table matching, the file list with the key
+file, the rename plan, the PDF split and the answered help page - one
+set per README language; the whole set comes from
+tools/make_screenshots.py), and the files present under docs/screenshots
+must contain no unreferenced (stale) images.  Every image stays a PNG
+under the size cap, so the README keeps loading fast.
 """
 import re
 from pathlib import Path
@@ -17,16 +19,21 @@ ROOT = Path(__file__).resolve().parent.parent
 SHOTS = "docs/screenshots/"
 
 EXPECTED = {SHOTS + f"{key}-{lang}.png"
-            for key in ("main-window", "anonymize-tab", "manifest-page",
+            for key in ("main-window",
+                        "anonymize-tab", "manifest-page",
                         "draw-page",
-                        # Canon 2.3 (§3.8-3): the three new pages join
                         "clean-page", "normalize-page",
                         "table-diff-page",
-                        # 2.9.0: write notes / browse notes / masking
                         "editor-page", "notes-page", "mask-page",
-                        # 2.10.0: the write-notes page with the preview
-                        "editor-preview")
+                        "editor-preview",
+                        # the purpose sections' result screens
+                        "gate-result", "office-detail", "docx-mask",
+                        "crowd-link", "rename-plan", "pdf-page",
+                        "help-page")
             for lang in ("ja", "en")}
+
+# one image may weigh at most this much (a README page stays light)
+MAX_BYTES = 300 * 1024
 
 
 class TestReadmeScreenshots:
@@ -34,13 +41,20 @@ class TestReadmeScreenshots:
         refs = set()
         for name in ("README.md", "README.ja.md"):
             text = (ROOT / name).read_text(encoding="utf-8")
-            found = set(re.findall(re.escape(SHOTS) + r"[A-Za-z0-9._-]+\.png", text))
+            found = set(re.findall(re.escape(SHOTS) + r"[A-Za-z0-9._-]+\.png",
+                                   text))
             assert found, name
             refs |= found
-        assert refs == EXPECTED, sorted(refs)
+        assert refs == EXPECTED, sorted(refs ^ EXPECTED)
         for rel in sorted(refs):
             assert (ROOT / rel).is_file(), rel
 
     def test_no_unreferenced_screenshots(self):
         present = {SHOTS + p.name for p in (ROOT / SHOTS).glob("*.png")}
         assert present == EXPECTED, sorted(present ^ EXPECTED)
+
+    def test_every_image_is_a_png_under_the_cap(self):
+        for rel in sorted(EXPECTED):
+            data = (ROOT / rel).read_bytes()
+            assert data[:8] == b"\x89PNG\r\n\x1a\n", rel
+            assert len(data) <= MAX_BYTES, (rel, len(data))

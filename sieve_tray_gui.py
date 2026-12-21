@@ -1960,7 +1960,6 @@ class GatePage(QScrollArea):
             return
         try:
             gate_kwargs = dict(
-                Path(inp), Path(out),
                 progress=lambda m: self.gate_log.appendPlainText(m),
                 no_redact=self.gate_no_redact_cb.isChecked(),
                 include_paths=not self.gate_no_paths_cb.isChecked(),
@@ -1969,7 +1968,7 @@ class GatePage(QScrollArea):
                                       .isChecked()))
             if self.gate_same_value_cb.isChecked():
                 gate_kwargs["redact_mode"] = "same-value"
-            receipt = run_gate(*gate_kwargs)
+            receipt = run_gate(Path(inp), Path(out), **gate_kwargs)
             self.gate_log.appendPlainText(self._(
                 "gate_done", items=receipt["summary"]["items"],
                 produced=receipt["summary"]["produced"],
