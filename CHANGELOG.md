@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.38.1] - 2026-12-21
+
+### Changed
+- README.ja.md is rewritten in natural Japanese: the sentences are
+  short, and each one states one fact.
+- The Japanese wording follows the screens and the bundled manual: the
+  page and button names are the ones the app shows, and the prose no
+  longer translates the English idioms word for word.
+- The flag paragraph and the known-limitations item say the same rule:
+  a flag marks a spot for a human look, and nothing is judged.
+
 ## [2.38.0] - 2026-12-21
 
 ### Changed

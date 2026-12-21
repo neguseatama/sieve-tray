@@ -1,6 +1,6 @@
 **日本語** | [English](https://github.com/neguseatama/sieve-tray/blob/main/README.md)
 
-# Sieve Tray v2.38.0
+# Sieve Tray v2.38.1
 
 **日々のノートと、人に渡す前の確認をひとつにまとめたデスクトップアプリ**
 
