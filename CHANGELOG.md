@@ -1,5 +1,28 @@
 # Changelog
 
+## [2.38.0] - 2026-12-21
+
+### Changed
+- The README walks the app by purpose: the first screen names what the
+  five groups of screens do, every purpose section shows its own
+  screens, and the long feature details moved into docs/features.md
+  and docs/check-cli.md.
+- All README screenshots are re-shot offscreen from the bundled
+  samples, and the gate result, the Office evidence dialog, the Word
+  masking result, the external-table matching, the file list with the
+  key file, the rename plan, the PDF split and the answered help page
+  join the set.
+
+### Added
+- samples/office joins the repository's sample packs: the fictional
+  workbook, presentation, Word document, tables and PDF that the
+  README's screenshots capture.
+
+### Fixed
+- The gate page's run button hands the engine its arguments the right
+  way again (the click answered a TypeError instead of writing the
+  export).
+
 ## [2.37.0] - 2026-12-20
 
 ### Added
