@@ -1603,12 +1603,18 @@ class DetailDialog(QDialog):
                 self._("office_count_header"),
             ])
             # 2.39.0: the count column stays inside the dialog - the
-            # kind and the count columns keep the content width, and
-            # the position column takes the rest and wraps instead of
-            # pushing the count column past the edge.
+            # count column keeps the content width, the position
+            # column takes the rest and wraps, and the kind column
+            # keeps the content width while the room allows it.  The
+            # CI fix: on a scaled Windows session the font metrics are
+            # wide, and the kind column's content width alone can pass
+            # the dialog's edge - so the kind column yields then (it
+            # wraps), and the count column stays inside.  The cap
+            # rides the viewport's resize events, so it follows the
+            # show, the dialog resize and the vertical scrollbar.
             office_table.setWordWrap(True)
             office_table.horizontalHeader().setSectionResizeMode(
-                0, QHeaderView.ResizeToContents)
+                0, QHeaderView.Interactive)
             office_table.horizontalHeader().setSectionResizeMode(
                 1, QHeaderView.Stretch)
             office_table.horizontalHeader().setSectionResizeMode(
@@ -1624,6 +1630,11 @@ class DetailDialog(QDialog):
                 office_table.setItem(row, 2, QTableWidgetItem(
                     str(item["count"])))
             layout.addWidget(office_table)
+            self._office_table = office_table
+            # the viewport is the one place every layout change (the
+            # show, the dialog resize, the vertical scrollbar) reports
+            office_table.viewport().installEventFilter(self)
+            self._fit_office_kind_column()
 
         lines: list[str] = []
         if evidence:
@@ -1689,6 +1700,31 @@ class DetailDialog(QDialog):
         close_btn = QPushButton(self._("close_button"))
         close_btn.clicked.connect(self.accept)
         layout.addWidget(close_btn)
+
+    def _fit_office_kind_column(self):
+        """The kind column's cap (2.39.0): the content width while the
+        room allows, the leftover room once wide font metrics would
+        push the count column past the dialog's edge - the kind text
+        wraps instead, and the count column stays inside."""
+        table = getattr(self, "_office_table", None)
+        if table is None:
+            return
+        viewport = table.viewport().width()
+        if viewport <= 0:
+            return
+        header = table.horizontalHeader()
+        room = max(viewport - header.sectionSize(2)
+                   - header.minimumSectionSize(), 40)
+        width = min(table.sizeHintForColumn(0), room)
+        if table.columnWidth(0) != width:
+            table.setColumnWidth(0, width)
+
+    def eventFilter(self, watched, event):
+        table = getattr(self, "_office_table", None)
+        if table is not None and watched is table.viewport() \
+                and event.type() == QtCore.QEvent.Type.Resize:
+            self._fit_office_kind_column()
+        return super().eventFilter(watched, event)
 
 
 class AboutDialog(QDialog):
