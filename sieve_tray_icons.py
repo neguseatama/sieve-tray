@@ -30,7 +30,7 @@ _SVG_HEAD = (
 )
 
 # The closed vocabulary: name -> the SVG body (the drawing itself).
-# 29 page names (one per selectable sidebar page) and 7 action names
+# 30 page names (one per selectable sidebar page) and 7 action names
 # (open / save / run / delete / search / stop / preview).
 ICON_PATHS = {
     # -- pages ---------------------------------------------------------
@@ -58,6 +58,12 @@ ICON_PATHS = {
     "table_diff": '<rect x="3" y="5" width="18" height="14" rx="1"/>'
                   '<path d="M3 10h18"/><path d="M9 10v9"/>'
                   '<path d="M15 10v9"/>',
+    # 2.39.0 (the Compare Versions page): the two versions side by
+    # side, the arrow reading old -> new.
+    "compare_versions": '<rect x="3" y="5" width="7" height="14" rx="1"/>'
+                        '<rect x="14" y="5" width="7" height="14" rx="1"/>'
+                        '<path d="M10 12h3"/>'
+                        '<path d="M11.5 10.5l1.5 1.5-1.5 1.5"/>',
     "rename": '<path d="M4 20l1-4L16 5l3 3L8 19l-4 1z"/>'
               '<path d="M13.5 7.5l3 3"/>',
     "clean": '<path d="M15 3l6 6-9 9H6v-6z"/><path d="M3 21h8"/>',

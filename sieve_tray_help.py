@@ -131,6 +131,10 @@ HELP_INTENTS = (
     {"id": "read_notes", "page": "notes",
      "ja": "ノートを読みたい",
      "en": "Browse notes"},
+    # 2.39.0 (the Compare Versions page)
+    {"id": "compare_versions", "page": "compare_versions",
+     "ja": "文書の新旧を比べたい",
+     "en": "Compare two versions of a document"},
 )
 
 # the section head of the manual's chapters: the ``##`` lines carry

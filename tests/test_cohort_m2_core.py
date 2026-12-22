@@ -1165,7 +1165,7 @@ def test_ch_t16_mold_crowd_allowlist(tmp_path):
 
 def test_ch_t17_dependency_floors():
     text = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert "sieve-referee>=1.6.0" in text
+    assert "sieve-referee>=1.7.0" in text
     assert "sieve-scope>=1.5.0" in text
     # Seal 2.2 (§3.8-4): the lens dependency rides the html-css-full
     # extra; the floor is still the published 0.22.0.

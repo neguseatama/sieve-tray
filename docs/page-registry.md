@@ -1,6 +1,6 @@
 # ページの登録（PAGE_DEFS）
 
-Sieve Tray 2.38.1。サイドバーの 36 行（ページ 30 + 見出し 6）は、
+Sieve Tray 2.39.0。サイドバーの 37 行（ページ 31 + 見出し 6）は、
 `sieve_tray_gui.py` のモジュール層にある **1 か所の登録表 `PAGE_DEFS`** だけで定義される。
 サイドバーの行・「はじめに」のカード・`Ctrl/Cmd+1〜9`・`last_page` の復元・
 ドロップの候補（純関数 `drop_candidates`）・**行のアイコン**は、すべてこの表から作られる。
@@ -17,6 +17,20 @@ Sieve Tray 2.38.1。サイドバーの 36 行（ページ 30 + 見出し 6）は
 | `folder_input` / `folder_delivers` | フォルダのドロップに一致するか / そのとき入力欄に入るか（スキャン系 4 ページは `delivers` が偽＝開くだけ） |
 | `file_exts` | ファイルのドロップに一致する拡張子。**エンジン側の定数の参照**（複製しない）。`None` は拡張子で内容を選ばないページ（rename・manifest）＝ファイルのドロップの候補から外れる。table_diff の `{".csv"}` は、エンジンの取り込み（`sieve_canon.run_table_diff`）が拡張子の定数を持たずカンマ区切り CSV を読むことの実物の写し。notes の `{".md"}` は同じ発想：`sieve_notes` は `.md` で終わるノートだけを読み、拡張子の定数を持たない（一致したファイルはページを開くだけ） |
 | `file_delivers` | 一致したファイルが入力欄に入るか（crowd・mask・clean が真。mask の PNG は入力欄ではなく画像のマスキングの流れに入る） |
+
+2.39.0（版の比較のページ）：`compare_versions` は「比べる・調べる」の群の
+末尾、`table_diff` の後に 1 行足る（行 37・ページ 31）。旧の版と新の版
+（.txt か .md のファイル、またはフォルダ）を並べ、変更の種類を
+比較エンジン（Sieve Referee の diff）のタグで示す。フォルダのドロップは
+ページの旧の版の入力欄に入り（`folder_delivers`、gate と同じ形）、
+ファイルの拡張子はエンジンの diff レーンが読む `TEXT_EXTS` の写し
+（一致したファイルはページを開くだけ。2 つの版はペアなので、欄は
+ページ自身のボタンとドロップの処理で埋める）。行のアイコンは
+2 つの版と矢印（`compare_versions`、アイコンの語彙に 1 つ加える）。
+「はじめに」の「比べたい・調べたい」のカードに載り、目的のカードは
+`sieve_tray_help.py` の `HELP_INTENTS` の 1 行（`文書の新旧を比べたい` /
+`Compare two versions of a document`）。章は `manual/ja/compare_versions.md`・
+`manual/en/compare_versions.md` の 2 枚（章の `page` は `compare_versions`）。
 
 2.36.0（ヘルプのページ）：`help` はサイドバーの最後、`manual` の後に
 1 行足る（行 36・ページ 30）。目的のカードと質問の入力欄で、

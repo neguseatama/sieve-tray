@@ -64,8 +64,9 @@ def test_finished_connections_are_bound_methods_not_lambdas():
     assert text.count(
         "self._sanitize_worker.finished.connect("
         "self._sanitize_thread.quit)") == 1
+    # 2.39.0: the Compare Versions page wires the same bound shape
     assert text.count(
-        "self._worker.finished.connect(self._thread.quit)") == 1
+        "self._worker.finished.connect(self._thread.quit)") == 2
 
 
 def test_sanitize_summary_dialog_is_created_on_main_thread(

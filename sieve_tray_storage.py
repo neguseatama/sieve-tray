@@ -60,6 +60,21 @@ COHORT_RUN_ALLOWLIST = frozenset({
     "pairs_flagged", "removed_total", "receipt_digest", "engines",
 })
 
+# 2.39.0 (the Compare Versions page): the compare_runs allowlist - the
+# counts, the per-tag counts, the two files' SHA-256 and the review
+# status counts.  No paths, file names, sentence texts or memos are
+# ever stored; the per-sentence review state lives in the
+# compare_review table, keyed by the sentence hash alone.
+COMPARE_RUN_ALLOWLIST = frozenset({
+    "ts_utc", "lang", "old_sha256", "new_sha256",
+    "replaced", "added", "removed", "moved", "unchanged",
+    "files_added", "files_removed", "tags", "checked", "pending",
+})
+
+# the review statuses of the compare_review table, the engine's own
+# closed pair
+COMPARE_REVIEW_STATUSES = ("pending", "checked")
+
 DEFAULT_SETTINGS = {
     "export_dir": str(Path.home()),
     "history_retention": "50",
@@ -216,6 +231,46 @@ class Storage:
                     removed_total INTEGER,
                     receipt_digest TEXT,
                     engines TEXT
+                )
+                """
+            )
+            # 2.39.0 (the Compare Versions page): one allowlisted row
+            # per comparison - the counts, the per-tag counts, the two
+            # files' SHA-256 and the review-status counts.  No paths,
+            # file names, sentence texts or memos are ever stored here;
+            # the review state lives in its own table keyed by the
+            # sentence hash, and existing tables stay untouched.
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS compare_runs (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    ts_utc TEXT NOT NULL,
+                    lang TEXT NOT NULL,
+                    old_sha256 TEXT NOT NULL,
+                    new_sha256 TEXT NOT NULL,
+                    replaced INTEGER NOT NULL,
+                    added INTEGER NOT NULL,
+                    removed INTEGER NOT NULL,
+                    moved INTEGER NOT NULL,
+                    unchanged INTEGER NOT NULL,
+                    files_added INTEGER NOT NULL,
+                    files_removed INTEGER NOT NULL,
+                    tags_json TEXT NOT NULL,
+                    checked INTEGER NOT NULL,
+                    pending INTEGER NOT NULL
+                )
+                """
+            )
+            # 2.39.0: the review state the comparisons carry over - one
+            # row per sentence hash, the engine's own two statuses and
+            # the user's note.  Keyed by the sentence hash only: the
+            # sentence text never enters this table.
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS compare_review (
+                    sentence_sha256 TEXT PRIMARY KEY,
+                    status TEXT NOT NULL,
+                    note TEXT
                 )
                 """
             )
@@ -614,3 +669,112 @@ class Storage:
                 "(SELECT id FROM crowd_runs ORDER BY id DESC LIMIT ?)",
                 (keep,))
             return cur.rowcount
+
+    # ------------------------------------------------------------------
+    # 2.39.0 (the Compare Versions page): the compare_runs history row
+    # and the compare_review carry-over store
+    # ------------------------------------------------------------------
+
+    def record_compare_run(self, record: dict) -> int:
+        """Persist one comparison's allowlisted summary; returns the row
+        id.  Only COMPARE_RUN_ALLOWLIST keys are read - any other key
+        of the record dict is structurally dropped, so paths, file
+        names, sentence texts and memos can never reach the table.
+        The per-tag counts ride one JSON column, the engine's closed
+        tag vocabulary, sorted keys."""
+        rec = {k: record.get(k) for k in sorted(COMPARE_RUN_ALLOWLIST)}
+        for k in ("replaced", "added", "removed", "moved", "unchanged",
+                  "files_added", "files_removed", "checked", "pending"):
+            rec[k] = int(rec[k] or 0)
+        for k in ("ts_utc", "lang", "old_sha256", "new_sha256"):
+            rec[k] = str(rec[k] or "")
+        tags = rec.get("tags") or {}
+        rec["tags"] = json.dumps(
+            {str(tag): int(count) for tag, count in tags.items()},
+            ensure_ascii=False, sort_keys=True)
+        with closing(self._connect()) as conn, conn:
+            cur = conn.execute(
+                "INSERT INTO compare_runs (ts_utc, lang, old_sha256,"
+                " new_sha256, replaced, added, removed, moved,"
+                " unchanged, files_added, files_removed, tags_json,"
+                " checked, pending)"
+                " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (rec["ts_utc"], rec["lang"], rec["old_sha256"],
+                 rec["new_sha256"], rec["replaced"], rec["added"],
+                 rec["removed"], rec["moved"], rec["unchanged"],
+                 rec["files_added"], rec["files_removed"], rec["tags"],
+                 rec["checked"], rec["pending"]))
+            row_id = cur.lastrowid
+        return row_id
+
+    def load_compare_runs(self, limit: int = 20) -> list:
+        """Return stored comparison rows, newest first.  The keys are
+        exactly the allowlist (no row id); the per-tag counts come
+        back as the dict the JSON column carries."""
+        keys = ["ts_utc", "lang", "old_sha256", "new_sha256",
+                "replaced", "added", "removed", "moved", "unchanged",
+                "files_added", "files_removed", "tags", "checked",
+                "pending"]
+        with closing(self._connect()) as conn:
+            rows = conn.execute(
+                "SELECT ts_utc, lang, old_sha256, new_sha256,"
+                " replaced, added, removed, moved, unchanged,"
+                " files_added, files_removed, tags_json, checked,"
+                " pending FROM compare_runs ORDER BY id DESC LIMIT ?",
+                (limit,)).fetchall()
+        out = []
+        for row in rows:
+            record = dict(zip(keys, row))
+            try:
+                record["tags"] = json.loads(record["tags"] or "{}")
+            except ValueError:
+                record["tags"] = {}
+            out.append(record)
+        return out
+
+    def load_compare_review(self) -> dict:
+        """The carry-over review state: sentence hash -> {status,
+        note}.  The sentence text never enters the table, so the state
+        alone comes back."""
+        with closing(self._connect()) as conn:
+            rows = conn.execute(
+                "SELECT sentence_sha256, status, note"
+                " FROM compare_review ORDER BY sentence_sha256"
+            ).fetchall()
+        return {sha: {"status": status, "note": note}
+                for sha, status, note in rows}
+
+    def record_compare_review_entry(self, sentence_sha256: str, status: str,
+                                    note) -> None:
+        """Upsert one sentence's review state.  The status reads as the
+        engine's own two words; a note is the user's own text, keyed by
+        the sentence hash like the engine's review files are."""
+        if status not in COMPARE_REVIEW_STATUSES:
+            raise ValueError(
+                "review status must be pending or checked: %r" % status)
+        sha = str(sentence_sha256)
+        clean_note = None if note is None else str(note)
+        with closing(self._connect()) as conn, conn:
+            conn.execute(
+                "INSERT INTO compare_review (sentence_sha256, status,"
+                " note) VALUES (?,?,?)"
+                " ON CONFLICT(sentence_sha256) DO UPDATE SET"
+                " status = excluded.status, note = excluded.note",
+                (sha, status, clean_note))
+
+    def merge_compare_review(self, entries: dict) -> int:
+        """Merge loaded review entries into the carry-over store; the
+        loaded values win on the same hash.  Returns the merged row
+        count.  Entries whose status is outside the engine's closed
+        pair never enter (the loaded file's own reader already keeps
+        them out)."""
+        merged = 0
+        for sha, entry in entries.items():
+            if not isinstance(entry, dict):
+                continue
+            status = entry.get("status")
+            if status not in COMPARE_REVIEW_STATUSES:
+                continue
+            self.record_compare_review_entry(sha, status, entry.get("note"))
+            merged += 1
+        return merged

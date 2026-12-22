@@ -59,7 +59,7 @@ def test_ic_t02_page_rows_pair_with_the_vocabulary():
     page_keys = [d["key"] for d in gui.PAGE_DEFS
                  if d.get("kind") == "page"]
     head_keys = [d["key"] for d in gui.PAGE_DEFS if d.get("kind") == "head"]
-    assert len(page_keys) == 30 and len(head_keys) == 6
+    assert len(page_keys) == 31 and len(head_keys) == 6
     for d in gui.PAGE_DEFS:
         if d.get("kind") == "page":
             assert "icon" in d, d["key"]
@@ -110,7 +110,7 @@ def test_ic_t04_definitions_run_without_qt():
                           env=dict(os.environ, PYTHONIOENCODING="utf-8",
                                    PYTHONUTF8="1"))
     assert proc.returncode == 0, proc.stdout + proc.stderr
-    assert "NAMES36" in proc.stdout
+    assert "NAMES37" in proc.stdout
     assert "DOC" in proc.stdout
 
 
@@ -238,4 +238,6 @@ def test_ic_t10_installed_wheel_resolves_the_vocabulary(ic_wheel_path,
         env=dict(os.environ, QT_QPA_PLATFORM="offscreen",
                  PYTHONIOENCODING="utf-8", PYTHONUTF8="1"))
     assert proc.returncode == 0, proc.stdout + proc.stderr
-    assert "ICONS36:True" in proc.stdout
+    # 2.39.0: the Compare Versions page joins the sidebar, so the
+    # closed vocabulary carries one more drawing (37 names now)
+    assert "ICONS37:True" in proc.stdout

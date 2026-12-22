@@ -1,6 +1,6 @@
 **English** | [日本語](https://github.com/neguseatama/sieve-tray/blob/main/README.ja.md)
 
-# Sieve Tray v2.38.1
+# Sieve Tray v2.39.0
 
 **A desktop app for everyday notes and for the checks you run before
 handing things over**
@@ -101,7 +101,11 @@ notes, cell comments and document properties — and **Compare
 Submissions** compares the submissions of a folder against each other,
 with **Compare Texts**, **Compare Code** and
 **Detect Universal Statements** riding the text, the code structure
-and the unbacked universal claims. The **Masking** page masks folders of text files, PNG
+and the unbacked universal claims. **Compare Versions** lines up two
+versions of a document and tags every changed sentence with its kind —
+the tag chips count the changed numbers, the dates and the swapped
+affirmatives and negatives, and a sentence you mark checked carries
+over to the next comparison. The **Masking** page masks folders of text files, PNG
 images and Word documents through one rules file — the same value keeps
 the same symbol in every file, a Word run reports the removed comments
 and the emptied properties, and the two keep choices leave the comments
@@ -118,6 +122,8 @@ observations run from the command line and before every commit.
 ![The masking page](https://raw.githubusercontent.com/neguseatama/sieve-tray/main/docs/screenshots/mask-page-en.png)
 
 ![The metadata removal](https://raw.githubusercontent.com/neguseatama/sieve-tray/main/docs/screenshots/clean-page-en.png)
+
+![The Compare Versions page](https://raw.githubusercontent.com/neguseatama/sieve-tray/main/docs/screenshots/compare-versions-page-en.png)
 
 Details: [the features behind this section](https://github.com/neguseatama/sieve-tray/blob/main/docs/features.md),
 [the receipt vocabulary](https://github.com/neguseatama/sieve-tray/blob/main/docs/receipt-reference.md),

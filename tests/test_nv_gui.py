@@ -62,6 +62,8 @@ SIDEBAR_ROWS = (
     ("page", "code", "code_tab"),
     ("page", "audit", "audit_tab"),
     ("page", "table_diff", "table_diff_tab"),
+    # 2.39.0: the Compare Versions page joins the compare group
+    ("page", "compare_versions", "compare_versions_tab"),
     ("head", "grp_tidy", "grp_tidy_tab"),
     ("page", "rename", "rename_tab"),
     ("page", "clean", "clean_tab"),
@@ -200,7 +202,11 @@ DROP_TABLE = {
             ("pdf", "open", "all"), ("ocr", "open", "all")],
     "txt": [("gate", "open", "all"), ("doc", "open", "all"),
             ("cohort", "open", "all"), ("text", "open", "all"),
-            ("audit", "open", "all"), ("normalize", "open", "all")],
+            ("audit", "open", "all"),
+            # 2.39.0: the Compare Versions page reads .txt/.md (opens
+            # only; the two versions fill the page's own fields)
+            ("compare_versions", "open", "all"),
+            ("normalize", "open", "all")],
     "py": [("cohort", "open", "all"), ("code", "open", "all")],
     "csv": [("crowd", "input", "all"), ("table_diff", "open", "all"),
             ("normalize", "open", "all")],
@@ -208,6 +214,7 @@ DROP_TABLE = {
                ("doc", "open", "all"),
                ("cohort", "input", "all"), ("text", "open", "all"),
                ("code", "open", "all"), ("audit", "open", "all"),
+               ("compare_versions", "input", "all"),
                ("rename", "input", "all"), ("clean", "input", "all"),
                ("normalize", "input", "all"), ("editor", "input", "all"),
                ("notes", "input", "all"), ("pack", "input", "all"),
@@ -225,6 +232,7 @@ DROP_TABLE = {
                    ("doc", "open", "all"),
                    ("cohort", "input", "all"), ("text", "open", "some"),
                    ("code", "open", "some"), ("audit", "open", "some"),
+                   ("compare_versions", "input", "some"),
                    ("rename", "input", "some"), ("clean", "input", "all"),
                    ("normalize", "input", "some"),
                    ("pdf", "open", "some"),
@@ -277,7 +285,7 @@ def test_nv_t01_sidebar_structure(tmp_path):
     try:
         # 29 rows = 6 headings + 23 pages (the §2-6 ruling's count and
         # the 2.7.0 Notes group)
-        assert win.sidebar.count() == 36, win.sidebar.count()
+        assert win.sidebar.count() == 37, win.sidebar.count()
         for lang in ("en", "ja"):
             w = _make_window(tmp_path, lang=lang)
             try:
@@ -421,6 +429,7 @@ def test_nv_t05_drop_candidates_never_read_contents(tmp_path, monkeypatch):
         ("doc", "open", "some"),
         ("cohort", "input", "all"), ("text", "open", "some"),
         ("code", "open", "some"), ("audit", "open", "some"),
+        ("compare_versions", "input", "some"),
         ("rename", "input", "some"), ("clean", "input", "some"),
         ("normalize", "input", "some"), ("pdf", "open", "some"),
         ("ocr", "open", "some"),
@@ -493,8 +502,18 @@ def test_nv_t10_decided_tooltip_sentences_hold(tmp_path):
                     if lg != lang:
                         continue
                     row = w._sidebar_row_of(key)
-                    tip = w.sidebar.item(row).toolTip()
-                    assert tip == sentence, (lang, key, tip)
+                    item = w.sidebar.item(row)
+                    tip = item.toolTip()
+                    if tip == sentence:
+                        continue
+                    # 2.39.0: a row the sidebar width still cuts
+                    # carries its full name in the tooltip (the name
+                    # never changes); only a cut row swaps the
+                    # decided sentence for its own name
+                    metrics = w.sidebar.fontMetrics()
+                    assert tip == item.text(), (lang, key, tip)
+                    assert metrics.horizontalAdvance(item.text()) \
+                        + 44 > w.sidebar.width(), (lang, key, tip)
             finally:
                 if w is not win:
                     w.close()
@@ -799,7 +818,8 @@ def test_nv_t08_scan_row_rides_the_four_scan_pages_only(tmp_path):
 # ja/en and light/dark - (1) every page body and the Start content
 # reach (scroll included), (2) all 23 sidebar rows are reachable by
 # scroll, (3) the selected row enters the viewport (the last_page
-# restore and Ctrl/Cmd+digit alike).  The width stays 160..240px.
+# restore and Ctrl/Cmd+digit alike).  The width stays 160..320px
+# (2.39.0: the clamp moved up so the long names read whole).
 # Retro-verified red on 2.4.0: the sidebar there counts 15 rows, not 21.
 # ---------------------------------------------------------------------------
 
@@ -817,10 +837,11 @@ def test_nv_t09_min_size_renders_every_row_and_page(tmp_path):
         win.repaint()
         QApplication.processEvents()
         sb = win.sidebar
-        # the width rule (§2-7: the clamp stays)
-        assert 160 <= sb.width() <= 240, (label, sb.width())
+        # the width rule (§2-7: the clamp stays; 2.39.0 moves the
+        # ceiling up to 320 for the long page names)
+        assert 160 <= sb.width() <= 320, (label, sb.width())
         # (2) all 29 rows are reachable by scroll
-        assert sb.count() == 36, (label, sb.count())
+        assert sb.count() == 37, (label, sb.count())
         vh = sb.viewport().height()
         assert vh > 0, (label, vh)
         for row in range(sb.count()):
@@ -1202,12 +1223,12 @@ def test_nv_t12_release_pack_2_6_0(tmp_path):
     import hashlib
     import sieve_tray
     # the version
-    assert sieve_tray.__version__ == "2.38.1", sieve_tray.__version__
+    assert sieve_tray.__version__ == "2.39.0", sieve_tray.__version__
     # the READMEs: the title, the Start/drop sentence
     readme_ja = (REPO / "README.ja.md").read_text(encoding="utf-8")
     readme_en = (REPO / "README.md").read_text(encoding="utf-8")
     for text in (readme_ja, readme_en):
-        assert "# Sieve Tray v2.38.1" in text
+        assert "# Sieve Tray v2.39.0" in text
     assert "はじめに" in readme_ja and "ドロップすると" in readme_ja
     assert "**Start**" in readme_en \
         and "dropping a file or a folder on it lists the pages" in readme_en

@@ -51,7 +51,8 @@ EXPECTED_SHOTS = ("main-window", "anonymize-tab", "manifest-page",
                   "table-diff-page", "editor-page", "notes-page",
                   "mask-page", "editor-preview", "gate-result",
                   "office-detail", "docx-mask", "crowd-link",
-                  "rename-plan", "pdf-page", "help-page")
+                  "rename-plan", "pdf-page", "help-page",
+                  "compare-versions-page")
 SHOT_LANGS = ("ja", "en")
 
 # the SL-T18 forbidden screen words: the M2 vocabulary list plus the

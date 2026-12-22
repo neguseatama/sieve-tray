@@ -42,10 +42,11 @@ CHAPTER_KEYS = ("title", "page", "summary", "order")
 # with its registration.
 PAGE_KEYS = (
     "start", "gate", "crowd", "mask", "doc", "cohort", "text",
-    "code", "audit", "table_diff", "rename", "clean", "normalize",
-    "pdf", "ocr", "editor", "notes", "pack", "reply_check",
-    "export_site", "slides", "attachments", "scratch", "manifest",
-    "draw", "probe", "history", "sanitize_history", "manual", "help",
+    "code", "audit", "table_diff", "compare_versions", "rename",
+    "clean", "normalize", "pdf", "ocr", "editor", "notes", "pack",
+    "reply_check", "export_site", "slides", "attachments", "scratch",
+    "manifest", "draw", "probe", "history", "sanitize_history",
+    "manual", "help",
 )
 
 

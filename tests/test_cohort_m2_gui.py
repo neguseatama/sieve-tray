@@ -463,7 +463,9 @@ def test_gu_t11_sidebar_width_and_elision(tmp_path):
     try:
         win.show()
         w = win.sidebar.width()
-        assert 160 <= w <= 240, w
+        # 2.39.0: the clamp moved up to 320 so the long page names
+        # read whole (the CI's wide font metrics ride the same rule)
+        assert 160 <= w <= 320, w
         # every row carries its full one-sentence tooltip (2.5.0 §3.2:
         # the tooltip is the tip sentence, no longer the name itself)
         for i in range(win.sidebar.count()):
@@ -477,7 +479,7 @@ def test_gu_t11_sidebar_width_and_elision(tmp_path):
                               lang="ja")
         try:
             win2.show()
-            assert 160 <= win2.sidebar.width() <= 240
+            assert 160 <= win2.sidebar.width() <= 320
             from sieve_tray_i18n import tr
             assert win2.sidebar.item(0).text() == tr("ja", "start_tab")
         finally:
@@ -682,14 +684,14 @@ def test_gu_t16_twelve_pages_style_and_tail_visibility(tmp_path):
             # the 23 rows of 2.7.0 (17 pages + 6 headings; 2.5.0's 21
             # rows grew by the Notes group after normalize): the tails
             # keep their i18n names
-            assert sb.count() == 36, (lang, sb.count())
+            assert sb.count() == 37, (lang, sb.count())
             # the Seal pages and the Canon pages keep their i18n names
             for key in SEAL_PAGE_TAIL + CANON_PAGE_TAIL:
                 item = sb.item(win._sidebar_row_of(key))
                 assert item.text() == tr(lang, key + "_tab"), \
                     (lang, key, item.text())
             # the width rule still holds with the new names (§1.2)
-            assert 160 <= sb.width() <= 240, (lang, sb.width())
+            assert 160 <= sb.width() <= 320, (lang, sb.width())
             # the tail row the user selects auto-scrolls into the
             # viewport (the 12-page list may scroll; the selected row
             # must not stay hidden)

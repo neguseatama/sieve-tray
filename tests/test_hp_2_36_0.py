@@ -199,7 +199,7 @@ def test_hp_t03_ranking_ties_floor_and_the_empty_input(tmp_path):
 
 def test_hp_t04_intent_registration_ties_to_the_pages():
     intents = help_mod.HELP_INTENTS
-    assert 8 <= len(intents) <= 14
+    assert 8 <= len(intents) <= 15
     ids = [i["id"] for i in intents]
     assert len(set(ids)) == len(ids)
     page_keys = [d["key"] for d in gui.PAGE_DEFS if d["kind"] == "page"]
@@ -515,8 +515,8 @@ def test_hp_t11_wheel_bundles_the_help_module_and_chapters(hp_wheel_path):
           and n.endswith(".md")]
     en = [n for n in names if n.startswith("manual/en/")
           and n.endswith(".md")]
-    assert len(ja) == 32 and "manual/ja/help.md" in ja
-    assert len(en) == 32 and "manual/en/help.md" in en
+    assert len(ja) == 33 and "manual/ja/help.md" in ja
+    assert len(en) == 33 and "manual/en/help.md" in en
 
 
 _HP_WHEEL_SCRIPT = """\

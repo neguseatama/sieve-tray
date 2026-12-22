@@ -486,6 +486,12 @@ jobs:
           pip install pytest setuptools wheel
       - name: Wheel smoke (fresh folder, the new pages in the page list)
         run: python -m pytest tests/test_pk_2_11_0.py -k wheel_page_list -v
+      - name: Wheel compare versions (the new lane answers on the installed tree)
+        run: |
+          # 2.39.0: the Compare Versions page's wheel test - the built
+          # wheel installs into a fresh folder and the diff lane answers
+          # through the installed module
+          python -m pytest tests/test_cv_2_39_0.py -k wheel -v
       - name: Wheel gate (every Requires-Dist parses)
         run: |
           # 2.19.0: the release gate - one broken Requires-Dist line in

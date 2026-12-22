@@ -153,6 +153,19 @@ def _iter_python_files(root):
         yield path
 
 
+def _is_binary(path: Path) -> bool:
+    """A file the text scan cannot read: the screenshots and the other
+    binary files under docs/ ride the image set, and their compressed
+    bytes are not public text (a byte run can imitate any marker, so
+    the scan reads text files only)."""
+    try:
+        with path.open("rb") as handle:
+            head = handle.read(8192)
+    except OSError:
+        return False
+    return b"\x00" in head
+
+
 def scan_repository(root=None):
     """(findings, noted, mismatches) for the public surface.
 
@@ -182,7 +195,7 @@ def scan_repository(root=None):
     docs = root / "docs"
     if docs.exists():
         for path in sorted(docs.rglob("*")):
-            if not path.is_file():
+            if not path.is_file() or _is_binary(path):
                 continue
             text = path.read_text(encoding="utf-8", errors="replace")
             for number, item in scan_text(text, test_numbers=True,
