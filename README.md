@@ -1,6 +1,6 @@
 **English** | [日本語](https://github.com/neguseatama/sieve-tray/blob/main/README.ja.md)
 
-# Sieve Tray v2.39.0
+# Sieve Tray v2.40.0
 
 **A desktop app for everyday notes and for the checks you run before
 handing things over**
@@ -10,7 +10,7 @@ everything runs on your machine:
 
 - **Write and view notes** — a notes folder of Markdown files, the
   read-only browse of the links, the tasks and the tags, the export to
-  one HTML site or one electronic book, slide decks, the attachments
+  one HTML site or one electronic book, the slides, the attachments
   overview, and the materials you build from the notes for an AI with
   the reply checked against them.
 - **Check and mask before you hand things over** — the folder export
@@ -60,14 +60,24 @@ body only — the encoding, the BOM and the line endings stay exactly as
 they were — and the status line counts the characters, the size and the
 approximate tokens while you write. The preview shows the rendered note
 beside the editor with the link states and the drawn math, typing `[[`
-offers the note names, and the six LaTeX math templates join the twelve
-bundled templates. The **Browse notes** page observes the same folder
+offers the note names, and the six LaTeX math templates join the sixteen
+bundled templates. The note's leading metadata (the properties) edits
+in the **property panel** with the input each type takes — strings,
+numbers, booleans, dates and lists, one row per key, one operation per
+undo step — and the property region's diff comes up before the save.
+The **Explore notes** screen searches the vault's keys, values and
+tags: pick a key and its values with their notes come up, spelling
+variants included, and the picked key or value carries the bulk
+operations — preview the plan, apply, undo — while the definition
+editor writes the keys' description, type, required mark and choices
+to `.sieve-notes/properties.json`. The **Browse notes** page observes
+the same folder
 read-only:
 the findings name every broken link with its note and line, the tasks
 count their items per note, and nothing is written to disk. The notes
 travel too: **Export site** writes one interlinked HTML site or one
-electronic book (EPUB), **Slides** turns one note into a deck that
-scrolls one slide at a time, **Attachments** lists the images and PDFs
+electronic book (EPUB), **Slides** turns one note into slides the
+browser sends one page at a time, **Attachments** lists the images and PDFs
 the notes use with the unused and the duplicate ones, **Make
 materials** builds the text you hand to an AI from the notes with a
 receipt that **Check replies** reads back, **Check in browser** opens
@@ -79,10 +89,16 @@ when the run ends.
 
 ![The write-notes page with the preview](https://raw.githubusercontent.com/neguseatama/sieve-tray/main/docs/screenshots/editor-preview-en.png)
 
+![The write-notes page with the property panel](https://raw.githubusercontent.com/neguseatama/sieve-tray/main/docs/screenshots/editor-properties-en.png)
+
+![The explore screen's properties](https://raw.githubusercontent.com/neguseatama/sieve-tray/main/docs/screenshots/explore-properties-page-en.png)
+
 ![The browse-notes page](https://raw.githubusercontent.com/neguseatama/sieve-tray/main/docs/screenshots/notes-page-en.png)
 
 Details: [the write-notes page](https://github.com/neguseatama/sieve-tray/blob/main/docs/editor-page.md),
 [the browse-notes page](https://github.com/neguseatama/sieve-tray/blob/main/docs/notes-page.md),
+[the properties](https://github.com/neguseatama/sieve-tray/blob/main/docs/properties.md),
+[the explore screen](https://github.com/neguseatama/sieve-tray/blob/main/docs/explore-notes.md),
 [the export page](https://github.com/neguseatama/sieve-tray/blob/main/docs/export-page.md),
 [the slides page](https://github.com/neguseatama/sieve-tray/blob/main/docs/slides-page.md),
 [the attachments page](https://github.com/neguseatama/sieve-tray/blob/main/docs/attachments-page.md),
@@ -108,8 +124,8 @@ affirmatives and negatives, and a sentence you mark checked carries
 over to the next comparison. The **Masking** page masks folders of text files, PNG
 images and Word documents through one rules file — the same value keeps
 the same symbol in every file, a Word run reports the removed comments
-and the emptied properties, and the two keep choices leave the comments
-and the properties in the output. **Clean Metadata** strips the
+and the emptied properties, and the comments and the properties stay
+in the output when you tick their choices. **Clean Metadata** strips the
 metadata from PDF, JPEG, PNG and Office files, and the same document
 observations run from the command line and before every commit.
 
@@ -138,8 +154,9 @@ the before-and-after alone rows in a dry run, generate the pseudonym
 key, and run the transform that refuses to write anything when the
 requested k is not achievable. The final check runs the engine's verify
 on a table before it travels, and **Matching against an external
-table** observes how far an external table reaches into a published one
-on the matched columns — the 0 / 1 / 2-or-more counts, the single-match
+table** counts, on the columns the external table shares with the
+published one, how many rows of the external table each published row
+matches — the 0 / 1 / 2-or-more counts, the single-match
 share in per mille and every column's leave-one-out count. **Compare
 Tables** reads two CSV tables by the key columns you name and reports
 what was added, changed, removed or duplicated.
@@ -209,10 +226,10 @@ Details: [the features behind this section](https://github.com/neguseatama/sieve
 
 No Python required. Download the build for your platform from the
 [latest release](https://github.com/neguseatama/sieve-tray/releases/latest) -
-the asset names are decided from the tag, and `<version>` below is the
-release version:
+the download file names are decided from the tag, and `<version>` below
+is the release version:
 
-| Platform | Asset |
+| Platform | File |
 |---|---|
 | Windows | `SieveTray-<version>-windows.zip` |
 | macOS (Apple Silicon / M-series) | `SieveTray-<version>-macos-arm64.zip` |
@@ -253,7 +270,8 @@ in Terminal (move the path to where you keep the app) and open it again
 — it clears both the "unidentified developer" note and the "damaged"
 note; Windows shows its SmartScreen note once — click **More info** →
 **Run anyway**, and after that the app starts normally. Each release
-also publishes a `SHA256SUMS.txt` list next to the assets and carries
+also publishes a `SHA256SUMS.txt` list next to the download files and
+carries
 the build provenance, so you can verify the download before the first
 start — `shasum -a 256 SieveTray-<version>-macos-arm64.zip`
 (macOS/Linux) or `certutil -hashfile SieveTray-<version>-windows.zip

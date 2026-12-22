@@ -1,16 +1,14 @@
 """Screenshot integrity: README references must match docs/screenshots.
 
 Guards the docs/screenshots directory against stale references: the set
-of png references in README.md and README.ja.md must equal the expected
-set (the historical pages re-shot offscreen from the bundled samples,
-the write-notes preview pair, and the result screens the purpose
-sections carry - the gate run, the Office evidence dialog, the Word
-masking result, the external-table matching, the file list with the key
-file, the rename plan, the PDF split and the answered help page - one
-set per README language; the whole set comes from
-tools/make_screenshots.py), and the files present under docs/screenshots
-must contain no unreferenced (stale) images.  Every image stays a PNG
-under the size cap, so the README keeps loading fast.
+of png references in README.md, README.ja.md and the docs/ pages must
+equal the expected set (the historical pages re-shot offscreen from the
+bundled samples, the write-notes preview pair, the result screens the
+purpose sections carry, the 2.39.0 comparison page and the 2.40.0
+property screens - one set per README language; the whole set comes
+from tools/make_screenshots.py), and the files present under
+docs/screenshots must contain no unreferenced (stale) images.  Every
+image stays a PNG under the size cap, so the README keeps loading fast.
 """
 import re
 from pathlib import Path
@@ -32,7 +30,11 @@ EXPECTED = {SHOTS + f"{key}-{lang}.png"
                         "help-page",
                         # 2.39.0: the version comparison of the two
                         # fictional versions
-                        "compare-versions-page")
+                        "compare-versions-page",
+                        # 2.40.0: the property screens (the plan rides
+                        # the docs page too)
+                        "editor-properties", "explore-properties-page",
+                        "props-plan")
             for lang in ("ja", "en")}
 
 # one image may weigh at most this much (a README page stays light)
@@ -42,11 +44,12 @@ MAX_BYTES = 300 * 1024
 class TestReadmeScreenshots:
     def test_references_match_expected_set(self):
         refs = set()
-        for name in ("README.md", "README.ja.md"):
-            text = (ROOT / name).read_text(encoding="utf-8")
+        names = [(ROOT / "README.md"), (ROOT / "README.ja.md")]
+        names += sorted((ROOT / "docs").glob("*.md"))
+        for path in names:
+            text = path.read_text(encoding="utf-8")
             found = set(re.findall(re.escape(SHOTS) + r"[A-Za-z0-9._-]+\.png",
                                    text))
-            assert found, name
             refs |= found
         assert refs == EXPECTED, sorted(refs ^ EXPECTED)
         for rel in sorted(refs):

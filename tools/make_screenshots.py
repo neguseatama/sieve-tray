@@ -72,6 +72,45 @@ def build_workdir():
         shutil.rmtree(WORKDIR)
     WORKDIR.mkdir(parents=True)
     shutil.copytree(REPO / "samples" / "notes_sample", WORKDIR / "notes")
+    # 2.40.0: the property screens shoot the fictional property notes
+    # (one note with the typed keys, two carrying status values, one
+    # with the variant spelling) - the sample vault's own notes stay
+    # as they are
+    (WORKDIR / "notes" / "企画メモ.md").write_text(
+        "---\n"
+        "title: 企画メモ\n"
+        "status: draft\n"
+        "priority: 3\n"
+        "due: 2027-01-31\n"
+        "tags:\n"
+        "  - 企画\n"
+        "  - 試案\n"
+        "---\n"
+        "\n"
+        "# 企画メモ\n"
+        "\n"
+        "画面の撮影用の架空のメモです。\n",
+        encoding="utf-8")
+    (WORKDIR / "notes" / "読書記録.md").write_text(
+        "---\n"
+        "title: 読書記録\n"
+        "status: published\n"
+        "rating: 4\n"
+        "---\n"
+        "\n"
+        "# 読書記録\n"
+        "\n"
+        "画面の撮影用の架空の記録です。\n",
+        encoding="utf-8")
+    (WORKDIR / "notes" / "Tags一覧.md").write_text(
+        "---\n"
+        "Tags: [整理]\n"
+        "---\n"
+        "\n"
+        "# Tags一覧\n"
+        "\n"
+        "表記ゆれの表示の撮影用の架空のノートです。\n",
+        encoding="utf-8")
     shutil.copytree(REPO / "samples" / "office", WORKDIR / "office")
     shutil.copytree(REPO / "samples" / "gate", WORKDIR / "gate-in")
     shutil.copytree(REPO / "samples" / "note_templates", WORKDIR / "rename-in")
@@ -127,7 +166,8 @@ def _scroll_bottom(area, app):
 # question) ride a taller window, so the sections they name fit the
 # viewport; the plain pages keep the default window shape
 TALL_SHOTS = ("docx-mask", "crowd-link", "pdf-page", "help-page",
-              "compare-versions-page")
+              "compare-versions-page", "editor-properties",
+              "explore-properties-page", "props-plan")
 
 
 def _resize_tall(win, app, name, on):
@@ -396,6 +436,70 @@ def shoot(lang, out_dir, app):
     pix = win.pages.currentWidget().grab()
     _save(pix, out_dir, "editor-preview", lang)
 
+    # -- 2.40.0: the property panel over the fictional property note
+    # (the preview goes back off first, the extra tab closes after)
+    editor_page._act_preview_off.trigger()
+    editor_page.open_note_relpath("企画メモ.md")
+    ok = _pump(app, lambda: editor_page.tabs.count() == 2)
+    if not ok:
+        raise SystemExit("the property note never opened (%s)" % lang)
+    editor_page._toggle_props_pane(True)
+    ok = _pump(app, lambda: editor_page.props_pane.rows_layout.count() > 0)
+    if not ok:
+        raise SystemExit("the property rows never arrived (%s)" % lang)
+    _resize_tall(win, app, "editor-properties", True)
+    _pump(app, lambda: True, limit=10)
+    _save(_grab_page(win.pages.currentWidget()), out_dir,
+          "editor-properties", lang)
+    _resize_tall(win, app, "editor-properties", False)
+    editor_page._toggle_props_pane(False)
+    editor_page._on_close_tab(1)
+    _pump(app, lambda: editor_page.tabs.count() == 1)
+
+    # -- 2.40.0: the explore screen's properties tab - the key list
+    # and the selected key's values, then the bulk plan over the
+    # fictional status values
+    explore = win.explore_page
+    explore._set_vault(WORKDIR / "notes")
+    ok = _pump(app, lambda: explore._inventory is not None)
+    if not ok:
+        raise SystemExit("the inventory never arrived (%s)" % lang)
+    ok = _pump(app, lambda: explore.explore_keys_table.rowCount() > 0)
+    if not ok:
+        raise SystemExit("the key list never arrived (%s)" % lang)
+    win._select_page("explore_notes")
+    app.processEvents()
+    explore.explore_tabs.setCurrentIndex(1)
+    app.processEvents()
+    for r in range(explore.explore_keys_table.rowCount()):
+        item = explore.explore_keys_table.item(r, 0)
+        if item is not None and item.text() == "status":
+            explore.explore_keys_table.selectRow(r)
+            break
+    ok = _pump(app, lambda: explore.explore_values_table.rowCount() > 0)
+    if not ok:
+        raise SystemExit("the values never arrived (%s)" % lang)
+    _resize_tall(win, app, "explore-properties-page", True)
+    _pump(app, lambda: True, limit=10)
+    _save(_grab_page(win.pages.currentWidget()), out_dir,
+          "explore-properties-page", lang)
+
+    # the bulk plan (the apply never runs here - the plan only)
+    explore.explore_bulk_action_combo.setCurrentIndex(1)
+    explore.explore_bulk_value_edit.setText("draft")
+    explore.explore_bulk_new_value_edit.setText("review")
+    explore._run_plan()
+    ok = _pump(app, lambda: explore.explore_plan_table.rowCount() > 0)
+    if not ok:
+        raise SystemExit("the plan never arrived (%s)" % lang)
+    _resize_tall(win, app, "props-plan", True)
+    _scroll_bottom(win.pages.currentWidget(), app)
+    _pump(app, lambda: True, limit=10)
+    _save(_grab_page(win.pages.currentWidget()), out_dir,
+          "props-plan", lang)
+    _resize_tall(win, app, "props-plan", False)
+    explore.shutdown_thread()
+
     # -- the help page with one question answered
     win._select_page("help")
     app.processEvents()
@@ -414,7 +518,6 @@ def shoot(lang, out_dir, app):
     for page in (win.editor_page, win.notes_page, win.mask_page):
         page.shutdown_thread()
     win.close()
-
 
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__)

@@ -23,6 +23,7 @@ import sys
 import unicodedata
 import threading
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from multiprocessing import freeze_support
 import json
@@ -31,7 +32,7 @@ import secrets
 import tempfile
 
 from PySide6.QtCore import (Qt, QThread, Signal, Slot, QObject, QByteArray,
-                            QTimer, QRegularExpression, QRect, QUrl)
+                            QTimer, QRegularExpression, QRect, QUrl, QDate)
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QPushButton, QLabel, QLineEdit, QTableWidget, QTableWidgetItem,
@@ -40,7 +41,7 @@ from PySide6.QtWidgets import (
     QComboBox, QListWidget, QListWidgetItem, QScrollArea, QSizePolicy,
     QStackedWidget, QProgressBar, QGroupBox, QAbstractItemView, QRadioButton,
     QTreeWidget, QTreeWidgetItem, QSplitter, QMenuBar, QFrame,
-    QTextBrowser, QMenu, QTextEdit, QToolButton,
+    QTextBrowser, QMenu, QTextEdit, QToolButton, QDateEdit, QCompleter,
 )
 from PySide6.QtSvgWidgets import QSvgWidget
 from PySide6.QtGui import (QColor, QIcon, QAction, QActionGroup, QPainter,
@@ -92,6 +93,11 @@ import sieve_tray_help
 # the filter, the order and the review state.  The tags are the engine's
 # own closed vocabulary - Tray never adds one.
 import sieve_tray_compare as compare_model
+# 2.40.0 (the property features): the pure layer that turns the engine's
+# property lanes into the panel's rows, the typed editors' ops, the
+# completion, the bulk plan and the definition document.  The note text
+# is written only by the engine's apply_property_ops / props_apply_vault.
+import sieve_tray_properties as properties_model
 # 2.34.0 (the icon layer): the one-place icon definitions.  The SVGs
 # travel as strings inside the module, so the wheel and the frozen
 # build render them without reading an external file.
@@ -409,6 +415,13 @@ PAGE_DEFS = (
      "tip_key": "notes_tip",
      "folder_input": True, "folder_delivers": True,
      "file_exts": frozenset({".md"}), "file_delivers": False},
+    # 2.40.0 (the Explore notes page): the vault's files, properties
+    # and tags in one screen - the folder drop delivers like the notes
+    # observation's, and a matched .md file only opens the page
+    {"kind": "page", "key": "explore_notes", "icon": "explore_notes",
+     "name_key": "explore_notes_tab", "tip_key": "explore_notes_tip",
+     "folder_input": True, "folder_delivers": True,
+     "file_exts": frozenset({".md"}), "file_delivers": False},
     # 2.11.0 (the pack pages): the materials build walks the vault
     # folder, so the folder drop delivers (the notes shape); the file
     # lane carries {".md"} like notes - a matched file only opens the
@@ -522,9 +535,9 @@ START_CARDS = (
     # page.  2.30.0: the scratch run page closes the card (the run is
     # the note flow's own next step - the code block at the caret
     # opens there).
-    ("start_card_notes", ("editor", "notes", "pack", "reply_check",
-                          "export_site", "slides", "attachments",
-                          "scratch")),
+    ("start_card_notes", ("editor", "notes", "explore_notes", "pack",
+                          "reply_check", "export_site", "slides",
+                          "attachments", "scratch")),
     ("start_card_records", ("manifest", "draw", "probe")),
 )
 
@@ -4821,6 +4834,55 @@ class EditorIndexWorker(QObject):
             else:
                 raise ValueError(f"unknown editor job: {self.job}")
             self.finished.emit((self.job, index))
+        except Exception as e:
+            self.failed.emit(f"{type(e).__name__}: {e}")
+
+
+class PropsCompletionWorker(QObject):
+    """The property panel's completion lane (2.40.0): the vault's
+    property inventory and the definition file, read on a worker
+    thread and handed back as the completion model the rows draw
+    with.  Nothing is written."""
+
+    finished = Signal(object)
+    failed = Signal(str)
+
+    def __init__(self, vault):
+        super().__init__()
+        self.vault = vault
+
+    def run(self):
+        try:
+            inventory = properties_model.read_inventory(self.vault)
+            definition, _error = properties_model.read_definition(self.vault)
+            self.finished.emit(
+                properties_model.completion_model(inventory, definition))
+        except Exception as e:
+            self.failed.emit(f"{type(e).__name__}: {e}")
+
+
+class PropsFindingsWorker(QObject):
+    """The property panel's findings lane (2.40.0): the engine's
+    property findings over the vault (the definition file rides the
+    same read), narrowed to the note the panel shows.  Nothing is
+    written."""
+
+    finished = Signal(object)
+    failed = Signal(str)
+
+    def __init__(self, vault, relpath):
+        super().__init__()
+        self.vault = vault
+        self.relpath = relpath
+
+    def run(self):
+        try:
+            result = sieve_notes.diagnose_vault(self.vault,
+                                                properties=True)
+            findings = [f for f in result.get("findings") or []
+                        if f.get("note") == self.relpath
+                        and str(f.get("kind", "")).startswith("property_")]
+            self.finished.emit(findings)
         except Exception as e:
             self.failed.emit(f"{type(e).__name__}: {e}")
 
@@ -11101,6 +11163,1515 @@ class ReplyPage(QScrollArea):
             self._reply_thread.wait(5000)
 
 
+class _TagListEditor(QWidget):
+    """One list key's editor (2.40.0): the items as rows with a remove
+    mark and an input whose Enter adds one item.  Every add and every
+    remove is one op (one undo step) - the editor itself writes
+    nothing."""
+
+    add_requested = Signal(str)
+    remove_requested = Signal(str)
+
+    def __init__(self, items, value_completer=None, parent=None):
+        super().__init__(parent)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(2)
+        self._rows = QWidget(self)
+        self._rows_layout = QVBoxLayout(self._rows)
+        self._rows_layout.setContentsMargins(0, 0, 0, 0)
+        self._rows_layout.setSpacing(2)
+        layout.addWidget(self._rows)
+        self.input_edit = QLineEdit()
+        self.input_edit.setPlaceholderText("")
+        if value_completer is not None:
+            self.input_edit.setCompleter(value_completer)
+        self.input_edit.returnPressed.connect(self._on_return)
+        layout.addWidget(self.input_edit)
+        for item in items:
+            self._add_row(item)
+
+    def _add_row(self, item):
+        row = QWidget(self._rows)
+        row_layout = QHBoxLayout(row)
+        row_layout.setContentsMargins(0, 0, 0, 0)
+        label = QLabel(str(item))
+        label.setToolTip(str(item))
+        row_layout.addWidget(label, stretch=1)
+        button = QPushButton("×")
+        button.setFlat(True)
+        button.setFixedWidth(24)
+        button.setToolTip(str(item))
+        button.clicked.connect(lambda _c, item=str(item):
+                               self.remove_requested.emit(item))
+        row_layout.addWidget(button)
+        self._rows_layout.addWidget(row)
+
+    def _on_return(self):
+        text = self.input_edit.text().strip()
+        if not text:
+            return
+        self.add_requested.emit(text)
+        self.input_edit.clear()
+
+
+class _PropsPane(QScrollArea):
+    """The editor page's property panel (2.40.0): the note's leading
+    properties as typed inputs, one row per key - the string and the
+    empty key as a one-line input, the number as a number field, the
+    boolean as a check box, the date as a date choice (the datetime
+    shapes stay a one-line input with the engine's own format check),
+    the list as the tag input, and the `other` shape read-only with
+    the fixed notice line.  The rows hand every change back as one
+    engine op; this pane writes nothing and re-decides nothing."""
+
+    op_requested = Signal(object)
+    diff_requested = Signal()
+
+    def __init__(self, lang, translator, parent=None):
+        super().__init__(parent)
+        self.lang = lang
+        self._ = translator
+        self.setFrameShape(QScrollArea.Shape.NoFrame)
+        self.setWidgetResizable(True)
+        self.setMinimumWidth(220)
+        self._completion = {}
+        self._note_rel = None
+        content = QWidget(self)
+        self._layout = QVBoxLayout(content)
+        self._layout.setContentsMargins(8, 8, 8, 8)
+        self._layout.setSpacing(6)
+        self.title_label = QLabel(self._("props_pane_title"))
+        self._layout.addWidget(self.title_label)
+        self.state_label = QLabel("")
+        self.state_label.setWordWrap(True)
+        self._layout.addWidget(self.state_label)
+        self.rows_holder = QWidget(content)
+        self.rows_layout = QVBoxLayout(self.rows_holder)
+        self.rows_layout.setContentsMargins(0, 0, 0, 0)
+        self.rows_layout.setSpacing(6)
+        self._layout.addWidget(self.rows_holder)
+        self.read_only_notice = QLabel(self._("props_read_only_note"))
+        self.read_only_notice.setWordWrap(True)
+        self.read_only_notice.setStyleSheet("color: #7a5c00;")
+        self.read_only_notice.setVisible(False)
+        self._layout.addWidget(self.read_only_notice)
+        self.findings_holder = QWidget(content)
+        self.findings_layout = QVBoxLayout(self.findings_holder)
+        self.findings_layout.setContentsMargins(0, 0, 0, 0)
+        self.findings_layout.setSpacing(2)
+        self._layout.addWidget(self.findings_holder)
+        self._layout.addStretch(1)
+        self.add_caption = QLabel(self._("props_add_caption"))
+        self._layout.addWidget(self.add_caption)
+        add_row = QHBoxLayout()
+        self.add_key_edit = QLineEdit()
+        self.add_key_edit.setPlaceholderText(self._("props_add_key_placeholder"))
+        add_row.addWidget(self.add_key_edit, stretch=1)
+        self.add_type_combo = QComboBox()
+        for kind in properties_model.ADD_TYPES:
+            self.add_type_combo.addItem(kind, kind)
+        add_row.addWidget(self.add_type_combo)
+        self.add_button = QPushButton(self._("props_add_button"))
+        self.add_button.clicked.connect(self._on_add_clicked)
+        add_row.addWidget(self.add_button)
+        self._layout.addLayout(add_row)
+        self.diff_button = QPushButton(self._("props_diff_button"))
+        self.diff_button.clicked.connect(self.diff_requested.emit)
+        self._layout.addWidget(self.diff_button)
+        self.setWidget(content)
+        self.show_entries([], "", None)
+
+    # -- the rows -------------------------------------------------------
+
+    def set_completion(self, completion):
+        """The completion candidates the page's worker gathered (the
+        vault inventory and the definition); the next refresh draws
+        with them."""
+        self._completion = completion or {}
+
+    def clear(self):
+        self.show_entries([], "", None)
+
+    def show_entries(self, entries, note_text, note_rel):
+        """One note's rows: the engine's entries verbatim, reshaped
+        into the typed editors.  The add row joins with the key
+        completion; the definition's description rides the row's
+        tooltip and its choices ride the value combo."""
+        self._note_rel = note_rel
+        for _i in range(self.rows_layout.count()):
+            item = self.rows_layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+        if self._note_rel is None:
+            self.state_label.setText(self._("props_pane_no_note"))
+            self.add_key_edit.setEnabled(False)
+            self.add_type_combo.setEnabled(False)
+            self.add_button.setEnabled(False)
+            self.diff_button.setEnabled(False)
+        else:
+            self.state_label.setText(self._("props_pane_empty")
+                                     if not entries else "")
+            self.add_key_edit.setEnabled(True)
+            self.add_type_combo.setEnabled(True)
+            self.add_button.setEnabled(True)
+            self.diff_button.setEnabled(True)
+        keys_completer = QCompleter(
+            [name for name, _n in (self._completion.get("keys") or [])],
+            self.add_key_edit)
+        keys_completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+        self.add_key_edit.setCompleter(keys_completer)
+        has_read_only = False
+        lines = (note_text or "").split("\n")
+        for entry in entries:
+            info = (self._completion.get("definition") or {}).get(
+                entry["key"])
+            kind, value = properties_model.typed_editor_kind(entry, info)
+            if kind == "read_only":
+                has_read_only = True
+            self.rows_layout.addWidget(
+                self._build_row(entry, kind, value, info, lines))
+        self.read_only_notice.setVisible(has_read_only)
+
+    def show_findings(self, findings):
+        """The engine's property findings of the open note, one quiet
+        line per finding (the save never stops on them)."""
+        for _i in range(self.findings_layout.count()):
+            item = self.findings_layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+        for finding in findings:
+            key = "props_finding_" + str(finding.get("kind"))
+            if self._has_word(key):
+                label = QLabel(self._(key, name=str(finding.get("name"))))
+            else:
+                label = QLabel(str(finding.get("kind")))
+            label.setWordWrap(True)
+            label.setStyleSheet("color: #7a5c00;")
+            self.findings_layout.addWidget(label)
+
+    def _has_word(self, key):
+        from sieve_tray_i18n import STRINGS  # the screens' own words
+        return key in STRINGS.get(self.lang, {})
+
+    def _build_row(self, entry, kind, value, info, lines):
+        row = QWidget(self.rows_holder)
+        layout = QHBoxLayout(row)
+        layout.setContentsMargins(0, 0, 0, 0)
+        label_text = str(entry["key"])
+        if info is not None and info.get("required"):
+            label_text += " (" + self._("props_required_mark") + ")"
+        label = QLabel(label_text)
+        if info is not None and info.get("description"):
+            label.setToolTip(str(info["description"]))
+        layout.addWidget(label, stretch=0)
+        editor = self._build_editor(entry, kind, value, info, lines)
+        layout.addWidget(editor, stretch=1)
+        if kind != "read_only":
+            remove = QPushButton(self._("props_remove_button"))
+            remove.setToolTip(self._("props_remove_tooltip"))
+            remove.clicked.connect(
+                lambda _c, key=str(entry["key"]): self.op_requested.emit(
+                    properties_model.remove_op(key)))
+            layout.addWidget(remove)
+        return row
+
+    def _build_editor(self, entry, kind, value, info, lines):
+        key = str(entry["key"])
+        if kind == "read_only":
+            text = "\n".join(lines[entry["start"]:entry["end"] + 1])
+            label = QLabel(text)
+            label.setWordWrap(True)
+            return label
+        if kind == "checkbox":
+            box = QCheckBox()
+            box.setChecked(bool(value))
+            box.toggled.connect(
+                lambda on, key=key: self.op_requested.emit(
+                    properties_model.set_op(key, "boolean",
+                                            "true" if on else "false")))
+            return box
+        if kind in ("number", "line", "date_line"):
+            choices = properties_model.value_choices(key, str(value),
+                                                      self._completion) \
+                if info is not None and info.get("choices") else None
+            if choices:
+                editor = QComboBox()
+                editor.addItems(choices)
+                current = str(value)
+                index = editor.findText(current)
+                if index >= 0:
+                    editor.setCurrentIndex(index)
+                if info is not None and info.get("description"):
+                    editor.setToolTip(str(info["description"]))
+                editor.activated.connect(
+                    lambda _i, editor=editor, key=key, kind=kind:
+                    self.op_requested.emit(properties_model.set_op(
+                        key, kind, editor.currentText())))
+                return editor
+            edit = QLineEdit(str(value))
+            if info is not None and info.get("description"):
+                edit.setToolTip(str(info["description"]))
+            completer = self._value_completer(key, info)
+            if completer is not None:
+                edit.setCompleter(completer)
+            edit.editingFinished.connect(
+                lambda edit=edit, key=key, kind=kind:
+                self._on_line_committed(edit, key, kind))
+            return edit
+        if kind == "date_pick":
+            edit = QDateEdit()
+            edit.setCalendarPopup(True)
+            edit.setDisplayFormat("yyyy-MM-dd")
+            date_value = QDate.fromString(str(value), "yyyy-MM-dd")
+            if date_value.isValid():
+                edit.setDate(date_value)
+            if info is not None and info.get("description"):
+                edit.setToolTip(str(info["description"]))
+            edit.editingFinished.connect(
+                lambda edit=edit, key=key:
+                self._on_date_committed(edit, key))
+            return edit
+        # the tag list: the items one op at a time; the input's
+        # completion rides the inventory's observed values
+        completer = self._value_completer(key, info)
+        editor = _TagListEditor(value or [], completer)
+        editor.add_requested.connect(
+            lambda item, key=key: self.op_requested.emit(
+                properties_model.list_add_op(key, item)))
+        editor.remove_requested.connect(
+            lambda item, key=key: self.op_requested.emit(
+                properties_model.list_remove_op(key, item)))
+        return editor
+
+    def _value_completer(self, key, info):
+        if info is not None and info.get("choices"):
+            model = list(info["choices"])
+        else:
+            model = list((self._completion.get("values") or {}).get(key)
+                         or [])
+        if not model:
+            return None
+        completer = QCompleter(model, self)
+        completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+        return completer
+
+    def _on_line_committed(self, edit, key, kind):
+        text = edit.text()
+        op = properties_model.set_op(key, kind, text)
+        self.op_requested.emit(op)
+
+    def _on_date_committed(self, edit, key):
+        self.op_requested.emit(properties_model.set_op(
+            key, "date", edit.date().toString("yyyy-MM-dd")))
+
+    def _on_add_clicked(self):
+        key = self.add_key_edit.text().strip()
+        if not key:
+            return
+        kind = self.add_type_combo.currentData()
+        self.op_requested.emit(properties_model.add_property_op(key, kind))
+        self.add_key_edit.clear()
+
+
+class ExploreWorker(QObject):
+    """The Explore notes page's engine lanes (2.40.0): the observation
+    (the inventory, the tags, the index and the definition), the find,
+    the bulk plan, the bulk apply and the undo run off the UI thread.
+    The worker reads no widget; the writes ride only the apply and the
+    undo lanes (the engine's own)."""
+
+    finished = Signal(object)   # (job, result)
+    failed = Signal(str)
+
+    def __init__(self, job, vault, **kwargs):
+        super().__init__()
+        self.job = job
+        self.vault = vault
+        self.kwargs = kwargs
+
+    def run(self):
+        try:
+            if self.job == "observe":
+                result = {
+                    "inventory": properties_model.read_inventory(self.vault),
+                    "tags": properties_model.read_tags(self.vault),
+                    "definition": properties_model.read_definition(
+                        self.vault),
+                    "index": sieve_notes.build_vault_index(self.vault),
+                }
+            elif self.job == "find":
+                result = {"find": properties_model.find_notes(
+                    self.vault,
+                    tag_text=self.kwargs.get("tag_text", ""),
+                    property_text=self.kwargs.get("property_text", ""))}
+            elif self.job == "plan":
+                result = {"plan": properties_model.plan_bulk(
+                    self.vault, self.kwargs["ops"],
+                    notes=self.kwargs.get("notes") or ())}
+            elif self.job == "apply":
+                result = {"apply": properties_model.apply_bulk(
+                    self.vault, self.kwargs["ops"],
+                    self.kwargs["notes"], self.kwargs["undo_log_path"])}
+            elif self.job == "undo":
+                result = {"undo": properties_model.undo_last(
+                    self.kwargs["log_path"])}
+            else:
+                raise ValueError(f"unknown explore job: {self.job}")
+            self.finished.emit((self.job, result))
+        except Exception as e:
+            self.failed.emit(f"{type(e).__name__}: {e}")
+
+
+class DefinitionDialog(QDialog):
+    """The key definitions' editor (2.40.0): one table row per key,
+    the engine's attribute set in the columns; the save runs the
+    engine's own loader over the built text first and shows the diff
+    (a new file shows the whole content) before anything is written.
+    The file lands at the vault's ``.sieve-notes/properties.json`` -
+    two-space indent, LF, one trailing newline."""
+
+    def __init__(self, vault, definition, lang, translator, parent=None):
+        super().__init__(parent)
+        self.vault = Path(vault)
+        self.lang = lang
+        self._ = translator
+        self.setWindowTitle(self._("explore_def_caption"))
+        self.definition_path = self.vault / \
+            properties_model.PROPERTIES_DEFINITION_RELPATH
+        self.current_text = None
+        if self.definition_path.exists():
+            try:
+                self.current_text = self.definition_path.read_text(
+                    encoding="utf-8")
+            except OSError:
+                self.current_text = None
+        layout = QVBoxLayout(self)
+        self.table = QTableWidget(0, 6, self)
+        self.table.setHorizontalHeaderLabels([
+            self._("explore_def_col_key"),
+            self._("explore_def_col_type"),
+            self._("explore_def_col_required"),
+            self._("explore_def_col_description"),
+            self._("explore_def_col_example"),
+            self._("explore_def_col_values"),
+        ])
+        self.table.horizontalHeader().setSectionResizeMode(
+            QHeaderView.ResizeMode.Interactive)
+        layout.addWidget(self.table, stretch=1)
+        type_row = QHBoxLayout()
+        self.type_combo = QComboBox()
+        for kind in properties_model.PROP_DEF_TYPES:
+            self.type_combo.addItem(kind, kind)
+        self.type_combo.setCurrentIndex(0)
+        type_row.addWidget(QLabel(self._("explore_def_col_type")))
+        type_row.addWidget(self.type_combo)
+        self.new_key_edit = QLineEdit()
+        self.new_key_edit.setPlaceholderText(
+            self._("explore_def_col_key"))
+        type_row.addWidget(self.new_key_edit, stretch=1)
+        self.add_row_button = QPushButton(self._("explore_def_add_row"))
+        self.add_row_button.clicked.connect(self._on_add_row)
+        type_row.addWidget(self.add_row_button)
+        self.remove_row_button = QPushButton(
+            self._("explore_def_remove_row"))
+        self.remove_row_button.clicked.connect(self._on_remove_row)
+        type_row.addWidget(self.remove_row_button)
+        layout.addLayout(type_row)
+        self.diff_label = QLabel("")
+        self.diff_label.setWordWrap(True)
+        layout.addWidget(self.diff_label)
+        self.diff_box = QPlainTextEdit()
+        self.diff_box.setReadOnly(True)
+        self.diff_box.setMaximumHeight(160)
+        self.diff_box.setVisible(False)
+        layout.addWidget(self.diff_box)
+        self.status_label = QLabel("")
+        self.status_label.setWordWrap(True)
+        layout.addWidget(self.status_label)
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok
+            | QDialogButtonBox.StandardButton.Cancel)
+        buttons.button(QDialogButtonBox.StandardButton.Ok).setText(
+            self._("explore_def_save"))
+        buttons.accepted.connect(self._on_save)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+        rows = properties_model.definition_rows(definition)
+        for row in rows:
+            self._append_row(row)
+        self.resize(640, 420)
+
+    def _append_row(self, row):
+        r = self.table.rowCount()
+        self.table.insertRow(r)
+        self.table.setItem(r, 0, QTableWidgetItem(str(row["key"])))
+        type_cell = QTableWidgetItem(str(row["type"]))
+        self.table.setItem(r, 1, type_cell)
+        required_item = QTableWidgetItem()
+        required_item.setFlags(Qt.ItemFlag.ItemIsUserCheckable
+                               | Qt.ItemFlag.ItemIsEnabled
+                               | Qt.ItemFlag.ItemIsSelectable)
+        required_item.setCheckState(Qt.CheckState.Checked
+                                    if row["required"]
+                                    else Qt.CheckState.Unchecked)
+        self.table.setItem(r, 2, required_item)
+        self.table.setItem(r, 3, QTableWidgetItem(str(row["description"])))
+        self.table.setItem(r, 4, QTableWidgetItem(str(row["example"])))
+        self.table.setItem(r, 5,
+                           QTableWidgetItem(", ".join(row["values"])))
+
+    def _on_add_row(self):
+        name = self.new_key_edit.text().strip()
+        if not name:
+            return
+        self._append_row({"key": name,
+                          "type": self.type_combo.currentData(),
+                          "required": False, "description": "",
+                          "example": "", "values": []})
+        self.new_key_edit.clear()
+
+    def _on_remove_row(self):
+        row = self.table.currentRow()
+        if row >= 0:
+            self.table.removeRow(row)
+
+    def _collect_spec(self) -> dict:
+        """The table's rows as the definition's key spec (the values
+        split on commas; empty optional attributes stay out)."""
+        spec = {}
+        for r in range(self.table.rowCount()):
+            name = (self.table.item(r, 0).text() or "").strip() \
+                if self.table.item(r, 0) is not None else ""
+            if not name:
+                continue
+            entry = {}
+            type_text = (self.table.item(r, 1).text() or "").strip() \
+                if self.table.item(r, 1) is not None else ""
+            if type_text:
+                # an unknown type rides the spec so the engine's own
+                # check refuses the save with its word
+                entry["type"] = type_text
+            required = self.table.item(r, 2) is not None \
+                and self.table.item(r, 2).checkState() \
+                == Qt.CheckState.Checked
+            if required:
+                entry["required"] = True
+            for column, attr in ((3, "description"), (4, "example")):
+                text = (self.table.item(r, column).text() or "").strip() \
+                    if self.table.item(r, column) is not None else ""
+                if text:
+                    entry[attr] = text
+            values_text = (self.table.item(r, 5).text() or "").strip() \
+                if self.table.item(r, 5) is not None else ""
+            if values_text:
+                values = [part.strip() for part in values_text.split(",")
+                          if part.strip()]
+                if values:
+                    entry["values"] = values
+            spec[name] = entry
+        return spec
+
+    def _on_save(self):
+        text = properties_model.definition_document(self._collect_spec())
+        checked = properties_model.validate_definition_text(text)
+        if checked["error"] is not None:
+            reason_key = "explore_def_reason_" \
+                + str(checked["error"]["reason"])
+            reason = self._(reason_key) if reason_key in STRINGS_KEYS() \
+                else str(checked["error"]["reason"])
+            self.status_label.setText(self._(
+                "explore_def_bad", key_name=str(checked["error"]["key"]),
+                reason=reason))
+            return
+        # the diff (a new file shows the whole content) before the
+        # write; the write itself is the user's explicit save
+        if self.current_text is None:
+            self.diff_label.setText(self._("explore_def_diff_new"))
+        else:
+            self.diff_label.setText("")
+        self.diff_box.setVisible(True)
+        self.diff_box.setPlainText(text)
+        confirm = QMessageBox(self)
+        confirm.setWindowTitle(self._("explore_def_caption"))
+        confirm.setText(self._("explore_def_save") + "?")
+        confirm.setStandardButtons(QMessageBox.StandardButton.Yes
+                                   | QMessageBox.StandardButton.No)
+        if confirm.exec() != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            self.definition_path.parent.mkdir(parents=True, exist_ok=True)
+            self.definition_path.write_bytes(text.encode("utf-8"))
+        except OSError:
+            self.status_label.setText(self._("explore_reject_write_failed"))
+            return
+        self.new_text = text
+        self.accept()
+
+
+def STRINGS_KEYS():
+    """The i18n key set the dialog's reason words ride (the ja block
+    holds every key the parity test pins)."""
+    from sieve_tray_i18n import STRINGS
+    return STRINGS["ja"]
+
+
+class ExploreNotesPage(QScrollArea):
+    """The 2.40.0 Explore notes page: the vault's files, properties
+    and tags in one screen.  The Files tab reuses the editor tree's
+    own part (the same QTreeWidget build from the engine's index),
+    narrowed by path, tag or property through the engine's find lane.
+    The Properties tab lists the keys and their values (the top 10
+    and the rest behind one expand), the tag tab lists the tags and
+    the engine's ``tag_variants``; a double-click opens the note in
+    the write screen.  The bulk changes run the engine's plan first -
+    the apply is the user's explicit step after it, the undo log
+    lands in the tray's own store outside the vault, and the history
+    keeps the key names, the operation kinds and the counts only.
+    The values and the key texts stay on the screens."""
+
+    open_note_requested = Signal(str, str, int)
+    # 2.40.0: the history table refreshes after an apply or an undo
+    # (the container reads the storage's own rows)
+    history_changed = Signal()
+
+    def __init__(self, lang, storage=None, parent=None):
+        super().__init__(parent)
+        self.lang = lang
+        self._storage = storage
+        self._ = lambda label, **kw: tr(lang, label, **kw)
+        self._vault = None
+        self._index = None
+        self._inventory = None
+        self._tags = None
+        self._definition = None
+        self._completion = {}
+        self._selected_key = None
+        self._selected_value = None
+        self._selected_variant = None
+        self._values_expanded = False
+        self._matched_paths = None
+        self._last_plan = None
+        self._last_apply = None
+        self._pending_log_name = None
+        self._thread = None
+        self._worker = None
+
+        self.setFrameShape(QScrollArea.Shape.NoFrame)
+        self.setWidgetResizable(True)
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
+        content = QWidget(self)
+        layout = QVBoxLayout(content)
+
+        self.desc_label = QLabel(self._("explore_notes_desc"))
+        self.desc_label.setWordWrap(True)
+        layout.addWidget(self.desc_label)
+
+        vault_row = QHBoxLayout()
+        self.explore_vault_label = QLabel(self._("explore_vault_label"))
+        vault_row.addWidget(self.explore_vault_label)
+        self.explore_vault_edit = QLineEdit()
+        self.explore_vault_edit.setPlaceholderText(
+            self._("explore_pick_folder"))
+        vault_row.addWidget(self.explore_vault_edit, stretch=1)
+        self.explore_browse_button = QPushButton(self._("explore_pick_folder"))
+        self.explore_browse_button.clicked.connect(self.choose_vault)
+        vault_row.addWidget(self.explore_browse_button)
+        self.explore_reload_button = QPushButton(self._("explore_reload"))
+        self.explore_reload_button.clicked.connect(self._reload)
+        vault_row.addWidget(self.explore_reload_button)
+        layout.addLayout(vault_row)
+
+        run_row = QHBoxLayout()
+        self.explore_status_label = QLabel("")
+        self.explore_status_label.setWordWrap(True)
+        run_row.addWidget(self.explore_status_label, stretch=1)
+        self.explore_progress = QProgressBar()
+        self.explore_progress.setRange(0, 1)
+        self.explore_progress.setValue(0)
+        self.explore_progress.setTextVisible(False)
+        self.explore_progress.setVisible(False)
+        run_row.addWidget(self.explore_progress)
+        layout.addLayout(run_row)
+
+        self.explore_tabs = QTabWidget()
+        layout.addWidget(self.explore_tabs, stretch=1)
+
+        self._build_files_tab()
+        self._build_properties_tab()
+        self._build_tags_tab()
+
+        self.setWidget(content)
+
+    # ------------------------------------------------------------------
+    # the Files tab
+    # ------------------------------------------------------------------
+
+    def _build_files_tab(self):
+        files = QWidget()
+        layout = QVBoxLayout(files)
+        filter_row = QHBoxLayout()
+        self.explore_search_edit = QLineEdit()
+        self.explore_search_edit.setPlaceholderText(
+            self._("explore_search_placeholder"))
+        self.explore_search_edit.setClearButtonEnabled(True)
+        self.explore_search_edit.textChanged.connect(
+            lambda _t: self._fill_tree())
+        filter_row.addWidget(self.explore_search_edit, stretch=1)
+        self.explore_tag_edit = QLineEdit()
+        self.explore_tag_edit.setPlaceholderText(
+            self._("explore_tag_filter_label"))
+        filter_row.addWidget(self.explore_tag_edit)
+        self.explore_property_edit = QLineEdit()
+        self.explore_property_edit.setPlaceholderText(
+            self._("explore_property_filter_label"))
+        filter_row.addWidget(self.explore_property_edit)
+        self.explore_narrow_button = QPushButton(
+            self._("explore_filter_apply"))
+        self.explore_narrow_button.clicked.connect(self._run_find)
+        filter_row.addWidget(self.explore_narrow_button)
+        self.explore_clear_button = QPushButton(self._("explore_filter_clear"))
+        self.explore_clear_button.clicked.connect(self._clear_filters)
+        filter_row.addWidget(self.explore_clear_button)
+        layout.addLayout(filter_row)
+        self.explore_tree = QTreeWidget()
+        self.explore_tree.setHeaderHidden(True)
+        self.explore_tree.itemDoubleClicked.connect(
+            self._on_tree_open)
+        layout.addWidget(self.explore_tree, stretch=1)
+        hint = QLabel(self._("explore_open_note_tooltip"))
+        hint.setWordWrap(True)
+        layout.addWidget(hint)
+        self.explore_tabs.addTab(files, self._("explore_files_tab"))
+
+    def _fill_tree(self):
+        self.explore_tree.clear()
+        paths = self._matched_paths
+        if paths is None and self._index is not None:
+            paths = list(self._index.note_paths())
+        needle = self.explore_search_edit.text().lower()
+        folder_items = {}
+        for path in sorted(paths or []):
+            if needle and needle not in path.lower():
+                continue
+            parent = None
+            parts = path.split("/")
+            key = ""
+            for part in parts[:-1]:
+                key = (key + "/" + part) if key else part
+                if key not in folder_items:
+                    holder = QTreeWidgetItem([part])
+                    holder.setFlags(holder.flags()
+                                    & ~Qt.ItemFlag.ItemIsSelectable)
+                    if parent is None:
+                        self.explore_tree.addTopLevelItem(holder)
+                    else:
+                        parent.addChild(holder)
+                    folder_items[key] = holder
+                parent = folder_items[key]
+            item = QTreeWidgetItem([parts[-1]])
+            item.setData(0, Qt.ItemDataRole.UserRole, path)
+            if parent is None:
+                self.explore_tree.addTopLevelItem(item)
+            else:
+                parent.addChild(item)
+        if not (paths or []):
+            empty = QTreeWidgetItem([self._("explore_tree_empty")])
+            empty.setFlags(empty.flags() & ~Qt.ItemFlag.ItemIsEnabled)
+            self.explore_tree.addTopLevelItem(empty)
+
+    def _on_tree_open(self, item, _column):
+        path = item.data(0, Qt.ItemDataRole.UserRole)
+        if path and self._vault is not None:
+            self.open_note_requested.emit(str(self._vault), path, 1)
+
+    def _run_find(self):
+        """The narrowing rides the engine's find lane (the tag and the
+        KEY=VALUE property condition join with AND)."""
+        if self._vault is None:
+            self._set_status(self._("explore_empty_vault"))
+            return
+        self._start_worker("find", self._vault,
+                           tag_text=self.explore_tag_edit.text(),
+                           property_text=self.explore_property_edit.text())
+
+    def _clear_filters(self):
+        self.explore_tag_edit.clear()
+        self.explore_property_edit.clear()
+        self._matched_paths = None
+        self._fill_tree()
+
+    # ------------------------------------------------------------------
+    # the Properties tab
+    # ------------------------------------------------------------------
+
+    def _build_properties_tab(self):
+        props = QWidget()
+        layout = QVBoxLayout(props)
+        keys_caption_row = QHBoxLayout()
+        keys_caption_row.addWidget(QLabel(self._("explore_keys_caption")))
+        keys_caption_row.addStretch(1)
+        self.explore_def_edit_button = QPushButton(
+            self._("explore_def_edit"))
+        self.explore_def_edit_button.clicked.connect(
+            self._open_definition_dialog)
+        keys_caption_row.addWidget(self.explore_def_edit_button)
+        layout.addLayout(keys_caption_row)
+        body = QHBoxLayout()
+        self.explore_keys_table = self._make_table([
+            self._("explore_col_key"), self._("explore_col_notes"),
+            self._("explore_col_types"), self._("explore_col_variant"),
+            self._("explore_col_description"),
+        ])
+        self.explore_keys_table.setMaximumWidth(340)
+        self.explore_keys_table.itemSelectionChanged.connect(
+            self._on_key_selected)
+        self.explore_keys_table.cellClicked.connect(
+            self._on_keys_cell_clicked)
+        body.addWidget(self.explore_keys_table, stretch=2)
+        right = QVBoxLayout()
+        self.explore_values_caption = QLabel("")
+        right.addWidget(self.explore_values_caption)
+        self.explore_values_table = self._make_table([
+            self._("explore_col_value"), self._("explore_col_notes"),
+        ])
+        self.explore_values_table.setMaximumHeight(180)
+        self.explore_values_table.itemSelectionChanged.connect(
+            self._on_value_selected)
+        right.addWidget(self.explore_values_table)
+        self.explore_expand_button = QPushButton(
+            self._("explore_values_expand"))
+        self.explore_expand_button.setVisible(False)
+        self.explore_expand_button.clicked.connect(self._expand_values)
+        right.addWidget(self.explore_expand_button)
+        self.explore_matched_caption = QLabel("")
+        right.addWidget(self.explore_matched_caption)
+        self.explore_matched_list = QListWidget()
+        self.explore_matched_list.setMaximumHeight(160)
+        self.explore_matched_list.itemDoubleClicked.connect(
+            self._on_matched_open)
+        right.addWidget(self.explore_matched_list)
+        body.addLayout(right, stretch=3)
+        layout.addLayout(body, stretch=1)
+
+        # -- the bulk management (the plan first, then the explicit
+        # apply; the undo rides the log the apply leaves behind)
+        self.explore_bulk_caption = QLabel(self._("explore_bulk_caption"))
+        layout.addWidget(self.explore_bulk_caption)
+        bulk_row = QHBoxLayout()
+        bulk_row.addWidget(QLabel(self._("explore_bulk_action_label")))
+        self.explore_bulk_action_combo = QComboBox()
+        for action, key in (
+                ("rename_key", "explore_bulk_action_rename_key"),
+                ("replace_value", "explore_bulk_action_replace_value"),
+                ("remove_key", "explore_bulk_action_remove_key"),
+                ("list_add", "explore_bulk_action_list_add"),
+                ("list_remove", "explore_bulk_action_list_remove")):
+            self.explore_bulk_action_combo.addItem(self._(key), action)
+        self.explore_bulk_action_combo.currentIndexChanged.connect(
+            lambda _i: self._sync_bulk_fields())
+        bulk_row.addWidget(self.explore_bulk_action_combo)
+        self.explore_bulk_key_label = QLabel("")
+        bulk_row.addWidget(self.explore_bulk_key_label, stretch=1)
+        layout.addLayout(bulk_row)
+        bulk_value_row = QHBoxLayout()
+        self.explore_bulk_value_label = QLabel(
+            self._("explore_bulk_value_label"))
+        bulk_value_row.addWidget(self.explore_bulk_value_label)
+        self.explore_bulk_value_edit = QLineEdit()
+        bulk_value_row.addWidget(self.explore_bulk_value_edit, stretch=1)
+        self.explore_bulk_new_value_label = QLabel(
+            self._("explore_bulk_new_value_label"))
+        bulk_value_row.addWidget(self.explore_bulk_new_value_label)
+        self.explore_bulk_new_value_edit = QLineEdit()
+        bulk_value_row.addWidget(self.explore_bulk_new_value_edit, stretch=1)
+        self.explore_bulk_new_key_label = QLabel(
+            self._("explore_bulk_new_key_label"))
+        bulk_value_row.addWidget(self.explore_bulk_new_key_label)
+        self.explore_bulk_new_key_edit = QLineEdit()
+        bulk_value_row.addWidget(self.explore_bulk_new_key_edit, stretch=1)
+        layout.addLayout(bulk_value_row)
+        targets_row = QHBoxLayout()
+        targets_row.addWidget(QLabel(self._("explore_bulk_targets_caption")))
+        targets_row.addStretch(1)
+        layout.addLayout(targets_row)
+        self.explore_targets_list = QListWidget()
+        self.explore_targets_list.setMaximumHeight(120)
+        layout.addWidget(self.explore_targets_list)
+        bulk_run_row = QHBoxLayout()
+        self.explore_plan_button = QPushButton(self._("explore_bulk_plan"))
+        self.explore_plan_button.clicked.connect(self._run_plan)
+        bulk_run_row.addWidget(self.explore_plan_button)
+        self.explore_apply_button = QPushButton(self._("explore_bulk_apply"))
+        self.explore_apply_button.setEnabled(False)
+        self.explore_apply_button.clicked.connect(self._run_apply)
+        bulk_run_row.addWidget(self.explore_apply_button)
+        self.explore_undo_button = QPushButton(self._("explore_bulk_undo"))
+        self.explore_undo_button.setEnabled(False)
+        self.explore_undo_button.clicked.connect(self._run_undo)
+        bulk_run_row.addWidget(self.explore_undo_button)
+        self.explore_bulk_status = QLabel("")
+        self.explore_bulk_status.setWordWrap(True)
+        bulk_run_row.addWidget(self.explore_bulk_status, stretch=1)
+        layout.addLayout(bulk_run_row)
+        self.explore_plan_counts_label = QLabel("")
+        layout.addWidget(self.explore_plan_counts_label)
+        self.explore_plan_table = self._make_table([
+            self._("explore_plan_col_path"),
+            self._("explore_plan_col_before"),
+            self._("explore_plan_col_after"),
+            self._("explore_plan_col_state"),
+        ])
+        self.explore_plan_table.setMaximumHeight(180)
+        layout.addWidget(self.explore_plan_table)
+        self.explore_tabs.addTab(props, self._("explore_properties_tab"))
+
+    def _make_table(self, headers) -> QTableWidget:
+        table = QTableWidget(0, len(headers))
+        table.setHorizontalHeaderLabels(headers)
+        table.verticalHeader().setVisible(False)
+        table.horizontalHeader().setSectionResizeMode(
+            QHeaderView.ResizeMode.Interactive)
+        table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        table.setSelectionBehavior(
+            QAbstractItemView.SelectionBehavior.SelectRows)
+        table.setSortingEnabled(False)
+        return table
+
+    def _fill_keys_table(self):
+        rows = (self._inventory or {}).get("keys") or []
+        described = (self._completion or {}).get("definition") or {}
+        variant_keys = set()
+        for group in (self._inventory or {}).get("key_variants") or []:
+            for name in group:
+                variant_keys.add(name)
+        self.explore_keys_table.setSortingEnabled(False)
+        self.explore_keys_table.setRowCount(len(rows))
+        for r, row in enumerate(rows):
+            info = described.get(row["key"])
+            cells = [
+                str(row["key"]),
+                str(row["notes"]),
+                ", ".join(row.get("types") or []),
+                self._("explore_variant_mark")
+                if row["key"] in variant_keys else "",
+                str(info.get("description")) if info else "",
+            ]
+            for c, text in enumerate(cells):
+                item = QTableWidgetItem(text)
+                item.setFlags(item.flags()
+                              & ~Qt.ItemFlag.ItemIsEditable)
+                self.explore_keys_table.setItem(r, c, item)
+            self.explore_keys_table.item(r, 0).setData(
+                Qt.ItemDataRole.UserRole, row)
+        # the engine's own key order stays (the note count desc, ties
+        # in the name's order) - sorting never re-applies here
+
+    def _on_keys_cell_clicked(self, row, column):
+        """The variant mark's click answers with the spelling group
+        and the notes the group's keys carry."""
+        if column != 3 or self.explore_keys_table.item(row, 0) is None:
+            return
+        row_data = self.explore_keys_table.item(row, 0).data(
+            Qt.ItemDataRole.UserRole)
+        if not row_data:
+            return
+        key = row_data["key"]
+        for group in (self._inventory or {}).get("key_variants") or []:
+            if key in group:
+                self._show_variant_group(list(group))
+                return
+
+    def _show_variant_group(self, group):
+        """The variant spellings' combined paths (the engine's row
+        order, deduplicated)."""
+        paths = []
+        for row in (self._inventory or {}).get("keys") or []:
+            if row["key"] in group:
+                for path in row.get("paths") or []:
+                    if path not in paths:
+                        paths.append(path)
+        self._selected_variant = list(group)
+        self._selected_value = None
+        self.explore_values_caption.setText(self._(
+            "explore_variant_caption", names=", ".join(group)))
+        self.explore_values_table.setRowCount(0)
+        self.explore_expand_button.setVisible(False)
+        self.explore_matched_caption.setText(
+            self._("explore_matched_caption"))
+        self._fill_matched_list(paths)
+
+    def _on_key_selected(self):
+        items = self.explore_keys_table.selectedItems()
+        if not items:
+            return
+        row = items[0].row()
+        row_item = self.explore_keys_table.item(row, 0)
+        if row_item is None:
+            return
+        row_data = row_item.data(Qt.ItemDataRole.UserRole)
+        if not row_data:
+            return
+        self._selected_key = row_data["key"]
+        self._selected_variant = None
+        self._selected_value = None
+        self._values_expanded = False
+        self.explore_bulk_key_label.setText(self._selected_key)
+        self._fill_values()
+
+    def _fill_values(self):
+        values = self._selected_values_rows()
+        self.explore_values_caption.setText(self._(
+            "explore_values_caption", key_name=self._selected_key or ""))
+        # the engine's own value order stays (the usage count desc, the
+        # top 10 first) - sorting never re-applies here
+        self.explore_values_table.setRowCount(len(values))
+        for r, value_row in enumerate(values):
+            value_item = QTableWidgetItem(str(value_row["value"]))
+            count_item = QTableWidgetItem(str(value_row["count"]))
+            for cell in (value_item, count_item):
+                cell.setFlags(cell.flags()
+                              & ~Qt.ItemFlag.ItemIsEditable)
+            self.explore_values_table.setItem(r, 0, value_item)
+            self.explore_values_table.setItem(r, 1, count_item)
+            self.explore_values_table.item(r, 0).setData(
+                Qt.ItemDataRole.UserRole, value_row)
+        # the top 10 ride the screen, the rest behind one expand
+        if len(values) > 10:
+            self.explore_values_table.setRowCount(10)
+            self.explore_expand_button.setVisible(True)
+            self.explore_expand_button.setText(self._(
+                "explore_values_more",
+                count=len(values) - 10))
+        else:
+            self.explore_expand_button.setVisible(False)
+
+    def _selected_values_rows(self) -> list:
+        for row in (self._inventory or {}).get("keys") or []:
+            if row["key"] == self._selected_key:
+                return list(row.get("values") or [])
+        return []
+
+    def _expand_values(self):
+        self._values_expanded = True
+        self._fill_values()
+
+    def _on_value_selected(self):
+        items = self.explore_values_table.selectedItems()
+        if not items:
+            return
+        value_item = self.explore_values_table.item(items[0].row(), 0)
+        if value_item is None:
+            return
+        value_row = value_item.data(Qt.ItemDataRole.UserRole)
+        if not value_row:
+            return
+        self._selected_value = value_row["value"]
+        self.explore_bulk_value_edit.setText(str(self._selected_value))
+        self.explore_matched_caption.setText(
+            self._("explore_matched_caption"))
+        self._fill_matched_list(list(value_row.get("paths") or []))
+
+    def _fill_matched_list(self, paths):
+        self.explore_matched_list.clear()
+        for path in paths or []:
+            self.explore_matched_list.addItem(QListWidgetItem(str(path)))
+
+    def _on_matched_open(self, item):
+        if self._vault is not None:
+            self.open_note_requested.emit(str(self._vault), item.text(), 1)
+
+    # ------------------------------------------------------------------
+    # the Tags tab
+    # ------------------------------------------------------------------
+
+    def _build_tags_tab(self):
+        tags = QWidget()
+        layout = QVBoxLayout(tags)
+        layout.addWidget(QLabel(self._("explore_tags_caption")))
+        self.explore_tags_table = self._make_table([
+            self._("explore_col_tag"), self._("explore_col_notes"),
+            self._("explore_col_occurrences"),
+        ])
+        self.explore_tags_table.itemSelectionChanged.connect(
+            self._on_tag_selected)
+        layout.addWidget(self.explore_tags_table, stretch=2)
+        self.explore_tag_variants_caption = QLabel(
+            self._("explore_tag_variants_caption"))
+        layout.addWidget(self.explore_tag_variants_caption)
+        self.explore_tag_variants_list = QListWidget()
+        self.explore_tag_variants_list.setMaximumHeight(120)
+        self.explore_tag_variants_list.itemDoubleClicked.connect(
+            self._on_variant_notes_open)
+        layout.addWidget(self.explore_tag_variants_list)
+        self.explore_tag_matched_caption = QLabel("")
+        layout.addWidget(self.explore_tag_matched_caption)
+        self.explore_tag_matched_list = QListWidget()
+        self.explore_tag_matched_list.setMaximumHeight(160)
+        self.explore_tag_matched_list.itemDoubleClicked.connect(
+            self._on_matched_open)
+        layout.addWidget(self.explore_tag_matched_list)
+        self.explore_tabs.addTab(tags, self._("explore_tags_tab"))
+        self._tag_variant_paths = {}
+
+    def _fill_tags_table(self):
+        rows = (self._tags or {}).get("tags") or []
+        self.explore_tags_table.setSortingEnabled(False)
+        self.explore_tags_table.setRowCount(len(rows))
+        for r, row in enumerate(rows):
+            for c, text in enumerate((str(row["name"]),
+                                      str(row["notes"]),
+                                      str(row["occurrences"]))):
+                item = QTableWidgetItem(text)
+                item.setFlags(item.flags()
+                              & ~Qt.ItemFlag.ItemIsEditable)
+                self.explore_tags_table.setItem(r, c, item)
+            self.explore_tags_table.item(r, 0).setData(
+                Qt.ItemDataRole.UserRole, row["name"])
+        self.explore_tags_table.setSortingEnabled(True)
+        self.explore_tag_variants_list.clear()
+        self._tag_variant_paths = {}
+        for group in (self._tags or {}).get("tag_variants") or []:
+            item = QListWidgetItem(", ".join(group.get("names") or []))
+            item.setData(Qt.ItemDataRole.UserRole,
+                         list(group.get("paths") or []))
+            self.explore_tag_variants_list.addItem(item)
+
+    def _on_tag_selected(self):
+        items = self.explore_tags_table.selectedItems()
+        if not items:
+            return
+        name = self.explore_tags_table.item(items[0].row(), 0).text()
+        self._start_worker("find", self._vault, tag_text=name,
+                           property_text="",
+                           job_key="tag_notes")
+
+    def _on_variant_notes_open(self, item):
+        paths = item.data(Qt.ItemDataRole.UserRole) or []
+        self.explore_tag_matched_caption.setText(
+            self._("explore_matched_caption"))
+        self._fill_tag_matched_list(paths)
+
+    def _fill_tag_matched_list(self, paths):
+        self.explore_tag_matched_list.clear()
+        for path in paths or []:
+            self.explore_tag_matched_list.addItem(QListWidgetItem(str(path)))
+
+    # ------------------------------------------------------------------
+    # the bulk lanes (plan -> apply -> undo)
+    # ------------------------------------------------------------------
+
+    def _sync_bulk_fields(self):
+        action = self.explore_bulk_action_combo.currentData()
+        self.explore_bulk_value_edit.setVisible(
+            action in ("list_add", "list_remove", "replace_value"))
+        self.explore_bulk_value_label.setVisible(
+            action in ("list_add", "list_remove", "replace_value"))
+        self.explore_bulk_new_value_edit.setVisible(
+            action == "replace_value")
+        self.explore_bulk_new_value_label.setVisible(
+            action == "replace_value")
+        self.explore_bulk_new_key_edit.setVisible(action == "rename_key")
+        self.explore_bulk_new_key_label.setVisible(action == "rename_key")
+
+    def _bulk_ops(self):
+        """The op list one action builds (the engine's own op shapes);
+        the replace resolves the key's type from the definition first,
+        then the single observed type, then string."""
+        action = self.explore_bulk_action_combo.currentData()
+        key = self._selected_key
+        if key is None:
+            return None
+        if action == "rename_key":
+            new_key = self.explore_bulk_new_key_edit.text().strip()
+            if not new_key:
+                return None
+            return properties_model.bulk_ops(action, key, new_key=new_key)
+        if action == "replace_value":
+            value_type = self._key_value_type(key)
+            new_value = self.explore_bulk_new_value_edit.text()
+            return properties_model.bulk_ops(action, key,
+                                             value_type=value_type,
+                                             new_value=new_value)
+        value = self.explore_bulk_value_edit.text()
+        if not value:
+            return None
+        return properties_model.bulk_ops(action, key, value=value)
+
+    def _key_value_type(self, key) -> str:
+        info = (self._completion or {}).get("definition", {}).get(key)
+        if info and info.get("type"):
+            return str(info["type"])
+        for row in (self._inventory or {}).get("keys") or []:
+            if row["key"] == key:
+                types = row.get("types") or []
+                if len(types) == 1:
+                    return str(types[0])
+        return "string"
+
+    def _bulk_target_paths(self) -> list:
+        """The notes the action matches: a replace rides the old
+        value's own paths (the set op is unconditional, so the notes
+        that carry the value are the only safe targets); the other
+        actions ride the key's paths (or the variant group's)."""
+        action = self.explore_bulk_action_combo.currentData()
+        if action == "replace_value":
+            old_value = self.explore_bulk_value_edit.text()
+            for row in (self._inventory or {}).get("keys") or []:
+                if row["key"] == self._selected_key:
+                    for value_row in row.get("values") or []:
+                        if str(value_row["value"]) == old_value:
+                            return list(value_row.get("paths") or [])
+            return []
+        if self._selected_value is not None:
+            for row in (self._inventory or {}).get("keys") or []:
+                if row["key"] == self._selected_key:
+                    for value_row in row.get("values") or []:
+                        if value_row["value"] == self._selected_value:
+                            return list(value_row.get("paths") or [])
+        for row in (self._inventory or {}).get("keys") or []:
+            if row["key"] == self._selected_key:
+                return list(row.get("paths") or [])
+        return []
+
+    def _bulk_targets(self) -> list:
+        """The checked targets: the matching notes default to checked
+        (the value's or the key's own paths, the engine's order)."""
+        if not self.explore_targets_list.count():
+            return self._bulk_target_paths()
+        checked = []
+        for r in range(self.explore_targets_list.count()):
+            item = self.explore_targets_list.item(r)
+            if item.checkState() == Qt.CheckState.Checked:
+                checked.append(item.text())
+        return checked
+
+    def _fill_targets(self, paths):
+        self.explore_targets_list.clear()
+        for path in paths or []:
+            item = QListWidgetItem(str(path))
+            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            item.setCheckState(Qt.CheckState.Checked)
+            self.explore_targets_list.addItem(item)
+
+    def _run_plan(self):
+        if self._vault is None:
+            self._set_status(self._("explore_empty_vault"))
+            return
+        if self._selected_key is None:
+            self._set_status(self._("explore_pick_key_first"))
+            return
+        ops = self._bulk_ops()
+        if ops is None:
+            self._set_status(self._("explore_pick_key_first"))
+            return
+        notes = self._bulk_target_paths()
+        self._fill_targets(notes)
+        self._start_worker("plan", self._vault, ops=ops, notes=notes)
+
+    def _on_plan_ready(self, plan):
+        self._last_plan = plan
+        if plan.get("error") is not None:
+            error = plan["error"]
+            word = str(error.get("reason") or error.get("error") or "")
+            self._set_status(self._("explore_filter_bad", reason=word))
+            return
+        self._fill_plan_table(plan)
+        self.explore_plan_counts_label.setText(self._(
+            "explore_plan_counts", changed=plan["changed"],
+            unchanged=plan["unchanged"], rejected=plan["rejected"]))
+        self.explore_apply_button.setEnabled(plan["changed"] > 0
+                                             or plan["rejected"] > 0)
+
+    def _fill_plan_table(self, plan):
+        rows = (plan.get("plan") or {}).get("notes") or []
+        self.explore_plan_table.setRowCount(0)
+        self.explore_plan_table.setRowCount(len(rows))
+        for r, row in enumerate(rows):
+            state = self._("explore_plan_changed")
+            before = "\n".join(c["before"] for c in row.get("changes") or [])
+            after = "\n".join(c["after"] for c in row.get("changes") or [])
+            if row.get("rejects"):
+                reject = row["rejects"][0]
+                word = str(reject.get("word") or "")
+                reject_key = "explore_reject_" + word
+                state = self._(reject_key) if self._has_key(reject_key) \
+                    else word
+                before = ""
+                after = ""
+            for c, text in enumerate((str(row.get("path")), before,
+                                      after, state)):
+                item = QTableWidgetItem(text)
+                item.setFlags(item.flags()
+                              & ~Qt.ItemFlag.ItemIsEditable)
+                self.explore_plan_table.setItem(r, c, item)
+
+    def _run_apply(self):
+        """The explicit apply after the plan: the confirmation names
+        the counts; the engine's source gate stops the run when a
+        note changed under the plan."""
+        if self._last_plan is None or self._last_plan.get("error") is not None:
+            self._set_status(self._("explore_bulk_no_plan"))
+            return
+        if self._vault is None or self._selected_key is None:
+            self._set_status(self._("explore_pick_key_first"))
+            return
+        ops = self._bulk_ops()
+        if ops is None:
+            self._set_status(self._("explore_pick_key_first"))
+            return
+        plan = self._last_plan
+        answer = QMessageBox.question(
+            self, self._("explore_bulk_caption"),
+            self._("explore_bulk_confirm", changed=plan["changed"],
+                   unchanged=plan["unchanged"],
+                   rejected=plan["rejected"]),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        undo_dir = properties_model.undo_log_dir(self._settings_dir())
+        undo_dir.mkdir(parents=True, exist_ok=True)
+        stamp = time.strftime("%Y%m%dT%H%M%S", time.gmtime()) \
+            + ("%06d" % (datetime.now().microsecond))
+        log_name = properties_model.undo_log_name(stamp)
+        log_path = undo_dir / log_name
+        self._last_apply = None
+        self._pending_log_name = log_name
+        self._start_worker("apply", self._vault, ops=ops,
+                           notes=self._bulk_targets(),
+                           undo_log_path=str(log_path),
+                           log_name=log_name)
+
+    def _on_apply_ready(self, result):
+        result = result.get("apply") or {}
+        if result.get("command") != "props-apply":
+            word = str(result.get("error") or "")
+            self._set_status(self._("explore_bulk_blocked", reason=word))
+            return
+        if result.get("action") != "executed":
+            blocked = result.get("blocked") or []
+            word = str((blocked[0] or {}).get("word") or "") if blocked \
+                else str(result.get("action") or "")
+            reject_key = "explore_reject_" + word
+            reason = self._(reject_key) if self._has_key(reject_key) else word
+            self._set_status(self._("explore_bulk_blocked", reason=reason))
+            self._record_run(result, applied=False)
+            return
+        log_name = self._pending_log_name or ""
+        self._last_apply = {"log_name": log_name}
+        self._record_run(result, applied=True, log_name=log_name)
+        self._set_status(self._("explore_bulk_applied"))
+        self.explore_undo_button.setEnabled(True)
+        self._reload()
+
+    def _record_run(self, result, applied, log_name=None):
+        """One allowlisted history row: the action, the key names, the
+        counts and the log's file name - never a property value."""
+        if self._storage is None:
+            return
+        plan = self._last_plan or {}
+        try:
+            self._storage.record_property_run({
+                "ts_utc": datetime.now(timezone.utc).isoformat(
+                    timespec="seconds"),
+                "vault": str(self._vault),
+                "action": self.explore_bulk_action_combo.currentData(),
+                "key": self._selected_key or "",
+                "new_key": self.explore_bulk_new_key_edit.text().strip(),
+                "changed": int((result.get("totals") or {})
+                               .get("changed") or 0),
+                "unchanged": int(plan.get("unchanged") or 0),
+                "rejected": int((result.get("totals") or {})
+                                .get("rejected") or 0),
+                "undo_log": log_name or "",
+                "undone": 0,
+            })
+        except Exception:
+            pass
+        self.history_changed.emit()
+
+    def _run_undo(self):
+        if not self._last_apply:
+            self._set_status(self._("explore_undo_none"))
+            return
+        log_dir = properties_model.undo_log_dir(self._settings_dir())
+        log_path = log_dir / self._last_apply["log_name"]
+        self._start_worker("undo", self._vault,
+                           log_path=str(log_path),
+                           log_name=self._last_apply["log_name"])
+
+    def _on_undo_ready(self, result):
+        result = result.get("undo") or {}
+        if result.get("action") != "undone":
+            blocked = result.get("blocked") or []
+            word = str((blocked[0] or {}).get("word") or "") if blocked \
+                else str(result.get("action") or "")
+            reject_key = "explore_reject_" + word
+            reason = self._(reject_key) if self._has_key(reject_key) else word
+            self._set_status(self._("explore_bulk_blocked", reason=reason))
+            return
+        if self._storage is not None and self._last_apply:
+            try:
+                self._storage.mark_property_run_undone(
+                    self._last_apply["log_name"])
+            except Exception:
+                pass
+        self._last_apply = None
+        self.explore_undo_button.setEnabled(False)
+        self._set_status(self._("explore_bulk_undone"))
+        self.history_changed.emit()
+        self._reload()
+
+    # ------------------------------------------------------------------
+    # the definition editor
+    # ------------------------------------------------------------------
+
+    def _open_definition_dialog(self):
+        if self._vault is None:
+            self._set_status(self._("explore_empty_vault"))
+            return
+        dialog = DefinitionDialog(self._vault, self._definition,
+                                  self.lang, self._, self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self._reload()
+
+    # ------------------------------------------------------------------
+    # the vault + the workers
+    # ------------------------------------------------------------------
+
+    def choose_vault(self):
+        start = str(self._vault) if self._vault else ""
+        path = QFileDialog.getExistingDirectory(
+            self, self._("explore_vault_label"), start)
+        if path:
+            self._set_vault(Path(path))
+
+    def _reload(self):
+        if self._vault is not None:
+            self._set_vault(self._vault)
+
+    def _set_vault(self, path):
+        self._vault = path
+        self._index = None
+        self._inventory = None
+        self._tags = None
+        self._definition = None
+        self._completion = {}
+        self._selected_key = None
+        self._selected_value = None
+        self._selected_variant = None
+        self._matched_paths = None
+        self._last_plan = None
+        self.explore_values_caption.setText("")
+        self.explore_values_table.setRowCount(0)
+        self.explore_keys_table.setRowCount(0)
+        self.explore_tags_table.setRowCount(0)
+        self.explore_matched_list.clear()
+        self.explore_plan_table.setRowCount(0)
+        self.explore_plan_counts_label.setText("")
+        self.explore_targets_list.clear()
+        self.explore_apply_button.setEnabled(False)
+        # the undo rides the last apply (the reload keeps it undoable)
+        self.explore_undo_button.setEnabled(self._last_apply is not None)
+        self._fill_tree()
+        self._set_status(self._("editor_preparing"))
+        self._start_worker("observe", path)
+
+    def _settings_dir(self):
+        try:
+            db_path = getattr(self._storage, "db_path", None)
+        except Exception:
+            db_path = None
+        if db_path is not None:
+            return Path(db_path).resolve().parent
+        return Path.home() / ".sieve_tray"
+
+    def _has_key(self, key):
+        return tr(self.lang, key) != key
+
+    def _set_status(self, text):
+        self.explore_status_label.setText(text)
+        self.explore_bulk_status.setText(text)
+
+    def _start_worker(self, job, vault, job_key=None, **kwargs):
+        try:
+            running = self._thread is not None and self._thread.isRunning()
+        except RuntimeError:
+            running = False
+        if running:
+            return
+        self.explore_progress.setVisible(True)
+        self.explore_progress.setRange(0, 0)
+        self._thread = QThread(self)
+        self._worker = ExploreWorker(job, vault, **kwargs)
+        self._worker._job_key = job_key
+        worker = self._worker
+        worker.moveToThread(self._thread)
+        self._thread.started.connect(worker.run)
+        worker.finished.connect(self._on_worker_finished)
+        worker.failed.connect(self._on_worker_failed)
+        worker.finished.connect(self._thread.quit)
+        worker.failed.connect(self._thread.quit)
+        self._thread.finished.connect(self._thread.deleteLater)
+        self._thread.start()
+
+    def _on_worker_failed(self, message):
+        self.explore_progress.setVisible(False)
+        self._set_status(message)
+
+    def _on_worker_finished(self, payload):
+        job, result = payload
+        job_key = getattr(self._worker, "_job_key", None)
+        self.explore_progress.setVisible(False)
+        if job == "observe":
+            self._inventory = result["inventory"]
+            self._tags = result["tags"]
+            self._definition = result["definition"][0]
+            self._index = result["index"]
+            self._completion = properties_model.completion_model(
+                self._inventory, self._definition)
+            self._matched_paths = None
+            self._fill_tree()
+            self._fill_keys_table()
+            self._fill_tags_table()
+            self._set_status("")
+        elif job == "find":
+            find = result["find"]
+            if find is None:
+                self._matched_paths = None
+            elif find.get("error") is not None:
+                self._set_status(self._(
+                    "explore_filter_bad",
+                    reason=str(find.get("reason") or find["error"])))
+                return
+            else:
+                self._matched_paths = [row["path"]
+                                       for row in find.get("notes") or []]
+            self._fill_tree()
+            self._set_status("")
+            if job_key == "tag_notes":
+                self.explore_tag_matched_caption.setText(
+                    self._("explore_matched_caption"))
+                self._fill_tag_matched_list(self._matched_paths or [])
+        elif job == "plan":
+            self._on_plan_ready(result["plan"])
+        elif job == "apply":
+            self._on_apply_ready(result)
+        elif job == "undo":
+            self._on_undo_ready(result)
+
+    def shutdown_thread(self):
+        try:
+            running = self._thread is not None and self._thread.isRunning()
+        except RuntimeError:
+            running = False
+        if running:
+            self._thread.quit()
+            self._thread.wait(5000)
+
+
 class EditorPage(QScrollArea):
     """The 2.9.0 editor page: a notes folder, the
     note tree on the left, the tabbed editors in the middle, the
@@ -11128,6 +12699,10 @@ class EditorPage(QScrollArea):
     # follows the caret (the block reader is the scratch module's own
     # pure function).
     open_code_in_scratch = Signal(str, str)
+    # 2.40.0: the property panel's lanes report back on the page's own
+    # slots (the worker never touches a widget)
+    props_completion_ready = Signal(object)
+    props_findings_ready = Signal(object)
 
     def __init__(self, lang, storage, parent=None):
         super().__init__(parent)
@@ -11180,6 +12755,19 @@ class EditorPage(QScrollArea):
         self._recovery_timer.timeout.connect(self._on_recovery_tick)
         self._recovery_timer.start(1000)
         self._settings_dir = self._settings_store_dir()
+        # 2.40.0: the property panel's own worker pair (the vault
+        # inventory + the definition feed the completion and the
+        # findings; the lane dies with the page's close)
+        self._props_thread = None
+        self._props_worker = None
+        self._props_completion = {}
+        self._props_findings_thread = None
+        # 2.40.0: the panel's lanes stop with the page's close - the
+        # timers never start a worker past the shutdown
+        self._props_active = True
+        self._props_timer = QTimer(self)
+        self._props_timer.setSingleShot(True)
+        self._props_timer.timeout.connect(self._refresh_props_pane)
         # v2.15.0: the browser check folder of the last session goes at
         # startup - the sweep rides the tray's own store, outside every
         # vault, and the tray starts with the folder empty
@@ -11400,6 +12988,15 @@ class EditorPage(QScrollArea):
         side_layout.addWidget(self.backlinks_label)
         self.body_split.addWidget(self.side_panel)
 
+        # -- 2.40.0: the property panel - the note's leading properties
+        # as typed inputs, one row per key; hidden until the 表示 menu
+        # asks for it (the same pane pattern the side panel rides)
+        self.props_pane = _PropsPane(self.lang, self._)
+        self.props_pane.op_requested.connect(self._apply_property_op)
+        self.props_pane.diff_requested.connect(self._show_props_diff)
+        self.props_pane.setVisible(False)
+        self.body_split.addWidget(self.props_pane)
+
         self.body_split.setStretchFactor(0, 1)
         self.body_split.setStretchFactor(1, 3)
         # 2.25.0: the split pane joins between the editor and the
@@ -11407,6 +13004,8 @@ class EditorPage(QScrollArea):
         self.body_split.setStretchFactor(2, 2)
         self.body_split.setStretchFactor(3, 1)
         self.body_split.setStretchFactor(4, 1)
+        # 2.40.0: the property panel joins as the last pane
+        self.body_split.setStretchFactor(5, 1)
         page_layout.addWidget(self.body_split, stretch=1)
 
         # -- the in-page find bar (below the body, above the status)
@@ -11473,6 +13072,11 @@ class EditorPage(QScrollArea):
             self._font_size = None
         self._wrap_on = wrap != "0" if wrap else True
         self._side_panel_on = side != "0" if side else True
+        # 2.40.0: the property panel's stored choice (missing reads as
+        # off - the panel never opens on its own)
+        props = self.storage.get_setting("editor_props_pane") \
+            if self.storage is not None else None
+        self._props_pane_on = props == "1"
         self._line_numbers_on = False
         # 2.10.0: the preview mode rides the settings (off / side / tab;
         # anything else reads as off)
@@ -11515,6 +13119,13 @@ class EditorPage(QScrollArea):
             self._act_wrap.setChecked(self._wrap_on)
         if self._act_side is not None:
             self._act_side.setChecked(self._side_panel_on)
+        # 2.40.0: the property panel follows the stored choice
+        self.props_pane.setVisible(self._props_pane_on)
+        if self._act_props is not None:
+            self._act_props.setChecked(self._props_pane_on)
+        if self._props_pane_on:
+            self._start_props_completion_worker()
+            self._refresh_props_pane()
         if self._act_numbers is not None:
             self._act_numbers.setChecked(self._line_numbers_on)
         if self._act_preview_math is not None:
@@ -11685,6 +13296,13 @@ class EditorPage(QScrollArea):
         self._act_side.setChecked(self._side_panel_on
                                   if hasattr(self, "_side_panel_on")
                                   else True)
+        # 2.40.0: the property panel rides the same menu (one check,
+        # the choice persists like the side panel's)
+        self._act_props = add_action(view_menu, "props_menu_action",
+                                     checkable=True,
+                                     handler=self._toggle_props_pane)
+        self._act_props.setChecked(False)
+        self._act_props.setToolTip(self._("props_menu_action_tooltip"))
         self._act_wrap = add_action(view_menu, "editor_menu_wrap",
                                     checkable=True, handler=self._toggle_wrap)
         self._act_wrap.setChecked(True)
@@ -11878,6 +13496,10 @@ class EditorPage(QScrollArea):
         self._recovery_dir = editor.recovery_dir_for(self._settings_dir)
         self._check_recovery_dir()
         self._start_index_worker(EditorIndexWorker(path, "build"))
+        # 2.40.0: the property panel's completion follows the folder
+        # (the cached model drops, the worker refills it)
+        self._props_completion = {}
+        self._start_props_completion_worker()
         self._check_recovery_on_open()
         self.vault_changed.emit(str(path))
         self.attachments_button.setEnabled(True)
@@ -11973,6 +13595,10 @@ class EditorPage(QScrollArea):
                 EditorIndexWorker(self._vault, "rebuild", index=self._index))
 
     def shutdown_thread(self):
+        # 2.40.0: the panel's lanes stop first - the timers never start
+        # a worker past this point
+        self._props_active = False
+        self._props_timer.stop()
         try:
             running = self._thread is not None and self._thread.isRunning()
         except RuntimeError:
@@ -11980,6 +13606,16 @@ class EditorPage(QScrollArea):
         if running:
             self._thread.quit()
             self._thread.wait(5000)
+        # 2.40.0: the property panel's two lanes stop the same way
+        for thread_name in ("_props_thread", "_props_findings_thread"):
+            thread = getattr(self, thread_name, None)
+            try:
+                running = thread is not None and thread.isRunning()
+            except RuntimeError:
+                running = False
+            if running:
+                thread.quit()
+                thread.wait(5000)
         # 2.10.0: the preview worker stops the same way
         try:
             running = self._preview_thread is not None \
@@ -12196,6 +13832,9 @@ class EditorPage(QScrollArea):
             self.tabs.setTabText(index, self._tab_title(widget))
         self._maybe_write_recovery(widget)
         self._status_timer.start(STATUS_DEBOUNCE_MS)
+        # 2.40.0: the property panel follows the buffer (the debounced
+        # redraw rides the same shape the status line uses)
+        self._schedule_props_refresh()
         # 2.10.0: the completion popup and the preview follow the text
         # (the popup belongs to the tab editors - a split pane's
         # keystroke never floats it over the other pane)
@@ -12229,6 +13868,7 @@ class EditorPage(QScrollArea):
             self._word_completion.hide()
             self._refresh_split_combo()
             self._sync_split_check()
+            self.props_pane.clear()
             return
         if widget.read_only_note:
             reason = widget.opened.get("reason")
@@ -12240,6 +13880,9 @@ class EditorPage(QScrollArea):
             self.read_only_band.setVisible(False)
         self._refresh_status()
         self._fill_side_panel(widget)
+        # 2.40.0: the property panel follows the tab switch (the rows
+        # redraw from the tab's own buffer)
+        self._refresh_props_pane()
         # 2.25.0: the split pane follows the tab switch (the combo
         # keeps its own choice, the sync check follows the same-note
         # state)
@@ -14614,6 +16257,13 @@ class EditorPage(QScrollArea):
         ("release_notes.md", "editor_template_release"),
         ("writing_draft.md", "editor_template_writing"),
         ("rules_checklist.md", "editor_template_rules"),
+        # 2.40.0: the four property templates join after the originals
+        # (the frontmatter the panel edits; the {{title}} and {{date}}
+        # holes ride the same fill the originals carry)
+        ("props_memo.md", "editor_template_props_memo"),
+        ("props_meeting.md", "editor_template_props_meeting"),
+        ("props_reading.md", "editor_template_props_reading"),
+        ("props_daily.md", "editor_template_props_daily"),
         # 2.21.0: the six LaTeX math templates ride after the six
         # originals; the originals keep their places and their keys
         ("latex_basic.md", "editor_template_latex_basic"),
@@ -14804,6 +16454,174 @@ class EditorPage(QScrollArea):
         if self.storage is not None:
             self.storage.set_setting("editor_side_panel",
                                      "1" if checked else "0")
+
+    # ------------------------------------------------------------------
+    # 2.40.0: the property panel (the typed inputs, one op per change,
+    # the region diff and the engine's property findings)
+    # ------------------------------------------------------------------
+
+    def _toggle_props_pane(self, checked):
+        self._props_pane_on = bool(checked)
+        self.props_pane.setVisible(checked)
+        if self.storage is not None:
+            self.storage.set_setting("editor_props_pane",
+                                     "1" if checked else "0")
+        if checked and self._props_active:
+            self._start_props_completion_worker()
+            self._refresh_props_pane()
+
+    def _schedule_props_refresh(self):
+        if not getattr(self, "_props_pane_on", False) \
+                or not self._props_active:
+            return
+        self._props_timer.start(300)
+
+    def _refresh_props_pane(self):
+        """The panel redraws from the buffer's own text: the engine's
+        parse of the current buffer, the cached completion, and (when
+        the engine lane is quiet) the note's property findings."""
+        if not getattr(self, "_props_pane_on", False) \
+                or not self._props_active:
+            return
+        widget = self._current_editor()
+        if widget is None:
+            self.props_pane.show_entries([], "", None)
+            return
+        text = widget.toPlainText()
+        entries = properties_model.panel_entries(text)["entries"]
+        self.props_pane.set_completion(self._props_completion)
+        self.props_pane.show_entries(entries, text, widget.relpath)
+        self._schedule_props_findings(widget)
+
+    def _apply_property_op(self, op):
+        """One op against the focused tab's buffer: the engine applies
+        it and the page writes the result back as one undo step (one
+        Ctrl+Z), never touching the bytes outside the property
+        region."""
+        widget = self._active_editor()
+        if widget is None:
+            return
+        result = properties_model.try_apply(widget.toPlainText(), op)
+        if result["word"] is not None:
+            key = "props_reject_" + str(result["word"])
+            self._set_status(self._(key) if self._has_key(key)
+                             else str(result["word"]))
+            return
+        new_text = result["text"]
+        if new_text == widget.toPlainText():
+            return  # the op changed nothing - the buffer stays untouched
+        self._replace_buffer_text(widget, new_text)
+
+    def _replace_buffer_text(self, widget, new_text):
+        """One undo step: the whole buffer rides one cursor replace,
+        so the undo stack keeps the op as the single step it is."""
+        cursor = widget.textCursor()
+        cursor.select(QTextCursor.SelectionType.Document)
+        cursor.insertText(new_text)
+
+    def _show_props_diff(self):
+        """The property region's diff between the saved note and the
+        buffer (the body never enters the dialog)."""
+        widget = self._current_editor()
+        if widget is None:
+            return
+        saved_text = ""
+        if self._vault is not None:
+            try:
+                opened = sieve_notes.open_note(self._vault,
+                                               widget.relpath)
+                saved_text = opened.get("text") or ""
+            except Exception:
+                saved_text = ""
+        diff = properties_model.region_diff(saved_text,
+                                            widget.toPlainText())
+        dialog = QDialog(self)
+        dialog.setWindowTitle(self._("props_diff_caption"))
+        layout = QVBoxLayout(dialog)
+        if not diff["changed"]:
+            layout.addWidget(QLabel(self._("props_diff_none")))
+        else:
+            before_label = QLabel(self._("props_diff_before"))
+            layout.addWidget(before_label)
+            before_box = QPlainTextEdit()
+            before_box.setReadOnly(True)
+            before_box.setPlainText("\n".join(diff["removed"]))
+            before_box.setMaximumHeight(140)
+            layout.addWidget(before_box)
+            after_label = QLabel(self._("props_diff_after"))
+            layout.addWidget(after_label)
+            after_box = QPlainTextEdit()
+            after_box.setReadOnly(True)
+            after_box.setPlainText("\n".join(diff["added"]))
+            after_box.setMaximumHeight(140)
+            layout.addWidget(after_box)
+        close_row = QHBoxLayout()
+        close_row.addStretch(1)
+        close_button = QPushButton(self._("editor_find_close"))
+        close_button.clicked.connect(dialog.accept)
+        close_row.addWidget(close_button)
+        layout.addLayout(close_row)
+        dialog.resize(420, 360)
+        dialog.exec()
+
+    def _start_props_completion_worker(self):
+        """The vault's inventory + definition on one worker (the index
+        worker's own shape); the result feeds the rows' completion."""
+        if self._vault is None or not self._props_active:
+            return
+        try:
+            running = self._props_thread is not None \
+                and self._props_thread.isRunning()
+        except RuntimeError:
+            running = False
+        if running:
+            return  # the lane is quiet - the next refresh rides it
+        self._props_thread = QThread(self)
+        self._props_worker = PropsCompletionWorker(self._vault)
+        worker = self._props_worker
+        worker.moveToThread(self._props_thread)
+        self._props_thread.started.connect(worker.run)
+        worker.finished.connect(self._on_props_completion_ready)
+        worker.failed.connect(self._on_props_completion_failed)
+        worker.finished.connect(self._props_thread.quit)
+        worker.failed.connect(self._props_thread.quit)
+        self._props_thread.finished.connect(self._props_thread.deleteLater)
+        self._props_thread.start()
+
+    def _on_props_completion_ready(self, completion):
+        self._props_completion = completion or {}
+        self._refresh_props_pane()
+
+    def _on_props_completion_failed(self, _message):
+        self._props_completion = {}
+
+    def _schedule_props_findings(self, widget):
+        """The engine's property findings for the open note (one lane
+        at a time; the panel shows them when the answer arrives)."""
+        if self._vault is None or widget is None \
+                or not self._props_active:
+            return
+        try:
+            running = self._props_findings_thread is not None \
+                and self._props_findings_thread.isRunning()
+        except (RuntimeError, AttributeError):
+            running = False
+        if running:
+            return
+        self._props_findings_thread = QThread(self)
+        worker = PropsFindingsWorker(self._vault, widget.relpath)
+        worker.moveToThread(self._props_findings_thread)
+        self._props_findings_thread.started.connect(worker.run)
+        worker.finished.connect(self._on_props_findings_ready)
+        worker.finished.connect(self._props_findings_thread.quit)
+        worker.failed.connect(self._props_findings_thread.quit)
+        self._props_findings_thread.finished.connect(
+            self._props_findings_thread.deleteLater)
+        self._props_findings_thread.start()
+
+    def _on_props_findings_ready(self, findings):
+        if getattr(self, "_props_pane_on", False):
+            self.props_pane.show_findings(findings or [])
 
     def _toggle_wrap(self, checked):
         for i in range(self.tabs.count()):
@@ -16969,6 +18787,22 @@ class MainWindow(QMainWindow):
         history_layout.setContentsMargins(0, 0, 0, 0)
         history_layout.addWidget(self.history_table, stretch=1)
         history_layout.addWidget(self.history_clear_btn)
+        # 2.40.0: the property operations' history (one table under the
+        # scan runs): the action, the key names, the counts, the
+        # timestamp and the undo flag - the values the keys carry
+        # never enter the table
+        self.props_history_caption = QLabel(
+            self._("props_history_caption"))
+        history_layout.addWidget(self.props_history_caption)
+        self.props_history_table = self._make_table([
+            self._("props_history_col_ts"),
+            self._("props_history_col_vault"),
+            self._("props_history_col_action"),
+            self._("props_history_col_key"),
+            self._("props_history_col_changed"),
+            self._("props_history_col_undo"),
+        ])
+        history_layout.addWidget(self.props_history_table, stretch=1)
         self._register_page("history", history_container)
         self.sanitize_history_table = self._make_table([
             self._("history_header_timestamp"),
@@ -17344,6 +19178,17 @@ class MainWindow(QMainWindow):
         # editor - the container switches the page and jumps to the line
         self.notes_page.open_note_requested.connect(
             self._open_note_from_notes_page)
+
+        # 2.40.0 (the Explore notes page): the vault's files,
+        # properties and tags in one screen.  The observations leave
+        # the UI thread (the notes pattern); a note opens in the
+        # editor through the same container hook the notes page rides.
+        self.explore_page = ExploreNotesPage(self.lang, self.storage)
+        self._register_page("explore_notes", self.explore_page)
+        self.explore_page.open_note_requested.connect(
+            self._open_note_from_notes_page)
+        self.explore_page.history_changed.connect(
+            self._refresh_property_history_table)
 
         # 2.11.0 (the pack pages): the materials page and the reply
         # check.  The build leaves the UI thread (the notes pattern)
@@ -17824,6 +19669,9 @@ class MainWindow(QMainWindow):
         # a dropped folder lands in the old-version field (the notes
         # shape); the files fill the page's own drop handler out
         "compare_versions": "compare_versions_old_edit",
+        # 2.40.0: the Explore notes page keeps its own folder field too
+        # (the notes shape)
+        "explore_notes": "explore_vault_edit",
     }
 
     # the folder drop opens the folder on the editor page (the request
@@ -18037,6 +19885,9 @@ class MainWindow(QMainWindow):
         # 2.8.0: the editor's index worker winds down the same way.
         if getattr(self, "editor_page", None) is not None:
             self.editor_page.shutdown_thread()
+        # 2.40.0: the explore observation winds down the same way.
+        if getattr(self, "explore_page", None) is not None:
+            self.explore_page.shutdown_thread()
         # 2.31.0: the page images & OCR runs wind down the same way -
         # the page's run and the language fetch each carry a thread.
         if getattr(self, "ocr_page", None) is not None:
@@ -18638,6 +20489,41 @@ class MainWindow(QMainWindow):
         self._set_page_title("history", n=len(runs))
         self.history_table.setSortingEnabled(True)
         self._refresh_sanitize_history_table()
+        self._refresh_property_history_table()
+
+    def _refresh_property_history_table(self):
+        """2.40.0: the property operations' rows, newest first.  The
+        action rides the screen's own name, the undo cell answers with
+        the log's state (undoable / undone / no log); the values the
+        keys carry stay out of the table - the storage's allowlist
+        keeps them out first."""
+        if not hasattr(self, "props_history_table"):
+            return
+        runs = self.storage.load_property_runs(limit=20)
+        self.props_history_table.setSortingEnabled(False)
+        self.props_history_table.setRowCount(len(runs))
+        for row, r in enumerate(runs):
+            action_key = "explore_bulk_action_" + str(r["action"])
+            action_text = tr(self.lang, action_key) \
+                if tr(self.lang, action_key) != action_key \
+                else str(r["action"])
+            key_text = str(r["key"])
+            if r["new_key"]:
+                key_text += " → " + str(r["new_key"])
+            if r["undone"]:
+                undo_text = self._("props_history_undone")
+            elif r["undo_log"]:
+                undo_text = self._("props_history_undoable")
+            else:
+                undo_text = self._("props_history_none")
+            counts_text = "%d / %d / %d" % (r["changed"], r["unchanged"],
+                                            r["rejected"])
+            cells = [r["ts_utc"], r["vault"], action_text, key_text,
+                     counts_text, undo_text]
+            for c, text in enumerate(cells):
+                self.props_history_table.setItem(
+                    row, c, QTableWidgetItem(str(text)))
+        self.props_history_table.setSortingEnabled(True)
 
     def _refresh_crowd_history_table(self):
         """v1.0.0 (spec 5.4 / D140): fill the 8-column crowd history.

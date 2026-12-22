@@ -544,7 +544,7 @@ def test_registration_page_defs_unchanged():
     # the page registration stays the 31-page table (2.39.0 adds the
     # Compare Versions page to the compare group)
     import sieve_tray_gui as gui
-    assert len(gui.PAGE_DEFS) == 37
+    assert len(gui.PAGE_DEFS) == 38
     keys = [d["key"] for d in gui.PAGE_DEFS]
     assert "export_site" in keys
     assert "pack" in keys

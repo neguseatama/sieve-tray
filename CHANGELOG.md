@@ -1,5 +1,51 @@
 # Changelog
 
+## [2.40.0] - 2026-12-22
+
+### Added
+- The editor's property panel shows the note's leading properties
+  (the frontmatter) one row per key, with the input each type takes -
+  the string and the empty key as a one-line input, the number as a
+  number field, the boolean as a check box, the date as a date choice
+  (the datetime shapes stay a one-line input with the engine's own
+  format check), the list as the tag input, and the `other` shape
+  read-only with its notice line.  Every change rides one engine op
+  and one undo step, the completion names the vault's keys and values
+  (a definition's description rides the tooltip, its required mark the
+  label and its choices the combo box), the property diff shows the
+  region's change before the save, and the engine's findings (the
+  missing required key, the type, the choices, the spelling variant)
+  ride the quiet list under the rows.
+- The Explore notes screen searches the vault three ways: Files
+  reuses the write screen's own tree with the path, tag and property
+  narrowing on the engine's find lane, Properties lists the keys and
+  their values (the top 10 and the rest behind one expand, the variant
+  marks opening the spelling group), and Tags lists the tags with the
+  engine's own variants.  A double-click opens the note in the write
+  screen.
+- The bulk changes run the engine's plan first: the per-note diff and
+  the counts (changed, unchanged, refused with its reason word), then
+  the explicit apply whose confirmation names the counts, the undo log
+  kept in the app's data folder outside the vault, and the Undo that
+  brings the bytes back.  The history screen's Property operations
+  table keeps the operation kind, the key names, the counts, the
+  timestamp and the undo flag - no property value ever enters it.  The
+  definition editor writes `.sieve-notes/properties.json` through the
+  engine's own check, showing the diff (a new file whole) before the
+  save, four property templates (memo, meeting, reading, daily report)
+  join the new-note templates, and the manual gains the プロパティ /
+  Properties and ノートを探す / Explore notes chapters beside the new
+  purpose cards in both languages.
+
+### Changed
+- The Sieve Notes floor rose to 0.27.0 - the release that carries the
+  property lanes the new screens read.
+- The READMEs say the screen words plainly: the external-table
+  matching counts how many external rows each published row matches,
+  the download files are named as such, and the slides turn one note
+  into slides the browser sends one page at a time.  The same wording
+  joins the property features' README sections in both languages.
+
 ## [2.39.0] - 2026-12-22
 
 ### Added

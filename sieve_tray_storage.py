@@ -75,6 +75,21 @@ COMPARE_RUN_ALLOWLIST = frozenset({
 # closed pair
 COMPARE_REVIEW_STATUSES = ("pending", "checked")
 
+# 2.40.0 (the property features): the property_runs allowlist - the
+# operation's kind, the key names, the counts, the timestamp and the
+# undo-log file name.  No property value (a key's draft/review or a
+# list's item) ever enters the table; the vault path rides in the
+# same POSIX form the other history tables carry.
+PROPERTY_RUN_ALLOWLIST = frozenset({
+    "ts_utc", "vault", "action", "key", "new_key",
+    "changed", "unchanged", "rejected", "undo_log", "undone",
+})
+
+# the closed actions the bulk management builds (the engine's own op
+# words, plus the value-swap action the two ops ride)
+PROPERTY_RUN_ACTIONS = ("rename_key", "replace_value", "replace_list_item",
+                        "remove_key", "list_add", "list_remove")
+
 DEFAULT_SETTINGS = {
     "export_dir": str(Path.home()),
     "history_retention": "50",
@@ -271,6 +286,28 @@ class Storage:
                     sentence_sha256 TEXT PRIMARY KEY,
                     status TEXT NOT NULL,
                     note TEXT
+                )
+                """
+            )
+            # 2.40.0: the property operations' history - the action, the
+            # key names, the counts and the undo log's file name.  The
+            # values the keys carry never enter the table; the undo log
+            # itself (the engine's own file) lives outside the vault, in
+            # the tray's store.
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS property_runs (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    ts_utc TEXT NOT NULL,
+                    vault TEXT NOT NULL,
+                    action TEXT NOT NULL,
+                    key TEXT NOT NULL,
+                    new_key TEXT NOT NULL DEFAULT '',
+                    changed INTEGER NOT NULL,
+                    unchanged INTEGER NOT NULL,
+                    rejected INTEGER NOT NULL,
+                    undo_log TEXT NOT NULL DEFAULT '',
+                    undone INTEGER NOT NULL DEFAULT 0
                 )
                 """
             )
@@ -778,3 +815,62 @@ class Storage:
             self.record_compare_review_entry(sha, status, entry.get("note"))
             merged += 1
         return merged
+
+    # ------------------------------------------------------------------
+    # 2.40.0 (the property features): the property_runs history row
+    # ------------------------------------------------------------------
+
+    def record_property_run(self, record: dict) -> int:
+        """Persist one property operation's allowlisted summary;
+        returns the row id.  Only PROPERTY_RUN_ALLOWLIST keys are read
+        - any other key of the record dict is structurally dropped, so
+        a property value can never reach the table even when the
+        caller passes one.  The vault rides in the POSIX form the
+        other history tables carry; the counts arrive as ints."""
+        rec = {k: record.get(k) for k in sorted(PROPERTY_RUN_ALLOWLIST)}
+        if rec["action"] not in PROPERTY_RUN_ACTIONS:
+            raise ValueError(
+                "property action must be one of the closed set: %r"
+                % rec["action"])
+        for k in ("ts_utc", "vault", "action", "key", "new_key",
+                  "undo_log"):
+            rec[k] = str(rec[k] or "")
+        rec["vault"] = _posix_path_str(rec["vault"])
+        for k in ("changed", "unchanged", "rejected", "undone"):
+            rec[k] = int(rec[k] or 0)
+        with closing(self._connect()) as conn, conn:
+            cur = conn.execute(
+                "INSERT INTO property_runs (ts_utc, vault, action, key,"
+                " new_key, changed, unchanged, rejected, undo_log,"
+                " undone) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                (rec["ts_utc"], rec["vault"], rec["action"], rec["key"],
+                 rec["new_key"], rec["changed"], rec["unchanged"],
+                 rec["rejected"], rec["undo_log"], rec["undone"]))
+            row_id = cur.lastrowid
+        return row_id
+
+    def load_property_runs(self, limit: int = 20) -> list:
+        """Return stored property runs, newest first.  The keys are
+        exactly the allowlist (no row id)."""
+        keys = ["ts_utc", "vault", "action", "key", "new_key",
+                "changed", "unchanged", "rejected", "undo_log", "undone"]
+        with closing(self._connect()) as conn:
+            rows = conn.execute(
+                "SELECT ts_utc, vault, action, key, new_key,"
+                " changed, unchanged, rejected, undo_log, undone"
+                " FROM property_runs ORDER BY id DESC LIMIT ?",
+                (limit,)).fetchall()
+        return [dict(zip(keys, row)) for row in rows]
+
+    def mark_property_run_undone(self, undo_log: str) -> int:
+        """Flag the runs the named undo log carried as undone (the
+        engine's undo lane wrote the bytes back).  Returns the number
+        of rows updated."""
+        name = str(undo_log or "")
+        if not name:
+            return 0
+        with closing(self._connect()) as conn, conn:
+            cur = conn.execute(
+                "UPDATE property_runs SET undone = 1"
+                " WHERE undo_log = ?", (name,))
+            return cur.rowcount

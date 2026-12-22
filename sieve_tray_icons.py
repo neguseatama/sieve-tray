@@ -80,6 +80,11 @@ ICON_PATHS = {
               '<path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
     "notes": '<path d="M2 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H2z"/>'
              '<path d="M22 4h-6a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h7z"/>',
+    # 2.40.0 (the Explore notes page): the magnifier over the note sheet
+    "explore_notes": '<rect x="3" y="4" width="10" height="16" rx="1"/>'
+                     '<path d="M6 9h4"/><path d="M6 13h4"/>'
+                     '<circle cx="16" cy="12" r="4"/>'
+                     '<path d="M19 15l3 3"/>',
     "pack": '<path d="M21 8v8l-9 5-9-5V8l9-5 9 5z"/>'
             '<path d="M3 8l9 5 9-5"/><path d="M12 13v8"/>',
     "reply_check": '<rect x="3" y="5" width="18" height="14" rx="2"/>'

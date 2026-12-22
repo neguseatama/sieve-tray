@@ -29,10 +29,10 @@ REPO_ROOT = __import__("pathlib").Path(__file__).resolve().parent.parent
 def test_mw_t01_registration_table(tmp_path):
     from sieve_tray_gui import PAGE_DEFS, START_CARDS, drop_candidates
     _require_qt()
-    assert len(PAGE_DEFS) == 37
+    assert len(PAGE_DEFS) == 38
     pages = [d for d in PAGE_DEFS if d["kind"] == "page"]
     heads = [d for d in PAGE_DEFS if d["kind"] == "head"]
-    assert len(pages) == 31 and len(heads) == 6
+    assert len(pages) == 32 and len(heads) == 6
     keys = [d["key"] for d in PAGE_DEFS]
     assert keys.index("mask") == keys.index("crowd") + 1
     assert keys[keys.index("mask") + 1] == "doc"
@@ -452,7 +452,10 @@ SHOT_KEYS = ("main-window", "anonymize-tab", "manifest-page", "draw-page",
              "rename-plan", "pdf-page", "help-page",
              # 2.39.0: the version comparison of the two fictional
              # versions
-             "compare-versions-page")
+             "compare-versions-page",
+             # 2.40.0: the property screens
+             "editor-properties", "explore-properties-page",
+             "props-plan")
 
 
 def test_mw_t08_screenshots_and_readme_head():
@@ -470,6 +473,12 @@ def test_mw_t08_screenshots_and_readme_head():
         refs |= {found_ref.split("/")[-1] for found_ref in found}
         for rel in found:
             assert (REPO_ROOT / rel).is_file(), rel
+    # 2.40.0: the docs pages carry their own screenshot references
+    # (the bulk plan rides docs/properties.md, not the READMEs)
+    for path in sorted((REPO_ROOT / "docs").glob("*.md")):
+        found = re.findall(r"docs/screenshots/[A-Za-z0-9._-]+\.png",
+                           path.read_text(encoding="utf-8"))
+        refs |= {found_ref.split("/")[-1] for found_ref in found}
     assert refs == expected, sorted(refs ^ expected)
     # the intro structure: the top carries the purpose sentences (the
     # note screens first), no "new in" chain there, and the note
@@ -498,24 +507,24 @@ def test_mw_t08_screenshots_and_readme_head():
 def test_mw_t09_release_surface():
     import sieve_tray
     from tools.check_public_text import scan_repository
-    assert sieve_tray.__version__ == "2.39.0"
+    assert sieve_tray.__version__ == "2.40.0"
     pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert '"sieve-notes>=0.26.2"' in pyproject
+    assert '"sieve-notes>=0.27.0"' in pyproject
     assert 'version = { attr = "sieve_tray.__version__" }' in pyproject
     for name in ("README.md", "README.ja.md"):
         text = (REPO_ROOT / name).read_text(encoding="utf-8")
         assert text.startswith("**") or "# Sieve Tray v2.38.1" in text
-        assert "# Sieve Tray v2.39.0" in text, name
+        assert "# Sieve Tray v2.40.0" in text, name
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert changelog.startswith("# Changelog\n\n## [2.39.0] - 2026-12-22")
+    assert changelog.startswith("# Changelog\n\n## [2.40.0] - 2026-12-22")
     section = changelog.split("## [2.9.0] - 2026-12-07", 1)[1] \
         .split("\n## [", 1)[0]
     items = [ln for ln in section.splitlines() if ln.startswith("- ")]
     assert 3 <= len(items) <= 5, items
     registry = (REPO_ROOT / "docs" / "page-registry.md") \
         .read_text(encoding="utf-8")
-    assert "Sieve Tray 2.39.0" in registry
-    assert "37 行（ページ 31 + 見出し 6）" in registry
+    assert "Sieve Tray 2.40.0" in registry
+    assert "38 行（ページ 32 + 見出し 6）" in registry
     editor_doc = (REPO_ROOT / "docs" / "editor-page.md") \
         .read_text(encoding="utf-8")
     assert "## ファイルを開く" in editor_doc

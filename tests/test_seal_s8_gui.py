@@ -48,8 +48,8 @@ ALL_KEYS = ("start", "gate", "crowd", "mask", "doc", "cohort", "text",
             "code", "audit", "table_diff", "compare_versions",
             "rename", "clean", "normalize",
             "pdf", "ocr",
-            "editor", "notes", "pack", "reply_check", "export_site",
-            "slides", "attachments", "scratch",
+            "editor", "notes", "explore_notes", "pack", "reply_check",
+            "export_site", "slides", "attachments", "scratch",
             "manifest", "draw", "probe", "history", "sanitize_history",
             "manual", "help")
 # 2.9.0: the masking page joins between crowd and doc
@@ -70,11 +70,13 @@ OCR_KEYS = ("ocr",)
 MANUAL_KEYS = ("manual",)
 # 2.36.0: the help page closes the sidebar after the manual
 HELP_KEYS = ("help",)
+# 2.40.0: the Explore notes page joins after the browse page
+EXPLORE_KEYS = ("explore_notes",)
 # 2.30.0: the scratch run page closes the notes card
 SCRATCH_KEYS = ("scratch",)
 assert sorted(ALL_KEYS) == sorted(EXISTING_KEYS + NEW_KEYS + CANON_KEYS
                                   + COMPARE_KEYS
-                                  + EDITOR_KEYS + NOTES_KEYS + MASK_KEYS
+                                  + EDITOR_KEYS + NOTES_KEYS + EXPLORE_KEYS + MASK_KEYS
                                   + PACK_KEYS + EXPORT_SITE_KEYS
                                   + SLIDES_KEYS + ATTACHMENTS_KEYS
                                   + PROBE_KEYS + PDF_KEYS + OCR_KEYS

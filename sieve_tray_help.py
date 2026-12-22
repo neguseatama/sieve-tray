@@ -135,6 +135,13 @@ HELP_INTENTS = (
     {"id": "compare_versions", "page": "compare_versions",
      "ja": "文書の新旧を比べたい",
      "en": "Compare two versions of a document"},
+    # 2.40.0 (the property features)
+    {"id": "edit_properties", "page": "editor",
+     "ja": "ノートのプロパティを編集したい",
+     "en": "Edit the properties of a note"},
+    {"id": "find_property_variants", "page": "explore_notes",
+     "ja": "プロパティの表記ゆれを探したい",
+     "en": "Find the spelling variants of a property"},
 )
 
 # the section head of the manual's chapters: the ``##`` lines carry

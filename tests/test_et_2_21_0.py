@@ -77,6 +77,16 @@ LATEX_SHA256 = {
         "ccf356bbc49e8a1fdaad57cc69921fc3d68c740cc94e5e556239c8c600c77819",
 }
 
+# 2.40.0: the four property templates ride between the originals and
+# the LaTeX ones (the frontmatter the property panel edits; the files
+# stay the plain {{title}} / {{date}} fill the originals carry)
+PROPS_SPECS = (
+    ("props_memo.md", "editor_template_props_memo"),
+    ("props_meeting.md", "editor_template_props_meeting"),
+    ("props_reading.md", "editor_template_props_reading"),
+    ("props_daily.md", "editor_template_props_daily"),
+)
+
 LATEX_NAMES_JA = {
     "editor_template_latex_basic": "LaTeX 数式の基本",
     "editor_template_latex_reference": "LaTeX 数式リファレンス",
@@ -108,8 +118,8 @@ def _template_dir():
 
 def test_et_t01_tree_files_byte_identical():
     names = sorted(p.name for p in _template_dir().glob("*.md"))
-    assert len(names) == 12, names
-    for filename, _key in ORIGINAL_SPECS + LATEX_SPECS:
+    assert len(names) == 16, names
+    for filename, _key in ORIGINAL_SPECS + PROPS_SPECS + LATEX_SPECS:
         assert (_template_dir() / filename).is_file(), filename
     for filename, sha in LATEX_SHA256.items():
         raw = (_template_dir() / filename).read_bytes()
@@ -130,7 +140,8 @@ def test_et_t01_tree_files_byte_identical():
 
 def test_et_t02_specs_order_and_keys():
     from sieve_tray_gui import EditorPage
-    assert EditorPage.TEMPLATE_SPECS == ORIGINAL_SPECS + LATEX_SPECS
+    assert EditorPage.TEMPLATE_SPECS == ORIGINAL_SPECS + PROPS_SPECS \
+        + LATEX_SPECS
     for filename, _key in EditorPage.TEMPLATE_SPECS:
         assert (_template_dir() / filename).is_file(), filename
     # the loaded texts follow the same table (no stray file)
@@ -188,7 +199,7 @@ def test_et_t04_dialog_lists_twelve():
             lambda key, _lang=lang, **kw: tr(_lang, key, **kw))
         dlg.attach_templates(templates)
         combo = dlg.template_combo
-        assert combo.count() == 12, lang
+        assert combo.count() == 16, lang
         for index, (filename, key) in enumerate(
                 gui.EditorPage.TEMPLATE_SPECS):
             assert combo.itemText(index) == tr(lang, key), (lang, filename)
@@ -348,7 +359,7 @@ def test_et_t06_wheel_ride_and_installed_creation(tmp_path):
             n.rsplit("/", 1)[-1] for n in names
             if n.startswith("samples/note_templates/")
             and n.endswith(".md"))
-        assert len(bundled) == 12, bundled
+        assert len(bundled) == 16, bundled
         for filename, sha in LATEX_SHA256.items():
             want = "samples/note_templates/" + filename
             assert want in names, want
@@ -374,9 +385,10 @@ def test_et_t06_wheel_ride_and_installed_creation(tmp_path):
         env=dict(os.environ, PYTHONPATH=str(staging)))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
-    assert out["count"] == 12
+    assert out["count"] == 16
     assert out["files"] == sorted(
-        name for name, _key in ORIGINAL_SPECS + LATEX_SPECS)
+        name for name, _key in ORIGINAL_SPECS + PROPS_SPECS
+            + LATEX_SPECS)
     for filename, sha in LATEX_SHA256.items():
         assert out["hashes"][filename] == sha, filename
         assert out["detail"][filename] is True, filename
@@ -402,7 +414,7 @@ def test_et_t07_sdist_ride(tmp_path):
         bundled = sorted(
             n.rsplit("/", 1)[-1] for n in names
             if "/samples/note_templates/" in n and n.endswith(".md"))
-        assert len(bundled) == 12, bundled
+        assert len(bundled) == 16, bundled
         for filename, sha in LATEX_SHA256.items():
             want = [n for n in names
                     if n.endswith("samples/note_templates/" + filename)]

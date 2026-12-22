@@ -201,7 +201,21 @@ requires-python = ">=3.10"
 # the page reads the API from the installed distribution (the payload
 # shape is the engine's own ``--json-file`` shape, the API's docstring
 # states it and the wheel tests pin it).
-dependencies = ["sieve-lens[pdf,html-css-full]>=0.26.0", "sieve-scope>=1.5.0", "sieve-referee>=1.7.0", "sieve-notes>=0.26.2", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"]
+# v2.40.0 (the property features): sieve-notes>=0.27.0 - the published
+# 0.27.0 carries the property lanes the three new screens are hard
+# users of (parse_properties / props_file for the panel's rows,
+# props_inventory_vault for the completion and the key list,
+# props_apply_vault with the plan-then-execute shape and the undo log
+# outside the vault, undo_apply_log, load_properties_definition for
+# the definition editor, find_vault for the property narrowing and
+# diagnose_vault's property findings).  Measured in a fresh venv
+# against the PyPI 0.27.0 wheel: the request's chapter-6 design values
+# all reproduce on the engine's own functions (the n1.md eight rows
+# with the six editable ones, the priority set that touches one line,
+# the three-note vault's counts and the draft/review plan with the
+# byte-exact undo).  Keeping the 0.26.2 floor would pin two engine
+# behaviors at once, so the floor follows the suite.
+dependencies = ["sieve-lens[pdf,html-css-full]>=0.26.0", "sieve-scope>=1.5.0", "sieve-referee>=1.7.0", "sieve-notes>=0.27.0", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -256,7 +270,10 @@ packages = ["sieve_crowd", "sieve_order", "samples", "manual"]
 # page): the pure layer calls the Sieve Referee diff lane, so the wheel
 # carries the module with the engine floor it needs.  The page's
 # fictional samples ride the samples package data (compare/* below).
-py-modules = ["sieve_tray", "sieve_tray_gui", "sieve_tray_viewer", "sieve_tray_storage", "sieve_tray_i18n", "sieve_tray_notes", "sieve_tray_pack", "sieve_tray_rename", "sieve_tray_editor", "sieve_tray_convert", "sieve_tray_export_site", "sieve_tray_export_slides", "sieve_tray_export_epub", "sieve_tray_export_html", "sieve_tray_attachments", "sieve_tray_selection", "sieve_tray_probe", "sieve_tray_pdf", "sieve_tray_scratch", "sieve_tray_ocr", "sieve_tray_manual", "sieve_tray_icons", "sieve_tray_help", "sieve_tray_compare", "sieve_redact", "sieve_canon"]
+# sieve_tray_properties joins py-modules for 2.40.0 (the property
+# features): the pure layer calls the Sieve Notes property lanes, so
+# the wheel carries the module with the engine floor it needs.
+py-modules = ["sieve_tray", "sieve_tray_gui", "sieve_tray_viewer", "sieve_tray_storage", "sieve_tray_i18n", "sieve_tray_notes", "sieve_tray_pack", "sieve_tray_rename", "sieve_tray_editor", "sieve_tray_convert", "sieve_tray_export_site", "sieve_tray_export_slides", "sieve_tray_export_epub", "sieve_tray_export_html", "sieve_tray_attachments", "sieve_tray_selection", "sieve_tray_probe", "sieve_tray_pdf", "sieve_tray_scratch", "sieve_tray_ocr", "sieve_tray_manual", "sieve_tray_icons", "sieve_tray_help", "sieve_tray_compare", "sieve_tray_properties", "sieve_redact", "sieve_canon"]
 # v1.1.0: the vendored sieve_crowd may carry data files
 # (.json etc.) in a future vendor update (v1.2.0). Declaring the patterns
 # now keeps such files from silently dropping out of wheels/sdists; with
@@ -273,7 +290,9 @@ sieve_crowd = ["*.json", "*.txt", "*.csv"]
 # templates ride in the wheel too - the editor seeds the sample
 # copy and reads the templates from the bundled files.  2.21.0:
 # the templates are twelve (the six originals and the six LaTeX
-# math ones); the one pattern still carries them all.
+# math ones); the one pattern still carries them all.  2.40.0:
+# the four property templates join (sixteen in total; the pattern
+# is unchanged).
 "samples" = ["gate/*", "cohort/*", "notes_sample/*",
              "notes_sample/日記/*", "note_templates/*", "compare/*"]
 # 2.32.0: the manual's chapter files ride as package data of the

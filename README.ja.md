@@ -1,6 +1,6 @@
 **日本語** | [English](https://github.com/neguseatama/sieve-tray/blob/main/README.md)
 
-# Sieve Tray v2.39.0
+# Sieve Tray v2.40.0
 
 **日々のノートと、人に渡す前の確認をひとつにまとめたデスクトップアプリ**
 
@@ -17,8 +17,8 @@ Sieve Tray は、ノートを書きためる道具と、ファイルを人に渡
   文書に隠れた文字や AI への指示文を調べ、提出物の比較やメタデータの
   除去もできます。
 - **表を匿名化して突き合わせる**
-  表を決定論的な手順で匿名化します。公開した表と外部の表の食い込みを
-  測り、2 つの CSV をキーの列で比べられます。
+  表を決定論的な手順で匿名化します。公開した表の行が、外部の表の
+  いくつの行と一致するかを調べ、2 つの CSV をキーの列で比べられます。
 - **ファイルを整える**
   名前の付け直しの予定や、UTF-8 への整理、PDF の分割・結合・回転を
   行えます。ページ画像と文字認識、照合コードつきのファイル一覧、
@@ -60,7 +60,18 @@ xattr -dr com.apple.quarantine /Applications/SieveTray.app
 
 プレビューは、整形したノートをエディタの隣に出します。リンクの状態と
 数式の描画がひと目でわかります。`[[` と打つとノート名の候補が出ます。
-同梱テンプレートは 12 種あり、LaTeX 数式の 6 種が並びます。
+同梱テンプレートは 16 種あり、LaTeX 数式の 6 種が並びます。
+
+ノートの先頭のメタデータ（プロパティ）は、**プロパティ欄**で型に
+合わせた入力で編集できます。文字列・数値・真偽値・日付・リストを
+1 行ずつ編集し、1 回の操作が取り消し 1 回ぶんになります。保存の前に、
+プロパティの領域だけの差分も見られます。
+**ノートを探す**は、フォルダのキーと値とタグを探す画面です。キーを
+選ぶと値と該当ノートが出て、表記ゆれの印からその組と該当ノートを
+出せます。選んだキー・値には一括の操作ができ、**予定を見る**で
+ノートごとの差分と件数を確かめてから**適用**し、**元に戻す**で
+戻せます。キーの説明・型・必須・選択肢は、**定義を編集**で
+`.sieve-notes/properties.json` に書けます。
 
 **ノートを見る**画面は、同じフォルダを読み取り専用で観察します。
 壊れたリンクは、ノート名と行とともに 1 件ずつ挙がります。タスクは
@@ -68,7 +79,8 @@ xattr -dr com.apple.quarantine /Applications/SieveTray.app
 
 ノートは外へも出せます。**書き出し**は、ノートフォルダを 1 つのリンク
 でつながった HTML サイトや電子書籍（EPUB）1 冊にします。**スライド**
-は、1 枚のノートをブラウザで 1 枚ずつ送るデッキに変えます。**添付**
+は、1 つのノートを、ブラウザで 1 ページずつ送れるスライドにします。
+**添付**
 は、ノートが使う画像と PDF を一覧にし、使われていないものと同じ中身の
 ものも示します。**材料をつくる**は、ノートから AI へ渡す文章を記録
 つきで組み立てます。**返答の裏取り**は、その記録で返答を読み返します。
@@ -80,12 +92,18 @@ xattr -dr com.apple.quarantine /Applications/SieveTray.app
 
 ![プレビューを隣に出したノートを書く画面](https://raw.githubusercontent.com/neguseatama/sieve-tray/main/docs/screenshots/editor-preview-ja.png)
 
+![プロパティ欄のあるノートを書く画面](https://raw.githubusercontent.com/neguseatama/sieve-tray/main/docs/screenshots/editor-properties-ja.png)
+
+![ノートを探すのプロパティ](https://raw.githubusercontent.com/neguseatama/sieve-tray/main/docs/screenshots/explore-properties-page-ja.png)
+
 ![ノートを見る画面](https://raw.githubusercontent.com/neguseatama/sieve-tray/main/docs/screenshots/notes-page-ja.png)
 
 詳しくは:
 
 - [ノートを書く画面](https://github.com/neguseatama/sieve-tray/blob/main/docs/editor-page.md)
 - [ノートを見る画面](https://github.com/neguseatama/sieve-tray/blob/main/docs/notes-page.md)
+- [プロパティ](https://github.com/neguseatama/sieve-tray/blob/main/docs/properties.md)
+- [ノートを探す画面](https://github.com/neguseatama/sieve-tray/blob/main/docs/explore-notes.md)
 - [書き出しのページ](https://github.com/neguseatama/sieve-tray/blob/main/docs/export-page.md)
 - [スライドのページ](https://github.com/neguseatama/sieve-tray/blob/main/docs/slides-page.md)
 - [添付のページ](https://github.com/neguseatama/sieve-tray/blob/main/docs/attachments-page.md)
@@ -114,7 +132,7 @@ Excel ブックと PowerPoint プレゼンテーションも同じ枠で読め�
 **マスキング**は、テキストのフォルダ・PNG 画像・Word 文書を、1 つの
 ルールのファイルで伏せ字にします。同じ値には、どのファイルでも同じ
 記号が付きます。Word の処理は、除いたコメントと空にしたプロパティを
-報告します。2 つの「残す」の選択で、コメントとプロパティを出力に
+報告します。コメントとプロパティは、チェックを入れれば出力に
 残せます。
 
 **メタデータの除去**は、PDF・JPEG・PNG・Office ファイルのメタデータを
@@ -149,7 +167,8 @@ Excel ブックと PowerPoint プレゼンテーションも同じ枠で読め�
 通します。
 
 **外部の表との突き合わせ**は、外部の表が公開する表に合わせた列で、
-どれだけ食い込むかを測ります。0 行・1 行・2 行以上の一致の件数、
+公開した表の各行が何行の外部の行と一致するかを数えます。0 行・
+1 行・2 行以上の一致の件数、
 1 件一致の割合（千分率）、列を 1 つ除いたときの 1 件一致の行が
 出ます。
 
@@ -235,10 +254,11 @@ Excel ブックと PowerPoint プレゼンテーションも同じ枠で読め�
 ### 方法1: ビルド済みアプリをダウンロード（推奨）
 
 Python は要りません。[最新のリリース](https://github.com/neguseatama/sieve-tray/releases/latest)
-から、プラットフォームのビルドをダウンロードしてください。資産の
-名前はタグから決まります。`<version>` はリリースの版です。
+から、プラットフォームのビルドをダウンロードしてください。
+ダウンロードするファイルの名前はタグから決まります。`<version>` は
+リリースの版です。
 
-| プラットフォーム | 資産 |
+| プラットフォーム | ファイル |
 |---|---|
 | Windows | `SieveTray-<version>-windows.zip` |
 | macOS (Apple Silicon / M-series) | `SieveTray-<version>-macos-arm64.zip` |
@@ -288,7 +308,8 @@ xattr -dr com.apple.quarantine /Applications/SieveTray.app
 Windows は SmartScreen の注意を一度だけ出します。**詳細情報** →
 **実行**を選ぶと、その後は普通に起動します。
 
-リリースごとに、資産の隣に `SHA256SUMS.txt` の一覧が付き、ビルドの
+リリースごとに、ダウンロードするファイルの隣に `SHA256SUMS.txt` の
+一覧が付き、ビルドの
 来歴も添えられます。`shasum -a 256 SieveTray-<version>-macos-arm64.zip`
 （macOS / Linux）か、`certutil -hashfile SieveTray-<version>-windows.zip
 SHA256`（Windows）で確かめてから、一覧と比べてください。
