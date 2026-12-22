@@ -87,6 +87,11 @@ import sieve_tray_manual
 # question search.  The answers are the bundled manual's own sections,
 # so the same chapters the manual page reads are the only source.
 import sieve_tray_help
+# 2.39.0 (the Compare Versions page): the pure layer that reads the two
+# inputs, calls the Sieve Referee diff lane once, and shapes the rows,
+# the filter, the order and the review state.  The tags are the engine's
+# own closed vocabulary - Tray never adds one.
+import sieve_tray_compare as compare_model
 # 2.34.0 (the icon layer): the one-place icon definitions.  The SVGs
 # travel as strings inside the module, so the wheel and the frozen
 # build render them without reading an external file.
@@ -336,6 +341,18 @@ PAGE_DEFS = (
      "tip_key": "table_diff_tip",
      "folder_input": False,
      "file_exts": frozenset({".csv"}), "file_delivers": False},
+    # 2.39.0 (the Compare Versions page): the two versions line up -
+    # one file or a folder each, the engine's diff lane reads both
+    # shapes.  The folder drop fills the page's old-version field (the
+    # gate / cohort shape); the file lane carries TEXT_EXTS - the same
+    # extensions the engine's diff lane reads - and a matched file only
+    # opens the page (the notes ruling): the two versions are a pair,
+    # so the page fills its own fields through its own buttons and its
+    # own drop handler.
+    {"kind": "page", "key": "compare_versions", "icon": "compare_versions",
+     "name_key": "compare_versions_tab", "tip_key": "compare_versions_tip",
+     "folder_input": True, "folder_delivers": True,
+     "file_exts": TEXT_EXTS, "file_delivers": False},
     {"kind": "head", "key": "grp_tidy", "name_key": "grp_tidy_tab",
      "tip_key": "grp_tidy_tip"},
     {"kind": "page", "key": "rename", "icon": "rename", "name_key": "rename_tab",
@@ -490,7 +507,8 @@ START_CARDS = (
     # and doc.
     ("start_card_before_ai", ("gate", "crowd", "mask", "doc")),
     ("start_card_compare",
-     ("cohort", "text", "code", "audit", "table_diff")),
+     ("cohort", "text", "code", "audit", "table_diff",
+      "compare_versions")),
     # 2.29.0: the tidy-PDF page joins the tidy card after normalize.
     # 2.31.0: the page-images-and-OCR page rides after it - the two
     # pages share the tidy lane's own pick-file-then-write-folder
@@ -1584,8 +1602,17 @@ class DetailDialog(QDialog):
                 self._("office_position_header"),
                 self._("office_count_header"),
             ])
+            # 2.39.0: the count column stays inside the dialog - the
+            # kind and the count columns keep the content width, and
+            # the position column takes the rest and wraps instead of
+            # pushing the count column past the edge.
+            office_table.setWordWrap(True)
             office_table.horizontalHeader().setSectionResizeMode(
-                QHeaderView.ResizeToContents)
+                0, QHeaderView.ResizeToContents)
+            office_table.horizontalHeader().setSectionResizeMode(
+                1, QHeaderView.Stretch)
+            office_table.horizontalHeader().setSectionResizeMode(
+                2, QHeaderView.ResizeToContents)
             office_table.setEditTriggers(QTableWidget.NoEditTriggers)
             office_table.setSelectionBehavior(QTableWidget.SelectRows)
             office_table.setMaximumHeight(160)
@@ -2751,6 +2778,717 @@ class TableDiffPage(QScrollArea):
         from PySide6.QtCore import QUrl
         QDesktopServices.openUrl(QUrl.fromLocalFile(
             str(self._out / "local")))
+
+
+class CompareWorker(QObject):
+    """Runs one version comparison on a background thread (the notes
+    pattern: the engine call can take up to seconds, so the page never
+    runs it on the UI thread).  The inputs, the language and the review
+    state are captured at start - the worker reads none of the widgets.
+    The result is the pure layer's own dict (the payload, the new
+    version's review state and the two sentence counts); nothing here
+    writes to disk, and the originals are only read."""
+
+    progress = Signal(str)
+    finished = Signal(object)
+    failed = Signal(str)
+
+    def __init__(self, old_path, new_path, lang, review_entries):
+        super().__init__()
+        self.old_path = str(old_path)
+        self.new_path = str(new_path)
+        self.lang = str(lang)
+        self.review_entries = review_entries
+
+    def run(self):
+        try:
+            result = compare_model.run_compare(
+                self.old_path, self.new_path, lang=self.lang,
+                review_entries=self.review_entries)
+            self.progress.emit("done")
+            self.finished.emit(result)
+        except Exception as e:  # noqa: BLE001 - the page never crashes
+            self.failed.emit(f"{type(e).__name__}: {e}")
+
+
+# 2.39.0: the review list's kind words and the chips' tag words ride
+# the engine's own closed vocabularies - one i18n key per word, and no
+# word the engine does not return ever shows up.
+_COMPARE_KIND_KEYS = {
+    "REPLACED": "compare_versions_kind_replaced",
+    "ADDED": "compare_versions_kind_added",
+    "REMOVED": "compare_versions_kind_removed",
+    "MOVED": "compare_versions_kind_moved",
+}
+
+_COMPARE_TAG_KEYS = {
+    "NUMBER_CHANGED": "compare_versions_tag_number_changed",
+    "DATE_CHANGED": "compare_versions_tag_date_changed",
+    "POLARITY_FLIPPED": "compare_versions_tag_polarity_flipped",
+    "QUANTIFIER_CHANGED": "compare_versions_tag_quantifier_changed",
+    "CITATION_CHANGED": "compare_versions_tag_citation_changed",
+    "PARENTHETICAL_CHANGED": "compare_versions_tag_parenthetical_changed",
+    "HEADING_CHANGED": "compare_versions_tag_heading_changed",
+    "NORMALIZATION_ONLY": "compare_versions_tag_normalization_only",
+    "ADDED_SENTENCE": "compare_versions_tag_added_sentence",
+    "REMOVED_SENTENCE": "compare_versions_tag_removed_sentence",
+}
+
+
+class CompareVersionsPage(QScrollArea):
+    """The 2.39.0 Compare Versions page: the old and the new version
+    line up, and every changed sentence shows the kind and the tags
+    the Sieve Referee diff lane returned.
+
+    The sentence texts stay on this screen and in the JSON the save
+    action writes; the record keeps the counts, the per-tag counts,
+    the two files' SHA-256 and the review-status counts.  The review
+    state travels keyed by the sentence hash - a sentence marked
+    checked stays checked in the next comparison that carries it, and
+    a review-record file loads back through the engine's own readers.
+    """
+
+    def __init__(self, lang: str, storage=None, parent=None):
+        super().__init__(parent)
+        self.lang = lang
+        self._ = lambda key, **kw: tr(lang, key, **kw)
+        self._storage = storage
+        self._result = None        # the pure layer's result dict
+        self._active_tag = None    # the chip filter, a tag word or None
+        self._thread = None
+        self._worker = None
+        self.setFrameShape(QScrollArea.Shape.NoFrame)
+        self.setWidgetResizable(True)
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
+        content = QWidget(self)
+        layout = QVBoxLayout(content)
+
+        self.desc_label = QLabel(self._("compare_versions_desc"))
+        self.desc_label.setWordWrap(True)
+        layout.addWidget(self.desc_label)
+
+        # -- the two inputs: one .txt/.md file or one folder each.
+        # The picks fill the page's own fields; the page's own drop
+        # handler fills the empty field first, the second drop fills
+        # the other one.
+        grid = QGridLayout()
+        for row, (label_key, tooltip_key, attr) in enumerate((
+                ("compare_versions_old_label",
+                 "compare_versions_old_tooltip",
+                 "compare_versions_old_edit"),
+                ("compare_versions_new_label",
+                 "compare_versions_new_tooltip",
+                 "compare_versions_new_edit"))):
+            grid.addWidget(QLabel(self._(label_key)), row, 0)
+            edit = QLineEdit()
+            edit.setReadOnly(True)
+            edit.setToolTip(self._(tooltip_key))
+            edit.setAccessibleName(self._(label_key))
+            setattr(self, attr, edit)
+            grid.addWidget(edit, row, 1)
+            file_btn = QPushButton(self._("compare_versions_pick_file"))
+            icons.attach(file_btn, "open")
+            file_btn.setToolTip(self._(tooltip_key))
+            file_btn.clicked.connect(
+                self.choose_old if row == 0 else self.choose_new)
+            grid.addWidget(file_btn, row, 2)
+            folder_btn = QPushButton(self._("compare_versions_pick_folder"))
+            icons.attach(folder_btn, "open")
+            folder_btn.setToolTip(self._(tooltip_key))
+            folder_btn.clicked.connect(
+                self.choose_old_folder if row == 0
+                else self.choose_new_folder)
+            grid.addWidget(folder_btn, row, 3)
+        opts_row = QHBoxLayout()
+        opts_row.addWidget(QLabel(self._("compare_versions_lang_label")))
+        self.compare_lang_combo = QComboBox()
+        for key in ("compare_versions_lang_auto", "compare_versions_lang_ja",
+                    "compare_versions_lang_en"):
+            self.compare_lang_combo.addItem(self._(key))
+        self.compare_lang_combo.setToolTip(self._(
+            "compare_versions_lang_tooltip"))
+        opts_row.addWidget(self.compare_lang_combo)
+        opts_row.addWidget(QLabel(self._("compare_versions_order_label")))
+        self.compare_order_combo = QComboBox()
+        for key in ("compare_versions_order_position",
+                    "compare_versions_order_density"):
+            self.compare_order_combo.addItem(self._(key))
+        self.compare_order_combo.setToolTip(self._(
+            "compare_versions_order_tooltip"))
+        self.compare_order_combo.currentIndexChanged.connect(
+            self._refresh_rows)
+        opts_row.addWidget(self.compare_order_combo)
+        opts_row.addStretch(1)
+        grid.addLayout(opts_row, 2, 0, 1, 4)
+        layout.addLayout(grid)
+
+        run_row = QHBoxLayout()
+        self.compare_run_button = QPushButton(self._("compare_versions_run"))
+        icons.attach(self.compare_run_button, "run")
+        self.compare_run_button.setToolTip(self._(
+            "compare_versions_run_tooltip"))
+        self.compare_run_button.clicked.connect(self.run_compare)
+        run_row.addWidget(self.compare_run_button)
+        self.compare_export_button = QPushButton(
+            self._("compare_versions_export"))
+        icons.attach(self.compare_export_button, "save")
+        self.compare_export_button.setToolTip(self._(
+            "compare_versions_export_tooltip"))
+        self.compare_export_button.setEnabled(False)
+        self.compare_export_button.clicked.connect(self.save_json)
+        run_row.addWidget(self.compare_export_button)
+        self.compare_load_review_button = QPushButton(
+            self._("compare_versions_load_review"))
+        icons.attach(self.compare_load_review_button, "open")
+        self.compare_load_review_button.setToolTip(self._(
+            "compare_versions_load_review_tooltip"))
+        self.compare_load_review_button.clicked.connect(self.load_review)
+        run_row.addWidget(self.compare_load_review_button)
+        self.compare_status_label = QLabel(
+            self._("compare_versions_status_placeholder"))
+        self.compare_status_label.setWordWrap(True)
+        self.compare_status_label.setForegroundRole(
+            QPalette.ColorRole.PlaceholderText)
+        run_row.addWidget(self.compare_status_label, stretch=1)
+        self.compare_busy = QProgressBar()
+        self.compare_busy.setRange(0, 0)
+        self.compare_busy.setVisible(False)
+        run_row.addWidget(self.compare_busy)
+        layout.addLayout(run_row)
+
+        # -- the counts row and the tag chips: the chips are checkable,
+        # one active at a time, and the counts stay the engine's own.
+        counts_row = QHBoxLayout()
+        counts_row.addWidget(QLabel(self._("compare_versions_count_caption")))
+        self.compare_counts_label = QLabel("")
+        self.compare_counts_label.setWordWrap(True)
+        counts_row.addWidget(self.compare_counts_label, stretch=1)
+        layout.addLayout(counts_row)
+        self.compare_chips_layout = QHBoxLayout()
+        layout.addLayout(self.compare_chips_layout)
+
+        # -- the review list: the engine's queue (number, kind, tags,
+        # the old sentence, the new sentence, the state).  One row per
+        # change, the whole engine row riding the first cell for the
+        # details panel.
+        self.compare_queue_caption = QLabel(
+            self._("compare_versions_queue_caption"))
+        layout.addWidget(self.compare_queue_caption)
+        self.compare_queue_table = QTableWidget(0, 6)
+        self.compare_queue_table.setHorizontalHeaderLabels([
+            self._("compare_versions_col_seq"),
+            self._("compare_versions_col_kind"),
+            self._("compare_versions_col_tags"),
+            self._("compare_versions_col_old"),
+            self._("compare_versions_col_new"),
+            self._("compare_versions_col_status"),
+        ])
+        self.compare_queue_table.horizontalHeader().setSectionResizeMode(
+            QHeaderView.Interactive)
+        self.compare_queue_table.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.compare_queue_table.setSelectionBehavior(
+            QTableWidget.SelectRows)
+        self.compare_queue_table.setSortingEnabled(False)
+        self.compare_queue_table.itemSelectionChanged.connect(
+            self._on_selection_changed)
+        layout.addWidget(self.compare_queue_table, stretch=2)
+
+        # -- the details: the old and the new sentence one above the
+        # other, the engine's value pairs under them, and the review
+        # controls for the selected change.
+        details_label = QLabel(self._("compare_versions_details_caption"))
+        layout.addWidget(details_label)
+        details_grid = QGridLayout()
+        details_grid.addWidget(QLabel(self._("compare_versions_detail_old")),
+                               0, 0)
+        self.compare_detail_old = QLabel("")
+        self.compare_detail_old.setWordWrap(True)
+        self.compare_detail_old.setTextInteractionFlags(
+            Qt.TextSelectableByMouse)
+        details_grid.addWidget(self.compare_detail_old, 0, 1)
+        details_grid.addWidget(QLabel(self._("compare_versions_detail_new")),
+                               1, 0)
+        self.compare_detail_new = QLabel("")
+        self.compare_detail_new.setWordWrap(True)
+        self.compare_detail_new.setTextInteractionFlags(
+            Qt.TextSelectableByMouse)
+        details_grid.addWidget(self.compare_detail_new, 1, 1)
+        self.compare_detail_values = QLabel("")
+        self.compare_detail_values.setWordWrap(True)
+        details_grid.addWidget(self.compare_detail_values, 2, 0, 1, 2)
+        layout.addLayout(details_grid)
+        review_row = QHBoxLayout()
+        review_row.addWidget(QLabel(self._("compare_versions_review_caption")))
+        self.compare_review_check = QCheckBox(
+            self._("compare_versions_status_checked"))
+        self.compare_review_check.setToolTip(self._(
+            "compare_versions_review_caption"))
+        self.compare_review_check.setEnabled(False)
+        self.compare_review_check.toggled.connect(self._on_review_toggled)
+        review_row.addWidget(self.compare_review_check)
+        review_row.addWidget(QLabel(self._("compare_versions_memo_label")))
+        self.compare_memo_edit = QLineEdit()
+        self.compare_memo_edit.setPlaceholderText(self._(
+            "compare_versions_memo_placeholder"))
+        self.compare_memo_edit.setEnabled(False)
+        self.compare_memo_edit.editingFinished.connect(
+            self._on_memo_committed)
+        review_row.addWidget(self.compare_memo_edit, stretch=1)
+        self.compare_review_saved_label = QLabel("")
+        self.compare_review_saved_label.setWordWrap(True)
+        review_row.addWidget(self.compare_review_saved_label)
+        layout.addLayout(review_row)
+
+        # -- the one-line note that never leaves the page: the tags are
+        # observations, and their absence is not a clean bill.
+        self.compare_note_label = QLabel(self._("compare_versions_note"))
+        self.compare_note_label.setWordWrap(True)
+        layout.addWidget(self.compare_note_label)
+
+        self.setWidget(content)
+
+    # ------------------------------------------------------------------
+    # the inputs
+    # ------------------------------------------------------------------
+
+    def choose_old(self):
+        path, _f = QFileDialog.getOpenFileName(
+            self, self._("compare_versions_old_label"))
+        if path:
+            self.compare_versions_old_edit.setText(path)
+
+    def choose_new(self):
+        path, _f = QFileDialog.getOpenFileName(
+            self, self._("compare_versions_new_label"))
+        if path:
+            self.compare_versions_new_edit.setText(path)
+
+    def choose_old_folder(self):
+        path = QFileDialog.getExistingDirectory(
+            self, self._("compare_versions_old_label"))
+        if path:
+            self.compare_versions_old_edit.setText(path)
+
+    def choose_new_folder(self):
+        path = QFileDialog.getExistingDirectory(
+            self, self._("compare_versions_new_label"))
+        if path:
+            self.compare_versions_new_edit.setText(path)
+
+    def dragEnterEvent(self, event):  # noqa: N802 - Qt naming
+        for url in event.mimeData().urls():
+            if url.isLocalFile():
+                event.acceptProposedAction()
+                return
+
+    def dropEvent(self, event):  # noqa: N802 - Qt naming
+        """One dropped path fills the empty field first, the second one
+        fills the other field; the further paths stay out.  A file or a
+        folder both land as they are - the engine reads both shapes."""
+        fields = [self.compare_versions_old_edit,
+                  self.compare_versions_new_edit]
+        for url in event.mimeData().urls():
+            if not url.isLocalFile() or not fields:
+                continue
+            path = url.toLocalFile()
+            target = fields[0]
+            for edit in fields:
+                if not edit.text():
+                    target = edit
+                    break
+            target.setText(path)
+            fields.remove(target)
+        event.acceptProposedAction()
+
+    # ------------------------------------------------------------------
+    # the run
+    # ------------------------------------------------------------------
+
+    def run_compare(self):
+        old_path = self.compare_versions_old_edit.text().strip()
+        new_path = self.compare_versions_new_edit.text().strip()
+        if not old_path or not new_path:
+            self.compare_status_label.setText(
+                self._("compare_versions_missing_input"))
+            self.compare_status_label.setForegroundRole(
+                QPalette.ColorRole.Text)
+            return
+        lang = ("auto", "ja", "en")[self.compare_lang_combo.currentIndex()]
+        review_entries = self._load_review_entries()
+        self._start_worker(old_path, new_path, lang, review_entries)
+
+    def _load_review_entries(self):
+        """The carry-over state, read once per run: the engine inherits
+        the checked sentences from it.  A broken store never fails the
+        run (the cohort shape)."""
+        if self._storage is None:
+            return None
+        try:
+            return self._storage.load_compare_review()
+        except Exception:  # noqa: BLE001 - the run goes on
+            return None
+
+    def _start_worker(self, old_path, new_path, lang, review_entries):
+        try:
+            running = self._thread is not None \
+                and self._thread.isRunning()
+        except RuntimeError:
+            running = False  # the wrapper's object is already gone
+        if running:
+            self._thread.quit()
+            if not self._thread.wait(5000):
+                return
+        self._set_running(True)
+        self._thread = QThread(self)
+        self._worker = CompareWorker(old_path, new_path, lang,
+                                     review_entries)
+        self._worker.moveToThread(self._thread)
+        self._thread.started.connect(self._worker.run)
+        self._worker.progress.connect(self._on_progress)
+        self._worker.finished.connect(self._on_finished)
+        self._worker.failed.connect(self._on_failed)
+        self._worker.finished.connect(self._thread.quit)
+        self._worker.failed.connect(self._thread.quit)
+        self._thread.finished.connect(self._thread.deleteLater)
+        self._thread.start()
+
+    def _set_running(self, running: bool):
+        self.compare_run_button.setEnabled(not running)
+        self.compare_busy.setVisible(running)
+
+    def _on_progress(self, _step: str):
+        pass  # the call carries no intermediate steps
+
+    def _on_failed(self, message: str):
+        self._set_running(False)
+        self.compare_status_label.setText(message)
+        self.compare_status_label.setForegroundRole(QPalette.ColorRole.Text)
+
+    def _on_finished(self, result):
+        self._set_running(False)
+        self._result = result
+        payload = result["payload"]
+        counts = compare_model.summary_counts(payload)
+        parts = []
+        for key, label_key in (
+                ("replaced", "compare_versions_count_replaced"),
+                ("added", "compare_versions_count_added"),
+                ("removed", "compare_versions_count_removed"),
+                ("moved", "compare_versions_count_moved"),
+                ("unchanged", "compare_versions_count_unchanged")):
+            parts.append("%s %d" % (self._(label_key), counts[key]))
+        if isinstance(payload.get("old_sha256"), dict):
+            parts.append("%s %d" % (
+                self._("compare_versions_count_files_added"),
+                counts["files_added"]))
+            parts.append("%s %d" % (
+                self._("compare_versions_count_files_removed"),
+                counts["files_removed"]))
+        joiner = "・" if self.lang == "ja" else ", "
+        self.compare_counts_label.setText(joiner.join(parts))
+        self._build_chips()
+        self._refresh_rows()
+        self.compare_status_label.setText(self._("compare_versions_done"))
+        self.compare_status_label.setForegroundRole(QPalette.ColorRole.Text)
+        self.compare_export_button.setEnabled(True)
+        self._record_run(payload)
+
+    def _record_run(self, payload):
+        """One allowlisted history row: the counts, the per-tag counts,
+        the two files' SHA-256 and the review-status counts.  A broken
+        store never fails the run (the cohort shape)."""
+        if self._storage is None:
+            return
+        from datetime import datetime, timezone
+        rows = compare_model.queue_rows(payload)
+        counts = compare_model.summary_counts(payload)
+        statuses = compare_model.status_counts(rows)
+        record = {
+            "ts_utc": datetime.now(timezone.utc).isoformat(
+                timespec="seconds"),
+            "lang": str(payload.get("lang") or ""),
+            "old_sha256": payload.get("old_sha256"),
+            "new_sha256": payload.get("new_sha256"),
+            "replaced": counts["replaced"],
+            "added": counts["added"],
+            "removed": counts["removed"],
+            "moved": counts["moved"],
+            "unchanged": counts["unchanged"],
+            "files_added": counts["files_added"],
+            "files_removed": counts["files_removed"],
+            "tags": compare_model.tag_counts(payload),
+            "checked": statuses["checked"],
+            "pending": statuses["pending"],
+        }
+        try:
+            self._storage.record_compare_run(record)
+        except Exception:  # noqa: BLE001 - the run goes on
+            pass
+
+    # ------------------------------------------------------------------
+    # the chips and the review list
+    # ------------------------------------------------------------------
+
+    def _build_chips(self):
+        """One checkable chip per tag the engine returned (a zero count
+        never shows a chip).  Pressing one keeps that kind only;
+        pressing it again brings every row back."""
+        while self.compare_chips_layout.count():
+            item = self.compare_chips_layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+        self._active_tag = None
+        if self._result is None:
+            return
+        tag_counts = compare_model.tag_counts(self._result["payload"])
+        for tag, count in tag_counts.items():
+            if not count:
+                continue
+            chip = QPushButton("%s %d" % (self._tag_label(tag), count))
+            chip.setCheckable(True)
+            chip.setToolTip(self._tag_label(tag))
+            chip.setProperty("cv_tag", tag)
+            chip.clicked.connect(
+                lambda checked=False, t=tag: self._on_chip_clicked(t))
+            self.compare_chips_layout.addWidget(chip)
+
+    def _tag_label(self, tag: str) -> str:
+        key = _COMPARE_TAG_KEYS.get(tag)
+        return self._(key) if key else tag
+
+    def _kind_label(self, kind: str) -> str:
+        key = _COMPARE_KIND_KEYS.get(kind)
+        return self._(key) if key else kind
+
+    def _on_chip_clicked(self, tag: str):
+        """One active chip at a time: pressing the active chip again
+        brings every row back."""
+        self._active_tag = None if self._active_tag == tag else tag
+        for index in range(self.compare_chips_layout.count()):
+            chip = self.compare_chips_layout.itemAt(index).widget()
+            if chip is not None and chip.isCheckable():
+                chip.setChecked(chip.property("cv_tag") == self._active_tag)
+        self._refresh_rows()
+
+    def _refresh_rows(self):
+        """Rebuild the review list from the held result: the chips'
+        filter first, then the order combo.  Nothing here re-runs the
+        engine - one result feeds every view."""
+        order = ("position", "density")[
+            self.compare_order_combo.currentIndex()]
+        rows = compare_model.queue_rows(
+            self._result["payload"]) if self._result else []
+        rows = compare_model.filter_rows(rows, self._active_tag)
+        rows = compare_model.sort_rows(rows, order)
+        table = self.compare_queue_table
+        table.clearContents()
+        table.setRowCount(len(rows))
+        for r, row in enumerate(rows):
+            seq_item = QTableWidgetItem(str(row.get("seq", "")))
+            seq_item.setData(Qt.UserRole, row)
+            table.setItem(r, 0, seq_item)
+            table.setItem(r, 1, QTableWidgetItem(
+                self._kind_label(row.get("kind", ""))))
+            tags = row.get("tags") or []
+            joiner = "・" if self.lang == "ja" else ", "
+            table.setItem(r, 2, QTableWidgetItem(
+                joiner.join(self._tag_label(t) for t in tags)))
+            old = row.get("old") or {}
+            new = row.get("new") or {}
+            table.setItem(r, 3, QTableWidgetItem(
+                (old.get("text") or "").strip()))
+            table.setItem(r, 4, QTableWidgetItem(
+                (new.get("text") or "").strip()))
+            table.setItem(r, 5, QTableWidgetItem(self._status_label(
+                row.get("status") or compare_model.STATUS_PENDING)))
+        self._on_selection_changed()
+
+    def _status_label(self, status: str) -> str:
+        key = ("compare_versions_status_checked" if status
+               == compare_model.STATUS_CHECKED
+               else "compare_versions_status_pending")
+        return self._(key)
+
+    # ------------------------------------------------------------------
+    # the details and the review state
+    # ------------------------------------------------------------------
+
+    def _on_selection_changed(self):
+        row = self._selected_row()
+        if row is None:
+            self.compare_detail_old.setText("")
+            self.compare_detail_new.setText("")
+            self.compare_detail_values.setText("")
+            self.compare_review_check.blockSignals(True)
+            self.compare_review_check.setChecked(False)
+            self.compare_review_check.blockSignals(False)
+            self.compare_review_check.setEnabled(False)
+            self.compare_memo_edit.blockSignals(True)
+            self.compare_memo_edit.setText("")
+            self.compare_memo_edit.blockSignals(False)
+            self.compare_memo_edit.setEnabled(False)
+            return
+        old = row.get("old") or {}
+        new = row.get("new") or {}
+        self.compare_detail_old.setText((old.get("text") or "").strip())
+        self.compare_detail_new.setText((new.get("text") or "").strip())
+        self.compare_detail_values.setText(
+            self._detail_text(row))
+        sha = (new or old).get("sentence_sha256")
+        self.compare_review_check.blockSignals(True)
+        self.compare_review_check.setChecked(
+            row.get("status") == compare_model.STATUS_CHECKED)
+        self.compare_review_check.blockSignals(False)
+        self.compare_review_check.setEnabled(sha is not None)
+        self.compare_memo_edit.blockSignals(True)
+        self.compare_memo_edit.setText(self._memo_of(sha))
+        self.compare_memo_edit.blockSignals(False)
+        self.compare_memo_edit.setEnabled(sha is not None)
+
+    def _selected_row(self):
+        items = self.compare_queue_table.selectedItems()
+        if not items:
+            return None
+        return items[0].data(Qt.UserRole)
+
+    def _detail_text(self, row) -> str:
+        """The engine's value pairs, the display form: the values that
+        left and the ones that arrived, and the engine's own word for
+        an empty side.  The engine's other shapes carry the sorted
+        key/value pairs as they are."""
+        parts = []
+        for entry in compare_model.detail_entries(row):
+            label = self._tag_label(entry["tag"])
+            if "removed" in entry:
+                removed = ", ".join(entry["removed"]) if entry["removed"] \
+                    else "(none)"
+                added = ", ".join(entry["added"]) if entry["added"] \
+                    else "(none)"
+                parts.append("%s: %s %s / %s %s" % (
+                    label, self._("compare_versions_detail_removed"),
+                    removed, self._("compare_versions_detail_added"),
+                    added))
+            else:
+                flat = "; ".join("%s: %s" % (key, value)
+                                 for key, value in entry.get("flat") or ())
+                parts.append("%s %s" % (label, flat))
+        return " | ".join(parts)
+
+    def _memo_of(self, sha):
+        if sha is None or self._storage is None:
+            return ""
+        try:
+            entry = self._storage.load_compare_review().get(sha) or {}
+            return entry.get("note") or ""
+        except Exception:  # noqa: BLE001 - the memo is optional
+            return ""
+
+    def _on_review_toggled(self, checked: bool):
+        row = self._selected_row()
+        if row is None:
+            return
+        sha = (row.get("new") or row.get("old")).get("sentence_sha256")
+        if sha is None:
+            return
+        status = (compare_model.STATUS_CHECKED if checked
+                  else compare_model.STATUS_PENDING)
+        self._save_review_entry(sha, status, self.compare_memo_edit.text())
+        row["status"] = status
+        r = self.compare_queue_table.currentRow()
+        if r >= 0:
+            self.compare_queue_table.item(r, 5).setText(
+                self._status_label(status))
+
+    def _on_memo_committed(self):
+        row = self._selected_row()
+        if row is None:
+            return
+        sha = (row.get("new") or row.get("old")).get("sentence_sha256")
+        if sha is None:
+            return
+        status = (compare_model.STATUS_CHECKED
+                  if self.compare_review_check.isChecked()
+                  else compare_model.STATUS_PENDING)
+        self._save_review_entry(sha, status, self.compare_memo_edit.text())
+
+    def _save_review_entry(self, sha, status, note):
+        """One sentence's state lands in the carry-over store, keyed by
+        the sentence hash.  The sentence text stays out; a broken store
+        keeps the screen alive (the cohort shape)."""
+        if self._storage is None:
+            return
+        try:
+            self._storage.record_compare_review_entry(sha, status,
+                                                      note or None)
+            self.compare_review_saved_label.setText(
+                self._("compare_versions_review_saved"))
+        except Exception as e:  # noqa: BLE001 - the screen stays alive
+            self.compare_review_saved_label.setText(
+                f"{type(e).__name__}: {e}")
+
+    def load_review(self):
+        """One review-record file loads into the carry-over store: the
+        engine's own readers validate the two shapes, and the loaded
+        values win on the same hash."""
+        path, _f = QFileDialog.getOpenFileName(
+            self, self._("compare_versions_load_review"), "",
+            self._("compare_versions_review_filter"))
+        if not path:
+            return
+        try:
+            entries = compare_model.load_review_state(path)
+        except Exception as e:  # noqa: BLE001 - the notice carries it
+            self.compare_review_saved_label.setText(
+                f"{type(e).__name__}: {e}")
+            return
+        if self._storage is not None:
+            try:
+                self._storage.merge_compare_review(entries)
+            except Exception as e:  # noqa: BLE001 - the notice carries it
+                self.compare_review_saved_label.setText(
+                    f"{type(e).__name__}: {e}")
+                return
+        self.compare_review_saved_label.setText(
+            self._("compare_versions_review_loaded", n=len(entries)))
+
+    def save_json(self):
+        """The engine's JSON, the sentence texts included, rides the
+        save dialog - the same bytes the engine's ``--json-file``
+        writes."""
+        if self._result is None:
+            return
+        default_dir = ""
+        if self._storage is not None:
+            try:
+                default_dir = self._storage.get_setting("export_dir")
+            except Exception:  # noqa: BLE001 - the default stays empty
+                default_dir = ""
+        default_path = str(Path(default_dir) / "compare-versions.json") \
+            if default_dir else "compare-versions.json"
+        path, _f = QFileDialog.getSaveFileName(
+            self, self._("compare_versions_export"), default_path,
+            self._("compare_versions_export_filter"))
+        if not path:
+            return
+        Path(path).write_text(
+            compare_model.export_json_text(self._result["payload"]),
+            encoding="utf-8")
+        self.compare_status_label.setText(
+            self._("compare_versions_saved", path=path))
+        self.compare_status_label.setForegroundRole(QPalette.ColorRole.Text)
+
+    def shutdown_thread(self):
+        """closeEvent help: wind the comparison down before the window
+        tears the thread reference apart (the notes pattern)."""
+        try:
+            running = self._thread is not None \
+                and self._thread.isRunning()
+        except RuntimeError:
+            return
+        if running:
+            self._thread.quit()
+            self._thread.wait(5000)
 
 
 class ManifestPage(QScrollArea):
@@ -16549,6 +17287,14 @@ class MainWindow(QMainWindow):
         self._register_page("normalize", self.normalize_page)
         self.table_diff_page = TableDiffPage(self.lang)
         self._register_page("table_diff", self.table_diff_page)
+        # 2.39.0 (the Compare Versions page): the two versions line up.
+        # The run leaves the UI thread (the notes pattern) and the
+        # originals are only read; the review state rides the storage's
+        # own carry-over table keyed by the sentence hash, and the
+        # history row keeps the counts and the two hashes only.
+        self.compare_page = CompareVersionsPage(self.lang,
+                                                storage=self.storage)
+        self._register_page("compare_versions", self.compare_page)
 
         # v2.7.0 (request §3): the Notes page - a read-only observation
         # of a Sieve Notes vault (the five tabs 概要 / 所見 / リンク図 /
@@ -17038,6 +17784,10 @@ class MainWindow(QMainWindow):
         # 2.14.0: the attachments page keeps its own folder field too
         # (the notes shape)
         "attachments": "attachments_vault_edit",
+        # 2.39.0: the Compare Versions page keeps its own fields too -
+        # a dropped folder lands in the old-version field (the notes
+        # shape); the files fill the page's own drop handler out
+        "compare_versions": "compare_versions_old_edit",
     }
 
     # the folder drop opens the folder on the editor page (the request
@@ -17129,17 +17879,27 @@ class MainWindow(QMainWindow):
 
     def _recalc_sidebar_width(self) -> None:
         """The sidebar width (§1.2): the longest item's text width plus
-        padding, held inside 160..240px; the overflow elides and the
-        tooltip carries the full text.  Recalculated when the language
-        changes (each construction picks the new language's names)."""
+        padding, held inside 160..320px; the overflow elides.  2.39.0:
+        the clamp moves up so the long page names read whole, and a row
+        the ellipsis still cuts carries its full name in the tooltip -
+        the name never changes, only the room to read it.  Recalculated
+        at each construction (the language's names are in place)."""
         metrics = self.sidebar.fontMetrics()
         widest = 0
         for i in range(self.sidebar.count()):
             widest = max(widest, metrics.horizontalAdvance(
                 self.sidebar.item(i).text()))
         width = widest + 44
-        width = max(160, min(240, width))
+        width = max(160, min(320, width))
         self.sidebar.setFixedWidth(width)
+        # the rows the width still cuts carry the full name in the
+        # tooltip; the others keep the one-sentence tip
+        for i in range(self.sidebar.count()):
+            item = self.sidebar.item(i)
+            if item is None:
+                continue
+            if metrics.horizontalAdvance(item.text()) + 44 > width:
+                item.setToolTip(item.text())
 
     def closeEvent(self, event):
         # 2.9.0: the standalone note windows close first, each with the
@@ -17235,6 +17995,9 @@ class MainWindow(QMainWindow):
             self.pack_page.shutdown_thread()
         if getattr(self, "reply_page", None) is not None:
             self.reply_page.shutdown_thread()
+        # 2.39.0: the version comparison winds down the same way.
+        if getattr(self, "compare_page", None) is not None:
+            self.compare_page.shutdown_thread()
         # 2.8.0: the editor's index worker winds down the same way.
         if getattr(self, "editor_page", None) is not None:
             self.editor_page.shutdown_thread()

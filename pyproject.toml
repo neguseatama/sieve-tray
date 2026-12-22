@@ -194,7 +194,14 @@ requires-python = ">=3.10"
 # the Crowd floors ride the vendored copies, which follow the published
 # 0.14.0 and 0.11.0 releases byte for byte (the vendor sync tests pin
 # the release trees), so no Requires-Dist entries exist for them.
-dependencies = ["sieve-lens[pdf,html-css-full]>=0.26.0", "sieve-scope>=1.5.0", "sieve-referee>=1.6.0", "sieve-notes>=0.26.2", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"]
+# v2.39.0 (the Compare Versions page): sieve-referee>=1.7.0 - the
+# published 1.7.0 carries the diff lane (the sentence-level diff with
+# the closed tag vocabulary and the review-state carry-over), whose
+# ``diff_documents`` entry the new page's pure layer calls directly;
+# the page reads the API from the installed distribution (the payload
+# shape is the engine's own ``--json-file`` shape, the API's docstring
+# states it and the wheel tests pin it).
+dependencies = ["sieve-lens[pdf,html-css-full]>=0.26.0", "sieve-scope>=1.5.0", "sieve-referee>=1.7.0", "sieve-notes>=0.26.2", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -245,7 +252,11 @@ packages = ["sieve_crowd", "sieve_order", "samples", "manual"]
 # sieve_tray_help joins py-modules for 2.36.0 (the help page): the
 # purpose cards' registration and the question search read the manual
 # package's chapters, so the wheel carries the module with them.
-py-modules = ["sieve_tray", "sieve_tray_gui", "sieve_tray_viewer", "sieve_tray_storage", "sieve_tray_i18n", "sieve_tray_notes", "sieve_tray_pack", "sieve_tray_rename", "sieve_tray_editor", "sieve_tray_convert", "sieve_tray_export_site", "sieve_tray_export_slides", "sieve_tray_export_epub", "sieve_tray_export_html", "sieve_tray_attachments", "sieve_tray_selection", "sieve_tray_probe", "sieve_tray_pdf", "sieve_tray_scratch", "sieve_tray_ocr", "sieve_tray_manual", "sieve_tray_icons", "sieve_tray_help", "sieve_redact", "sieve_canon"]
+# sieve_tray_compare joins py-modules for 2.39.0 (the Compare Versions
+# page): the pure layer calls the Sieve Referee diff lane, so the wheel
+# carries the module with the engine floor it needs.  The page's
+# fictional samples ride the samples package data (compare/* below).
+py-modules = ["sieve_tray", "sieve_tray_gui", "sieve_tray_viewer", "sieve_tray_storage", "sieve_tray_i18n", "sieve_tray_notes", "sieve_tray_pack", "sieve_tray_rename", "sieve_tray_editor", "sieve_tray_convert", "sieve_tray_export_site", "sieve_tray_export_slides", "sieve_tray_export_epub", "sieve_tray_export_html", "sieve_tray_attachments", "sieve_tray_selection", "sieve_tray_probe", "sieve_tray_pdf", "sieve_tray_scratch", "sieve_tray_ocr", "sieve_tray_manual", "sieve_tray_icons", "sieve_tray_help", "sieve_tray_compare", "sieve_redact", "sieve_canon"]
 # v1.1.0: the vendored sieve_crowd may carry data files
 # (.json etc.) in a future vendor update (v1.2.0). Declaring the patterns
 # now keeps such files from silently dropping out of wheels/sdists; with
@@ -264,7 +275,7 @@ sieve_crowd = ["*.json", "*.txt", "*.csv"]
 # the templates are twelve (the six originals and the six LaTeX
 # math ones); the one pattern still carries them all.
 "samples" = ["gate/*", "cohort/*", "notes_sample/*",
-             "notes_sample/日記/*", "note_templates/*"]
+             "notes_sample/日記/*", "note_templates/*", "compare/*"]
 # 2.32.0: the manual's chapter files ride as package data of the
 # manual package.  2.33.1: every language subdirectory travels (the
 # one pattern covers manual/ja today and manual/en when it lands) -

@@ -2261,6 +2261,104 @@ STRINGS: Dict[str, Dict[str, str]] = {
                           "through the manual's chapter list.",
         "help_open_chapter": "Open this chapter",
         "help_open_page": "Go to this page",
+        # 2.39.0 (the Compare Versions page): the two versions line up
+        # and every change carries the tags the engine returned.  The
+        # sentence texts stay on this screen and in the saved JSON;
+        # the record keeps the counts and the two hashes only.
+        "compare_versions_tab": "Compare Versions",
+        "compare_versions_tip": "Line up two versions of a document and "
+                                "see which sentences changed, with the "
+                                "kind of each change.",
+        "compare_versions_desc": "Pick the old and the new version (a .txt "
+                                 "or .md file, or a folder of them) and "
+                                 "run the comparison. The tags are the "
+                                 "engine's observations, not judgments.",
+        "compare_versions_old_label": "Old version",
+        "compare_versions_new_label": "New version",
+        "compare_versions_old_tooltip": "The old version: one .txt or .md "
+                                        "file, or a folder of them.",
+        "compare_versions_new_tooltip": "The new version: one .txt or .md "
+                                        "file, or a folder of them.",
+        "compare_versions_pick_file": "Choose a file...",
+        "compare_versions_pick_folder": "Choose a folder...",
+        "compare_versions_lang_label": "Language",
+        "compare_versions_lang_auto": "Auto",
+        "compare_versions_lang_ja": "Japanese",
+        "compare_versions_lang_en": "English",
+        "compare_versions_lang_tooltip": "The engine's language profile. "
+                                         "Auto resolves it from the text "
+                                         "itself.",
+        "compare_versions_order_label": "Order",
+        "compare_versions_order_position": "Position in the new document",
+        "compare_versions_order_density": "Most tags first",
+        "compare_versions_order_tooltip": "The review list's order. The "
+                                          "position order keeps the new "
+                                          "document's order.",
+        "compare_versions_run": "Run",
+        "compare_versions_run_tooltip": "Compare the two versions.",
+        "compare_versions_status_placeholder": "Pick the two versions and "
+                                               "run the comparison.",
+        "compare_versions_done": "Done.",
+        "compare_versions_count_caption": "Changes",
+        "compare_versions_count_replaced": "Replaced",
+        "compare_versions_count_added": "Added",
+        "compare_versions_count_removed": "Removed",
+        "compare_versions_count_moved": "Moved",
+        "compare_versions_count_unchanged": "Unchanged",
+        "compare_versions_count_files_added": "Files added",
+        "compare_versions_count_files_removed": "Files removed",
+        "compare_versions_kind_replaced": "Replaced",
+        "compare_versions_kind_added": "Added",
+        "compare_versions_kind_removed": "Removed",
+        "compare_versions_kind_moved": "Moved",
+        "compare_versions_tag_number_changed": "Number changed",
+        "compare_versions_tag_date_changed": "Date changed",
+        "compare_versions_tag_polarity_flipped": "Affirmative and negative "
+                                                 "swapped",
+        "compare_versions_tag_quantifier_changed": "Universal word changed",
+        "compare_versions_tag_citation_changed": "Citation changed",
+        "compare_versions_tag_parenthetical_changed": "Parenthetical "
+                                                      "changed",
+        "compare_versions_tag_heading_changed": "Heading changed",
+        "compare_versions_tag_normalization_only": "Formatting only",
+        "compare_versions_tag_added_sentence": "Sentence added",
+        "compare_versions_tag_removed_sentence": "Sentence removed",
+        "compare_versions_queue_caption": "Review list",
+        "compare_versions_queue_empty": "The comparison found no changes "
+                                        "to review.",
+        "compare_versions_col_seq": "No.",
+        "compare_versions_col_kind": "Kind",
+        "compare_versions_col_tags": "Tags",
+        "compare_versions_col_old": "Old sentence",
+        "compare_versions_col_new": "New sentence",
+        "compare_versions_col_status": "Status",
+        "compare_versions_status_pending": "Pending",
+        "compare_versions_status_checked": "Checked",
+        "compare_versions_details_caption": "Details",
+        "compare_versions_detail_old": "Old",
+        "compare_versions_detail_new": "New",
+        "compare_versions_detail_removed": "Removed values",
+        "compare_versions_detail_added": "Added values",
+        "compare_versions_review_caption": "Review the selected change",
+        "compare_versions_memo_label": "Memo",
+        "compare_versions_memo_placeholder": "A memo rides the sentence's "
+                                             "hash to the next comparison.",
+        "compare_versions_review_saved": "The review state is saved.",
+        "compare_versions_load_review": "Load a review record...",
+        "compare_versions_load_review_tooltip": "Load a review-state file "
+                                                "or a confirmation record; "
+                                                "the loaded sentences arrive "
+                                                "in their saved state.",
+        "compare_versions_review_loaded": "Loaded %d review entries.",
+        "compare_versions_review_filter": "Review records (*.json)",
+        "compare_versions_export": "Save JSON...",
+        "compare_versions_export_tooltip": "Save the engine's JSON, the "
+                                           "sentence texts included.",
+        "compare_versions_export_filter": "JSON files (*.json)",
+        "compare_versions_saved": "Saved: %s",
+        "compare_versions_missing_input": "Pick both the old and the new "
+                                          "version.",
+        "compare_versions_note": "No tag does not mean no change.",
     },
     "ja": {
         "window_title": "Sieve Tray",
@@ -4291,6 +4389,98 @@ STRINGS: Dict[str, Dict[str, str]] = {
                           "目次から探してください。",
         "help_open_chapter": "この章を開く",
         "help_open_page": "このページへ移動",
+        # 2.39.0（版の比較）：文書の新旧 2 つの版を並べ、変わった文に
+        # エンジンが返したタグを付けます。文の本文は画面と保存した
+        # JSON だけに出し、記録には件数と 2 つのハッシュだけを載せます。
+        "compare_versions_tab": "版の比較",
+        "compare_versions_tip": "文書の新旧 2 つの版を並べ、変わった文と"
+                                "その種類を見ます。",
+        "compare_versions_desc": "旧の版と新の版（.txt か .md のファイル、"
+                                 "またはフォルダ）を選んで実行します。タグは"
+                                 "エンジンの観測で、判定ではありません。",
+        "compare_versions_old_label": "旧の版",
+        "compare_versions_new_label": "新の版",
+        "compare_versions_old_tooltip": "旧の版です。.txt か .md のファイル、"
+                                        "またはフォルダを 1 つ選びます。",
+        "compare_versions_new_tooltip": "新の版です。.txt か .md のファイル、"
+                                        "またはフォルダを 1 つ選びます。",
+        "compare_versions_pick_file": "ファイルを選ぶ...",
+        "compare_versions_pick_folder": "フォルダを選ぶ...",
+        "compare_versions_lang_label": "言語",
+        "compare_versions_lang_auto": "自動",
+        "compare_versions_lang_ja": "日本語",
+        "compare_versions_lang_en": "English",
+        "compare_versions_lang_tooltip": "エンジンの言語の指定です。自動の"
+                                         "ときは、本文から決定論的に決めます。",
+        "compare_versions_order_label": "並び順",
+        "compare_versions_order_position": "新の文書の位置順",
+        "compare_versions_order_density": "タグの多い順",
+        "compare_versions_order_tooltip": "確認の一覧の並び順です。既定は"
+                                          "新の文書の位置順です。",
+        "compare_versions_run": "実行",
+        "compare_versions_run_tooltip": "2 つの版を比べます。",
+        "compare_versions_status_placeholder": "旧の版と新の版を選んで、"
+                                               "実行します。",
+        "compare_versions_done": "実行しました。",
+        "compare_versions_count_caption": "件数",
+        "compare_versions_count_replaced": "置き換え",
+        "compare_versions_count_added": "追加",
+        "compare_versions_count_removed": "削除",
+        "compare_versions_count_moved": "移動",
+        "compare_versions_count_unchanged": "変更なし",
+        "compare_versions_count_files_added": "追加されたファイル",
+        "compare_versions_count_files_removed": "削除されたファイル",
+        "compare_versions_kind_replaced": "置き換え",
+        "compare_versions_kind_added": "追加",
+        "compare_versions_kind_removed": "削除",
+        "compare_versions_kind_moved": "移動",
+        "compare_versions_tag_number_changed": "数値が変わった",
+        "compare_versions_tag_date_changed": "日付が変わった",
+        "compare_versions_tag_polarity_flipped": "肯定と否定が入れ替わった",
+        "compare_versions_tag_quantifier_changed": "「すべて」「必ず」などの"
+                                                   "語が変わった",
+        "compare_versions_tag_citation_changed": "引用・参照が変わった",
+        "compare_versions_tag_parenthetical_changed": "かっこの中が変わった",
+        "compare_versions_tag_heading_changed": "見出しが変わった",
+        "compare_versions_tag_normalization_only": "体裁だけの違い（全角・"
+                                                   "半角・空白）",
+        "compare_versions_tag_added_sentence": "追加された文",
+        "compare_versions_tag_removed_sentence": "削除された文",
+        "compare_versions_queue_caption": "確認の一覧",
+        "compare_versions_queue_empty": "確認する変更はありませんでした。",
+        "compare_versions_col_seq": "番号",
+        "compare_versions_col_kind": "種類",
+        "compare_versions_col_tags": "タグ",
+        "compare_versions_col_old": "旧の文",
+        "compare_versions_col_new": "新の文",
+        "compare_versions_col_status": "状態",
+        "compare_versions_status_pending": "未確認",
+        "compare_versions_status_checked": "確認済み",
+        "compare_versions_details_caption": "詳細",
+        "compare_versions_detail_old": "旧",
+        "compare_versions_detail_new": "新",
+        "compare_versions_detail_removed": "消えた値",
+        "compare_versions_detail_added": "加わった値",
+        "compare_versions_review_caption": "選んだ変更の確認",
+        "compare_versions_memo_label": "メモ",
+        "compare_versions_memo_placeholder": "メモは文のハッシュと一緒に、"
+                                             "次の比較にも引き継がれます。",
+        "compare_versions_review_saved": "確認の状態を保存しました。",
+        "compare_versions_load_review": "確認の記録を読み込む...",
+        "compare_versions_load_review_tooltip": "確認の状態のファイルか、"
+                                                "確認の記録のファイルを読み"
+                                                "込みます。読み込んだ文は、"
+                                                "記録どおりの状態になります。",
+        "compare_versions_review_loaded": "%d 件の確認の記録を読み込みました。",
+        "compare_versions_review_filter": "確認の記録 (*.json)",
+        "compare_versions_export": "JSON を保存...",
+        "compare_versions_export_tooltip": "エンジンの JSON（本文つき）を"
+                                           "保存します。",
+        "compare_versions_export_filter": "JSON ファイル (*.json)",
+        "compare_versions_saved": "保存しました: %s",
+        "compare_versions_missing_input": "旧の版と新の版を選んでください。",
+        "compare_versions_note": "タグがないことは、変化がないことでは"
+                                 "ありません。",
     },
 }
 

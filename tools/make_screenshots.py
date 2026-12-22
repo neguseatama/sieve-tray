@@ -6,8 +6,9 @@ as before, the 2.10.0 write-notes preview pair rides along, and the
 results the purpose sections talk about join as their own shots: the
 gate run with its verification, the document detail dialog's Office
 table, the Word-document masking result, the external-table matching,
-the file list with the key file, the rename plan, the tidy-PDF split
-and the help page with a question answered.
+the file list with the key file, the rename plan, the tidy-PDF split,
+the help page with a question answered, and (2.39.0) the version
+comparison of the two fictional versions.
 
 The capture rides the bundled samples only: the notes sample and the
 office sample pack (samples/office), copied into one fixed work folder
@@ -74,6 +75,9 @@ def build_workdir():
     shutil.copytree(REPO / "samples" / "office", WORKDIR / "office")
     shutil.copytree(REPO / "samples" / "gate", WORKDIR / "gate-in")
     shutil.copytree(REPO / "samples" / "note_templates", WORKDIR / "rename-in")
+    # 2.39.0: the version comparison runs on the two fictional versions
+    # of one document (the third version stays for the carry-over run)
+    shutil.copytree(REPO / "samples" / "compare", WORKDIR / "compare")
     # the scan reads one submission per subfolder; the three office
     # samples ride one sample submission
     submission = WORKDIR / "scan-in" / "submission"
@@ -122,7 +126,8 @@ def _scroll_bottom(area, app):
 # the content-heavy page shots (the run results and the answered
 # question) ride a taller window, so the sections they name fit the
 # viewport; the plain pages keep the default window shape
-TALL_SHOTS = ("docx-mask", "crowd-link", "pdf-page", "help-page")
+TALL_SHOTS = ("docx-mask", "crowd-link", "pdf-page", "help-page",
+              "compare-versions-page")
 
 
 def _resize_tall(win, app, name, on):
@@ -331,6 +336,27 @@ def shoot(lang, out_dir, app):
     app.processEvents()
     _save(_grab_page(win.pages.currentWidget()), out_dir,
           "rename-plan", lang)
+
+    # -- 2.39.0: the version comparison of the two fictional versions;
+    # the first review row stays selected, so the details carry the
+    # removed and the added values
+    compare = win.compare_page
+    compare.compare_versions_old_edit.setText(
+        str(WORKDIR / "compare" / "v1.md"))
+    compare.compare_versions_new_edit.setText(
+        str(WORKDIR / "compare" / "v2.md"))
+    compare.run_compare()
+    ok = _pump(app, lambda: compare.compare_queue_table.rowCount() > 0)
+    if not ok:
+        raise SystemExit("the comparison never arrived (%s)" % lang)
+    win._select_page("compare_versions")
+    app.processEvents()
+    compare.compare_queue_table.selectRow(0)
+    _resize_tall(win, app, "compare-versions-page", True)
+    _pump(app, lambda: True, limit=10)
+    _save(_grab_page(win.pages.currentWidget()), out_dir,
+          "compare-versions-page", lang)
+    _resize_tall(win, app, "compare-versions-page", False)
 
     # -- the tidy-PDF split: the three-page sample splits at the range
     pdf = win.pdf_page
