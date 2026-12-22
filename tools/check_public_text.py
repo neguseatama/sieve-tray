@@ -53,6 +53,14 @@ FORBIDDEN_WORDS = (
     "mold", "sandbox",
 )
 
+# 2.40.0: the wording the READMEs leave behind (the screen words say
+# the same thing plainly).  These ride the two README files only - the
+# docs and the manual keep their own wording until their release
+# rewrites them.
+README_FORBIDDEN_WORDS = (
+    "食い込", "資産", "デッキ", "残す」の選択",
+)
+
 _ABSOLUTE_PATH = re.compile(r"/Users/|/home/|C:\\Users\\")
 _SECTION_MARK = re.compile(r"§\s*\d")
 _TEST_NUMBER = re.compile(r"\b[A-Z]{1,4}[0-9]?-T[0-9]{2}\b")
@@ -74,17 +82,21 @@ def _skipped_dir(name):
 
 
 def scan_text(text, *, test_numbers=False, dates=False,
-              allow_date_lines=False):
+              allow_date_lines=False, readme_words=False):
     """[(line number, item)] for one text body.  ``test_numbers``
     applies to the README, the docs, the CHANGELOG and the release
     notes; ``dates`` to the same targets plus ``pyproject.toml`` and
     ``AGENTS.md`` (``allow_date_lines`` spares the CHANGELOG's version
-    headings)."""
+    headings); ``readme_words`` to the two README files only."""
     findings = []
     for number, line in enumerate(text.splitlines(), start=1):
         for word in FORBIDDEN_WORDS:
             if word in line:
                 findings.append((number, word))
+        if readme_words:
+            for word in README_FORBIDDEN_WORDS:
+                if word in line:
+                    findings.append((number, word))
         if _ABSOLUTE_PATH.search(line):
             findings.append((number, "absolute path"))
         if _SECTION_MARK.search(line):
@@ -189,7 +201,8 @@ def scan_repository(root=None):
             findings.append((name, 0, "required file missing"))
             continue
         text = path.read_text(encoding="utf-8")
-        for number, item in scan_text(text, dates=True):
+        for number, item in scan_text(text, dates=True,
+                                      readme_words=name.startswith("README")):
             findings.append((name, number, item))
 
     docs = root / "docs"

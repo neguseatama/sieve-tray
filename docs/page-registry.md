@@ -1,6 +1,6 @@
 # ページの登録（PAGE_DEFS）
 
-Sieve Tray 2.39.0。サイドバーの 37 行（ページ 31 + 見出し 6）は、
+Sieve Tray 2.40.0。サイドバーの 38 行（ページ 32 + 見出し 6）は、
 `sieve_tray_gui.py` のモジュール層にある **1 か所の登録表 `PAGE_DEFS`** だけで定義される。
 サイドバーの行・「はじめに」のカード・`Ctrl/Cmd+1〜9`・`last_page` の復元・
 ドロップの候補（純関数 `drop_candidates`）・**行のアイコン**は、すべてこの表から作られる。
@@ -17,6 +17,22 @@ Sieve Tray 2.39.0。サイドバーの 37 行（ページ 31 + 見出し 6）は
 | `folder_input` / `folder_delivers` | フォルダのドロップに一致するか / そのとき入力欄に入るか（スキャン系 4 ページは `delivers` が偽＝開くだけ） |
 | `file_exts` | ファイルのドロップに一致する拡張子。**エンジン側の定数の参照**（複製しない）。`None` は拡張子で内容を選ばないページ（rename・manifest）＝ファイルのドロップの候補から外れる。table_diff の `{".csv"}` は、エンジンの取り込み（`sieve_canon.run_table_diff`）が拡張子の定数を持たずカンマ区切り CSV を読むことの実物の写し。notes の `{".md"}` は同じ発想：`sieve_notes` は `.md` で終わるノートだけを読み、拡張子の定数を持たない（一致したファイルはページを開くだけ） |
 | `file_delivers` | 一致したファイルが入力欄に入るか（crowd・mask・clean が真。mask の PNG は入力欄ではなく画像のマスキングの流れに入る） |
+
+2.40.0（ノートを探すのページ）：`explore_notes` は「ノート」の群の
+中、`notes` の後に 1 行足る（行 26・ページ 21）。フォルダのファイル・
+プロパティ・タグを探す読み取り中心の画面で、プロパティの一括管理と
+定義の編集を同じ画面に持つ。`folder_input` と `folder_delivers` は真、
+`file_exts` は `{".md"}`（notes と同じ発想：一致したファイルは
+ページを開くだけ）。行のアイコンはノートの紙と虫めがね
+（`explore_notes`、アイコンの語彙に 1 つ加える）。「はじめに」の
+「ノートを書く・見る」のカードに載り、目的のカードは
+`sieve_tray_help.py` の `HELP_INTENTS` の 2 行（`ノートのプロパティを
+編集したい` / `Edit the properties of a note` は `editor` へ、
+`プロパティの表記ゆれを探したい` / `Find the spelling variants of a
+property` は `explore_notes` へ）。章は `manual/ja/explore_notes.md`・
+`manual/en/explore_notes.md` と、プロパティ全体の
+`manual/ja/properties.md`・`manual/en/properties.md`（後者は `page`
+を持たない独立の章）。
 
 2.39.0（版の比較のページ）：`compare_versions` は「比べる・調べる」の群の
 末尾、`table_diff` の後に 1 行足る（行 37・ページ 31）。旧の版と新の版
