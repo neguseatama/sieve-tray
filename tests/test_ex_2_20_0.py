@@ -541,10 +541,10 @@ def test_defaults_byte_identical(tmp_path, monkeypatch):
 # ---------------------------------------------------------------------------
 
 def test_registration_page_defs_unchanged():
-    # the page registration stays the 30-row table (the selection parts
-    # ride the existing pages, no new page)
+    # the page registration stays the 31-page table (2.39.0 adds the
+    # Compare Versions page to the compare group)
     import sieve_tray_gui as gui
-    assert len(gui.PAGE_DEFS) == 36
+    assert len(gui.PAGE_DEFS) == 37
     keys = [d["key"] for d in gui.PAGE_DEFS]
     assert "export_site" in keys
     assert "pack" in keys

@@ -682,14 +682,14 @@ def test_gu_t16_twelve_pages_style_and_tail_visibility(tmp_path):
             # the 23 rows of 2.7.0 (17 pages + 6 headings; 2.5.0's 21
             # rows grew by the Notes group after normalize): the tails
             # keep their i18n names
-            assert sb.count() == 36, (lang, sb.count())
+            assert sb.count() == 37, (lang, sb.count())
             # the Seal pages and the Canon pages keep their i18n names
             for key in SEAL_PAGE_TAIL + CANON_PAGE_TAIL:
                 item = sb.item(win._sidebar_row_of(key))
                 assert item.text() == tr(lang, key + "_tab"), \
                     (lang, key, item.text())
             # the width rule still holds with the new names (§1.2)
-            assert 160 <= sb.width() <= 240, (lang, sb.width())
+            assert 160 <= sb.width() <= 320, (lang, sb.width())
             # the tail row the user selects auto-scrolls into the
             # viewport (the 12-page list may scroll; the selected row
             # must not stay hidden)

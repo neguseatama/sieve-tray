@@ -62,6 +62,8 @@ SIDEBAR_ROWS = (
     ("page", "code", "code_tab"),
     ("page", "audit", "audit_tab"),
     ("page", "table_diff", "table_diff_tab"),
+    # 2.39.0: the Compare Versions page joins the compare group
+    ("page", "compare_versions", "compare_versions_tab"),
     ("head", "grp_tidy", "grp_tidy_tab"),
     ("page", "rename", "rename_tab"),
     ("page", "clean", "clean_tab"),
@@ -200,7 +202,11 @@ DROP_TABLE = {
             ("pdf", "open", "all"), ("ocr", "open", "all")],
     "txt": [("gate", "open", "all"), ("doc", "open", "all"),
             ("cohort", "open", "all"), ("text", "open", "all"),
-            ("audit", "open", "all"), ("normalize", "open", "all")],
+            ("audit", "open", "all"),
+            # 2.39.0: the Compare Versions page reads .txt/.md (opens
+            # only; the two versions fill the page's own fields)
+            ("compare_versions", "open", "all"),
+            ("normalize", "open", "all")],
     "py": [("cohort", "open", "all"), ("code", "open", "all")],
     "csv": [("crowd", "input", "all"), ("table_diff", "open", "all"),
             ("normalize", "open", "all")],
@@ -208,6 +214,7 @@ DROP_TABLE = {
                ("doc", "open", "all"),
                ("cohort", "input", "all"), ("text", "open", "all"),
                ("code", "open", "all"), ("audit", "open", "all"),
+               ("compare_versions", "input", "all"),
                ("rename", "input", "all"), ("clean", "input", "all"),
                ("normalize", "input", "all"), ("editor", "input", "all"),
                ("notes", "input", "all"), ("pack", "input", "all"),
@@ -225,6 +232,7 @@ DROP_TABLE = {
                    ("doc", "open", "all"),
                    ("cohort", "input", "all"), ("text", "open", "some"),
                    ("code", "open", "some"), ("audit", "open", "some"),
+                   ("compare_versions", "input", "some"),
                    ("rename", "input", "some"), ("clean", "input", "all"),
                    ("normalize", "input", "some"),
                    ("pdf", "open", "some"),
@@ -277,7 +285,7 @@ def test_nv_t01_sidebar_structure(tmp_path):
     try:
         # 29 rows = 6 headings + 23 pages (the §2-6 ruling's count and
         # the 2.7.0 Notes group)
-        assert win.sidebar.count() == 36, win.sidebar.count()
+        assert win.sidebar.count() == 37, win.sidebar.count()
         for lang in ("en", "ja"):
             w = _make_window(tmp_path, lang=lang)
             try:
@@ -421,6 +429,7 @@ def test_nv_t05_drop_candidates_never_read_contents(tmp_path, monkeypatch):
         ("doc", "open", "some"),
         ("cohort", "input", "all"), ("text", "open", "some"),
         ("code", "open", "some"), ("audit", "open", "some"),
+        ("compare_versions", "input", "some"),
         ("rename", "input", "some"), ("clean", "input", "some"),
         ("normalize", "input", "some"), ("pdf", "open", "some"),
         ("ocr", "open", "some"),
@@ -820,7 +829,7 @@ def test_nv_t09_min_size_renders_every_row_and_page(tmp_path):
         # the width rule (§2-7: the clamp stays)
         assert 160 <= sb.width() <= 240, (label, sb.width())
         # (2) all 29 rows are reachable by scroll
-        assert sb.count() == 36, (label, sb.count())
+        assert sb.count() == 37, (label, sb.count())
         vh = sb.viewport().height()
         assert vh > 0, (label, vh)
         for row in range(sb.count()):
@@ -1202,12 +1211,12 @@ def test_nv_t12_release_pack_2_6_0(tmp_path):
     import hashlib
     import sieve_tray
     # the version
-    assert sieve_tray.__version__ == "2.38.1", sieve_tray.__version__
+    assert sieve_tray.__version__ == "2.39.0", sieve_tray.__version__
     # the READMEs: the title, the Start/drop sentence
     readme_ja = (REPO / "README.ja.md").read_text(encoding="utf-8")
     readme_en = (REPO / "README.md").read_text(encoding="utf-8")
     for text in (readme_ja, readme_en):
-        assert "# Sieve Tray v2.38.1" in text
+        assert "# Sieve Tray v2.39.0" in text
     assert "はじめに" in readme_ja and "ドロップすると" in readme_ja
     assert "**Start**" in readme_en \
         and "dropping a file or a folder on it lists the pages" in readme_en

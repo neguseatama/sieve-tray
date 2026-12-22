@@ -29,7 +29,10 @@ EXPECTED = {SHOTS + f"{key}-{lang}.png"
                         # the purpose sections' result screens
                         "gate-result", "office-detail", "docx-mask",
                         "crowd-link", "rename-plan", "pdf-page",
-                        "help-page")
+                        "help-page",
+                        # 2.39.0: the version comparison of the two
+                        # fictional versions
+                        "compare-versions-page")
             for lang in ("ja", "en")}
 
 # one image may weigh at most this much (a README page stays light)

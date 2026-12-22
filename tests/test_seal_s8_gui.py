@@ -35,6 +35,9 @@ EXISTING_KEYS = ("doc", "code", "text", "audit", "history",
 NEW_KEYS = ("manifest", "rename", "draw")
 # Canon 2.3 (request §3.7): the three canon pages
 CANON_KEYS = ("clean", "normalize", "table_diff")
+# 2.39.0: the Compare Versions page joins the compare group after the
+# canon pages
+COMPARE_KEYS = ("compare_versions",)
 # 2.7.0 (request §3): the read-only notes observation
 # 2.8.0: the editor page joins ahead of the browse page
 EDITOR_KEYS = ("editor",)
@@ -42,7 +45,8 @@ NOTES_KEYS = ("notes",)
 # 2.11.0: the pack pages join after the browse page
 PACK_KEYS = ("pack", "reply_check")
 ALL_KEYS = ("start", "gate", "crowd", "mask", "doc", "cohort", "text",
-            "code", "audit", "table_diff", "rename", "clean", "normalize",
+            "code", "audit", "table_diff", "compare_versions",
+            "rename", "clean", "normalize",
             "pdf", "ocr",
             "editor", "notes", "pack", "reply_check", "export_site",
             "slides", "attachments", "scratch",
@@ -69,6 +73,7 @@ HELP_KEYS = ("help",)
 # 2.30.0: the scratch run page closes the notes card
 SCRATCH_KEYS = ("scratch",)
 assert sorted(ALL_KEYS) == sorted(EXISTING_KEYS + NEW_KEYS + CANON_KEYS
+                                  + COMPARE_KEYS
                                   + EDITOR_KEYS + NOTES_KEYS + MASK_KEYS
                                   + PACK_KEYS + EXPORT_SITE_KEYS
                                   + SLIDES_KEYS + ATTACHMENTS_KEYS
