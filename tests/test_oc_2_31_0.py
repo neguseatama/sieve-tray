@@ -587,10 +587,10 @@ def test_oc_t09d_stop_kill_rides_the_running_os(monkeypatch):
 
 def test_oc_t10_registration_and_docs():
     import sieve_tray_gui as gui
-    assert len(gui.PAGE_DEFS) == 37
+    assert len(gui.PAGE_DEFS) == 38
     pages = [d for d in gui.PAGE_DEFS if d["kind"] == "page"]
     heads = [d for d in gui.PAGE_DEFS if d["kind"] == "head"]
-    assert len(pages) == 31 and len(heads) == 6
+    assert len(pages) == 32 and len(heads) == 6
     keys = [d["key"] for d in gui.PAGE_DEFS]
     assert keys[keys.index("pdf") + 1] == "ocr"
     assert keys[keys.index("ocr") + 1] == "grp_notes"
@@ -621,7 +621,7 @@ def test_oc_t10_registration_and_docs():
     # the page-registry wording stays in step with the table
     registry = (REPO_ROOT / "docs" / "page-registry.md").read_text(
         encoding="utf-8")
-    assert "37 行（ページ 31 + 見出し 6）" in registry
+    assert "38 行（ページ 32 + 見出し 6）" in registry
     assert "`ocr` は `grp_tidy` の見出しの下" in registry
     assert "`pdf` の後に 1 行足る" in registry
 
