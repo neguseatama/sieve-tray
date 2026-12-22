@@ -663,3 +663,46 @@ def test_cv_t19_installed_wheel_answers_the_measured_values(cv_wheel_path,
     assert out["carry_text"] == "別紙は更新されました。"
     assert out["export_has_text"] is True
     assert out["db_clean"] is True
+
+
+def test_cv_t20_the_page_drop_fills_the_empty_field_first(tmp_path):
+    """The page's own drop handler: the first dropped path lands in the
+    old field, the second in the new field; a third stays out (the
+    versions are a pair)."""
+    pytest.importorskip("PySide6")
+    from test_notes_page_gui import _pump
+    from test_rn_2_12_0 import _require_qt
+    from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl
+    from PySide6.QtGui import QDropEvent
+    _require_qt()
+    win = _window(tmp_path)
+    try:
+        win.show()
+        win._select_page("compare_versions")
+        page = win.compare_page
+        _pump(lambda: True)
+        mime = QMimeData()
+        mime.setUrls([QUrl.fromLocalFile(str(SAMPLES / "v1.md")),
+                      QUrl.fromLocalFile(str(SAMPLES / "v2.md")),
+                      QUrl.fromLocalFile(str(SAMPLES / "v3.md"))])
+        event = QDropEvent(QPointF(10, 10), Qt.DropAction.CopyAction,
+                           mime, Qt.MouseButton.LeftButton,
+                           Qt.KeyboardModifier.NoModifier)
+        page.dropEvent(event)
+        assert page.compare_versions_old_edit.text() == \
+            str(SAMPLES / "v1.md")
+        assert page.compare_versions_new_edit.text() == \
+            str(SAMPLES / "v2.md")
+        # the next drop refills the fields (old first, then new)
+        mime2 = QMimeData()
+        mime2.setUrls([QUrl.fromLocalFile(str(SAMPLES / "v3.md"))])
+        event2 = QDropEvent(QPointF(10, 10), Qt.DropAction.CopyAction,
+                            mime2, Qt.MouseButton.LeftButton,
+                            Qt.KeyboardModifier.NoModifier)
+        page.dropEvent(event2)
+        assert page.compare_versions_old_edit.text() == \
+            str(SAMPLES / "v3.md")
+        assert page.compare_versions_new_edit.text() == \
+            str(SAMPLES / "v2.md")
+    finally:
+        win.close()
