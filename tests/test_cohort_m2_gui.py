@@ -463,7 +463,9 @@ def test_gu_t11_sidebar_width_and_elision(tmp_path):
     try:
         win.show()
         w = win.sidebar.width()
-        assert 160 <= w <= 240, w
+        # 2.39.0: the clamp moved up to 320 so the long page names
+        # read whole (the CI's wide font metrics ride the same rule)
+        assert 160 <= w <= 320, w
         # every row carries its full one-sentence tooltip (2.5.0 §3.2:
         # the tooltip is the tip sentence, no longer the name itself)
         for i in range(win.sidebar.count()):
@@ -477,7 +479,7 @@ def test_gu_t11_sidebar_width_and_elision(tmp_path):
                               lang="ja")
         try:
             win2.show()
-            assert 160 <= win2.sidebar.width() <= 240
+            assert 160 <= win2.sidebar.width() <= 320
             from sieve_tray_i18n import tr
             assert win2.sidebar.item(0).text() == tr("ja", "start_tab")
         finally:

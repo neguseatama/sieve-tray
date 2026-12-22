@@ -502,8 +502,18 @@ def test_nv_t10_decided_tooltip_sentences_hold(tmp_path):
                     if lg != lang:
                         continue
                     row = w._sidebar_row_of(key)
-                    tip = w.sidebar.item(row).toolTip()
-                    assert tip == sentence, (lang, key, tip)
+                    item = w.sidebar.item(row)
+                    tip = item.toolTip()
+                    if tip == sentence:
+                        continue
+                    # 2.39.0: a row the sidebar width still cuts
+                    # carries its full name in the tooltip (the name
+                    # never changes); only a cut row swaps the
+                    # decided sentence for its own name
+                    metrics = w.sidebar.fontMetrics()
+                    assert tip == item.text(), (lang, key, tip)
+                    assert metrics.horizontalAdvance(item.text()) \
+                        + 44 > w.sidebar.width(), (lang, key, tip)
             finally:
                 if w is not win:
                     w.close()
@@ -808,7 +818,8 @@ def test_nv_t08_scan_row_rides_the_four_scan_pages_only(tmp_path):
 # ja/en and light/dark - (1) every page body and the Start content
 # reach (scroll included), (2) all 23 sidebar rows are reachable by
 # scroll, (3) the selected row enters the viewport (the last_page
-# restore and Ctrl/Cmd+digit alike).  The width stays 160..240px.
+# restore and Ctrl/Cmd+digit alike).  The width stays 160..320px
+# (2.39.0: the clamp moved up so the long names read whole).
 # Retro-verified red on 2.4.0: the sidebar there counts 15 rows, not 21.
 # ---------------------------------------------------------------------------
 
@@ -826,8 +837,9 @@ def test_nv_t09_min_size_renders_every_row_and_page(tmp_path):
         win.repaint()
         QApplication.processEvents()
         sb = win.sidebar
-        # the width rule (§2-7: the clamp stays)
-        assert 160 <= sb.width() <= 240, (label, sb.width())
+        # the width rule (§2-7: the clamp stays; 2.39.0 moves the
+        # ceiling up to 320 for the long page names)
+        assert 160 <= sb.width() <= 320, (label, sb.width())
         # (2) all 29 rows are reachable by scroll
         assert sb.count() == 37, (label, sb.count())
         vh = sb.viewport().height()

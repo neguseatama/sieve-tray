@@ -689,10 +689,13 @@ def test_cv_t20_the_page_drop_fills_the_empty_field_first(tmp_path):
                            mime, Qt.MouseButton.LeftButton,
                            Qt.KeyboardModifier.NoModifier)
         page.dropEvent(event)
-        assert page.compare_versions_old_edit.text() == \
-            str(SAMPLES / "v1.md")
-        assert page.compare_versions_new_edit.text() == \
-            str(SAMPLES / "v2.md")
+        # the field carries the dropped URL's own separators (on
+        # Windows QUrl keeps the forward slashes); Path absorbs the
+        # separator difference, so the comparison stays OS-neutral
+        assert Path(page.compare_versions_old_edit.text()) == \
+            SAMPLES / "v1.md"
+        assert Path(page.compare_versions_new_edit.text()) == \
+            SAMPLES / "v2.md"
         # the next drop refills the fields (old first, then new)
         mime2 = QMimeData()
         mime2.setUrls([QUrl.fromLocalFile(str(SAMPLES / "v3.md"))])
@@ -700,9 +703,9 @@ def test_cv_t20_the_page_drop_fills_the_empty_field_first(tmp_path):
                             mime2, Qt.MouseButton.LeftButton,
                             Qt.KeyboardModifier.NoModifier)
         page.dropEvent(event2)
-        assert page.compare_versions_old_edit.text() == \
-            str(SAMPLES / "v3.md")
-        assert page.compare_versions_new_edit.text() == \
-            str(SAMPLES / "v2.md")
+        assert Path(page.compare_versions_old_edit.text()) == \
+            SAMPLES / "v3.md"
+        assert Path(page.compare_versions_new_edit.text()) == \
+            SAMPLES / "v2.md"
     finally:
         win.close()

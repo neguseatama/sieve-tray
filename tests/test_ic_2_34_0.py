@@ -238,4 +238,6 @@ def test_ic_t10_installed_wheel_resolves_the_vocabulary(ic_wheel_path,
         env=dict(os.environ, QT_QPA_PLATFORM="offscreen",
                  PYTHONIOENCODING="utf-8", PYTHONUTF8="1"))
     assert proc.returncode == 0, proc.stdout + proc.stderr
-    assert "ICONS36:True" in proc.stdout
+    # 2.39.0: the Compare Versions page joins the sidebar, so the
+    # closed vocabulary carries one more drawing (37 names now)
+    assert "ICONS37:True" in proc.stdout
