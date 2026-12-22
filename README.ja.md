@@ -1,6 +1,6 @@
 **日本語** | [English](https://github.com/neguseatama/sieve-tray/blob/main/README.md)
 
-# Sieve Tray v2.38.1
+# Sieve Tray v2.39.0
 
 **日々のノートと、人に渡す前の確認をひとつにまとめたデスクトップアプリ**
 
@@ -107,6 +107,10 @@ Excel ブックと PowerPoint プレゼンテーションも同じ枠で読め�
 と**コードの比較**と**全称表現の検出**が、文章の言い換え、コードの
 構造、根拠のない全称表現を、それぞれ受け持ちます。
 
+**版の比較**は、文書の新旧 2 つの版を並べ、変わった文に種類を付けます。
+数値や日付、肯定と否定の入れ替わりは、タグのチップで数えます。確認
+済みにした文は、次の版の比較にも引き継がれます。
+
 **マスキング**は、テキストのフォルダ・PNG 画像・Word 文書を、1 つの
 ルールのファイルで伏せ字にします。同じ値には、どのファイルでも同じ
 記号が付きます。Word の処理は、除いたコメントと空にしたプロパティを
@@ -126,6 +130,8 @@ Excel ブックと PowerPoint プレゼンテーションも同じ枠で読め�
 ![マスキングのページ](https://raw.githubusercontent.com/neguseatama/sieve-tray/main/docs/screenshots/mask-page-ja.png)
 
 ![メタデータの除去](https://raw.githubusercontent.com/neguseatama/sieve-tray/main/docs/screenshots/clean-page-ja.png)
+
+![版の比較の実行](https://raw.githubusercontent.com/neguseatama/sieve-tray/main/docs/screenshots/compare-versions-page-ja.png)
 
 詳しくは:
 

@@ -1,5 +1,36 @@
 # Changelog
 
+## [2.39.0] - 2026-12-22
+
+### Added
+- The Compare Versions page lines up two versions of a document (.txt
+  or .md files, or folders) and shows which sentences changed, with
+  the kind and the tags the Sieve Referee diff lane returns: the
+  counts and the tag chips on top (a chip keeps that kind only), the
+  review list in the middle, and the details below with the old and
+  the new sentence one above the other.
+- The review state travels with the sentence's hash: a sentence marked
+  checked stays checked in the next comparison that carries it, the
+  memo travels with it, and a review-record file loads back.  The
+  engine's JSON, sentence texts included, saves to a file; the record
+  keeps the counts and the two hashes only.
+- The manual gains the 版の比較 / Compare Versions chapter in both
+  languages, the purpose cards carry "文書の新旧を比べたい" /
+  "Compare two versions of a document", and the fictional sample
+  documents the page compares ride samples/compare.
+
+### Changed
+- The Sieve Referee floor rose to 1.7.0 - the release that carries the
+  diff lane the new page reads.
+
+### Fixed
+- The document detail dialog's Office table keeps its 件数 / Count
+  column inside the dialog: the kind and the count columns keep the
+  content width and the position column wraps instead of pushing the
+  count column past the edge.  The sidebar gives the long page names
+  room to read whole, and a row the ellipsis still cuts carries its
+  full name in the tooltip.
+
 ## [2.38.1] - 2026-12-21
 
 ### Changed
