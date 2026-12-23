@@ -9,6 +9,11 @@ on:
 jobs:
   test:
     runs-on: ${{ matrix.os }}
+    # a hung leg still dies on a finite ceiling: 45 minutes sits far
+    # above what the two-shard legs spend (the acquired macOS legs
+    # measured three minutes, the ubuntu legs eleven) and keeps a
+    # stuck install or a stuck pytest from running for hours
+    timeout-minutes: 45
     env:
       QT_QPA_PLATFORM: offscreen
       # the shard number this leg runs (the Run tests step reads it)
@@ -25,42 +30,22 @@ jobs:
       matrix:
         python-version: ["3.12"]
         os: [ubuntu-24.04, windows-latest, macos-15]
-        # the suite runs as per-file shards now (the Run tests step
-        # carries the reasoning): two shards on ubuntu and windows, eight
-        # on macos - the macOS leg is the slowest and its jobs die at a
-        # hard 15-minute ceiling (run 51325215719 cancelled the
-        # three-shard legs at exactly 15:00, and run 51352633350
-        # cancelled all five at exactly 15:00 - the wall times are the
-        # platform's own job limit, not the workflow's), so the split
-        # follows the budget: each macOS job must fit install plus
-        # tests inside 15 minutes, and the pip cache plus the finer
-        # split carry that.  Shards 2-7 run on macos only.
-        shard: [0, 1, 2, 3, 4, 5, 6, 7]
-        exclude:
-          - os: ubuntu-24.04
-            shard: 2
-          - os: ubuntu-24.04
-            shard: 3
-          - os: ubuntu-24.04
-            shard: 4
-          - os: ubuntu-24.04
-            shard: 5
-          - os: ubuntu-24.04
-            shard: 6
-          - os: ubuntu-24.04
-            shard: 7
-          - os: windows-latest
-            shard: 2
-          - os: windows-latest
-            shard: 3
-          - os: windows-latest
-            shard: 4
-          - os: windows-latest
-            shard: 5
-          - os: windows-latest
-            shard: 6
-          - os: windows-latest
-            shard: 7
+        # the suite runs as per-file shards (the Run tests step carries
+        # the reasoning): two shards on every OS.  2.41.0's wider macOS
+        # splits died on the hosted runner pool, not on the test clock:
+        # the three-shard legs (run 51325215719) and the five-shard legs
+        # (run 51352633350) were all cancelled at exactly 15:00, and the
+        # eight-shard split (run 51393662457) lost six of its eight
+        # macOS legs to "The job was not acquired by Runner of type
+        # hosted even after multiple attempts" while the two legs that
+        # did get a runner finished their 13-14 test files in about
+        # three minutes.  GitHub flags the pool itself ("jobs targeting
+        # macOS arm64 runners may experience longer queue times"), so
+        # the macOS leg asks the pool for two runners instead of five
+        # or eight: each job carries half the suite, the pip cache
+        # keeps the install short, and the whole run fits the job's
+        # own timeout above.
+        shard: [0, 1]
         # no lower-floor leg: the tree requires Python >=3.10 (pyproject)
         # and pip refuses the tree on 3.9 before a single test - a 3.9
         # leg cannot even install, so the matrix stays the three release
@@ -156,11 +141,10 @@ jobs:
       - name: Run tests
         # 2.41.0: the suite splits into per-OS shards and every test
         # file runs in its own pytest process - a file's shard is its
-        # position in the sorted test-file list alone.  One job per OS
-        # ran the whole suite in one process and outgrew the macOS job
-        # ceiling (the whole-suite run measured 20.2 minutes there; the
-        # macOS legs were cancelled at exactly 15), so each OS keeps the
-        # whole coverage across smaller jobs.  The per-file process is
+        # position in the sorted test-file list alone.  The one-job
+        # whole-suite run spent 20.2 minutes on the macOS leg alone,
+        # so each OS keeps the whole coverage across smaller jobs.  The
+        # per-file process is
         # the run 51325215719 isolation move for the ubuntu leg too: its
         # one-process shard died in a segmentation fault pages after
         # the property panel's test - a fresh interpreter per file
@@ -171,26 +155,31 @@ jobs:
         # no file can fall out of every shard.  The per-test ceiling
         # turns a stuck test into a red failure that names the test and
         # dumps the stacks, instead of a silent cancellation.
-        # 2.41.0 (run 51352633350): five macOS shards still died at
-        # exactly 15:00, every one of them - the per-file interpreter
-        # restarts and the cold pip install ate the budget the three-
-        # shard split once fit, so the macOS leg takes eight shards
-        # (13-14 files each) and the pip download cache takes the
-        # re-download out of every job after the first.
+        # 2.41.0 (run 51393662457): the runner queue, not the tests, ate
+        # the macOS wall time - the eight-shard split asked the hosted
+        # arm64 pool for eight runners at once, six legs never acquired
+        # one, and the two legs that did finished their 13-14 files in
+        # about three minutes.  Every OS rides two shards again, so the
+        # macOS leg asks the pool for two runners, and the per-file
+        # seconds printed after each pytest call keep each shard's own
+        # spend visible in the log for the next split discussion.
         shell: python
         run: |
-          import glob, os, subprocess, sys
+          import glob, os, subprocess, sys, time
           files = sorted(glob.glob("tests/test_*.py"))
           shard = int(os.environ["TEST_SHARD"])
-          shards = 8 if sys.platform == "darwin" else 2
+          shards = 2
           mine = [f for i, f in enumerate(files) if i % shards == shard]
           print("shard %d of %d: %d of %d test files"
                 % (shard + 1, shards, len(mine), len(files)))
           bad = []
           for f in mine:
+            started = time.monotonic()
             rc = subprocess.call(
                 [sys.executable, "-m", "pytest", "-v", "--timeout=480",
                  "--durations=25", f])
+            print("file %s: exit %d, %.1fs"
+                  % (f, rc, time.monotonic() - started), flush=True)
             if rc != 0:
               bad.append("%s (exit %d)" % (f, rc))
           if bad:
