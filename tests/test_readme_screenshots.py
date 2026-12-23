@@ -34,7 +34,10 @@ EXPECTED = {SHOTS + f"{key}-{lang}.png"
                         # 2.40.0: the property screens (the plan rides
                         # the docs page too)
                         "editor-properties", "explore-properties-page",
-                        "props-plan")
+                        "props-plan",
+                        # 2.41.0: the diagram preview over the fictional
+                        # diagram note
+                        "editor-diagram")
             for lang in ("ja", "en")}
 
 # one image may weigh at most this much (a README page stays light)

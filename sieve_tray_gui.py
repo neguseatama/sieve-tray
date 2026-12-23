@@ -4940,7 +4940,8 @@ class PreviewWorker(QObject):
     failed = Signal(str)
 
     def __init__(self, relpath, text, link_states, *, math=False,
-                 footnotes=False, theme=None, lang="ja", scale=1.0):
+                 footnotes=False, theme=None, lang="ja", scale=1.0,
+                 math_unicode_only=False):
         super().__init__()
         self.relpath = relpath
         self.text = text
@@ -4957,6 +4958,10 @@ class PreviewWorker(QObject):
         # the canvas size through it)
         self.lang = lang
         self.scale = float(scale)
+        # v2.41.0: the surface's own math mode - the MathML-less
+        # surface keeps the Unicode pass only (the verbatim elements
+        # stay verbatim)
+        self.math_unicode_only = bool(math_unicode_only)
 
     def run(self):
         try:
@@ -4966,7 +4971,8 @@ class PreviewWorker(QObject):
                                         footnotes=self.footnotes,
                                         theme=self.theme,
                                         lang=self.lang,
-                                        scale=self.scale)
+                                        scale=self.scale,
+                                        math_unicode_only=self.math_unicode_only)
             self.finished.emit((self.relpath, self.text, out,
                                 threading.get_ident()))
         except Exception as e:
@@ -14954,14 +14960,19 @@ class EditorPage(QScrollArea):
         # word - the light render hands no word at all
         theme = editor.preview_dark_word() if self._scheme == "dark" \
             else None
+        # v2.41.0: the math choice rides both surfaces - the offline
+        # viewer carries the MathML pass, the MathML-less surface keeps
+        # the Unicode pass only (the converted formulas show as their
+        # own characters on both)
         self._start_preview_worker(
             PreviewWorker(widget.relpath, text, link_states,
-                          math=self._preview_math
-                          and self.preview_pane.renders_math(),
+                          math=self._preview_math,
                           footnotes=footnotes,
                           theme=theme,
                           lang=self._lang,
-                          scale=self.preview_pane.devicePixelRatioF()))
+                          scale=self.preview_pane.devicePixelRatioF(),
+                          math_unicode_only=not
+                          self.preview_pane.renders_math()))
 
     def _start_preview_worker(self, worker):
         """One render at a time, the index thread's guard (a still

@@ -142,6 +142,15 @@ HELP_INTENTS = (
     {"id": "find_property_variants", "page": "explore_notes",
      "ja": "プロパティの表記ゆれを探したい",
      "en": "Find the spelling variants of a property"},
+    # 2.41.0 (the diagrams and the math in the write screen; the cards
+    # point at the write screen - the fences and the formulas are the
+    # note's own body, and the 図と数式 chapter answers the searches)
+    {"id": "draw_diagram", "page": "editor",
+     "ja": "図を描きたい",
+     "en": "Draw a diagram"},
+    {"id": "write_math", "page": "editor",
+     "ja": "数式を書きたい",
+     "en": "Write math"},
 )
 
 # the section head of the manual's chapters: the ``##`` lines carry
@@ -256,11 +265,17 @@ def _question_lane(question, locale) -> "_Lane":
     ASCII letters and digits that carries more than one word; every
     other question (the Japanese screen's questions, one-word lookups
     like an acronym, anything with non-ASCII letters) runs the
-    character-pair lane."""
+    character-pair lane.  A folded question of exactly one non-ASCII
+    character runs the pair lane's own single-character form (2.41.0):
+    the pairs cannot exist, so the one character matches by its own
+    membership and the floor needs its one unit (a screen word like 図
+    reaches the chapter that names it)."""
     english = (str(locale).strip().lower() == "en"
                and _is_english_question(question)
                and len(_word_units(question)) > 1)
-    return _Lane(english)
+    compact = "".join(question.split())
+    single = (not english and len(compact) == 1)
+    return _Lane(english, single=single)
 
 
 class _Lane:
@@ -269,14 +284,19 @@ class _Lane:
     (the default, and every question with non-ASCII letters) cuts
     character pairs; the word lane (a folded question of ASCII letters
     and digits) matches question words against the manual words that
-    start with them."""
+    start with them; the single-character form matches the one
+    character by its own membership."""
 
-    def __init__(self, english):
+    def __init__(self, english, single=False):
         self.english = bool(english)
+        self.single = bool(single)
 
     def question_set(self, question) -> frozenset:
         if self.english:
             return _word_units(question)
+        if self.single:
+            compact = "".join(question.split())
+            return frozenset(compact)
         return _char_grams(question)
 
     def text_set(self, text) -> frozenset:
@@ -293,6 +313,10 @@ class _Lane:
             units = _HELP_EN_CHARS.findall(_match_key(text))
             return sum(1 for unit in set(qset)
                        if any(u.startswith(unit) for u in units))
+        if self.single:
+            compact = "".join(_match_key(text).split())
+            char = next(iter(set(qset)))
+            return 1 if char in compact else 0
         return len(qset & self.text_set(text))
 
     @property
@@ -309,6 +333,10 @@ class _Lane:
 
     @property
     def min_hits(self) -> int:
+        if self.single:
+            # the one character is the whole question - its own match
+            # is the floor (the pair lane's two units cannot exist)
+            return 1
         return HELP_EN_MIN_HITS if self.english else HELP_MIN_HITS
 
 

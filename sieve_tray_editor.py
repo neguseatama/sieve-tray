@@ -1475,12 +1475,14 @@ def _display_math_content(lines):
             + "\n" + lines[-1][:-2])
 
 
-def _inline_math_substitute(match):
+def _inline_math_substitute(match, unicode_only=False):
     """The inline element with the formula's own Unicode text (the
     engine's ``latex_to_unicode`` converts the simple expressions, the
     display keeps the formula's characters and never the code), or the
     engine's MathML, or the element itself when the engine refuses the
-    formula (the verbatim text the plain preview shows)."""
+    formula (the verbatim text the plain preview shows).  With
+    ``unicode_only`` the conversion stops after the Unicode pass - the
+    surface without MathML keeps the verbatim element."""
     raw = html.unescape(match.group(1))
     if not (raw.startswith("$") and raw.endswith("$") and len(raw) >= 2):
         return match.group(0)
@@ -1488,18 +1490,21 @@ def _inline_math_substitute(match):
     if fallback.get("state") == "converted" and fallback.get("text"):
         return ('<code class="preview-math-inline">%s</code>'
                 % _escaped(fallback["text"]))
+    if unicode_only:
+        return match.group(0)
     result = sieve_notes.latex_to_mathml(raw[1:-1])
     if result.get("state") == "rendered" and result.get("mathml"):
         return result["mathml"]
     return match.group(0)
 
 
-def _block_math_substitute(match):
+def _block_math_substitute(match, unicode_only=False):
     """The math block element wrapped as the block div - with the
     formula's own Unicode text when the engine's ``latex_to_unicode``
     converts it, with the engine's display MathML when the engine
     renders the formula; every other block keeps the verbatim
-    element."""
+    element.  With ``unicode_only`` the conversion stops after the
+    Unicode pass."""
     raw = html.unescape(match.group(1))
     content = _display_math_content(raw.split("\n"))
     if content is None:
@@ -1508,22 +1513,29 @@ def _block_math_substitute(match):
     if fallback.get("state") == "converted" and fallback.get("text"):
         return ('<div class="preview-math-block">%s</div>'
                 % _escaped(fallback["text"]))
+    if unicode_only:
+        return match.group(0)
     result = sieve_notes.latex_to_mathml(content.strip(), display=True)
     if result.get("state") == "rendered" and result.get("mathml"):
         return '<div class="preview-math-block">%s</div>' % result["mathml"]
     return match.group(0)
 
 
-def _replace_math(doc):
+def _replace_math(doc, unicode_only=False):
     """The document with the rendered math elements swapped for the
     engine's MathML - the conversion rides the engine's own function
-    alone; nothing here reads or rewrites LaTeX."""
-    doc = _MATH_INLINE_RE.sub(_inline_math_substitute, doc)
-    return _MATH_BLOCK_RE.sub(_block_math_substitute, doc)
+    alone; nothing here reads or rewrites LaTeX.  With
+    ``unicode_only`` the swap stops after the Unicode pass (the
+    MathML-less surface keeps the verbatim elements)."""
+    doc = _MATH_INLINE_RE.sub(
+        lambda m: _inline_math_substitute(m, unicode_only), doc)
+    return _MATH_BLOCK_RE.sub(
+        lambda m: _block_math_substitute(m, unicode_only), doc)
 
 
 def render_preview(text, link_states, *, math=False, footnotes=False,
-                   theme=None, lang="ja", scale=1.0):
+                   theme=None, lang="ja", scale=1.0,
+                   math_unicode_only=False):
     """The read-only preview of one buffer: ``{"html", "links",
     "headings", "diagrams", "images", "math_notes"}``.  ``html`` is a
     full document built from the engine's block tree (headings,
@@ -1765,7 +1777,7 @@ def render_preview(text, link_states, *, math=False, footnotes=False,
            % (sheet + extra_css,
               "".join(body)))
     if math:
-        doc = _replace_math(doc)
+        doc = _replace_math(doc, unicode_only=math_unicode_only)
     return {"html": doc, "links": links, "headings": headings,
             "diagrams": diagram_records, "images": diagram_images,
             "math_notes": math_notes}

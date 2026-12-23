@@ -62,6 +62,14 @@ xattr -dr com.apple.quarantine /Applications/SieveTray.app
 数式の描画がひと目でわかります。`[[` と打つとノート名の候補が出ます。
 同梱テンプレートは 16 種あり、LaTeX 数式の 6 種が並びます。
 
+プレビューは、` ```mermaid ` の囲みを図（フローチャート）の絵にして
+出します。文字の色は画面の配色に合わせます。プレビューの幅より広い図は、
+横にスクロールします。図の下の行から、描いていない行の一覧と、その図の
+SVG の保存ができます。`$…$` の数式は、変換できる式をその文字（`α` など）
+で出します。挿入メニューの「図（フローチャート）」で、囲みを 1 回の
+取り消しで入れられます。書き出しの「図を絵にして入れる」をオンにすると、
+書き出される HTML や電子書籍に、描いた図が入ります（スライドは対応外です）。
+
 ノートの先頭のメタデータ（プロパティ）は、**プロパティ欄**で型に
 合わせた入力で編集できます。文字列・数値・真偽値・日付・リストを
 1 行ずつ編集し、1 回の操作が取り消し 1 回ぶんになります。保存の前に、
@@ -92,6 +100,8 @@ xattr -dr com.apple.quarantine /Applications/SieveTray.app
 
 ![プレビューを隣に出したノートを書く画面](https://raw.githubusercontent.com/neguseatama/sieve-tray/main/docs/screenshots/editor-preview-ja.png)
 
+![図のプレビューのあるノートを書く画面](https://raw.githubusercontent.com/neguseatama/sieve-tray/main/docs/screenshots/editor-diagram-ja.png)
+
 ![プロパティ欄のあるノートを書く画面](https://raw.githubusercontent.com/neguseatama/sieve-tray/main/docs/screenshots/editor-properties-ja.png)
 
 ![ノートを探すのプロパティ](https://raw.githubusercontent.com/neguseatama/sieve-tray/main/docs/screenshots/explore-properties-page-ja.png)
@@ -103,6 +113,7 @@ xattr -dr com.apple.quarantine /Applications/SieveTray.app
 - [ノートを書く画面](https://github.com/neguseatama/sieve-tray/blob/main/docs/editor-page.md)
 - [ノートを見る画面](https://github.com/neguseatama/sieve-tray/blob/main/docs/notes-page.md)
 - [プロパティ](https://github.com/neguseatama/sieve-tray/blob/main/docs/properties.md)
+- [図と数式](https://github.com/neguseatama/sieve-tray/blob/main/docs/diagrams-and-math.md)
 - [ノートを探す画面](https://github.com/neguseatama/sieve-tray/blob/main/docs/explore-notes.md)
 - [書き出しのページ](https://github.com/neguseatama/sieve-tray/blob/main/docs/export-page.md)
 - [スライドのページ](https://github.com/neguseatama/sieve-tray/blob/main/docs/slides-page.md)

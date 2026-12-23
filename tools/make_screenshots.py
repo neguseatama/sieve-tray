@@ -111,6 +111,32 @@ def build_workdir():
         "\n"
         "表記ゆれの表示の撮影用の架空のノートです。\n",
         encoding="utf-8")
+    # 2.41.0: the diagram and math preview shoots one fictional note
+    # (the fence and the formulas carry no real names and no paths)
+    (WORKDIR / "notes" / "企画の流れ.md").write_text(
+        "# 企画の流れ\n"
+        "\n"
+        "画面の撮影用の架空のノートです。\n"
+        "\n"
+        "```mermaid\n"
+        "flowchart LR\n"
+        "A[草案] --> B{確認}\n"
+        "B -->|はい| C(公開)\n"
+        "B -->|いいえ| D[手直し]\n"
+        "D --> A\n"
+        "```\n"
+        "\n"
+        "進捗は $\\alpha+\\beta$ の形で記録します。\n"
+        "\n"
+        "```mermaid\n"
+        "graph TD\n"
+        "A --> B\n"
+        "subgraph S\n"
+        "B --> C\n"
+        "end\n"
+        "style A fill:#f00\n"
+        "```\n",
+        encoding="utf-8")
     shutil.copytree(REPO / "samples" / "office", WORKDIR / "office")
     shutil.copytree(REPO / "samples" / "gate", WORKDIR / "gate-in")
     shutil.copytree(REPO / "samples" / "note_templates", WORKDIR / "rename-in")
@@ -237,6 +263,40 @@ def _office_dialog(app, win, lang, rows):
     dialog.close()
     dialog.deleteLater()
     return pix
+
+
+def _shoot_diagram(lang, out_dir, app):
+    """The 2.41.0 diagram preview shot, on its own window: the pane
+    rides the QTextBrowser surface here (the offscreen compositor
+    draws the WebEngine pages too late for the grab), the same markup
+    the offline viewer shows, the figures rasterized by the pane
+    itself."""
+    import sieve_tray_viewer
+    real_available = sieve_tray_viewer.available
+    sieve_tray_viewer.available = lambda: False
+    try:
+        from PySide6.QtWidgets import QApplication
+        import sieve_tray_gui as gui
+        from sieve_tray_storage import Storage
+        win = gui.MainWindow(storage=Storage(str(WORKDIR / "history.db")),
+                             lang=lang)
+        win.show()
+        win._select_page("editor")
+        app.processEvents()
+        page = win.editor_page
+        page._set_vault(WORKDIR / "notes")
+        page.open_note_relpath("企画の流れ.md")
+        page._act_preview_side.trigger()
+        ok = _pump(app, lambda: len(page.preview_pane._diagrams) == 2)
+        if not ok:
+            raise SystemExit("the figures never drew (%s)" % lang)
+        _pump(app, lambda: True, limit=10)
+        pix = win.pages.currentWidget().grab()
+        _save(pix, out_dir, "editor-diagram", lang)
+        page.shutdown_thread()
+        win.close()
+    finally:
+        sieve_tray_viewer.available = real_available
 
 
 def shoot(lang, out_dir, app):
@@ -435,9 +495,6 @@ def shoot(lang, out_dir, app):
     _pump(app, lambda: editor_page.preview_pane._links)
     pix = win.pages.currentWidget().grab()
     _save(pix, out_dir, "editor-preview", lang)
-
-    # -- 2.40.0: the property panel over the fictional property note
-    # (the preview goes back off first, the extra tab closes after)
     editor_page._act_preview_off.trigger()
     editor_page.open_note_relpath("企画メモ.md")
     ok = _pump(app, lambda: editor_page.tabs.count() == 2)
@@ -533,6 +590,7 @@ def main(argv):
     for lang in ("ja", "en"):
         print("== %s ==" % lang)
         shoot(lang, out_dir, app)
+        _shoot_diagram(lang, out_dir, app)
     return 0
 
 

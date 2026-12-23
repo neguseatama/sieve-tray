@@ -824,7 +824,13 @@ def test_pane_fallback_keeps_the_previous_preview(tmp_path, monkeypatch):
         assert pane.browser is not None
         html = pane.browser.toHtml()
         assert 'href="使い方"' in html
-        assert "preview-math-block" not in html
+        # 2.41.0: the MathML-less surface keeps the unicode pass - the
+        # converted formulas show their own characters (the toHtml
+        # rewrite drops the classes, the plain text carries the values)
+        plain = pane.browser.toPlainText()
+        assert "a/b" in plain
+        assert "$$" not in plain
+        assert "x²" in plain
         # the anchor path reports the same entry it always did
         from PySide6.QtCore import QUrl
         hits = []
