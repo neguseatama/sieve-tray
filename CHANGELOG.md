@@ -1,5 +1,37 @@
 # Changelog
 
+## [2.41.0] - 2026-12-23
+
+### Added
+- The preview draws the mermaid fences as the engine's own SVG
+  pictures: the text color rides the light and the dark sheets, the
+  image's size carries the screen's scale, a wide diagram scrolls
+  sideways, and the note line under a figure opens the list of the
+  lines it did not draw and saves that figure's SVG. A diagram the
+  engine refused keeps the code form with its reason's own name and
+  the note line. The insert menu places the diagram fence at the caret
+  in one undo step, and the formulas the engine's unicode conversion
+  covers show as their own characters, with one note line for the
+  formulas the export keeps as code.
+- The HTML, the site and the book exports carry the Include the
+  diagrams as pictures choice (on by default, one saved value): the
+  fences export as the drawn figures, the slides lane shows the choice
+  disabled with its one-line reason, and the result tables name the
+  failed diagrams with the error words' own names. The notes page's
+  checks gain the diagram and the math kinds (the engine's own
+  diagnose words) with the notes and the lines.
+- The manual gains the 図と数式 / Diagrams and math chapter in both
+  languages, the purpose cards carry 図を描きたい / Draw a diagram and
+  数式を書きたい / Write math, and docs/diagrams-and-math.md carries the
+  flows, the closed vocabularies and the measured examples.
+
+### Changed
+- The Sieve Notes floor rose to 0.29.0 - the release the request names
+  as the start condition: the per-document diagram marker ids (the
+  book's chapters keep their arrow ids unique) and the wider math set.
+- The help's single-character questions (図) reach the chapter that
+  names them - the pair lane's own one-character form.
+
 ## [2.40.0] - 2026-12-22
 
 ### Added

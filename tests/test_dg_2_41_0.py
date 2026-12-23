@@ -260,7 +260,7 @@ def test_dg_t08_the_chapter_and_the_cards_register():
     for chapters in (ja, en):
         chapter = chapters["diagrams_math"]
         assert chapter["page"] == ""  # the standalone chapter's shape
-        assert chapter["order"] == 35
+        assert chapter["order"] == 36
     assert ja["diagrams_math"]["title"] == "図と数式"
     assert en["diagrams_math"]["title"] == "Diagrams and math"
     intents = {i["id"]: i for i in help_mod.HELP_INTENTS}
