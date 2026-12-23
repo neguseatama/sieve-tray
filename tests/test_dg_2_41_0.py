@@ -461,7 +461,10 @@ def test_dg_t15_the_history_carries_no_bodies(tmp_path):
             QFileDialog.getExistingDirectory = real_dir
         # the preview ran too (the records carry the diagram)
         page._act_preview_side.trigger()
-        assert _pump(lambda: len(page.preview_pane._diagrams) == 1)
+        # the t18 first-render shape: the same 6000-call budget (the
+        # mermaid pass rides the first render on the loaded runner)
+        assert _pump(lambda: len(page.preview_pane._diagrams) == 1,
+                     limit=6000)
     finally:
         page.shutdown_thread()
         win.close()
@@ -547,7 +550,12 @@ def test_dg_t18_the_scheme_redraws_and_the_save_writes_the_svg(tmp_path):
         page._set_vault(_diagram_vault(tmp_path / "vault"))
         page.open_note_relpath("b.md")
         page._act_preview_side.trigger()
-        assert _pump(lambda: len(page.preview_pane._diagrams) == 1)
+        # the first render carries the whole mermaid pass (the windows
+        # runner lost this pump's 2000-call ceiling to it, run
+        # 51302988256) - the redraw pump below already rides 6000, so
+        # the first one waits on the same budget
+        assert _pump(lambda: len(page.preview_pane._diagrams) == 1,
+                     limit=6000)
         light_svg = page.preview_pane.diagram_svg(1)
         assert editor.PREVIEW_TEXT_COLORS["light"] in light_svg
         assert "currentColor" not in light_svg
@@ -686,6 +694,10 @@ def test_dg_t21_the_installed_wheel_answers_the_values(tmp_path, \
     py = str(venv_dir / ("Scripts" if os.name == "nt" else "bin") / ("python.exe" if os.name == "nt" else "python"))
     env = dict(os.environ)
     env["PIP_DISABLE_PIP_VERSION_CHECK"] = "1"
+    # the child's own stdio rides utf-8 (the windows console defaults
+    # to cp1252 and the json answer carries the Japanese insert text -
+    # the print died in UnicodeEncodeError, run 51302988256)
+    env["PYTHONIOENCODING"] = "utf-8"
     proc = subprocess.run(
         [py, "-m", "pip", "install", "--no-cache-dir", "--quiet",
          "wheel", "setuptools"],
