@@ -511,7 +511,7 @@ def test_ma_t15_wheel_requires_dist_gate(ma_wheel_path):
     # 0.25.0 (2.35.0, the engine's own drawn defaults) and then to
     # 0.26.0 (2.36.0, the engine's shortest-path link) and the lens
     # floor moved to 0.25.0 (2.33.0); the other floors stay
-    assert str(reqs_mod.Requirement("sieve-notes>=0.27.0")) in normalized
+    assert str(reqs_mod.Requirement("sieve-notes>=0.29.0")) in normalized
     for floor in ("sieve-lens[pdf,html-css-full]>=0.26.0",
                   "sieve-scope>=1.5.0", "sieve-referee>=1.7.0",
                   "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"):

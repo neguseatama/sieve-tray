@@ -697,9 +697,10 @@ def test_pv_t06_update_decision(tmp_path, monkeypatch):
     real_render = editor.render_preview
 
     def _recording_render(text, states, *, math=False, footnotes=False,
-                                theme=None):
+                                theme=None, **kwargs):
         ran_in.append(threading.get_ident())
-        return real_render(text, states, math=math, footnotes=footnotes)
+        return real_render(text, states, math=math, footnotes=footnotes,
+                           **kwargs)
 
     monkeypatch.setattr(editor, "render_preview", _recording_render)
     main_ident = threading.get_ident()

@@ -2599,6 +2599,32 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "math_reason_macro_recursion": "a macro calls itself",
         "math_reason_empty": "the formula is empty",
         "math_reason_command": "{name} ({command})",
+        # the export's own choice (the editor lane, the site lane and
+        # the book lane; the slides lane shows the item disabled with
+        # its one-line reason) and the notes page's two new checks (the
+        # engine's own DIAGNOSE_CHECKS words) with their counts rows
+        "diagram_export_cb": "Include the diagrams as pictures",
+        "diagram_export_tooltip": "On, the mermaid fences export as the "
+                                  "drawn SVG figures. Off, the fences "
+                                  "stay code.",
+        "diagrams_slides_unavailable": "The slides export cannot include "
+                                       "the diagrams as pictures (the "
+                                       "slides export takes no diagrams "
+                                       "argument).",
+        "diagram_failed": "Diagrams not drawn",
+        "notes_check_mermaid": "Diagram checks",
+        "notes_check_mermaid_tooltip": "Looks for the diagram syntax "
+                                       "errors and the unsupported "
+                                       "constructs.",
+        "notes_check_math": "Math checks",
+        "notes_check_math_tooltip": "Looks for the formulas the export "
+                                    "keeps as code.",
+        "notes_kind_mermaid_syntax_error": "Diagram syntax error "
+                                           "(mermaid_syntax_error)",
+        "notes_kind_mermaid_unsupported": "Diagram construct without "
+                                          "support (mermaid_unsupported)",
+        "notes_kind_math_not_rendered": "Formula the export keeps as "
+                                        "code (math_not_rendered)",
     },
     "ja": {
         "window_title": "Sieve Tray",
@@ -4946,6 +4972,28 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "math_reason_macro_recursion": "マクロが自分自身を呼んでいます",
         "math_reason_empty": "式が空です",
         "math_reason_command": "{name}（{command}）",
+        # 書き出しの選択（エディタ・サイト・電子書籍の 3 つの行。スライド
+        # の行は、理由を 1 行つけて無効で示す）と、ノートを見るの点検に
+        # 加わる 2 つの種類（エンジンの DIAGNOSE_CHECKS の語）と件数の行。
+        "diagram_export_cb": "図を絵にして入れる",
+        "diagram_export_tooltip": "オンで、mermaid の囲みを描いた SVG の"
+                                  "図に入れて書き出します。オフは、囲みを"
+                                  "コードのまま書き出します。",
+        "diagrams_slides_unavailable": "スライドの書き出しは、図を絵にして"
+                                       "入れられません（スライドの書き出しが"
+                                       "図に対応していません）。",
+        "diagram_failed": "描けなかった図",
+        "notes_check_mermaid": "図の点検",
+        "notes_check_mermaid_tooltip": "図の書き方の誤りと、対応していない"
+                                       "構文を探します。",
+        "notes_check_math": "数式の点検",
+        "notes_check_math_tooltip": "書き出しでコードのまま出る式を探します。",
+        "notes_kind_mermaid_syntax_error": "図の書き方の誤り "
+                                           "(mermaid_syntax_error)",
+        "notes_kind_mermaid_unsupported": "対応していない図の構文 "
+                                          "(mermaid_unsupported)",
+        "notes_kind_math_not_rendered": "書き出しでコードのまま出る式 "
+                                        "(math_not_rendered)",
     },
 }
 

@@ -20,6 +20,10 @@ from pathlib import Path
 
 import sieve_notes
 
+# 2.41.0: the failed-diagram rows (the same shaping layer the site lane
+# rides)
+import sieve_tray_diagrams as diagrams_model
+
 from sieve_tray_export_html import (footnote_rows, footnotes_draw_word,
                                     highlight_default_word, highlight_rows,
                                     math_rows)
@@ -112,6 +116,11 @@ def result_rows(result, tr_fn=None):
     for w in sieve_notes.EXPORT_SITE_EMBED_STATES:
         rows.append((embed_state_key(w), embeds.get(w)))
     rows.extend(math_rows(result.get("math")))
+    # v2.41.0: the failed-diagram counts ride the same place - the
+    # engine's own error words with the counts the book's chapters
+    # carry (an all-clear book or a call without the diagrams choice
+    # adds no row)
+    rows.extend(diagrams_model.diagram_rows(result.get("diagram_counts")))
     rows.extend(footnote_rows(result.get("footnotes")))
     rows.extend(highlight_rows(result.get("highlight"), tr_fn))
     cover = result.get("cover")
@@ -134,7 +143,7 @@ def result_rows(result, tr_fn=None):
 def call_args(math_on, aliases_on, title="", *, footnotes=False,
               highlight=None, author="", description="", cover="",
               publisher="", rights="", component=False, where_lines=(),
-              exclude_lines=()):
+              exclude_lines=(), diagrams_on=False):
     """The engine call arguments of the book's own choices: the math
     render flag, the alias resolution flag and the book title - every
     off or empty choice hands no argument at all (the engine's own
@@ -159,6 +168,8 @@ def call_args(math_on, aliases_on, title="", *, footnotes=False,
         extra["math"] = "mathml"
     if aliases_on:
         extra["aliases"] = True
+    if diagrams_on:
+        extra["diagrams"] = True
     if title and str(title).strip():
         extra["title"] = str(title).strip()
     if footnotes:

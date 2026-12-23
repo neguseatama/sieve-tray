@@ -4891,6 +4891,42 @@ class PropsFindingsWorker(QObject):
             self.failed.emit(f"{type(e).__name__}: {e}")
 
 
+def _write_svg_file(path, svg):
+    """One figure's SVG to the picked place (2.41.0's save line): the
+    utf-8 text outside every vault.  True when the file landed, False
+    when the place refused - the caller carries the quiet wording."""
+    try:
+        Path(path).write_text(svg, encoding="utf-8")
+        return True
+    except OSError:
+        return False
+
+
+def _attach_diagram_counts(extra, vault, result, epub_path=None):
+    """The 2.41.0 failed-diagram counts of one export run: the covered
+    notes come off the return value alone (the one note's path, the
+    site's file list, the book's own chapter listing), the counts ride
+    the engine's own diagnose findings (the mermaid check) filtered to
+    them.  A call without the diagrams choice, a refused run and a
+    scan failure all leave the return untouched (the rows stay out).
+    Runs on the worker thread only - the scan reads the vault and the
+    engine, never a widget."""
+    try:
+        if not isinstance(extra, dict) or not extra.get("diagrams"):
+            return
+        if not isinstance(result, dict) or result.get("error") is not None:
+            return
+        covered = diagrams_model.covered_note_rels(vault, result,
+                                                   epub_path=epub_path)
+        if not covered:
+            return
+        counts = diagrams_model.diagram_export_counts(vault, covered)
+        if counts is not None:
+            result["diagram_counts"] = counts
+    except Exception:
+        pass
+
+
 class PreviewWorker(QObject):
     """render_preview on a worker thread (2.10.0): the screen never
     waits on the rendering, the pane keeps its last document until the
@@ -4986,6 +5022,7 @@ class RenameWorker(QObject):
                 result = sieve_notes.export_html(
                     self.vault, self.note, self.out_dir,
                     on_exists=self.on_exists, **self.extra)
+                _attach_diagram_counts(self.extra, self.vault, result)
             else:
                 raise ValueError(f"unknown editor job: {self.job}")
             self.finished.emit((self.job, result))
@@ -5042,6 +5079,7 @@ class ExportWorker(QObject):
                     include_frontmatter=self.include_frontmatter,
                     copy_attachments=self.copy_attachments,
                     on_exists=self.on_exists, **self.extra)
+            _attach_diagram_counts(self.extra, self.vault, result)
             self.finished.emit((self.job, result))
         except Exception as e:
             self.failed.emit(f"{type(e).__name__}: {e}")
@@ -5139,6 +5177,8 @@ class EpubWorker(QObject):
                     lang=self.lang,
                     include_frontmatter=self.include_frontmatter,
                     on_exists=self.on_exists, **self.extra)
+            _attach_diagram_counts(self.extra, self.vault, result,
+                                   epub_path=self.out_path)
             self.finished.emit((self.job, result))
         except Exception as e:
             self.failed.emit(f"{type(e).__name__}: {e}")
@@ -7502,6 +7542,18 @@ class ExportSitePage(QScrollArea):
         params.addWidget(self.export_site_tag_pages_cb, 4, 4, 1, 2)
         params.addWidget(self.export_site_date_pages_cb, 5, 0, 1, 3)
         params.addWidget(self.export_site_footnotes_cb, 5, 3, 1, 3)
+        # v2.41.0: the diagram draw choice - one saved value shared by
+        # the site lane and the book lane (the checkbox stays the same
+        # across the format switch).  The choice starts on (the
+        # request's own default): an ON choice carries diagrams=True,
+        # an OFF choice hands no argument at all - the engine's own
+        # default keeps the plain run's bytes.  A changed choice voids
+        # the check like every other choice.
+        self.export_site_diagrams_cb = QCheckBox(
+            self._("diagram_export_cb"))
+        self.export_site_diagrams_cb.setToolTip(
+            self._("diagram_export_tooltip"))
+        params.addWidget(self.export_site_diagrams_cb, 7, 0, 1, 3)
         self._restore_theme_combo(self.export_site_theme_combo,
                                   "export_site_theme")
         self._restore_flag(self.export_site_aliases_cb,
@@ -7512,6 +7564,8 @@ class ExportSitePage(QScrollArea):
                            "export_site_date_pages")
         self._restore_flag(self.export_site_footnotes_cb,
                            "export_footnotes")
+        self._restore_flag_on(self.export_site_diagrams_cb,
+                              "export_site_diagrams")
         # v2.27.0: the color-coding, the paper and the orientation
         # choices.  The color-coding words ride the engine's own
         # EXPORT_HIGHLIGHT (the combo starts on the engine's own
@@ -7591,7 +7645,8 @@ class ExportSitePage(QScrollArea):
                 (self.export_site_tag_pages_cb, "export_site_tag_pages"),
                 (self.export_site_date_pages_cb,
                  "export_site_date_pages"),
-                (self.export_site_footnotes_cb, "export_footnotes")):
+                (self.export_site_footnotes_cb, "export_footnotes"),
+                (self.export_site_diagrams_cb, "export_site_diagrams")):
             cb.toggled.connect(self._invalidate_preview)
             cb.toggled.connect(lambda on, k=key: self._store_flag(k, on))
         self.export_site_theme_combo.currentIndexChanged.connect(
@@ -7885,6 +7940,16 @@ class ExportSitePage(QScrollArea):
         if self.storage is not None:
             self.storage.set_setting(key, "1" if on else "0")
 
+    def _restore_flag_on(self, cb, key):
+        """The flag whose own default is on (a missing key reads on -
+        the 2.41.0 diagram choice's own shape)."""
+        if self.storage is None:
+            return
+        try:
+            cb.setChecked(self.storage.get_setting(key) != "0")
+        except Exception:
+            pass
+
     def _restore_theme_combo(self, combo, key):
         if self.storage is None:
             return
@@ -8090,6 +8155,7 @@ class ExportSitePage(QScrollArea):
                     self.export_site_aliases_cb.isChecked(),
                     self.export_epub_title_edit.text(),
                     footnotes=self.export_site_footnotes_cb.isChecked(),
+                    diagrams_on=self.export_site_diagrams_cb.isChecked(),
                     highlight=self.export_site_highlight_combo.currentData(),
                     author=self.export_epub_author_edit.text(),
                     description=self.export_epub_description_edit.text(),
@@ -8120,6 +8186,7 @@ class ExportSitePage(QScrollArea):
                 tag_pages=self.export_site_tag_pages_cb.isChecked(),
                 date_pages=self.export_site_date_pages_cb.isChecked(),
                 footnotes=self.export_site_footnotes_cb.isChecked(),
+                diagrams_on=self.export_site_diagrams_cb.isChecked(),
                 highlight=self.export_site_highlight_combo.currentData(),
                 paper=self.export_site_paper_combo.currentData(),
                 orientation=self.export_site_orientation_combo.currentData(),
@@ -8381,6 +8448,7 @@ class ExportSitePage(QScrollArea):
                     self.export_site_aliases_cb.isChecked(),
                     self.export_epub_title_edit.text(),
                     footnotes=self.export_site_footnotes_cb.isChecked(),
+                    diagrams_on=self.export_site_diagrams_cb.isChecked(),
                     highlight=self.export_site_highlight_combo.currentData(),
                     author=self.export_epub_author_edit.text(),
                     description=self.export_epub_description_edit.text(),
@@ -8408,6 +8476,7 @@ class ExportSitePage(QScrollArea):
                 tag_pages=self.export_site_tag_pages_cb.isChecked(),
                 date_pages=self.export_site_date_pages_cb.isChecked(),
                 footnotes=self.export_site_footnotes_cb.isChecked(),
+                diagrams_on=self.export_site_diagrams_cb.isChecked(),
                 highlight=self.export_site_highlight_combo.currentData(),
                 paper=self.export_site_paper_combo.currentData(),
                 orientation=self.export_site_orientation_combo.currentData(),
@@ -8573,6 +8642,17 @@ class SlidesPage(QScrollArea):
             self._("export_theme_tooltip"))
         self.slides_speaker_combo.setToolTip(
             self._("slides_speaker_tooltip"))
+        # v2.41.0: the diagram draw choice has no part in the slide
+        # deck (the engine's slides lane takes no diagrams argument) -
+        # the item shows disabled with its one-line reason
+        self.slides_diagrams_cb = QCheckBox(self._("diagram_export_cb"))
+        self.slides_diagrams_cb.setEnabled(False)
+        params.addWidget(self.slides_diagrams_cb, 3, 0)
+        self.slides_diagrams_note = QLabel(
+            self._("diagrams_slides_unavailable"))
+        self.slides_diagrams_note.setWordWrap(True)
+        self.slides_diagrams_note.setStyleSheet("color: #82898f;")
+        params.addWidget(self.slides_diagrams_note, 3, 1, 1, 3)
         layout.addLayout(params)
         self._restore_theme_combo(self.slides_theme_combo, "slides_theme")
         self.slides_aliases_cb.setChecked(self._stored_flag("slides_aliases"))
@@ -14961,7 +15041,10 @@ class EditorPage(QScrollArea):
     def _save_preview_svg(self, index):
         """The save line's own flow: the figure's colored SVG (the
         bytes the picture shows) to the picked place - an existing
-        file asks before the overwrite, the vault is never written."""
+        file asks before the overwrite, the vault is never written.
+        The write itself rides the module-level helper (the page's own
+        sources never write - the same rule the notes and the drafts
+        follow)."""
         from PySide6.QtWidgets import QFileDialog
         svg = self.preview_pane.diagram_svg(index)
         if not svg:
@@ -14971,10 +15054,9 @@ class EditorPage(QScrollArea):
             "diagram-%d.svg" % int(index), "SVG (*.svg)")
         if not path:
             return
-        try:
-            Path(path).write_text(svg, encoding="utf-8")
-        except OSError:
-            self._set_status(self._("diagram_save_failed"))
+        if _write_svg_file(path, svg):
+            return
+        self._set_status(self._("diagram_save_failed"))
 
     # ------------------------------------------------------------------
     # 2.10.0: the link navigation (the editor click, the context menu
@@ -15269,6 +15351,14 @@ class EditorPage(QScrollArea):
         self.html_footnotes_cb = QCheckBox(self._("footnotes_draw_cb"))
         self.html_footnotes_cb.setToolTip(self._("footnotes_draw_tooltip"))
         row.addWidget(self.html_footnotes_cb)
+        # v2.41.0: the diagram draw choice (default on - the request's
+        # own default; on carries diagrams=True, off hands no argument
+        # and the engine's own default keeps the plain run's bytes).
+        # The choice rides the settings and carries to the export, the
+        # browser check and the status rows.
+        self.html_diagrams_cb = QCheckBox(self._("diagram_export_cb"))
+        self.html_diagrams_cb.setToolTip(self._("diagram_export_tooltip"))
+        row.addWidget(self.html_diagrams_cb)
         # v2.18.0: the theme and the alias resolution (the theme words
         # ride the engine's own EXPORT_THEMES, the display names the
         # per-word keys; both start on the engine's own default and
@@ -15330,6 +15420,8 @@ class EditorPage(QScrollArea):
             self._stored_flag("editor_html_aliases"))
         self.html_footnotes_cb.setChecked(
             self._stored_flag("editor_html_footnotes"))
+        self.html_diagrams_cb.setChecked(
+            self._stored_flag_on("editor_html_diagrams"))
         self._restore_word_combo(self.html_highlight_combo,
                                  "editor_html_highlight",
                                  export_html_model.highlight_default_word())
@@ -15346,6 +15438,8 @@ class EditorPage(QScrollArea):
             lambda on: self._store_flag("editor_html_aliases", on))
         self.html_footnotes_cb.toggled.connect(
             lambda on: self._store_flag("editor_html_footnotes", on))
+        self.html_diagrams_cb.toggled.connect(
+            lambda on: self._store_flag("editor_html_diagrams", on))
         self.html_highlight_combo.currentIndexChanged.connect(
             lambda _i: self._store_combo_word(self.html_highlight_combo,
                                               "editor_html_highlight"))
@@ -15408,6 +15502,16 @@ class EditorPage(QScrollArea):
             return self.storage.get_setting(key) == "1"
         except Exception:
             return False
+
+    def _stored_flag_on(self, key):
+        """The flag whose own default is on (a missing key reads on -
+        the 2.41.0 diagram choice's own shape)."""
+        if self.storage is None:
+            return True
+        try:
+            return self.storage.get_setting(key) != "0"
+        except Exception:
+            return True
 
     def _store_flag(self, key, on):
         if self.storage is not None:
@@ -15892,6 +15996,7 @@ class EditorPage(QScrollArea):
                 theme=self.html_theme_combo.currentData(),
                 aliases=self.html_aliases_cb.isChecked(),
                 footnotes=self.html_footnotes_cb.isChecked(),
+                diagrams_on=self.html_diagrams_cb.isChecked(),
                 highlight=self.html_highlight_combo.currentData(),
                 paper=self.html_paper_combo.currentData(),
                 orientation=self.html_orientation_combo.currentData(),
@@ -15925,6 +16030,7 @@ class EditorPage(QScrollArea):
             theme=self.html_theme_combo.currentData(),
             aliases=self.html_aliases_cb.isChecked(),
             footnotes=self.html_footnotes_cb.isChecked(),
+            diagrams_on=self.html_diagrams_cb.isChecked(),
             highlight=self.html_highlight_combo.currentData(),
             paper=self.html_paper_combo.currentData(),
             orientation=self.html_orientation_combo.currentData(),
@@ -15947,6 +16053,12 @@ class EditorPage(QScrollArea):
         # math value, or an all-zero one, adds no line)
         for row_key, count in export_html_model.math_rows(
                 result.get("math")):
+            text += "\n" + self._(row_key) + ": " + str(count)
+        # v2.41.0: the failed-diagram counts ride the status too - the
+        # engine's own error words with the counts the covered notes
+        # carry (a call without the diagrams choice adds no line)
+        for row_key, count in diagrams_model.diagram_rows(
+                result.get("diagram_counts")):
             text += "\n" + self._(row_key) + ": " + str(count)
         # v2.16.0: the embed expansion counts ride the status too - the
         # function reads the return as-is, so a return without the
