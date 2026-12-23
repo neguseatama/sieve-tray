@@ -4891,6 +4891,54 @@ class PropsFindingsWorker(QObject):
             self.failed.emit(f"{type(e).__name__}: {e}")
 
 
+class PropsPanelWorker(QObject):
+    """The property panel's one lane (2.41.0, run 51352633350): the
+    vault's inventory + definition (the completion job) and the open
+    note's property findings (the findings job) run on this single
+    worker, one job at a time.  The page used to ride two lanes here -
+    the completion lane and the findings lane beside the index lane -
+    and the three-thread page died on the ubuntu runner with a native
+    crash pages after the property panel's own test (exit -11, the
+    faulting thread inside the interpreter's attribute machinery on a
+    lane's thread; this tree reproduces the same bus error when a test
+    repeats the three-lane page, and the one- and two-lane shapes run
+    clean).  The page therefore keeps the index lane's own thread count:
+    one index lane, one property lane, the jobs queued on the lane."""
+
+    finished = Signal(object)   # {"job": ..., "payload"/"error"}
+    failed = Signal(object)
+
+    def __init__(self, vault, job, relpath=None):
+        super().__init__()
+        self.vault = vault
+        self.job = job            # "completion" | "findings"
+        self.relpath = relpath
+
+    def run(self):
+        try:
+            if self.job == "completion":
+                inventory = properties_model.read_inventory(self.vault)
+                definition, _error = properties_model.read_definition(
+                    self.vault)
+                payload = properties_model.completion_model(
+                    inventory, definition)
+                self.finished.emit({"job": self.job,
+                                    "payload": payload})
+            elif self.job == "findings":
+                result = sieve_notes.diagnose_vault(self.vault,
+                                                    properties=True)
+                findings = [f for f in result.get("findings") or []
+                            if f.get("note") == self.relpath
+                            and str(f.get("kind", ""))
+                            .startswith("property_")]
+                self.finished.emit({"job": self.job, "payload": findings})
+            else:
+                raise ValueError(f"unknown property job: {self.job}")
+        except Exception as e:
+            self.failed.emit({"job": self.job,
+                              "error": f"{type(e).__name__}: {e}"})
+
+
 def _write_svg_file(path, svg):
     """One figure's SVG to the picked place (2.41.0's save line): the
     utf-8 text outside every vault.  True when the file landed, False
@@ -12984,7 +13032,12 @@ class EditorPage(QScrollArea):
         self._props_thread = None
         self._props_worker = None
         self._props_completion = {}
-        self._props_findings_thread = None
+        # 2.41.0 (run 51352633350): one property lane carries both jobs
+        # (the completion and the findings) - the second lane's thread
+        # rode beside the index lane and the three-thread page died on
+        # the ubuntu runner (the merged lane's comment lives on the
+        # PropsPanelWorker class)
+        self._props_pending_job = None
         # 2.40.0: the panel's lanes stop with the page's close - the
         # timers never start a worker past the shutdown
         self._props_active = True
@@ -13831,6 +13884,20 @@ class EditorPage(QScrollArea):
         self._fill_tree()
         if self.editor_stack.currentWidget() is not self.editor_pane:
             self.editor_stack.setCurrentWidget(self.editor_pane)
+        # 2.41.0 (run 51352633350): the first preview request can land
+        # while this lane still builds - the mode switch, the manual
+        # refresh and the debounce all ran their index guards, saw no
+        # index and returned, and nothing re-armed the render (the
+        # windows runner lost the redraw test's first preview exactly
+        # there: the pump waited on diagrams=[] with no render in
+        # flight, and the mode switch that dropped it never retries on
+        # its own).  The index landing is the latest point a visible
+        # pane can wait for, so the render the guards dropped runs
+        # here, once - the same call the mode switch would have made
+        # with the index present.
+        widget = self._current_editor()
+        if self._preview_mode != "off" and widget is not None:
+            self._run_preview_update(widget)
 
     def rebuild_index(self):
         if self._index is not None:
@@ -13850,7 +13917,7 @@ class EditorPage(QScrollArea):
             self._thread.quit()
             self._thread.wait(5000)
         # 2.40.0: the property panel's two lanes stop the same way
-        for thread_name in ("_props_thread", "_props_findings_thread",
+        for thread_name in ("_props_thread",
                             # 2.41.0 (run 51302988256): the three lanes
                             # that always rode their own guard but never
                             # rode the shutdown - the rename panel, the
@@ -13879,6 +13946,20 @@ class EditorPage(QScrollArea):
         if running:
             self._preview_thread.quit()
             self._preview_thread.wait(5000)
+        # 2.41.0 (run 51352633350): every lane's worker reference leaves
+        # here, while all the lanes are joined and the GUI thread is
+        # quiet.  The workers are parentless QObjects living on their
+        # lanes' threads; a Python-only reference meant their C++
+        # destruction rode whatever garbage collection reached the page
+        # next - sometimes pages into the following test, while another
+        # lane of the same shape was already running.  The ubuntu
+        # runner's property-panel death (the segfault at the next
+        # test's start, exit -11) is the shape this closes.
+        for worker_name in ("_worker", "_props_worker", "_preview_worker"):
+            try:
+                setattr(self, worker_name, None)
+            except RuntimeError:
+                pass  # the page's own wrapper is already gone
 
     # ------------------------------------------------------------------
     # the tree (the notes only, the attachments gray
@@ -16928,8 +17009,16 @@ class EditorPage(QScrollArea):
         dialog.exec()
 
     def _start_props_completion_worker(self):
-        """The vault's inventory + definition on one worker (the index
-        worker's own shape); the result feeds the rows' completion."""
+        """The vault's inventory + definition on the property lane (the
+        index worker's own shape); the result feeds the rows' completion."""
+        self._start_props_worker("completion")
+
+    def _start_props_worker(self, job, relpath=None):
+        """One property job on the one property lane (2.41.0, run
+        51352633350): a request that meets a busy lane waits as the
+        lane's pending job instead of being dropped - the old two-lane
+        shape dropped it silently, and the pending job runs the moment
+        the lane is quiet again."""
         if self._vault is None or not self._props_active:
             return
         try:
@@ -16938,18 +17027,53 @@ class EditorPage(QScrollArea):
         except RuntimeError:
             running = False
         if running:
-            return  # the lane is quiet - the next refresh rides it
+            self._props_pending_job = (job, relpath)
+            return
         self._props_thread = QThread(self)
-        self._props_worker = PropsCompletionWorker(self._vault)
+        self._props_worker = PropsPanelWorker(self._vault, job, relpath)
         worker = self._props_worker
         worker.moveToThread(self._props_thread)
         self._props_thread.started.connect(worker.run)
-        worker.finished.connect(self._on_props_completion_ready)
-        worker.failed.connect(self._on_props_completion_failed)
+        worker.finished.connect(self._on_props_worker_ready)
+        worker.failed.connect(self._on_props_worker_failed)
         worker.finished.connect(self._props_thread.quit)
         worker.failed.connect(self._props_thread.quit)
+        # the lane's own quiet moment runs the pending job - the quit
+        # rides the thread's event loop, so the worker's finished alone
+        # cannot tell whether the lane has really stopped
+        self._props_thread.finished.connect(self._start_pending_props_job)
         self._props_thread.finished.connect(self._props_thread.deleteLater)
         self._props_thread.start()
+
+    def _on_props_worker_ready(self, payload):
+        job = (payload or {}).get("job")
+        if job == "completion":
+            self._on_props_completion_ready(payload.get("payload"))
+        elif job == "findings":
+            self._on_props_findings_ready(payload.get("payload"))
+
+    def _on_props_worker_failed(self, payload):
+        job = (payload or {}).get("job")
+        if job == "completion":
+            self._on_props_completion_failed((payload or {}).get("error"))
+
+    def _start_pending_props_job(self):
+        """The property lane's quiet moment (the thread's own finished
+        signal runs this): a job that waited for the lane starts here.
+        A pending job is kept while the lane is still winding down and
+        retried at the next quiet moment."""
+        pending = self._props_pending_job
+        if pending is None:
+            return
+        try:
+            running = self._props_thread is not None \
+                and self._props_thread.isRunning()
+        except RuntimeError:
+            running = False
+        if running:
+            return  # the pending job waits for the next quiet moment
+        self._props_pending_job = None
+        self._start_props_worker(pending[0], pending[1])
 
     def _on_props_completion_ready(self, completion):
         self._props_completion = completion or {}
@@ -16959,28 +17083,13 @@ class EditorPage(QScrollArea):
         self._props_completion = {}
 
     def _schedule_props_findings(self, widget):
-        """The engine's property findings for the open note (one lane
-        at a time; the panel shows them when the answer arrives)."""
+        """The engine's property findings for the open note (the one
+        property lane; the panel shows them when the answer arrives -
+        a request that meets a busy lane waits as the pending job)."""
         if self._vault is None or widget is None \
                 or not self._props_active:
             return
-        try:
-            running = self._props_findings_thread is not None \
-                and self._props_findings_thread.isRunning()
-        except (RuntimeError, AttributeError):
-            running = False
-        if running:
-            return
-        self._props_findings_thread = QThread(self)
-        worker = PropsFindingsWorker(self._vault, widget.relpath)
-        worker.moveToThread(self._props_findings_thread)
-        self._props_findings_thread.started.connect(worker.run)
-        worker.finished.connect(self._on_props_findings_ready)
-        worker.finished.connect(self._props_findings_thread.quit)
-        worker.failed.connect(self._props_findings_thread.quit)
-        self._props_findings_thread.finished.connect(
-            self._props_findings_thread.deleteLater)
-        self._props_findings_thread.start()
+        self._start_props_worker("findings", widget.relpath)
 
     def _on_props_findings_ready(self, findings):
         if getattr(self, "_props_pane_on", False):

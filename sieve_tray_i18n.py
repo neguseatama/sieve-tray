@@ -2591,6 +2591,11 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "diagram_error_too_large": "The diagram is too large",
         "diagram_error_unsupported_diagram_type": "This diagram type "
                                                   "has no support",
+        # the engine 0.30.0 pie words (the same renderer's own error
+        # list gained the two, so the screen names them)
+        "diagram_error_bad_slice": "The slice line's spelling is not "
+                                   "right",
+        "diagram_error_bad_value": "The slice value is not right",
         # the math reasons (the export's code-stayed formulas)
         "math_reason_unsupported_command": "a command without support",
         "math_reason_unsupported_environment": "an environment without "
@@ -2619,12 +2624,23 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "notes_check_math": "Math checks",
         "notes_check_math_tooltip": "Looks for the formulas the export "
                                     "keeps as code.",
+        # the engine 0.30.0 check word (the checkbox list follows the
+        # engine's own DIAGNOSE_CHECKS at run time)
+        "notes_check_chart": "Chart checks",
+        "notes_check_chart_tooltip": "Looks for the chart block's syntax "
+                                     "errors and the unsupported keys.",
         "notes_kind_mermaid_syntax_error": "Diagram syntax error "
                                            "(mermaid_syntax_error)",
         "notes_kind_mermaid_unsupported": "Diagram construct without "
                                           "support (mermaid_unsupported)",
         "notes_kind_math_not_rendered": "Formula the export keeps as "
                                         "code (math_not_rendered)",
+        # the engine 0.30.0 finding kinds (the counts and the findings
+        # tables read the engine's own FINDING_KINDS)
+        "notes_kind_chart_syntax_error": "Chart syntax error "
+                                         "(chart_syntax_error)",
+        "notes_kind_chart_unsupported": "Chart construct without support "
+                                        "(chart_unsupported)",
     },
     "ja": {
         "window_title": "Sieve Tray",
@@ -4966,6 +4982,11 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "diagram_error_too_large": "図が大きすぎます",
         "diagram_error_unsupported_diagram_type": "この種類の図には"
                                                   "対応していません",
+        # エンジン 0.30.0 の円グラフの語（同じ描画の語の並びに加わった
+        # 2 つを、画面も同じ名前で示す）
+        "diagram_error_bad_slice": "円グラフの行の書き方が"
+                                   "正しくありません",
+        "diagram_error_bad_value": "円グラフの値が正しくありません",
         "math_reason_unsupported_command": "対応していないコマンド",
         "math_reason_unsupported_environment": "対応していない環境",
         "math_reason_unbalanced": "括弧が閉じていません",
@@ -4988,12 +5009,23 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                        "構文を探します。",
         "notes_check_math": "数式の点検",
         "notes_check_math_tooltip": "書き出しでコードのまま出る式を探します。",
+        # エンジン 0.30.0 の点検の語（点検の一覧は実行時にエンジンの
+        # DIAGNOSE_CHECKS に従う）
+        "notes_check_chart": "グラフの点検",
+        "notes_check_chart_tooltip": "グラフの囲みの書き方の誤りと、"
+                                     "対応していないキーを探します。",
         "notes_kind_mermaid_syntax_error": "図の書き方の誤り "
                                            "(mermaid_syntax_error)",
         "notes_kind_mermaid_unsupported": "対応していない図の構文 "
                                           "(mermaid_unsupported)",
         "notes_kind_math_not_rendered": "書き出しでコードのまま出る式 "
                                         "(math_not_rendered)",
+        # エンジン 0.30.0 の点検の種類（件数と検出の一覧はエンジンの
+        # FINDING_KINDS に従う）
+        "notes_kind_chart_syntax_error": "グラフの書き方の誤り "
+                                         "(chart_syntax_error)",
+        "notes_kind_chart_unsupported": "対応していないグラフの構文 "
+                                        "(chart_unsupported)",
     },
 }
 

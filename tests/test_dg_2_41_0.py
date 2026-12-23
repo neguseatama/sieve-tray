@@ -556,6 +556,13 @@ def test_dg_t18_the_scheme_redraws_and_the_save_writes_the_svg(tmp_path):
         page = win.editor_page
         page._set_vault(_diagram_vault(tmp_path / "vault"))
         page.open_note_relpath("b.md")
+        # the index lane lands before the mode switch (the windows
+        # runner lost the first render to this boundary, run
+        # 51352633350: the switch's guard saw no index, dropped the
+        # render, and the pump waited on diagrams=[] with nothing in
+        # flight - the index landing runs the dropped render now, and
+        # this pump keeps the test off that race's timing)
+        assert _pump(lambda: page._index is not None, limit=2000)
         page._act_preview_side.trigger()
         # the first render carries the whole mermaid pass (the windows
         # runner lost this pump's 2000-call ceiling to it, run
