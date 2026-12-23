@@ -14995,9 +14995,21 @@ class EditorPage(QScrollArea):
         except RuntimeError:
             running = False
         if running:
-            self._preview_thread.quit()
-            if not self._preview_thread.wait(5000):
-                return
+            # 2.41.0 (run 51325215719): the new render is never dropped
+            # silently - the old lane's stop waits in slices and re-
+            # issues the quit each slice, so the new render starts as
+            # soon as the old one returns, however long the loaded
+            # runner made the old lane's exit take.  The wait was one
+            # 5-second call before: a lane that ran past it silently
+            # swallowed the request that followed, and the pane then
+            # kept the previous rendering with nothing pending.
+            for _ in range(12):
+                self._preview_thread.quit()
+                if self._preview_thread.wait(5000):
+                    running = False
+                    break
+            if running:
+                return  # the lane is past rescue - nothing queued
         self._preview_thread = QThread(self)
         self._preview_worker = worker
         worker.moveToThread(self._preview_thread)

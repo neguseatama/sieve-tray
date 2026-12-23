@@ -461,10 +461,17 @@ def test_dg_t15_the_history_carries_no_bodies(tmp_path):
             QFileDialog.getExistingDirectory = real_dir
         # the preview ran too (the records carry the diagram)
         page._act_preview_side.trigger()
-        # the t18 first-render shape: the same 6000-call budget (the
-        # mermaid pass rides the first render on the loaded runner)
+        # the t18 first-render shape: the same 12000-call budget (the
+        # mermaid pass rides the first render on the loaded runner -
+        # the windows runner measured the whole render past this
+        # pump's 2000-call ceiling at run 51302988256 and past the
+        # 6000 budget's middle at run 51325215719, so both pumps of
+        # the pair wait on the same 12000 now; a satisfied pump pays
+        # nothing)
         assert _pump(lambda: len(page.preview_pane._diagrams) == 1,
-                     limit=6000)
+                     limit=12000), \
+            "the first preview render never landed: diagrams=%r" \
+            % (page.preview_pane._diagrams,)
     finally:
         page.shutdown_thread()
         win.close()
@@ -552,10 +559,13 @@ def test_dg_t18_the_scheme_redraws_and_the_save_writes_the_svg(tmp_path):
         page._act_preview_side.trigger()
         # the first render carries the whole mermaid pass (the windows
         # runner lost this pump's 2000-call ceiling to it, run
-        # 51302988256) - the redraw pump below already rides 6000, so
-        # the first one waits on the same budget
+        # 51302988256, and the 6000 budget barely held at run
+        # 51325215719) - both pumps of this test wait on the same
+        # 12000-call budget now
         assert _pump(lambda: len(page.preview_pane._diagrams) == 1,
-                     limit=6000)
+                     limit=12000), \
+            "the first preview render never landed: diagrams=%r" \
+            % (page.preview_pane._diagrams,)
         light_svg = page.preview_pane.diagram_svg(1)
         assert editor.PREVIEW_TEXT_COLORS["light"] in light_svg
         assert "currentColor" not in light_svg
@@ -563,8 +573,14 @@ def test_dg_t18_the_scheme_redraws_and_the_save_writes_the_svg(tmp_path):
         # own text color (the same call the settings dialog runs)
         win.storage.set_setting("appearance", "dark")
         page.refresh_appearance()
+        # the redraw is one more full render on the worker lane - the
+        # same budget the first render waits on (the windows runner's
+        # dark render ran past the 6000 ceiling at run 51325215719)
         assert _pump(lambda: editor.PREVIEW_TEXT_COLORS["dark"]
-                     in page.preview_pane.diagram_svg(1), limit=6000)
+                     in page.preview_pane.diagram_svg(1), limit=12000), \
+            ("the dark redraw never landed: images=%r, svg=%r"
+             % (sorted(page.preview_pane._images),
+                page.preview_pane.diagram_svg(1)[:160]))
         # the save writes the colored SVG outside every vault
         svg = page.preview_pane.diagram_svg(1)
         place = tmp_path / "figure.svg"
