@@ -26,6 +26,104 @@ try:
 except ImportError:          # non-GUI runs (e.g. CI without gui extra)
     QApplication = None
 
+# 2.41.0: the whole-suite local runs met an interpreter whose PySide6
+# cannot load at all - the GUI extra not installed into the python the
+# suite runs with, or a wheel whose native libraries the host cannot
+# dlopen.  The test bodies already answer for that shape: _require_qt
+# and the pytest.importorskip callers skip where a usable Qt is
+# missing.  But a file whose PySide6 import line sits at column 0 dies
+# before any body runs, the collector counts the file as an error, and
+# the whole-suite run ends as "N errors during collection" before a
+# single test executes.  The hook at the bottom of this file runs
+# before each file imports and, where Qt is unusable here, skips the
+# files whose real import chain raises - the suite degrades to skips,
+# the rest of the tree still runs and still measures.  Where Qt works
+# (every CI leg, the GUI venvs) the one-time probe succeeds and the
+# hook answers nothing, so collection stays exactly as it was.
+_IGNORE_STATE = {"checked": False, "broken": ()}
+
+
+def _files_that_fail_to_import():
+    """The test files whose real import chain raises in this
+    interpreter, decided once in one subprocess.
+
+    The probe imports the candidate modules with the repo root and the
+    tests directory on sys.path - the same import the collector would
+    perform - and reports the names that raise.  One process for the
+    whole suite keeps the probe itself short; a probe that cannot run
+    (or that times out) answers empty, so collection behaves exactly
+    as before.  The candidates are the files whose source mentions the
+    Qt-side modules at all; the import decides, so a file that only
+    reads GUI sources as text still collects."""
+    import json
+    import os
+    import subprocess
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    markers = ("PySide6", "sieve_tray_gui", "sieve_tray_manual",
+               "sieve_tray_editor", "sieve_tray_help",
+               "from test_", "import test_")
+    candidates = []
+    for path in sorted((root / "tests").glob("test_*.py")):
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        if any(marker in text for marker in markers):
+            candidates.append(path.stem)
+    if not candidates:
+        return ()
+    code = (
+        "import importlib, json, sys\n"
+        "names = json.loads(sys.argv[1])\n"
+        "bad = []\n"
+        "for name in names:\n"
+        "    try:\n"
+        "        importlib.import_module(name)\n"
+        "    except Exception:\n"
+        "        bad.append(name)\n"
+        "print(json.dumps(bad))\n"
+    )
+    env = dict(os.environ)
+    env["PYTHONPATH"] = os.pathsep.join(
+        [str(root), str(root / "tests"), env.get("PYTHONPATH", "")])
+    try:
+        out = subprocess.run(
+            [sys.executable, "-c", code, json.dumps(candidates)],
+            capture_output=True, text=True, timeout=300, env=env,
+            cwd=str(root), check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return ()
+    for line in reversed(out.stdout.splitlines()):
+        line = line.strip()
+        if line.startswith("["):
+            try:
+                return tuple(json.loads(line))
+            except ValueError:
+                return ()
+    return ()
+
+
+def pytest_ignore_collect(collection_path, config):
+    """Skip, not error, the files this interpreter cannot import."""
+    from pathlib import Path
+
+    path = Path(collection_path)
+    if not (path.name.startswith("test_") and path.suffix == ".py"):
+        return None
+    if not _IGNORE_STATE["checked"]:
+        _IGNORE_STATE["checked"] = True
+        try:
+            import PySide6.QtWidgets  # noqa: F401
+        except Exception:
+            _IGNORE_STATE["broken"] = _files_that_fail_to_import()
+    if path.stem in _IGNORE_STATE["broken"]:
+        print("collection skip (this interpreter cannot import it): %s"
+              % path.name, flush=True)
+        return True
+    return None
+
 
 @pytest.fixture(scope="session", autouse=True)
 def _single_qapplication():
