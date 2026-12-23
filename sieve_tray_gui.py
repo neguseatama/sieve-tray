@@ -127,6 +127,10 @@ import sieve_tray_convert as convert_model
 import sieve_tray_export_site as export_site_model
 import sieve_tray_export_slides as slides_model
 import sieve_tray_export_epub as epub_model
+# 2.41.0: the diagram lane (the preview's figure records, the save's
+# SVG bytes and the export's failed-diagram rows).  The engine words
+# and the fixed note words ride the module, Tray carries no copy.
+import sieve_tray_diagrams as diagrams_model
 # v2.15.0 (the math render and the table of contents): the two
 # checkboxes' engine arguments, the math count rows and the browser
 # check folder.  The reason words ride the engine's own constant.
@@ -4900,7 +4904,7 @@ class PreviewWorker(QObject):
     failed = Signal(str)
 
     def __init__(self, relpath, text, link_states, *, math=False,
-                 footnotes=False, theme=None):
+                 footnotes=False, theme=None, lang="ja", scale=1.0):
         super().__init__()
         self.relpath = relpath
         self.text = text
@@ -4912,6 +4916,11 @@ class PreviewWorker(QObject):
         # v2.24.0: the preview theme - the engine's own word (dark when
         # the application draws dark), None keeps the light bytes
         self.theme = theme
+        # v2.41.0: the screen's own language (the engine's fixed words
+        # ride it) and the screen's own scale (the figure images carry
+        # the canvas size through it)
+        self.lang = lang
+        self.scale = float(scale)
 
     def run(self):
         try:
@@ -4919,7 +4928,9 @@ class PreviewWorker(QObject):
             out = editor.render_preview(self.text, self.link_states,
                                         math=self.math,
                                         footnotes=self.footnotes,
-                                        theme=self.theme)
+                                        theme=self.theme,
+                                        lang=self.lang,
+                                        scale=self.scale)
             self.finished.emit((self.relpath, self.text, out,
                                 threading.get_ident()))
         except Exception as e:
@@ -6438,6 +6449,40 @@ class _WordCompletion:
         return False
 
 
+class _PreviewListDialog(QDialog):
+    """The one list a preview note row opens (2.41.0): the kinds' own
+    names and the note lines, one row per item, no body text and no
+    formula bodies - a click moves the editor to the line and closes
+    the list."""
+
+    item_picked = Signal(int)
+
+    def __init__(self, title, rows, tr_fn, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(title)
+        self.setModal(False)
+        layout = QVBoxLayout(self)
+        self.list = QListWidget(self)
+        for name, line in rows:
+            item = QListWidgetItem(tr_fn("diagram_list_item", word=name,
+                                         line=int(line)))
+            item.setData(Qt.ItemDataRole.UserRole, int(line))
+            self.list.addItem(item)
+        self.list.itemClicked.connect(
+            lambda item: self._pick(int(item.data(Qt.ItemDataRole.UserRole))))
+        layout.addWidget(self.list)
+        close_row = QHBoxLayout()
+        close_row.addStretch(1)
+        close = QPushButton(tr_fn("diagram_list_close"))
+        close.clicked.connect(self.close)
+        close_row.addWidget(close)
+        layout.addLayout(close_row)
+
+    def _pick(self, line):
+        self.item_picked.emit(line)
+        self.close()
+
+
 class _PreviewPane(QWidget):
     """The read-only preview pane (2.10.0; the math renders since
     2.17.0): the header (the title, the one-line notice, the update
@@ -6454,6 +6499,10 @@ class _PreviewPane(QWidget):
     link_activated = Signal(dict)
     refresh_requested = Signal()
     back_requested = Signal()
+    # 2.41.0: the preview's own note rows (a figure's quiet list, the
+    # save line and the math note) - the kind names the list, the index
+    # the figure it rides (the math note carries 0)
+    list_requested = Signal(str, int)
 
     # the offline viewer's own scheme name; the link target rides the
     # url's path (and the fragment), percent-decoded by the QUrl parse
@@ -6464,6 +6513,11 @@ class _PreviewPane(QWidget):
         super().__init__(parent)
         self._tr = tr_fn
         self._links = []
+        # 2.41.0: the render's own diagram records, images and math
+        # note rows (the note lists and the save read them)
+        self._diagrams = []
+        self._images = {}
+        self._math_notes = []
         self._surface = None   # the display widget, on the first show
         self._viewer = None    # the offline viewer (QtWebEngine here)
         self.browser = None    # the QTextBrowser fallback
@@ -6527,11 +6581,19 @@ class _PreviewPane(QWidget):
 
     def set_result(self, out, fragment=None):
         self._links = list(out.get("links") or [])
+        self._diagrams = list(out.get("diagrams") or [])
+        self._images = dict(out.get("images") or {})
+        self._math_notes = list(out.get("math_notes") or [])
         self._build_surface()
         html = out.get("html") or ""
         if self._viewer is not None:
-            self._viewer.set_html(html, fragment=fragment)
+            # 2.41.0: the figures ride data URLs (the CSP's img-src
+            # allows them, the request blocker sees no request at all)
+            self._viewer.set_html(
+                diagrams_model.inline_images(html, self._images),
+                fragment=fragment)
             return
+        self._attach_browser_images()
         if fragment:
             # the anchor brings its own position up - the kept scroll
             # offset has no part in this render
@@ -6542,6 +6604,45 @@ class _PreviewPane(QWidget):
         keep = bar.value()
         self.browser.setHtml(html)
         bar.setValue(keep)
+
+    def _attach_browser_images(self):
+        """The QTextBrowser's own image resources for the figures: the
+        SVG rasterizes once per render at the size the markup names
+        (the same pixels the attributes carry), the document scales
+        nothing on its own."""
+        from PySide6.QtCore import QByteArray, QRectF, QUrl
+        from PySide6.QtGui import QImage, QPainter
+        try:
+            from PySide6.QtSvg import QSvgRenderer
+        except Exception:
+            return
+        for name in sorted(self._images):
+            record = next((r for r in self._diagrams
+                           if r.get("name") == name), None)
+            width = int((record or {}).get("width") or 0)
+            height = int((record or {}).get("height") or 0)
+            if width <= 0 or height <= 0:
+                continue
+            renderer = QSvgRenderer(
+                QByteArray(self._images[name].encode("utf-8")))
+            if not renderer.isValid():
+                continue
+            image = QImage(width, height,
+                           QImage.Format.Format_ARGB32_Premultiplied)
+            image.fill(0)
+            painter = QPainter(image)
+            renderer.render(painter, QRectF(0.0, 0.0, float(width),
+                                            float(height)))
+            painter.end()
+            self.browser.document().addResource(
+                QTextDocument.ResourceType.ImageResource,
+                QUrl(name), image)
+
+    def diagram_svg(self, index):
+        """The colored SVG text of one figure (the bytes the save
+        writes), or an empty string when the figure carries none."""
+        return str(self._images.get(
+            diagrams_model.figure_name(int(index))) or "")
 
     def renders_math(self):
         """True when this render carries the engine's MathML: the math
@@ -6556,8 +6657,39 @@ class _PreviewPane(QWidget):
     def set_tab_mode(self, tab_mode):
         self.back_button.setVisible(bool(tab_mode))
 
+    def _route_target(self, target):
+        """The preview's own note rows (the figure's list, the save and
+        the math note) leave before the link list reads - their kind
+        and figure land on ``list_requested``.  True when the target
+        was one of them."""
+        if not target.startswith("preview-list/"):
+            return False
+        rest = target[len("preview-list/"):]
+        kind, _sep, query = rest.partition("?")
+        index = 0
+        for part in query.split("&"):
+            name, _s2, value = part.partition("=")
+            if name == "index":
+                try:
+                    index = int(value)
+                except ValueError:
+                    index = 0
+        self.list_requested.emit(kind, index)
+        return True
+
     def _on_anchor(self, url):
         target = url.toString()
+        if target.startswith(self._VIEWER_SCHEME + "://"):
+            parsed = QUrl(target)
+            target = parsed.path()
+            if target.startswith("/"):
+                target = target[1:]
+            if parsed.query():
+                target = target + "?" + parsed.query()
+            if parsed.fragment():
+                target = target + "#" + parsed.fragment()
+        if self._route_target(target):
+            return
         for link in self._links:
             if link.get("target") == target \
                     and link.get("state") == STATE_RESOLVED:
@@ -6583,6 +6715,8 @@ class _PreviewPane(QWidget):
             target = target + "?" + url.query()
         if url.fragment():
             target = target + "#" + url.fragment()
+        if self._route_target(target):
+            return
         for link in self._links:
             if link.get("target") == target \
                     and link.get("state") == STATE_RESOLVED:
@@ -12709,6 +12843,9 @@ class EditorPage(QScrollArea):
         self.lang = lang
         self.storage = storage
         self._ = lambda key, **kw: tr(lang, key, **kw)
+        # 2.41.0: the screen's own language word (the preview's engine
+        # words and the note rows ride it)
+        self._lang = lang
         self._vault = None
         self._index = None
         self._thread = None
@@ -12917,6 +13054,11 @@ class EditorPage(QScrollArea):
         # keeps the body exactly as it was)
         self.preview_pane = _PreviewPane(self._)
         self.preview_pane.link_activated.connect(self._on_preview_link)
+        # 2.41.0: the note rows' own lists and the save ride the pane's
+        # signal (the dialog reads the pane's records, the jump rides
+        # the editor's own reveal)
+        self.preview_pane.list_requested.connect(
+            self._on_preview_list_requested)
         self.preview_pane.refresh_requested.connect(
             self._on_preview_manual_refresh)
         self.preview_pane.back_requested.connect(self._show_editor_pane)
@@ -13153,7 +13295,9 @@ class EditorPage(QScrollArea):
 
     def refresh_appearance(self):
         """The 2.24.0 colors follow the settings dialog's choice: the
-        scheme resolves once and every open editor repaints."""
+        scheme resolves once and every open editor repaints.  The
+        visible preview re-renders with the scheme, so the diagrams
+        draw again in the sheet's own text color."""
         appearance = self.storage.get_setting("appearance") \
             if self.storage is not None else None
         self._scheme = editor.effective_scheme(
@@ -13162,6 +13306,12 @@ class EditorPage(QScrollArea):
             widget = self.tabs.widget(i)
             if isinstance(widget, _NoteEditor):
                 widget.set_editor_scheme(self._scheme)
+        # 2.41.0: the figures recolor with the scheme - the same lane
+        # the 数式を描画する check rides (a visible preview only)
+        widget = self._current_editor()
+        if self._preview_mode != "off" and widget is not None \
+                and self._index is not None:
+            self._run_preview_update(widget)
 
     def _apply_editor_basics(self):
         """The 2.24.0 per-editor basics ride the page's stored choices:
@@ -13288,6 +13438,13 @@ class EditorPage(QScrollArea):
         self._act_auto_bracket = add_action(
             edit_menu, "editor_menu_auto_bracket", checkable=True,
             handler=self._toggle_auto_bracket)
+
+        # 2.41.0: the 挿入 menu - the diagram fence at the caret (one
+        # undo step, the node labels in the screen's own language)
+        insert_menu = menu_bar.addMenu(self._("editor_menu_insert"))
+        self._act_insert_diagram = add_action(
+            insert_menu, "editor_menu_insert_diagram",
+            handler=self._insert_diagram_block)
 
         view_menu = menu_bar.addMenu(self._("editor_menu_view"))
         self._act_side = add_action(view_menu, "editor_menu_side_panel",
@@ -14551,6 +14708,21 @@ class EditorPage(QScrollArea):
         widget.setTextCursor(caret)
         widget.ensureCursorVisible()
 
+    def _insert_diagram_block(self):
+        """The 挿入 menu's diagram fence (2.41.0): the four lines at
+        the caret, the node labels in the screen's own language - the
+        insert is the buffer's own one undo step (beginEditBlock /
+        endEditBlock), one undo takes the fence back out."""
+        widget = self._current_editor()
+        if widget is None:
+            return
+        cursor = widget.textCursor()
+        cursor.beginEditBlock()
+        cursor.insertText(editor.diagram_insert_text(
+            self._("diagram_insert_start"), self._("diagram_insert_end")))
+        cursor.endEditBlock()
+        widget.ensureCursorVisible()
+
     # -- the word completion --------------------------------------------
 
     def _trigger_word_completion(self):
@@ -14707,7 +14879,9 @@ class EditorPage(QScrollArea):
                           math=self._preview_math
                           and self.preview_pane.renders_math(),
                           footnotes=footnotes,
-                          theme=theme))
+                          theme=theme,
+                          lang=self._lang,
+                          scale=self.preview_pane.devicePixelRatioF()))
 
     def _start_preview_worker(self, worker):
         """One render at a time, the index thread's guard (a still
@@ -14758,6 +14932,49 @@ class EditorPage(QScrollArea):
         self.navigate_link(widget, entry.get("target"),
                            entry.get("state", STATE_RESOLVED),
                            entry.get("candidates"))
+
+    def _on_preview_list_requested(self, kind, index):
+        """A preview note row clicked (2.41.0): the save line writes
+        its figure's SVG (the place is picked, an existing file asks
+        before the overwrite), the two list kinds open the one list -
+        the kinds' own names and the note lines, a click reveals the
+        line in the editor.  The lists carry no body text and no
+        formula bodies."""
+        if kind == "save":
+            self._save_preview_svg(index)
+            return
+        if kind == "diagrams":
+            record = next((r for r in self.preview_pane._diagrams
+                           if int(r.get("index") or 0) == int(index)),
+                          None)
+            rows = diagrams_model.note_rows(record, self._lang)
+            title = self._("diagram_list_title")
+        else:
+            rows = diagrams_model.math_note_rows(
+                self.preview_pane._math_notes, self._lang)
+            title = self._("math_list_title")
+        self._preview_list_dialog = _PreviewListDialog(
+            title, rows, self._, self)
+        self._preview_list_dialog.item_picked.connect(self.reveal_line)
+        self._preview_list_dialog.show()
+
+    def _save_preview_svg(self, index):
+        """The save line's own flow: the figure's colored SVG (the
+        bytes the picture shows) to the picked place - an existing
+        file asks before the overwrite, the vault is never written."""
+        from PySide6.QtWidgets import QFileDialog
+        svg = self.preview_pane.diagram_svg(index)
+        if not svg:
+            return
+        path, _filter = QFileDialog.getSaveFileName(
+            self, self._("diagram_save_svg"),
+            "diagram-%d.svg" % int(index), "SVG (*.svg)")
+        if not path:
+            return
+        try:
+            Path(path).write_text(svg, encoding="utf-8")
+        except OSError:
+            self._set_status(self._("diagram_save_failed"))
 
     # ------------------------------------------------------------------
     # 2.10.0: the link navigation (the editor click, the context menu
