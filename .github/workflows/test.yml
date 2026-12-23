@@ -11,11 +11,24 @@ jobs:
     runs-on: ${{ matrix.os }}
     env:
       QT_QPA_PLATFORM: offscreen
+      # the shard number this leg runs (the Run tests step reads it)
+      TEST_SHARD: ${{ matrix.shard }}
     strategy:
       fail-fast: false
       matrix:
         python-version: ["3.12"]
         os: [ubuntu-24.04, windows-latest, macos-15]
+        # the suite runs as shards now (the Run tests step carries the
+        # reasoning): two shards on ubuntu and windows, three on macos -
+        # the macOS leg is the slowest (the whole-suite job measured
+        # 20.2 minutes on it), so it takes the finer split and shard 2
+        # runs on macos only
+        shard: [0, 1, 2]
+        exclude:
+          - os: ubuntu-24.04
+            shard: 2
+          - os: windows-latest
+            shard: 2
         # no lower-floor leg: the tree requires Python >=3.10 (pyproject)
         # and pip refuses the tree on 3.9 before a single test - a 3.9
         # leg cannot even install, so the matrix stays the three release
@@ -42,7 +55,7 @@ jobs:
           # backend must exist here (PR #1 CI red: no module named setuptools)
           pip install setuptools
           pip install ".[gui]"
-          pip install build pytest pypdf tinycss2 cssselect2
+          pip install build pytest pytest-timeout pypdf tinycss2 cssselect2
           # 2.30.0: the Scratch Run page's frozen-child measurement - a
           # small replica entry is built with PyInstaller on each OS and
           # re-started in the run-only mode (the build takes seconds, the
@@ -102,7 +115,29 @@ jobs:
               assert got2 == pin, "%s: %s != %s" % (name, got2, pin)
           print("vendor sync verified on", sys.platform)
       - name: Run tests
-        run: python -m pytest -v
+        # 2.41.0: the suite splits into per-OS shards - a file's shard
+        # is its position in the sorted test-file list alone.  One job
+        # per OS ran the whole suite in one process and outgrew the
+        # macOS job ceiling (the whole-suite run measured 20.2 minutes
+        # there; the 2.41.0 macOS legs were cancelled at exactly 15),
+        # so each OS keeps the whole coverage across smaller jobs.  A
+        # new test file joins a shard by its position - no list to
+        # maintain, and no file can fall out of every shard.  The
+        # per-test ceiling turns a stuck test into a red failure that
+        # names the test and dumps the stacks, instead of a silent
+        # cancellation.
+        shell: python
+        run: |
+          import glob, os, subprocess, sys
+          files = sorted(glob.glob("tests/test_*.py"))
+          shard = int(os.environ["TEST_SHARD"])
+          shards = 3 if sys.platform == "darwin" else 2
+          mine = [f for i, f in enumerate(files) if i % shards == shard]
+          print("shard %d of %d: %d of %d test files"
+                % (shard + 1, shards, len(mine), len(files)))
+          sys.exit(subprocess.call(
+              [sys.executable, "-m", "pytest", "-v", "--timeout=480",
+               "--durations=25"] + mine))
 
       - name: Public-text watch
         run: python tools/check_public_text.py
