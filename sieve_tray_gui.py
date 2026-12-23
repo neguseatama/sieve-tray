@@ -13850,7 +13850,18 @@ class EditorPage(QScrollArea):
             self._thread.quit()
             self._thread.wait(5000)
         # 2.40.0: the property panel's two lanes stop the same way
-        for thread_name in ("_props_thread", "_props_findings_thread"):
+        for thread_name in ("_props_thread", "_props_findings_thread",
+                            # 2.41.0 (run 51302988256): the three lanes
+                            # that always rode their own guard but never
+                            # rode the shutdown - the rename panel, the
+                            # html export (the browser check's lane too)
+                            # and the convert lane.  A lane left running
+                            # dies inside the window's destruction (a
+                            # QThread destroyed while running is
+                            # undefined behavior), and the death landed
+                            # pages away from its cause
+                            "_rename_thread", "_html_thread",
+                            "_convert_thread"):
             thread = getattr(self, thread_name, None)
             try:
                 running = thread is not None and thread.isRunning()
@@ -20228,6 +20239,17 @@ class MainWindow(QMainWindow):
         # 2.40.0: the explore observation winds down the same way.
         if getattr(self, "explore_page", None) is not None:
             self.explore_page.shutdown_thread()
+        # 2.41.0 (run 51302988256): the site export, the probe and the
+        # whole-folder masking wind down the same way - the export page's
+        # worker rides the site and book runs (the 2.41.0 diagrams flag
+        # makes each run carry the mermaid pass), and a lane still inside
+        # its run at the destruction crashes the process pages later.
+        if getattr(self, "export_site_page", None) is not None:
+            self.export_site_page.shutdown_thread()
+        if getattr(self, "probe_page", None) is not None:
+            self.probe_page.shutdown_thread()
+        if getattr(self, "mask_page", None) is not None:
+            self.mask_page.shutdown_thread()
         # 2.31.0: the page images & OCR runs wind down the same way -
         # the page's run and the language fetch each carry a thread.
         if getattr(self, "ocr_page", None) is not None:

@@ -142,6 +142,53 @@ def _reclaim_widgets_between_tests():
     if focused is not None:
         focused.clearFocus()
         app.processEvents()
+    # 2.41.0 (run 51302988256): a page left without its shutdown - the
+    # older suites' shape - still owns live worker lanes, and the
+    # reclaim's own loop turns fire the page's debounced timers, so a
+    # lane can start while the deletion below is already queued.  The
+    # page's destruction then lands inside the worker's run (a QThread
+    # destroyed while running is undefined behavior) and the death
+    # surfaces pages away from its cause - the property panel's
+    # findings lane was the one caught dying at a later test's start.
+    # The pending one-shot timers therefore stop first (a stopped
+    # debounce never starts a lane behind the reclaim's back), and
+    # every widget-owned thread finishes its run here, while its page
+    # is still alive: the turns below hand the worker its result, the
+    # thread its quit and the deferred delete its turn, and the
+    # deletion only starts once nothing runs.  Bounded by the same
+    # 5-second shape the page shutdowns use; a worker still stuck past
+    # it rides the deletion as before.
+    for widget in QApplication.topLevelWidgets():
+        try:
+            if not isValid(widget):
+                continue
+        except RuntimeError:
+            continue
+        for timer in widget.findChildren(QTimer):
+            try:
+                timer.stop()
+            except RuntimeError:
+                pass  # the wrapper's object is already gone
+    for _ in range(500):
+        running = []
+        for widget in QApplication.topLevelWidgets():
+            try:
+                alive = isValid(widget)
+            except RuntimeError:
+                continue
+            if not alive:
+                continue
+            for thread in widget.findChildren(QThread):
+                try:
+                    if isValid(thread) and thread.isRunning():
+                        running.append(thread)
+                except RuntimeError:
+                    pass  # the wrapper's object is already gone
+        if not running:
+            break
+        loop = QEventLoop()
+        QTimer.singleShot(10, loop.quit)
+        loop.exec()
     if QWebEngineView is not None:
         # every page stops while every window is still alive: a pane
         # update test ends with the reloaded document's load or its
