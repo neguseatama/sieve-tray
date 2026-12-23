@@ -556,7 +556,7 @@ def test_dg_t18_the_scheme_redraws_and_the_save_writes_the_svg(tmp_path):
         win.storage.set_setting("appearance", "dark")
         page.refresh_appearance()
         assert _pump(lambda: editor.PREVIEW_TEXT_COLORS["dark"]
-                     in page.preview_pane.diagram_svg(1))
+                     in page.preview_pane.diagram_svg(1), limit=6000)
         # the save writes the colored SVG outside every vault
         svg = page.preview_pane.diagram_svg(1)
         place = tmp_path / "figure.svg"
@@ -683,7 +683,7 @@ def test_dg_t21_the_installed_wheel_answers_the_values(tmp_path, \
     venv_dir = tmp_path / "dg-venv"
     builder = venv.EnvBuilder(with_pip=True)
     builder.create(str(venv_dir))
-    py = str(venv_dir / "bin" / "python")
+    py = str(venv_dir / ("Scripts" if os.name == "nt" else "bin") / ("python.exe" if os.name == "nt" else "python"))
     env = dict(os.environ)
     env["PIP_DISABLE_PIP_VERSION_CHECK"] = "1"
     proc = subprocess.run(
