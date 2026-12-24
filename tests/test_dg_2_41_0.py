@@ -742,7 +742,7 @@ def test_dg_t21_the_installed_wheel_answers_the_values(tmp_path, \
         capture_output=True, encoding="utf-8", env=env, cwd=str(tmp_path))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
-    assert out["notes_version"] == "0.31.0"
+    assert out["notes_version"] == "0.32.0"
     assert out["canvas"] == [360.0, 144.0]
     assert out["nodes_edges"] == [4, 4]
     assert out["notice_lines"] == [6, 9]

@@ -16,15 +16,15 @@
   joins the typed texts; a same-name save asks for the replacement;
   the dry run's counts show before the write).
 - The bulk changes' targets take one saved search as well - the plan
-  and the apply ride the same checked list of its own matches.
-- The notes page's diagnose carries the saved searches' check: the
-  counts name the searches that do not run and the ones that match
-  nothing, and the findings carry the search's name and number with
-  the reason's word.
-- The history rows the search dialogs write carry the action word and
-  the counts only (the new actions are `search_save`, `search_edit`,
-  `search_remove` and `search_rename`; the diagram guard keeps the
-  refused block's note with the new `render_failed` word).
+  and the apply ride the same checked list of its own matches; the
+  notes page's diagnose carries the saved searches' check (the counts
+  name the searches that do not run and the ones that match nothing,
+  the findings carry the search's name and number with the reason's
+  word), and the history rows the search dialogs write carry the
+  action word and the counts only (the new actions are `search_save`,
+  `search_edit`, `search_remove` and `search_rename`; the diagram
+  guard keeps the refused block's note with the new `render_failed`
+  word).
 
 ### Changed
 - The Sieve Notes floor rose to 0.32.0 - the release that carries the
