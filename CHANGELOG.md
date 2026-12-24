@@ -1,5 +1,33 @@
 # Changelog
 
+## [2.42.0] - 2026-12-24
+
+### Added
+- The preview draws the ` ```chart ` fences (the bar, the line and the
+  pie) next to the mermaid fences under one numbering, and the mermaid
+  shapes beyond the flowcharts - the pie, the gantt, the ER diagram
+  and the state diagram - draw now: the figure reads the aria word
+  the engine writes into its own svg tag, so the shapes whose result
+  carries no nodes-and-edges pair draw instead of keeping the preview
+  from rendering (2.41.0's crash shapes ride the figure lane).
+- The insert menu carries four more fences: the state diagram, the
+  chart, the Gantt chart and the ER diagram (one undo step each, the
+  screen's own language inside, the ER fence carrying no words).
+- The export's failed-diagram counts read the chart lane's syntax
+  errors next to the mermaid ones, and the result tables list the
+  gantt's, the ER's and the chart's own error words after the
+  mermaid words (a word two lanes share still lists once).
+
+### Changed
+- The Sieve Notes floor rose to 0.31.0 - the release that carries the
+  chart fences, the gantt, the ER and the state lanes and the chart
+  checks the new shapes read.
+- The manual's 図と数式 / Diagrams and math chapter, docs/
+  diagrams-and-math.md and the two READMEs carry the new kinds, the
+  four insert fences and the words' names; the editor-diagram
+  screenshots are re-shot on the fictional note that carries a chart
+  and a Gantt figure next to the flowcharts.
+
 ## [2.41.0] - 2026-12-23
 
 ### Added

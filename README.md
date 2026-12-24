@@ -1,6 +1,6 @@
 **English** | [日本語](https://github.com/neguseatama/sieve-tray/blob/main/README.ja.md)
 
-# Sieve Tray v2.41.0
+# Sieve Tray v2.42.0
 
 **A desktop app for everyday notes and for the checks you run before
 handing things over**
@@ -65,8 +65,12 @@ bundled templates. The preview draws the ` ```mermaid ` fences as the
 diagram pictures: the text color follows the screen's own scheme, a
 diagram wider than the pane scrolls sideways, and the line under a
 figure opens the list of the lines it did not draw and saves that
-figure's SVG. The `$…$` formulas show as their own characters when the
-conversion reaches them (`α`, and friends). The insert menu places the
+figure's SVG. The ` ```chart ` fences (the bar, the line
+and the pie) and the pie, the Gantt, the ER and the state diagram
+forms draw as the same pictures, and the insert menu carries the
+state, the chart, the Gantt and the ER fence next to the flowchart
+fence. The `$…$` formulas show as their own characters when the
+conversion reaches them (`α`, and friends). The insert menu places a
 diagram fence at the caret in one undo step, and the exports carry the
 "Include the diagrams as pictures" choice (on by default) — the HTML
 site and the book carry the drawn figures (the slides lane shows the
