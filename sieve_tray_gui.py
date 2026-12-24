@@ -12193,6 +12193,8 @@ class ExploreNotesPage(QScrollArea):
         self._pending_search_line = None
         self._thread = None
         self._worker = None
+        # 2.43.0 (run 51641825608): the stopped page starts no lane
+        self._lanes_stopped = False
 
         self.setFrameShape(QScrollArea.Shape.NoFrame)
         self.setWidgetResizable(True)
@@ -13516,6 +13518,17 @@ class ExploreNotesPage(QScrollArea):
         self.explore_bulk_status.setText(text)
 
     def _start_worker(self, job, vault, job_key=None, **kwargs):
+        # 2.43.0 (run 51641825608): a stopped page starts no lane.  The
+        # searches' listing re-runs from a queued post (the observe's
+        # finish and the write's finish queue it), so the start can land
+        # after the shutdown - on a page whose delete is already deferred
+        # the lane would then run straight into that delete (a QThread
+        # destroyed while running is undefined behavior; the Test run
+        # surfaced the abort pages away from its cause).  The flag makes
+        # every late start a no-op - the app's own shutdowns close the
+        # page right after, so no live path re-opens one.
+        if self._lanes_stopped:
+            return
         try:
             running = self._thread is not None and self._thread.isRunning()
         except RuntimeError:
@@ -13648,6 +13661,11 @@ class ExploreNotesPage(QScrollArea):
             self._on_undo_ready(result)
 
     def shutdown_thread(self):
+        # 2.43.0 (run 51641825608): the shutdown keeps the lanes stopped
+        # - the queued restart the observe's finish posts must never
+        # start a lane behind this call (the window's own shutdowns
+        # delete the page right after this).
+        self._lanes_stopped = True
         try:
             running = self._thread is not None and self._thread.isRunning()
         except RuntimeError:

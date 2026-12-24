@@ -757,3 +757,44 @@ def test_ss_t25_the_installed_wheel_answers_the_values(tmp_path,
     assert out["bytes_stable"] is True
     assert out["words_named"] is True
 
+
+def test_ss_t26_the_stopped_page_starts_no_lane(qapp, tmp_path):
+    """2.43.0 (run 51641825608): the shutdown keeps the page's lanes
+    stopped.  The searches' listing re-runs from a queued post, so the
+    start can land after the shutdown - on a page whose delete is
+    already deferred (the older suites' shutdown + deleteLater shape)
+    the lane then ran straight into that delete, and the process
+    aborted at the QThread's destruction pages away from the cause.
+    The late start is a no-op now: no thread is born behind the
+    shutdown, and the deferred page deletes quietly."""
+    import sieve_tray_gui as gui
+    from PySide6.QtCore import QThread, QTimer
+    from test_v1_4_scan import _require_qt as _rq
+    _rq()
+    vault = _search_vault(tmp_path)
+    page = gui.ExploreNotesPage("ja", None)
+    try:
+        page._set_vault(vault)
+        assert _pump(qapp, lambda: page._search_listing is not None)
+        assert _pump(qapp, lambda: page.explore_searches_table.rowCount()
+                     == 5)
+        page.shutdown_thread()
+        thread_before = page._thread
+        # the late restart the observe's finish posts rides the same
+        # queued shape - the turns deliver it, and no lane comes up
+        QTimer.singleShot(0, page._run_searches)
+        for _ in range(10):
+            qapp.processEvents()
+            QThread.msleep(10)
+        page._start_worker("searches", page._vault,
+                           job_key="searches_listing")
+        assert page._thread is thread_before
+        try:
+            running = page._thread.isRunning()
+        except RuntimeError:
+            running = False
+        assert not running
+    finally:
+        page.shutdown_thread()
+        page.deleteLater()
+
