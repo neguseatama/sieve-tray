@@ -13584,6 +13584,20 @@ class EditorPage(QScrollArea):
         self._act_insert_diagram = add_action(
             insert_menu, "editor_menu_insert_diagram",
             handler=self._insert_diagram_block)
+        # 2.42.0: the state, the chart, the gantt and the ER fence join
+        # the menu (the same one-undo insert, the screen's own language)
+        self._act_insert_state = add_action(
+            insert_menu, "editor_menu_insert_state",
+            handler=self._insert_state_block)
+        self._act_insert_chart = add_action(
+            insert_menu, "editor_menu_insert_chart",
+            handler=self._insert_chart_block)
+        self._act_insert_gantt = add_action(
+            insert_menu, "editor_menu_insert_gantt",
+            handler=self._insert_gantt_block)
+        self._act_insert_er = add_action(
+            insert_menu, "editor_menu_insert_er",
+            handler=self._insert_er_block)
 
         view_menu = menu_bar.addMenu(self._("editor_menu_view"))
         self._act_side = add_action(view_menu, "editor_menu_side_panel",
@@ -14900,6 +14914,33 @@ class EditorPage(QScrollArea):
             self._("diagram_insert_start"), self._("diagram_insert_end")))
         cursor.endEditBlock()
         widget.ensureCursorVisible()
+
+    def _insert_diagram_fence(self, key):
+        """The 挿入 menu's preset fence (2.42.0: the state, the chart,
+        the gantt and the ER fence): the fence at the caret in one
+        undo step (the buffer's own beginEditBlock / endEditBlock),
+        the screen's own language inside the body."""
+        widget = self._current_editor()
+        if widget is None:
+            return
+        cursor = widget.textCursor()
+        cursor.beginEditBlock()
+        cursor.insertText(editor.diagram_insert_body(
+            key, getattr(self, "lang", "ja") or "ja"))
+        cursor.endEditBlock()
+        widget.ensureCursorVisible()
+
+    def _insert_state_block(self):
+        self._insert_diagram_fence("state")
+
+    def _insert_chart_block(self):
+        self._insert_diagram_fence("chart")
+
+    def _insert_gantt_block(self):
+        self._insert_diagram_fence("gantt")
+
+    def _insert_er_block(self):
+        self._insert_diagram_fence("er")
 
     # -- the word completion --------------------------------------------
 

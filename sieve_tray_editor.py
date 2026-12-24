@@ -363,6 +363,53 @@ def diagram_insert_text(start_word, end_word):
                                                            end_word)
 
 
+# 2.42.0: the other fences the 挿入 menu places - the state, the chart,
+# the gantt and the ER fence, the screen's own language inside (the
+# bodies the wheel test answers through the installed modules)
+DIAGRAM_INSERT_BODIES = {
+    "state": {
+        "ja": "```mermaid\nstateDiagram-v2\n  [*] --> Draft\n"
+              "  Draft --> Done : 完了\n  Done --> [*]\n```",
+        "en": "```mermaid\nstateDiagram-v2\n  [*] --> Draft\n"
+              "  Draft --> Done : finish\n  Done --> [*]\n```",
+    },
+    "chart": {
+        "ja": "```chart\ntype: bar\ntitle: 件数\n"
+              "labels: [1月, 2月, 3月]\nvalues: [12, 18, 9]\n```",
+        "en": "```chart\ntype: bar\ntitle: Count\n"
+              "labels: [Jan, Feb, Mar]\nvalues: [12, 18, 9]\n```",
+    },
+    "gantt": {
+        "ja": "```mermaid\ngantt\n  title 計画\n"
+              "  dateFormat YYYY-MM-DD\n  section 準備\n"
+              "  設計 :a1, 2026-01-05, 5d\n  実装 :after a1, 7d\n```",
+        "en": "```mermaid\ngantt\n  title Plan\n"
+              "  dateFormat YYYY-MM-DD\n  section Prepare\n"
+              "  Design :a1, 2026-01-05, 5d\n  Build :after a1, 7d\n```",
+    },
+    "er": {
+        "ja": "```mermaid\nerDiagram\n"
+              "  CUSTOMER ||--o{ ORDER : places\n```",
+        "en": "```mermaid\nerDiagram\n"
+              "  CUSTOMER ||--o{ ORDER : places\n```",
+    },
+}
+
+
+def diagram_insert_body(key, lang):
+    """The fence one 挿入 menu entry (2.42.0) places at the caret: the
+    state, the chart, the gantt and the ER fence, the screen's own
+    language inside (the ER fence carries no words and rides both
+    languages' bytes).  The buffer's own undo groups the insert - one
+    undo step takes the fence back out.  A key outside the preset
+    raises."""
+    bodies = DIAGRAM_INSERT_BODIES.get(str(key))
+    if bodies is None:
+        raise ValueError("the insert fence must be one of the preset "
+                         "keys, got %r" % (key,))
+    return bodies["en" if lang == "en" else "ja"]
+
+
 def toggle_bookmark(marks, line):
     """Attach or detach one line's bookmark: the marks are an
     ascending tuple of 1-based line numbers and the answer keeps them
@@ -1551,7 +1598,10 @@ def render_preview(text, link_states, *, math=False, footnotes=False,
     formulas stay verbatim), and ``math_notes`` lists the formulas the
     export keeps as code - the note lines and the reason words only,
     the bodies stay out.  The `` ```mermaid `` fences ride the engine's
-    own renderer since 2.41.0: a drawn diagram shows as the figure
+    own renderer since 2.41.0, and since 2.42.0 the `` ```chart ``
+    fences and the mermaid shapes beyond the flowcharts (the pie, the
+    gantt, the ER and the state lanes) ride it too: a drawn diagram
+    shows as the figure
     image the pane loads (the SVG's ``currentColor`` swapped for the
     theme's own text color, the canvas size carried through
     ``scale``), the quiet note and the save line under it, a refused
@@ -1580,11 +1630,11 @@ def render_preview(text, link_states, *, math=False, footnotes=False,
     links = []
     headings = []
     body = []
-    # 2.41.0: the mermaid blocks ride the engine's own fence parser -
-    # the block's start line keys the code branch (the same numbering
-    # the engine's own checks read)
-    mermaid_blocks = {int(block["start"]): block
-                      for block in sieve_notes.find_mermaid_blocks(text)}
+    # 2.42.0: the mermaid and the chart fences ride the engine's own
+    # fence parsers under one numbering (the block's start line keys
+    # the code branch; the same numbering the engine's own checks read)
+    diagram_block_map = {int(block["start"]): block
+                         for block in diagrams.diagram_blocks(text)}
     diagram_records = []
     diagram_images = {}
     math_records = []
@@ -1674,14 +1724,16 @@ def render_preview(text, link_states, *, math=False, footnotes=False,
             inner = chunk[1:]
             if inner and (inner[-1].strip().startswith("```")):
                 inner = inner[:-1]
-            mermaid = mermaid_blocks.get(start)
-            if mermaid is not None:
-                # 2.41.0: the engine's own renderer draws the block -
-                # a drawn diagram rides the figure image, a refused
-                # one keeps the code form with its own note line (the
-                # block's numbering stays the note's own)
+            diagram_block = diagram_block_map.get(start)
+            if diagram_block is not None:
+                # 2.41.0 (mermaid) / 2.42.0 (the chart fences and the
+                # other mermaid shapes): the engine's own renderer
+                # draws the block - a drawn diagram rides the figure
+                # image, a refused one keeps the code form with its
+                # own note line (the block's numbering stays the
+                # note's own, one numbering across the kinds)
                 figure, record, svg = diagrams.preview_figure(
-                    len(diagram_records) + 1, mermaid, lang,
+                    len(diagram_records) + 1, diagram_block, lang,
                     scale=scale, color=color)
                 if figure is not None:
                     body.append(figure)

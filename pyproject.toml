@@ -215,21 +215,18 @@ requires-python = ">=3.10"
 # the three-note vault's counts and the draft/review plan with the
 # byte-exact undo).  Keeping the 0.26.2 floor would pin two engine
 # behaviors at once, so the floor follows the suite.
-# v2.41.0 (the diagrams and the math): sieve-notes>=0.29.0 - the
-# published 0.29.0 is the release the request names as the start
-# condition: the mermaid renderer's per-document marker ids (the
-# figures of one book or one site keep unique arrow ids, the fix the
-# electronic-book export needed) and the wider math set ride it.  The
-# preview and the export read the API from the installed distribution
-# (find_mermaid_blocks / render_mermaid / latex_to_mathml /
-# latex_to_unicode with the state words the docstrings carry).
-# Measured in a fresh venv against the PyPI 0.29.0 wheel: the
-# request's chapter-5 design values all reproduce on the engine's own
-# functions (the flowchart figure's 360x144 canvas with four nodes,
-# four edges and no notice, the graph figure's two notices on the
-# note's own lines 6 and 9, the three error words with their lines,
-# the alpha+beta conversion and the color command's refusal).
-dependencies = ["sieve-lens[pdf,html-css-full]>=0.26.0", "sieve-scope>=1.5.0", "sieve-referee>=1.7.0", "sieve-notes>=0.29.0", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"]
+# v2.42.0 (the diagrams' wider surface): sieve-notes>=0.31.0 - the
+# published 0.31.0 is the release the new kinds read: the chart fences
+# (render_chart, find_chart_blocks, the CHART_WORDS), the gantt, the
+# ER and the state lanes of render_mermaid (each shape's own aria
+# word the svg tag carries), and the chart diagnose check ride it.
+# Measured in a fresh venv against the PyPI 0.31.0 wheel: the diagram
+# shapes' canvases and aria words reproduce on the engine's own
+# functions (the state figure's 88x356 canvas with the node-count
+# word, the gantt's 252x128 with its own word, the ER's 256x48, the
+# pie's kind word with the title, the chart bar's 208x236, the
+# notices' kinds and lines, and the four insert bodies render clean).
+dependencies = ["sieve-lens[pdf,html-css-full]>=0.26.0", "sieve-scope>=1.5.0", "sieve-referee>=1.7.0", "sieve-notes>=0.31.0", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",

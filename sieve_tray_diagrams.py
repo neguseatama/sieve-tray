@@ -1,17 +1,26 @@
-"""sieve_tray_diagrams.py — the diagram lane of Sieve Tray 2.41.0: the
+"""sieve_tray_diagrams.py — the diagram lane of Sieve Tray: the
 preview's figure markup, the SVG the save writes, and the export's
 failed-diagram rows.
 
 The same contract as the other pure layers: every value the surfaces
 show is a verbatim piece of a sieve_notes public return value - the
-``render_mermaid`` shapes (svg, notices, errors, nodes, edges), the
-fixed words of ``MERMAID_WORDS``, the ``find_mermaid_blocks`` blocks and
-the diagnose findings - and the functions below only shape that
+``render_mermaid`` and ``render_chart`` shapes (svg, notices, errors,
+nodes, edges, tasks, sections, entities, relations, points, series),
+the fixed words of ``MERMAID_WORDS`` and ``CHART_WORDS``, the
+``find_mermaid_blocks`` and ``find_chart_blocks`` blocks and the
+diagnose findings - and the functions below only shape that
 material.  They never parse a diagram of their own, never add a word to
 the engine's closed vocabularies, never write and never touch a widget.
 The same arguments always produce the same bytes.  Standard library
 only, no Qt.
-"""
+
+2.42.0: the lane covers the engine 0.31.0's whole diagram surface -
+the ``chart`` fences (the bar, the line and the pie) ride the preview
+next to the mermaid fences under one numbering, the mermaid shapes
+beyond the flowcharts (the pie, the gantt, the ER and the state
+lanes) draw without reading fields only the flowchart's result
+carries, and the export's counts read the chart lane's syntax errors
+next to the mermaid ones."""
 import base64
 import html as _html
 import re
@@ -35,6 +44,7 @@ _LIST_URL = "sieve-viewer://note-view/preview-list/%s?index=%d"
 _SVG_TAG_RE = re.compile(r"<svg\b[^>]*>", re.IGNORECASE)
 _SVG_WIDTH_RE = re.compile(r'\bwidth="([0-9.]+)"')
 _SVG_HEIGHT_RE = re.compile(r'\bheight="([0-9.]+)"')
+_ARIA_RE = re.compile(r'\baria-label="([^"]*)"')
 _IMG_SRC_RE = re.compile(r'(<img\b[^>]*?\bsrc=")(' + FIGURE_SCHEME
                          + r"-\d+)(\")")
 
@@ -113,8 +123,48 @@ def _lang_word(lang):
     return "en" if lang == "en" else "ja"
 
 
+def diagram_blocks(text):
+    """The note's diagram fences in the note's own order: the mermaid
+    blocks and the chart blocks (the engine's own fence parsers), one
+    1-based ``index`` across the kinds (2.42.0 - the preview numbers
+    the figures in the note's own order whatever kind each fence
+    rides).  Each block carries ``kind`` (``mermaid`` or ``chart``),
+    ``start``, ``end``, ``body`` and ``index``; the fence parsers read
+    the bodies and nothing here re-parses them."""
+    blocks = []
+    for block in sieve_notes.find_mermaid_blocks(text):
+        blocks.append({"kind": "mermaid", "start": int(block["start"]),
+                       "end": int(block["end"]), "body": block["body"]})
+    for block in sieve_notes.find_chart_blocks(text):
+        blocks.append({"kind": "chart", "start": int(block["start"]),
+                       "end": int(block["end"]), "body": block["body"]})
+    blocks.sort(key=lambda block: block["start"])
+    for position, block in enumerate(blocks, start=1):
+        block["index"] = position
+    return blocks
+
+
+def aria_word(svg, result=None, lang="ja"):
+    """The engine's own aria word for one drawn diagram, read off the
+    svg tag the render returned (2.42.0).  The engine 0.31.0 writes
+    the ``aria-label`` into the svg itself - the flowchart's "N nodes"
+    word, the gantt's own word, the ER's own word, the pie's and the
+    chart's kind words with the title.  Reading it back keeps every
+    shape the preview shows a verbatim piece of the render's return
+    value (the flowchart result's ``nodes`` and ``edges`` stay the
+    fallback when an svg carries no label)."""
+    match = _ARIA_RE.search(svg or "")
+    if match:
+        return _html.unescape(match.group(1))
+    if result and "nodes" in result and "edges" in result:
+        return sieve_notes.MERMAID_WORDS["aria"][_lang_word(lang)] \
+            % (result["nodes"], result["edges"])
+    return ""
+
+
 def preview_figure(index, block, lang, scale=1.0, color="#22262b"):
-    """One mermaid block as the preview's figure markup.
+    """One diagram block (a ``mermaid`` or a ``chart`` fence, 2.42.0)
+    as the preview's figure markup.
 
     Returns ``(html, record, svg)``.  ``html`` is ``None`` when the
     engine refused the diagram - the caller keeps the plain code form
@@ -124,9 +174,17 @@ def preview_figure(index, block, lang, scale=1.0, color="#22262b"):
     notices, the save line always), the record the pane keeps for the
     note rows and the save, and the colored SVG text (the bytes the
     save writes).  ``scale`` is the screen's own devicePixelRatio; the
-    image's size attributes carry the canvas size through it.
-    """
-    result = sieve_notes.render_mermaid(block["body"], _lang_word(lang))
+    image's size attributes carry the canvas size through it.  The
+    kind picks the engine's own renderer (``render_mermaid`` or
+    ``render_chart``); the alt word rides the svg's own ``aria-label``
+    through :func:`aria_word`, so every diagram type the engine draws
+    - the flowcharts, the pies, the gantt, the ER and the state lanes
+    - names itself without the result fields only the flowchart
+    carries."""
+    render = sieve_notes.render_chart \
+        if str(block.get("kind") or "mermaid") == "chart" \
+        else sieve_notes.render_mermaid
+    result = render(block["body"], _lang_word(lang))
     start = int(block["start"])
     if result["errors"]:
         error = result["errors"][0]
@@ -140,8 +198,7 @@ def preview_figure(index, block, lang, scale=1.0, color="#22262b"):
     svg = replace_current_color(result["svg"], color)
     img = ('<img src="%s" width="%d" height="%d" alt="%s">'
            % (_attr(name), pixels_w, pixels_h,
-              _attr(sieve_notes.MERMAID_WORDS["aria"][_lang_word(lang)]
-                    % (result["nodes"], result["edges"]))))
+              _attr(aria_word(result["svg"], result, lang))))
     parts = ['<figure class="preview-diagram">',
              '<div class="preview-diagram-scroll">%s</div>' % img]
     notices = [{"kind": n["kind"], "line": start + int(n["line"])}
@@ -277,11 +334,13 @@ def covered_note_rels(vault, result, epub_path=None):
 def diagram_export_counts(vault, covered):
     """The failed-diagram counts of the covered notes: one count per
     error word, read off the engine's own diagnose findings (the
-    mermaid check - the notes' bodies stay here and ride nowhere).
-    ``None`` when the diagnose itself refused (the rows stay out)."""
+    mermaid and the chart checks - 2.42.0 counts the chart lane's
+    syntax errors next to the mermaid ones; the notes' bodies stay
+    here and ride nowhere).  ``None`` when the diagnose itself refused
+    (the rows stay out)."""
     try:
         diagnose = sieve_notes.diagnose_vault(str(vault),
-                                              checks=("mermaid",))
+                                              checks=("mermaid", "chart"))
     except Exception:
         return None
     if diagnose.get("error") is not None:
@@ -289,7 +348,8 @@ def diagram_export_counts(vault, covered):
     covered = set(covered or ())
     counts = {}
     for row in diagnose.get("findings") or []:
-        if row.get("kind") != "mermaid_syntax_error":
+        if row.get("kind") not in ("mermaid_syntax_error",
+                                   "chart_syntax_error"):
             continue
         if row.get("note") not in covered:
             continue
@@ -301,17 +361,24 @@ def diagram_export_counts(vault, covered):
 def diagram_rows(counts):
     """The result-table rows of one export's failed-diagram counts:
     the total first, then one row per error word in the engine's own
-    order (a word outside the engine's own tuple still counts, so a
-    closed vocabulary the tray has not seen yet cannot vanish).  An
-    all-clear or absent count adds no row."""
+    order (2.42.0 reads the mermaid words first, then the gantt, the
+    ER and the chart words - the same word never lists twice; a word
+    outside the engine's own tuples still counts, so a closed
+    vocabulary the tray has not seen yet cannot vanish).  An all-clear
+    or absent count adds no row."""
     if not isinstance(counts, dict):
         return []
     total = sum(int(value) for value in counts.values() if value)
     if not total:
         return []
     rows = [("diagram_failed", total)]
-    known = set(sieve_notes.MERMAID_ERROR_WORDS)
-    for word in sieve_notes.MERMAID_ERROR_WORDS:
+    order = list(dict.fromkeys(
+        sieve_notes.MERMAID_ERROR_WORDS
+        + sieve_notes.GANTT_ERROR_WORDS
+        + sieve_notes.ER_ERROR_WORDS
+        + sieve_notes.CHART_ERROR_WORDS))
+    known = set(order)
+    for word in order:
         if counts.get(word):
             rows.append(("diagram_error_" + word, int(counts[word])))
     for word in sorted(set(counts) - known):

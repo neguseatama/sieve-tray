@@ -1,15 +1,18 @@
 ---
 title: Diagrams and math
 page:
-summary: See the mermaid diagrams and the LaTeX formulas of a note as pictures and characters in the preview, and carry the diagrams into the exports.
+summary: See the mermaid diagrams, the chart fences and the LaTeX formulas of a note as pictures and characters in the preview, and carry the diagrams into the exports.
 order: 36
 ---
 
-## What it can do (diagrams, flowcharts, mermaid, formulas, LaTeX)
+## What it can do (diagrams, flowcharts, mermaid, charts, formulas, LaTeX)
 
 You write diagrams (flowcharts) and formulas inside a note. The
 preview of the **Write notes** screen turns a ` ```mermaid ` fence into
-an SVG picture through the engine's own renderer (Sieve Notes). The
+an SVG picture through the engine's own renderer (Sieve Notes). Since
+2.42.0 the pie, the Gantt chart, the ER diagram and the state diagram
+forms and the ` ```chart ` fences (the bar, the line and the pie) draw
+as the same pictures. The
 text color follows the preview's own scheme (light / dark), and
 switching the scheme redraws the diagrams. The image's size follows the
 screen's scale; a diagram wider than the pane scrolls sideways (nothing
@@ -27,14 +30,20 @@ file.
 ## How to use it (writing the fences and the formulas)
 
 A diagram is the ` ```mermaid ` fence in the note. The subset carries
-the `flowchart` and the `graph` forms. A shape outside the subset draws
+six forms: the `flowchart` and the `graph`, the `pie`, the `gantt`,
+the `erDiagram` and the `stateDiagram-v2`. A chart rides the
+` ```chart ` fence (the `type` is one of `bar`, `line` and `pie`; the
+`labels` and the `values` lines pair up). A shape outside the subset draws
 as a square, a line outside the subset draws as a solid arrow, and a
 group (subgraph) draws without its frame. The color, shape, click and
-directive settings stay unused.
+directive settings stay unused. The keys outside the subset stay
+unused (the note line names them).
 
-The insert menu's "Diagram (flowchart)" places the fence of four lines
-at the caret (` ```mermaid ` / `flowchart LR` / `  A[Start] --> B[End]`
-/ ` ``` ` — the English screen's own labels) in one undo step.
+The insert menu carries five fences (2.41.0's "Diagram (flowchart)"
+plus 2.42.0's "State diagram", "Chart", "Gantt chart" and "ER
+diagram"). Each places its fence at the caret in one undo step, the
+screen's own language inside (the English screen carries `Draft`,
+`Count`, `Jan`, and friends).
 
 The save line under a figure ("Save the SVG") writes that figure's SVG
 where you pick (an existing file asks before the overwrite).
@@ -49,6 +58,10 @@ editor never changes.
   list row moves the editor to that line.
 - A diagram the engine refused keeps the code form with its own note
   line: "This diagram does not draw: 〈the reason's name〉 (line N)".
+  A chart's example is "The labels and the values do not line up"
+  (`length_mismatch`), the gantt's "A duration is not right"
+  (`bad_duration`), the ER's "A relation's spelling is not right"
+  (`bad_relation`).
 - When the export keeps formulas as code, the preview carries one note
   line: "N formula(s) stay code in the export". Pressing it opens the
   list of those formulas (the reason's own name and the line) — the
@@ -83,5 +96,5 @@ and no diagram code.
 - The screen words and the engine words' correspondence table rides
   `docs/diagrams-and-math.md`.
 - The subset is the engine's own closed vocabulary; the diagram types
-  outside it (graph, state, gantt, ER) join when the engine carries
-  them.
+  outside it (the sequence and the class diagrams, and friends) join
+  when the engine carries them.

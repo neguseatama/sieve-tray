@@ -2550,6 +2550,10 @@ STRINGS: Dict[str, Dict[str, str]] = {
         # record and the history.
         "editor_menu_insert": "Insert",
         "editor_menu_insert_diagram": "Diagram (flowchart)",
+        "editor_menu_insert_state": "State diagram",
+        "editor_menu_insert_chart": "Chart",
+        "editor_menu_insert_gantt": "Gantt chart",
+        "editor_menu_insert_er": "ER diagram",
         "diagram_insert_start": "Start",
         "diagram_insert_end": "End",
         "diagram_save_svg": "Save the SVG",
@@ -2580,6 +2584,16 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                                    "as characters",
         "diagram_notice_self_loop_skipped": "The lines back to the node "
                                             "itself are not drawn",
+        # the engine 0.31.0 notice words (the chart, the gantt and the
+        # ER lanes' own lists)
+        "diagram_notice_unsupported_key": "The keys outside the subset "
+                                          "are not used",
+        "diagram_notice_duplicate_key": "The same key names two "
+                                        "values; the last one is used",
+        "diagram_notice_unsupported_tag": "The tags are not used",
+        "diagram_notice_unsupported_attribute_comment": "The attribute "
+                                                        "comments are "
+                                                        "not used",
         # the engine's own error words, one name each
         "diagram_error_missing_header": "The first line carries no "
                                         "diagram type (flowchart and "
@@ -2596,6 +2610,42 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "diagram_error_bad_slice": "The slice line's spelling is not "
                                    "right",
         "diagram_error_bad_value": "The slice value is not right",
+        # the engine 0.31.0 words (the chart fence, the gantt and the
+        # ER lanes join the same renderer - the screen names every
+        # word the four error tuples carry)
+        "diagram_error_missing_type": "The first line carries no "
+                                      "chart type",
+        "diagram_error_bad_type": "The chart type is not one of the "
+                                  "kinds",
+        "diagram_error_missing_labels": "The labels line is missing",
+        "diagram_error_missing_values": "The values line is missing",
+        "diagram_error_length_mismatch": "The labels and the values do "
+                                         "not line up",
+        "diagram_error_bad_number": "A value does not read as a "
+                                    "number",
+        "diagram_error_bad_line": "A line's spelling is not right",
+        "diagram_error_unclosed_list": "A bracket list does not close",
+        "diagram_error_mixed_values_and_series": "The values and the "
+                                                 "series lines do not "
+                                                 "go together",
+        "diagram_error_unsupported_date_format": "This date format has "
+                                                 "no support",
+        "diagram_error_bad_task": "A task line's spelling is not right",
+        "diagram_error_bad_date": "A date is not a date",
+        "diagram_error_bad_duration": "A duration is not right",
+        "diagram_error_unknown_id": "A task names an id that is not "
+                                    "there",
+        "diagram_error_duplicate_id": "The same id names two tasks",
+        "diagram_error_no_tasks": "The chart carries no task",
+        "diagram_error_bad_entity": "An entity's spelling is not right",
+        "diagram_error_bad_relation": "A relation's spelling is not "
+                                      "right",
+        "diagram_error_bad_cardinality": "The cardinality marks are "
+                                         "not right",
+        "diagram_error_unclosed_block": "The attribute block does not "
+                                        "close",
+        "diagram_error_bad_attribute": "An attribute line's spelling "
+                                       "is not right",
         # the math reasons (the export's code-stayed formulas)
         "math_reason_unsupported_command": "a command without support",
         "math_reason_unsupported_environment": "an environment without "
@@ -4945,6 +4995,10 @@ STRINGS: Dict[str, Dict[str, str]] = {
         # 図のコードも式の本文も一覧にも記録にも入りません。
         "editor_menu_insert": "挿入",
         "editor_menu_insert_diagram": "図（フローチャート）",
+        "editor_menu_insert_state": "状態遷移図",
+        "editor_menu_insert_chart": "グラフ",
+        "editor_menu_insert_gantt": "ガントチャート",
+        "editor_menu_insert_er": "ER図",
         "diagram_insert_start": "開始",
         "diagram_insert_end": "終了",
         "diagram_save_svg": "SVG を保存",
@@ -4973,6 +5027,15 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                                    "文字のままです",
         "diagram_notice_self_loop_skipped": "自分自身へ戻る線は"
                                             "描いていません",
+        # エンジン 0.31.0 の注記の語（グラフ、ガント、ER 図の
+        # 3 つの描画の語の並び）
+        "diagram_notice_unsupported_key": "対応していないキーは"
+                                          "使っていません",
+        "diagram_notice_duplicate_key": "同じキーが 2 回あります。"
+                                        "後の値を使います",
+        "diagram_notice_unsupported_tag": "タグの指定は使っていません",
+        "diagram_notice_unsupported_attribute_comment": "属性のコメントは"
+                                                        "使っていません",
         "diagram_error_missing_header": "先頭に図の種類（flowchart など）"
                                         "がありません",
         "diagram_error_bad_direction": "向きの指定が正しくありません",
@@ -4987,6 +5050,39 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "diagram_error_bad_slice": "円グラフの行の書き方が"
                                    "正しくありません",
         "diagram_error_bad_value": "円グラフの値が正しくありません",
+        # エンジン 0.31.0 の語（グラフの囲み、ガント、ER 図の 3 つの
+        # 描画が加わりました。4 つの語の並びが持つ語を、画面も同じ
+        # 名前で示します）
+        "diagram_error_missing_type": "最初の行にグラフの種類が"
+                                      "ありません",
+        "diagram_error_bad_type": "グラフの種類の書き方が"
+                                  "正しくありません",
+        "diagram_error_missing_labels": "ラベルの行がありません",
+        "diagram_error_missing_values": "値の行がありません",
+        "diagram_error_length_mismatch": "ラベルと値の数が"
+                                         "合っていません",
+        "diagram_error_bad_number": "数値の書き方が正しくありません",
+        "diagram_error_bad_line": "行の書き方が正しくありません",
+        "diagram_error_unclosed_list": "角括弧が閉じていません",
+        "diagram_error_mixed_values_and_series": "values と series の行は"
+                                                 "いっしょに使えません",
+        "diagram_error_unsupported_date_format": "この日付の形式には"
+                                                 "対応していません",
+        "diagram_error_bad_task": "課題の行の書き方が正しくありません",
+        "diagram_error_bad_date": "日付の書き方が正しくありません",
+        "diagram_error_bad_duration": "期間の書き方が正しくありません",
+        "diagram_error_unknown_id": "ない番号（id）を指しています",
+        "diagram_error_duplicate_id": "同じ番号（id）が 2 つあります",
+        "diagram_error_no_tasks": "課題が 1 つもありません",
+        "diagram_error_bad_entity": "実体の名前の書き方が"
+                                    "正しくありません",
+        "diagram_error_bad_relation": "関係の行の書き方が"
+                                      "正しくありません",
+        "diagram_error_bad_cardinality": "対応の記号の書き方が"
+                                         "正しくありません",
+        "diagram_error_unclosed_block": "属性のブロックが閉じていません",
+        "diagram_error_bad_attribute": "属性の行の書き方が"
+                                       "正しくありません",
         "math_reason_unsupported_command": "対応していないコマンド",
         "math_reason_unsupported_environment": "対応していない環境",
         "math_reason_unbalanced": "括弧が閉じていません",

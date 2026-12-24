@@ -128,6 +128,22 @@ def build_workdir():
         "\n"
         "進捗は $\\alpha+\\beta$ の形で記録します。\n"
         "\n"
+        "```chart\n"
+        "type: bar\n"
+        "title: 件数\n"
+        "labels: [草案, 確認, 公開]\n"
+        "values: [12, 18, 9]\n"
+        "```\n"
+        "\n"
+        "```mermaid\n"
+        "gantt\n"
+        "  title 計画\n"
+        "  dateFormat YYYY-MM-DD\n"
+        "  section 準備\n"
+        "  設計 :a1, 2026-01-05, 5d\n"
+        "  実装 :after a1, 7d\n"
+        "```\n"
+        "\n"
         "```mermaid\n"
         "graph TD\n"
         "A --> B\n"
@@ -287,7 +303,9 @@ def _shoot_diagram(lang, out_dir, app):
         page._set_vault(WORKDIR / "notes")
         page.open_note_relpath("企画の流れ.md")
         page._act_preview_side.trigger()
-        ok = _pump(app, lambda: len(page.preview_pane._diagrams) == 2)
+        # 2.42.0: the fictional note carries the flowcharts, the chart
+        # fence and the gantt fence - four figures under one numbering
+        ok = _pump(app, lambda: len(page.preview_pane._diagrams) == 4)
         if not ok:
             raise SystemExit("the figures never drew (%s)" % lang)
         _pump(app, lambda: True, limit=10)
