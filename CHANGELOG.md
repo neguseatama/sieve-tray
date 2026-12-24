@@ -1,5 +1,42 @@
 # Changelog
 
+## [2.43.0] - 2026-12-24
+
+### Added
+- The Explore notes screen carries the saved searches: the fourth tab
+  lists the vault's saved searches with their note counts in the
+  definition file's own order, the picked search's notes land under
+  the listing, and the editor checks the conditions' spelling while
+  the typing pauses (the first wrong line names its reason's word;
+  the save stays off while a defect shows).
+- The three condition entries save into the same vault: the files
+  tab's narrowing, the properties tab's picked key and value, and the
+  tags tab's picked tag each carry a save entry with the condition
+  joined the way the engine's predicates read (the suggested name
+  joins the typed texts; a same-name save asks for the replacement;
+  the dry run's counts show before the write).
+- The bulk changes' targets take one saved search as well - the plan
+  and the apply ride the same checked list of its own matches.
+- The notes page's diagnose carries the saved searches' check: the
+  counts name the searches that do not run and the ones that match
+  nothing, and the findings carry the search's name and number with
+  the reason's word.
+- The history rows the search dialogs write carry the action word and
+  the counts only (the new actions are `search_save`, `search_edit`,
+  `search_remove` and `search_rename`; the diagram guard keeps the
+  refused block's note with the new `render_failed` word).
+
+### Changed
+- The Sieve Notes floor rose to 0.32.0 - the release that carries the
+  saved searches' definition file and the `diagnose` searches check
+  the screen reads.
+
+### Fixed
+- One diagram's crash in the write screen's preview (the renderer
+  raising or answering a shape the screen does not read) returns only
+  its own block to the code form with its one-line note - the other
+  diagrams and the preview itself stay on the page.
+
 ## [2.42.0] - 2026-12-24
 
 ### Added

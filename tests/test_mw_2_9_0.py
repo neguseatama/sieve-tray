@@ -458,7 +458,10 @@ SHOT_KEYS = ("main-window", "anonymize-tab", "manifest-page", "draw-page",
              "props-plan",
              # 2.41.0: the diagram preview over the fictional
              # diagram note
-             "editor-diagram")
+             "editor-diagram",
+             # 2.43.0: the saved searches' tab over the four fictional
+             # searches
+             "explore-searches-page")
 
 
 def test_mw_t08_screenshots_and_readme_head():
@@ -510,23 +513,23 @@ def test_mw_t08_screenshots_and_readme_head():
 def test_mw_t09_release_surface():
     import sieve_tray
     from tools.check_public_text import scan_repository
-    assert sieve_tray.__version__ == "2.42.0"
+    assert sieve_tray.__version__ == "2.43.0"
     pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert '"sieve-notes>=0.31.0"' in pyproject
+    assert '"sieve-notes>=0.32.0"' in pyproject
     assert 'version = { attr = "sieve_tray.__version__" }' in pyproject
     for name in ("README.md", "README.ja.md"):
         text = (REPO_ROOT / name).read_text(encoding="utf-8")
         assert text.startswith("**") or "# Sieve Tray v2.38.1" in text
-        assert "# Sieve Tray v2.42.0" in text, name
+        assert "# Sieve Tray v2.43.0" in text, name
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert changelog.startswith("# Changelog\n\n## [2.42.0] - 2026-12-24")
+    assert changelog.startswith("# Changelog\n\n## [2.43.0] - 2026-12-24")
     section = changelog.split("## [2.9.0] - 2026-12-07", 1)[1] \
         .split("\n## [", 1)[0]
     items = [ln for ln in section.splitlines() if ln.startswith("- ")]
     assert 3 <= len(items) <= 5, items
     registry = (REPO_ROOT / "docs" / "page-registry.md") \
         .read_text(encoding="utf-8")
-    assert "Sieve Tray 2.42.0" in registry
+    assert "Sieve Tray 2.43.0" in registry
     assert "38 行（ページ 32 + 見出し 6）" in registry
     editor_doc = (REPO_ROOT / "docs" / "editor-page.md") \
         .read_text(encoding="utf-8")
