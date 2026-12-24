@@ -1,6 +1,6 @@
 # ページの登録（PAGE_DEFS）
 
-Sieve Tray 2.42.0。サイドバーの 38 行（ページ 32 + 見出し 6）は、
+Sieve Tray 2.43.0。サイドバーの 38 行（ページ 32 + 見出し 6）は、
 `sieve_tray_gui.py` のモジュール層にある **1 か所の登録表 `PAGE_DEFS`** だけで定義される。
 サイドバーの行・「はじめに」のカード・`Ctrl/Cmd+1〜9`・`last_page` の復元・
 ドロップの候補（純関数 `drop_candidates`）・**行のアイコン**は、すべてこの表から作られる。
@@ -20,6 +20,15 @@ Sieve Tray 2.42.0。サイドバーの 38 行（ページ 32 + 見出し 6）は
 ER図）が加わり、書き出しの結果の表と「ノートを見る」の点検の語が
 広がる。図と数式の章と `docs/diagrams-and-math.md` が読み方を運ぶ
 （実測の例は docs 側の節に置く）。
+
+2.43.0（保存した検索）：新しいページは加わらない。「ノートを探す」
+画面に 4 つ目の切り替え（保存した検索）が加わり、絞り込みの三つの
+入口に保存のボタンが加わる。探す画面の章
+（`manual/ja/explore_notes.md`・`manual/en/explore_notes.md`）と
+`docs/explore-notes.md` が読み方を運ぶ。目的のカードは
+`sieve_tray_help.py` の `HELP_INTENTS` の 2 行（`検索を保存したい` /
+`save a search`、`同じ条件でまた探したい` / `saved searches`。
+どちらも `explore_notes` へ）。
 
 ## 各定義の欄
 

@@ -151,6 +151,14 @@ HELP_INTENTS = (
     {"id": "write_math", "page": "editor",
      "ja": "数式を書きたい",
      "en": "Write math"},
+    # 2.43.0 (the saved searches; the cards point at the explore
+    # screen - the tab and the three save entries answer the searches)
+    {"id": "save_a_search", "page": "explore_notes",
+     "ja": "検索を保存したい",
+     "en": "save a search"},
+    {"id": "rerun_a_search", "page": "explore_notes",
+     "ja": "同じ条件でまた探したい",
+     "en": "saved searches"},
 )
 
 # the section head of the manual's chapters: the ``##`` lines carry

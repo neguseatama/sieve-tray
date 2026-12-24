@@ -86,9 +86,12 @@ PROPERTY_RUN_ALLOWLIST = frozenset({
 })
 
 # the closed actions the bulk management builds (the engine's own op
-# words, plus the value-swap action the two ops ride)
+# words, plus the value-swap action the two ops ride); 2.43.0 adds the
+# saved-search actions the search dialogs record (the counts only)
 PROPERTY_RUN_ACTIONS = ("rename_key", "replace_value", "replace_list_item",
-                        "remove_key", "list_add", "list_remove")
+                        "remove_key", "list_add", "list_remove",
+                        "search_save", "search_edit", "search_remove",
+                        "search_rename")
 
 DEFAULT_SETTINGS = {
     "export_dir": str(Path.home()),

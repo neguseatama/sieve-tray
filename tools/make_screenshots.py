@@ -111,6 +111,17 @@ def build_workdir():
         "\n"
         "表記ゆれの表示の撮影用の架空のノートです。\n",
         encoding="utf-8")
+    # 2.43.0: the saved searches' tab shoots the four fictional
+    # searches (the names and the descriptions carry no real words;
+    # the definition file rides the engine's own write)
+    import sieve_notes
+    for name, where, desc in (
+            ("企画の下書き", ["property:status=draft"], "仕上げる前の企画"),
+            ("公開の記録", ["property:status=published"], None),
+            ("企画タグ", ["tag:企画"], "企画の印のついたノート"),
+            ("孤立ノート", ["orphan"], None)):
+        sieve_notes.save_search(WORKDIR / "notes", name, where=where,
+                                description=desc, execute=True)
     # 2.41.0: the diagram and math preview shoots one fictional note
     # (the fence and the formulas carry no real names and no paths)
     (WORKDIR / "notes" / "企画の流れ.md").write_text(
@@ -209,12 +220,16 @@ def _scroll_bottom(area, app):
 # viewport; the plain pages keep the default window shape
 TALL_SHOTS = ("docx-mask", "crowd-link", "pdf-page", "help-page",
               "compare-versions-page", "editor-properties",
-              "explore-properties-page", "props-plan")
+              "explore-properties-page", "props-plan",
+              "explore-searches-page")
 
 
 def _resize_tall(win, app, name, on):
     if name in TALL_SHOTS:
-        win.resize(960, 880 if on else 640)
+        # the saved searches' tab carries the listing, the caption and
+        # the run's rows (one tall window fits all three)
+        height = 1040 if name == "explore-searches-page" else 880
+        win.resize(960, height if on else 640)
         _pump(app, lambda: True, limit=30)
 
 
@@ -573,6 +588,30 @@ def shoot(lang, out_dir, app):
     _save(_grab_page(win.pages.currentWidget()), out_dir,
           "props-plan", lang)
     _resize_tall(win, app, "props-plan", False)
+
+    # -- 2.43.0: the saved searches' tab - the four fictional searches
+    # in the definition file's own order, the first one picked with its
+    # own notes under the listing
+    ok = _pump(app, lambda: explore._search_listing is not None)
+    if not ok:
+        raise SystemExit("the search listing never arrived (%s)" % lang)
+    ok = _pump(app, lambda: explore.explore_searches_table.rowCount() == 4)
+    if not ok:
+        raise SystemExit("the search rows never arrived (%s)" % lang)
+    explore.explore_tabs.setCurrentIndex(3)
+    app.processEvents()
+    _scroll_to(win, app, explore.explore_searches_table, margin=8)
+    app.processEvents()
+    explore.explore_searches_table.selectRow(0)
+    ok = _pump(app, lambda: explore.explore_search_results_list.count() > 0)
+    if not ok:
+        raise SystemExit("the search notes never arrived (%s)" % lang)
+    _resize_tall(win, app, "explore-searches-page", True)
+    _scroll_to(win, app, explore.explore_searches_table, margin=8)
+    _pump(app, lambda: True, limit=10)
+    _save(_grab_page(win.pages.currentWidget()), out_dir,
+          "explore-searches-page", lang)
+    _resize_tall(win, app, "explore-searches-page", False)
     explore.shutdown_thread()
 
     # -- the help page with one question answered

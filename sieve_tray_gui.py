@@ -935,7 +935,7 @@ class NotesWorker(QObject):
 
     def __init__(self, vault: Path, job: str, *, include_hidden_dirs=False,
                  view="links", fmt="svg", rules_text=None, order=None,
-                 checks=(), require_keys=(), aliases=False):
+                 checks=(), require_keys=(), aliases=False, searches=False):
         super().__init__()
         self.vault = vault
         self.job = job                # "observe" | "graph" | "plan"
@@ -949,6 +949,9 @@ class NotesWorker(QObject):
         self.require_keys = tuple(require_keys)
         # v2.18.0: the aliases resolution rides the page's own checkbox
         self.aliases = bool(aliases)
+        # 2.43.0: the saved searches' diagnose rides the page's own
+        # checkbox (one item - the engine's own searches lane)
+        self.searches = bool(searches)
 
     def run(self):
         try:
@@ -966,11 +969,15 @@ class NotesWorker(QObject):
                     include_hidden_dirs=self.include_hidden_dirs,
                     **alias_kwargs)
                 self.progress.emit("index")
+                # 2.43.0: the saved searches' diagnose rides the page's
+                # own checkbox - off hands no argument at all (the
+                # engine's own default keeps the plain run)
+                search_kwargs = {"searches": True} if self.searches else {}
                 diagnose = sieve_notes.diagnose_vault(
                     self.vault,
                     include_hidden_dirs=self.include_hidden_dirs,
                     checks=self.checks, require_keys=self.require_keys,
-                    **alias_kwargs)
+                    **alias_kwargs, **search_kwargs)
                 self.progress.emit("diagnose")
                 tags = sieve_notes.tags_vault(
                     self.vault,
@@ -4054,6 +4061,15 @@ class NotesPage(QScrollArea):
         self.notes_aliases_cb.toggled.connect(
             lambda on: self._store_flag("notes_aliases", on))
         checks_row.addWidget(self.notes_aliases_cb)
+        # 2.43.0: the saved searches' diagnose (default off, one item)
+        self.notes_searches_cb = QCheckBox(self._("notes_check_searches"))
+        self.notes_searches_cb.setToolTip(
+            self._("notes_check_searches_tooltip"))
+        self.notes_searches_cb.setChecked(
+            self._stored_flag("notes_check_searches"))
+        self.notes_searches_cb.toggled.connect(
+            lambda on: self._store_flag("notes_check_searches", on))
+        checks_row.addWidget(self.notes_searches_cb)
         checks_row.addWidget(QLabel(self._("notes_require_keys_label")))
         self.notes_require_keys_edit = QLineEdit()
         self.notes_require_keys_edit.setPlaceholderText(
@@ -4507,7 +4523,8 @@ class NotesPage(QScrollArea):
             Path(vault), "observe",
             include_hidden_dirs=self.notes_hidden_cb.isChecked(),
             checks=checks, require_keys=require_keys,
-            aliases=self.notes_aliases_cb.isChecked()))
+            aliases=self.notes_aliases_cb.isChecked(),
+            searches=self.notes_searches_cb.isChecked()))
 
     def run_graph(self):
         vault = self.notes_input_edit.text()
@@ -11786,6 +11803,24 @@ class ExploreWorker(QObject):
             elif self.job == "undo":
                 result = {"undo": properties_model.undo_last(
                     self.kwargs["log_path"])}
+            elif self.job == "searches":
+                # 2.43.0: the saved searches' listing (the counts ride
+                # the background lane - the tab never computes them
+                # on the UI thread)
+                result = {"searches": properties_model.search_listing(
+                    self.vault)}
+            elif self.job == "search_run":
+                result = {"search_run": properties_model.search_run(
+                    self.vault, self.kwargs["name"])}
+            elif self.job == "search_find":
+                # 2.43.0: the picked search's own matches (the bulk
+                # targets' computation rides the engine's find lane)
+                result = {"search_find": properties_model.search_find(
+                    self.vault, self.kwargs["predicates"])}
+            elif self.job == "search_write":
+                # the executed write the dialogs confirm first: one of
+                # save / edit / remove / rename, the engine's own lane
+                result = {"search_write": self.kwargs["write"]()}
             else:
                 raise ValueError(f"unknown explore job: {self.job}")
             self.finished.emit((self.job, result))
@@ -11986,6 +12021,131 @@ def STRINGS_KEYS():
     return STRINGS["ja"]
 
 
+class _SearchSaveDialog(QDialog):
+    """The 2.43.0 naming dialog one condition's save opens: the
+    suggested name rides in as typed (the entry point's own join), the
+    OK hands the name back to the page (the same-name confirm and the
+    dry run's one line ride the page's own flow)."""
+
+    def __init__(self, suggested, lang, translator, parent=None):
+        super().__init__(parent)
+        self.lang = lang
+        self._ = translator
+        self.setWindowTitle(self._("explore_search_save_caption"))
+        layout = QVBoxLayout(self)
+        name_row = QHBoxLayout()
+        name_row.addWidget(QLabel(self._("explore_search_name_label")))
+        self.name_edit = QLineEdit(suggested or "")
+        name_row.addWidget(self.name_edit, stretch=1)
+        layout.addLayout(name_row)
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        buttons.button(QDialogButtonBox.Ok).setText(self._("ok_button"))
+        buttons.button(QDialogButtonBox.Cancel).setText(
+            self._("cancel_button"))
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+        self.name_edit.setFocus()
+
+    def name_text(self):
+        return self.name_edit.text().strip()
+
+
+class _SearchEditDialog(QDialog):
+    """The 2.43.0 search editor: the name, the description (up to 200
+    characters) and the conditions (one per line; several lines join
+    with AND).  The conditions ride the engine's own check once the
+    typing pauses - the check function itself carries no timer (the
+    tests call it directly), the save stays off while a defect shows
+    and the check's line names the reason's own display name."""
+
+    def __init__(self, vault, existing_names, row, lang, translator,
+                 parent=None):
+        super().__init__(parent)
+        self.lang = lang
+        self._ = translator
+        self.vault = vault
+        self.existing_names = list(existing_names or [])
+        self.setWindowTitle(self._("explore_search_edit_caption"))
+        layout = QVBoxLayout(self)
+        name_row = QHBoxLayout()
+        name_row.addWidget(QLabel(self._("explore_search_name_label")))
+        self.name_edit = QLineEdit(str((row or {}).get("name") or ""))
+        name_row.addWidget(self.name_edit, stretch=1)
+        layout.addLayout(name_row)
+        desc_row = QHBoxLayout()
+        desc_row.addWidget(
+            QLabel(self._("explore_search_description_label")))
+        self.description_edit = QLineEdit(
+            str((row or {}).get("description") or ""))
+        self.description_edit.setMaxLength(200)
+        desc_row.addWidget(self.description_edit, stretch=1)
+        layout.addLayout(desc_row)
+        layout.addWidget(QLabel(self._("explore_search_predicates_label")))
+        self.conditions_edit = QPlainTextEdit()
+        self.conditions_edit.setPlainText(
+            "\n".join((row or {}).get("predicates") or []))
+        layout.addWidget(self.conditions_edit, stretch=1)
+        self.check_label = QLabel("")
+        self.check_label.setWordWrap(True)
+        layout.addWidget(self.check_label)
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        buttons.button(QDialogButtonBox.Ok).setText(
+            self._("explore_def_save"))
+        buttons.button(QDialogButtonBox.Cancel).setText(
+            self._("cancel_button"))
+        buttons.accepted.connect(self._on_save)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+        self._save_button = buttons.button(QDialogButtonBox.Ok)
+        self._check_timer = QTimer(self)
+        self._check_timer.setSingleShot(True)
+        self._check_timer.setInterval(600)
+        self._check_timer.timeout.connect(self._run_check)
+        self.conditions_edit.textChanged.connect(
+            self._on_conditions_changed)
+        self._run_check()
+
+    def _on_conditions_changed(self):
+        self._check_timer.start()
+
+    def _on_save(self):
+        self.accept()
+
+    def name_text(self):
+        return self.name_edit.text().strip()
+
+    def description_text(self):
+        return self.description_edit.text().strip()
+
+    def predicates(self):
+        return [line.strip() for line in
+                self.conditions_edit.toPlainText().splitlines()
+                if line.strip()]
+
+    def _run_check(self):
+        """The typing-paused check (the tests call this directly - no
+        clock rides the test lane): the engine's own parse over the
+        lines, the first defect's line and reason under the editor."""
+        defects = properties_model.search_predicates_check(
+            self.vault, self.predicates())
+        if defects is None:
+            self.check_label.setText("")
+            self._save_button.setEnabled(
+                bool(self.name_edit.text().strip()))
+            return
+        reason = defects.get("reason") or ""
+        key = "search_reason_" + reason
+        reason_text = tr(self.lang, key) if key in STRINGS_KEYS() \
+            else reason
+        self.check_label.setText(self._("explore_search_line_bad",
+                                        line=defects.get("line"),
+                                        reason=reason_text))
+        self._save_button.setEnabled(False)
+
+
 class ExploreNotesPage(QScrollArea):
     """The 2.40.0 Explore notes page: the vault's files, properties
     and tags in one screen.  The Files tab reuses the editor tree's
@@ -12024,6 +12184,13 @@ class ExploreNotesPage(QScrollArea):
         self._last_plan = None
         self._last_apply = None
         self._pending_log_name = None
+        # 2.43.0: the saved searches' listing (the background lane's
+        # rows), the run's own name and the pending write's display
+        # pieces (the worker never reads a widget)
+        self._search_listing = None
+        self._running_search_name = None
+        self._pending_search_action = None
+        self._pending_search_line = None
         self._thread = None
         self._worker = None
 
@@ -12070,6 +12237,7 @@ class ExploreNotesPage(QScrollArea):
         self._build_files_tab()
         self._build_properties_tab()
         self._build_tags_tab()
+        self._build_searches_tab()
 
         self.setWidget(content)
 
@@ -12103,6 +12271,15 @@ class ExploreNotesPage(QScrollArea):
         self.explore_clear_button = QPushButton(self._("explore_filter_clear"))
         self.explore_clear_button.clicked.connect(self._clear_filters)
         filter_row.addWidget(self.explore_clear_button)
+        # 2.43.0: the condition's save (the tag and the KEY=VALUE
+        # property the tab narrows with, joined the way the engine's
+        # predicates read); the button rides the two texts' own state
+        self.explore_save_condition_button = QPushButton(
+            self._("explore_search_save_condition"))
+        self.explore_save_condition_button.setEnabled(False)
+        self.explore_save_condition_button.clicked.connect(
+            self._save_files_tab_condition)
+        filter_row.addWidget(self.explore_save_condition_button)
         layout.addLayout(filter_row)
         self.explore_tree = QTreeWidget()
         self.explore_tree.setHeaderHidden(True)
@@ -12113,6 +12290,28 @@ class ExploreNotesPage(QScrollArea):
         hint.setWordWrap(True)
         layout.addWidget(hint)
         self.explore_tabs.addTab(files, self._("explore_files_tab"))
+        self.explore_tag_edit.textChanged.connect(
+            lambda _t: self._sync_save_condition_button())
+        self.explore_property_edit.textChanged.connect(
+            lambda _t: self._sync_save_condition_button())
+
+    def _sync_save_condition_button(self):
+        """The files tab's save button rides the two typed texts: one
+        of them carries the condition (the engine's predicate set
+        needs at least one)."""
+        self.explore_save_condition_button.setEnabled(
+            bool(self.explore_tag_edit.text().strip()
+                 or self.explore_property_edit.text().strip()))
+
+    def _save_files_tab_condition(self):
+        """The files tab's own condition saves: the property first,
+        then the tag; the suggested name joins the typed texts."""
+        predicates = properties_model.files_tab_predicates(
+            self.explore_tag_edit.text(), self.explore_property_edit.text())
+        default_name = properties_model.search_default_name(
+            [self.explore_property_edit.text(),
+             self.explore_tag_edit.text()])
+        self._open_save_search_dialog(predicates, default_name)
 
     def _fill_tree(self):
         self.explore_tree.clear()
@@ -12181,6 +12380,14 @@ class ExploreNotesPage(QScrollArea):
         keys_caption_row = QHBoxLayout()
         keys_caption_row.addWidget(QLabel(self._("explore_keys_caption")))
         keys_caption_row.addStretch(1)
+        # 2.43.0: the picked key and value's save (the engine's
+        # predicate needs the value - the key alone keeps it off)
+        self.explore_props_save_button = QPushButton(
+            self._("explore_search_save_condition"))
+        self.explore_props_save_button.setEnabled(False)
+        self.explore_props_save_button.clicked.connect(
+            self._save_props_tab_condition)
+        keys_caption_row.addWidget(self.explore_props_save_button)
         self.explore_def_edit_button = QPushButton(
             self._("explore_def_edit"))
         self.explore_def_edit_button.clicked.connect(
@@ -12263,7 +12470,26 @@ class ExploreNotesPage(QScrollArea):
         layout.addLayout(bulk_value_row)
         targets_row = QHBoxLayout()
         targets_row.addWidget(QLabel(self._("explore_bulk_targets_caption")))
-        targets_row.addStretch(1)
+        # 2.43.0: the targets' mode - the tab's own condition (the
+        # same paths the keys and the values carry) or one saved
+        # search (its own matches, computed on the find lane); the
+        # plan and the apply ride the same checked list either way
+        self.explore_targets_condition_radio = QRadioButton(
+            self._("explore_bulk_targets_mode_condition"))
+        self.explore_targets_condition_radio.setChecked(True)
+        self.explore_targets_condition_radio.toggled.connect(
+            self._on_bulk_target_mode_changed)
+        targets_row.addWidget(self.explore_targets_condition_radio)
+        self.explore_targets_search_radio = QRadioButton(
+            self._("explore_bulk_targets_mode_search"))
+        self.explore_targets_search_radio.toggled.connect(
+            self._on_bulk_target_mode_changed)
+        targets_row.addWidget(self.explore_targets_search_radio)
+        self.explore_bulk_search_combo = QComboBox()
+        self.explore_bulk_search_combo.setVisible(False)
+        self.explore_bulk_search_combo.currentIndexChanged.connect(
+            self._on_bulk_search_selected)
+        targets_row.addWidget(self.explore_bulk_search_combo, stretch=1)
         layout.addLayout(targets_row)
         self.explore_targets_list = QListWidget()
         self.explore_targets_list.setMaximumHeight(120)
@@ -12387,6 +12613,7 @@ class ExploreNotesPage(QScrollArea):
         self._selected_value = None
         self._values_expanded = False
         self.explore_bulk_key_label.setText(self._selected_key)
+        self._sync_props_save_button()
         self._fill_values()
 
     def _fill_values(self):
@@ -12438,9 +12665,91 @@ class ExploreNotesPage(QScrollArea):
             return
         self._selected_value = value_row["value"]
         self.explore_bulk_value_edit.setText(str(self._selected_value))
+        self._sync_props_save_button()
         self.explore_matched_caption.setText(
             self._("explore_matched_caption"))
         self._fill_matched_list(list(value_row.get("paths") or []))
+
+    def _sync_props_save_button(self):
+        """The properties tab's save button rides the picked key and
+        value (the engine's predicate needs the value - the key alone
+        keeps it off, the measured ``property:status`` reads back
+        ``bad_syntax``)."""
+        self.explore_props_save_button.setEnabled(
+            bool(self._selected_key) and bool(self._selected_value))
+
+    def _save_props_tab_condition(self):
+        """The properties tab's own condition saves: one predicate
+        (``property:KEY=VALUE``), the suggested name the same text."""
+        predicates = properties_model.property_tab_predicates(
+            self._selected_key, self._selected_value)
+        default_name = properties_model.search_default_name(
+            ["%s=%s" % (self._selected_key, self._selected_value)])
+        self._open_save_search_dialog(predicates, default_name)
+
+    def _save_tags_tab_condition(self):
+        """The tags tab's own condition saves: one predicate
+        (``tag:name``), the suggested name the tag itself."""
+        items = self.explore_tags_table.selectedItems()
+        if not items:
+            return
+        name_item = self.explore_tags_table.item(items[0].row(), 0)
+        if name_item is None:
+            return
+        tag = name_item.text()
+        predicates = properties_model.tag_tab_predicates(tag)
+        self._open_save_search_dialog(
+            predicates, properties_model.search_default_name([tag]))
+
+    # ------------------------------------------------------------------
+    # the 4th tab: the saved searches (the listing, the run and the
+    # four buttons; the counts ride the background lane)
+    # ------------------------------------------------------------------
+
+    def _build_searches_tab(self):
+        searches = QWidget()
+        layout = QVBoxLayout(searches)
+        button_row = QHBoxLayout()
+        self.explore_search_new_button = QPushButton(
+            self._("explore_search_new"))
+        self.explore_search_new_button.clicked.connect(
+            self._open_new_search_dialog)
+        button_row.addWidget(self.explore_search_new_button)
+        self.explore_search_edit_button = QPushButton(
+            self._("explore_search_edit"))
+        self.explore_search_edit_button.clicked.connect(
+            self._open_edit_search_dialog)
+        button_row.addWidget(self.explore_search_edit_button)
+        self.explore_search_remove_button = QPushButton(
+            self._("explore_search_remove"))
+        self.explore_search_remove_button.clicked.connect(
+            self._remove_selected_search)
+        button_row.addWidget(self.explore_search_remove_button)
+        self.explore_search_reload_button = QPushButton(
+            self._("explore_search_reload"))
+        self.explore_search_reload_button.clicked.connect(
+            self._run_searches)
+        button_row.addWidget(self.explore_search_reload_button)
+        button_row.addStretch(1)
+        layout.addLayout(button_row)
+        self.explore_searches_table = self._make_table([
+            self._("explore_search_col_name"),
+            self._("explore_search_col_count"),
+            self._("explore_search_col_description"),
+        ])
+        self.explore_searches_table.itemSelectionChanged.connect(
+            self._on_search_selected)
+        self.explore_searches_table.itemDoubleClicked.connect(
+            lambda _item, _column: self._on_search_selected())
+        layout.addWidget(self.explore_searches_table, stretch=2)
+        self.explore_search_result_caption = QLabel("")
+        layout.addWidget(self.explore_search_result_caption)
+        self.explore_search_results_list = QListWidget()
+        self.explore_search_results_list.setMaximumHeight(160)
+        self.explore_search_results_list.itemDoubleClicked.connect(
+            self._on_matched_open)
+        layout.addWidget(self.explore_search_results_list, stretch=1)
+        self.explore_tabs.addTab(searches, self._("explore_searches_tab"))
 
     def _fill_matched_list(self, paths):
         self.explore_matched_list.clear()
@@ -12458,7 +12767,18 @@ class ExploreNotesPage(QScrollArea):
     def _build_tags_tab(self):
         tags = QWidget()
         layout = QVBoxLayout(tags)
-        layout.addWidget(QLabel(self._("explore_tags_caption")))
+        tags_caption_row = QHBoxLayout()
+        tags_caption_row.addWidget(QLabel(self._("explore_tags_caption")))
+        tags_caption_row.addStretch(1)
+        # 2.43.0: the picked tag's save (the tag alone carries the
+        # predicate)
+        self.explore_tags_save_button = QPushButton(
+            self._("explore_search_save_condition"))
+        self.explore_tags_save_button.setEnabled(False)
+        self.explore_tags_save_button.clicked.connect(
+            self._save_tags_tab_condition)
+        tags_caption_row.addWidget(self.explore_tags_save_button)
+        layout.addLayout(tags_caption_row)
         self.explore_tags_table = self._make_table([
             self._("explore_col_tag"), self._("explore_col_notes"),
             self._("explore_col_occurrences"),
@@ -12510,7 +12830,9 @@ class ExploreNotesPage(QScrollArea):
     def _on_tag_selected(self):
         items = self.explore_tags_table.selectedItems()
         if not items:
+            self.explore_tags_save_button.setEnabled(False)
             return
+        self.explore_tags_save_button.setEnabled(True)
         name = self.explore_tags_table.item(items[0].row(), 0).text()
         self._start_worker("find", self._vault, tag_text=name,
                            property_text="",
@@ -12543,6 +12865,319 @@ class ExploreNotesPage(QScrollArea):
             action == "replace_value")
         self.explore_bulk_new_key_edit.setVisible(action == "rename_key")
         self.explore_bulk_new_key_label.setVisible(action == "rename_key")
+
+    # ------------------------------------------------------------------
+    # the 2.43.0 saved-search lanes (the tab, the three save entries
+    # and the bulk targets' mode)
+    # ------------------------------------------------------------------
+
+    def _on_bulk_target_mode_changed(self, _on=False):
+        """The targets' mode: the saved-search mode shows the picked
+        search's own name and count in the combo and computes the
+        targets on the find lane; the condition mode keeps the keys'
+        and the values' own paths."""
+        search_mode = self.explore_targets_search_radio.isChecked()
+        self.explore_bulk_search_combo.setVisible(search_mode)
+        if not search_mode:
+            return
+        self._fill_bulk_search_combo()
+        self._on_bulk_search_selected()
+
+    def _fill_bulk_search_combo(self):
+        """The saved searches' combo: one item per search in the
+        file's own order, the name and the count (an invalid search
+        carries its reason's own display name in the count's place)."""
+        self.explore_bulk_search_combo.blockSignals(True)
+        self.explore_bulk_search_combo.clear()
+        for row in (self._search_listing or {}).get("rows") or []:
+            if row.get("invalid"):
+                count_text = self._search_reason_text(
+                    row.get("reason") or "")
+            else:
+                count_text = str(row.get("count")
+                                 if row.get("count") is not None else 0)
+            self.explore_bulk_search_combo.addItem(
+                "%s（%s）" % (row["name"], count_text), row["name"])
+        self.explore_bulk_search_combo.blockSignals(False)
+
+    def _on_bulk_search_selected(self, _index=0):
+        """The picked search's own matches become the targets (the
+        plan and the apply ride the same checked list)."""
+        if not self.explore_targets_search_radio.isChecked():
+            return
+        name = self.explore_bulk_search_combo.currentData()
+        if not name or self._vault is None:
+            self._fill_targets([])
+            return
+        self._start_worker("search_run", self._vault, name=name,
+                           job_key="bulk_targets")
+
+    def _search_word_text(self, word):
+        """The search error word's own display name (the closed set
+        the engine's SEARCH_ERROR_WORDS carries)."""
+        key = "search_error_" + str(word)
+        return self._(key) if self._has_key(key) else str(word)
+
+    def _search_reason_text(self, word):
+        """The predicate reason word's own display name (the closed
+        set the engine's SEARCH_PREDICATE_REASONS carries)."""
+        key = "search_reason_" + str(word)
+        return self._(key) if self._has_key(key) else str(word)
+
+    def _existing_search_names(self):
+        """The saved searches' own names (the dialogs' replacement
+        check rides the engine's own dry run; the list only picks the
+        edit dialog's rename focus)."""
+        return [row["name"]
+                for row in (self._search_listing or {}).get("rows") or []]
+
+    def _selected_search_row(self):
+        """The listing row the selection carries (the dialog's own
+        starting values)."""
+        items = self.explore_searches_table.selectedItems()
+        if not items:
+            return None
+        name_item = self.explore_searches_table.item(items[0].row(), 0)
+        if name_item is None:
+            return None
+        return name_item.data(Qt.ItemDataRole.UserRole)
+
+    def _run_searches(self):
+        """The saved searches' listing rides the background lane (the
+        tab's open, the reload's click and every write re-run it)."""
+        if self._vault is None:
+            return
+        self._start_worker("searches", self._vault,
+                           job_key="searches_listing")
+
+    def _fill_searches_table(self):
+        """The listing's rows (the file's own order, the counts as
+        they arrived): an invalid search carries its reason's display
+        name in the count's cell (the word rides beside it); a broken
+        definition file reads back the engine's error word and keeps
+        the rest of the page alive."""
+        table = self.explore_searches_table
+        table.setSortingEnabled(False)
+        table.setRowCount(0)
+        listing = self._search_listing or {}
+        if listing.get("error") is not None:
+            error = listing["error"]
+            word_text = self._search_word_text(error.get("word"))
+            if error.get("search"):
+                text = self._("explore_search_broken_at",
+                              word=word_text,
+                              search=int(error.get("search") or 0))
+            else:
+                text = self._("explore_search_broken", word=word_text)
+            table.setRowCount(1)
+            item = QTableWidgetItem(text)
+            item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable
+                          & ~Qt.ItemFlag.ItemIsSelectable)
+            table.setItem(0, 0, item)
+            table.setSpan(0, 0, 1, 3)
+            return
+        table.removeRow(0)
+        table.clearSpans()
+        rows = listing.get("rows") or []
+        table.setRowCount(len(rows))
+        for r, row in enumerate(rows):
+            if row.get("invalid"):
+                count_text = self._search_reason_text(
+                    row.get("reason") or "")
+            else:
+                count_text = str(row.get("count")
+                                 if row.get("count") is not None else 0)
+            cells = [row["name"], count_text,
+                     row.get("description") or ""]
+            for c, text in enumerate(cells):
+                item = QTableWidgetItem(text)
+                item.setFlags(item.flags()
+                              & ~Qt.ItemFlag.ItemIsEditable)
+                table.setItem(r, c, item)
+            table.item(r, 0).setData(Qt.ItemDataRole.UserRole, row)
+        # the file's own order stays (the engine's own sequence) -
+        # sorting never re-applies here
+
+    def _on_search_selected(self):
+        """The picked search runs on the engine's search-run lane (the
+        result's rows land under the listing, the caption names the
+        search and its count)."""
+        row = self._selected_search_row()
+        if not row:
+            return
+        if self._vault is None:
+            self._set_status(self._("explore_empty_vault"))
+            return
+        self._running_search_name = row["name"]
+        self._start_worker("search_run", self._vault,
+                           name=row["name"], job_key="searches_run")
+
+    def _fill_search_run(self, run):
+        """The run's own rows (the find output shape verbatim; the
+        engine's own note order)."""
+        self.explore_search_results_list.clear()
+        if run.get("error") is not None:
+            self.explore_search_result_caption.setText(
+                self._search_word_text(run["error"]))
+            return
+        count = int((run.get("totals") or {}).get("notes") or 0)
+        name = self._running_search_name or ""
+        self.explore_search_result_caption.setText(self._(
+            "explore_search_result_caption", name=name, count=count))
+        for row in run.get("notes") or []:
+            self.explore_search_results_list.addItem(
+                QListWidgetItem(str(row["path"])))
+
+    def _open_save_search_dialog(self, predicates, default_name):
+        """The small naming dialog every entry point opens (the
+        request's own rule: the suggested name joins the typed texts;
+        the same-name search asks for the replacement; the dry run's
+        one line shows the counts before the write; the history row
+        carries the counts only)."""
+        if self._vault is None:
+            self._set_status(self._("explore_empty_vault"))
+            return
+        if not predicates:
+            return
+        dialog = _SearchSaveDialog(default_name, self.lang, self._, self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        name = dialog.name_text()
+        if not name:
+            self._set_status(self._("explore_search_empty_name"))
+            return
+        self._save_search_with_preview(
+            "search_save", name, name, predicates, None)
+
+    def _save_search_with_preview(self, action, original_name, name,
+                                  predicates, description):
+        """The confirm-then-write flow one save rides: the same name
+        asks for the replacement (the engine's own dry run names the
+        change), the dry run's counts show in one line, then the write
+        runs on the background lane."""
+        preview = properties_model.search_save_preview(
+            self._vault, name, predicates, description=description)
+        if preview.get("error") is not None:
+            self._set_status(self._search_word_text(preview["error"]))
+            return
+        totals = preview.get("totals") or {}
+        if int(totals.get("changed") or 0):
+            answer = QMessageBox.question(
+                self, self._("explore_search_save_caption"),
+                self._("explore_search_replace_confirm"),
+                QMessageBox.StandardButton.Yes
+                | QMessageBox.StandardButton.No)
+            if answer != QMessageBox.StandardButton.Yes:
+                return
+        line = self._("explore_search_save_preview",
+                      added=int(totals.get("added") or 0),
+                      changed=int(totals.get("changed") or 0),
+                      removed=int(totals.get("removed") or 0))
+
+        def write():
+            if name != original_name:
+                properties_model.search_rename_exec(
+                    self._vault, original_name, name)
+            return properties_model.search_save_exec(
+                self._vault, name, predicates, description=description)
+
+        self._pending_search_action = action
+        self._pending_search_line = line
+        self._start_worker("search_write", self._vault, write=write,
+                           job_key="searches_write")
+
+    def _open_new_search_dialog(self):
+        """The searches tab's own new search (the editor dialog opens
+        empty; the save rides the same preview flow)."""
+        if self._vault is None:
+            self._set_status(self._("explore_empty_vault"))
+            return
+        dialog = _SearchEditDialog(self._vault, [], None, self.lang,
+                                   self._, self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        name = dialog.name_text()
+        if not name:
+            self._set_status(self._("explore_search_empty_name"))
+            return
+        predicates = dialog.predicates()
+        if not predicates:
+            self._set_status(self._("explore_search_condition_bad"))
+            return
+        self._save_search_with_preview(
+            "search_save", name, name, predicates,
+            dialog.description_text() or None)
+
+    def _open_edit_search_dialog(self):
+        """The picked search's editor: the name rides rename_search,
+        the conditions and the description save_search (the request's
+        own split)."""
+        if self._vault is None:
+            self._set_status(self._("explore_empty_vault"))
+            return
+        row = self._selected_search_row()
+        if not row:
+            self._set_status(self._("explore_search_pick"))
+            return
+        dialog = _SearchEditDialog(self._vault,
+                                   self._existing_search_names(),
+                                   row, self.lang, self._, self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        name = dialog.name_text()
+        if not name:
+            self._set_status(self._("explore_search_empty_name"))
+            return
+        predicates = dialog.predicates()
+        if not predicates:
+            self._set_status(self._("explore_search_condition_bad"))
+            return
+        self._save_search_with_preview(
+            "search_edit", row["name"], name, predicates,
+            dialog.description_text() or None)
+
+    def _remove_selected_search(self):
+        """The picked search's removal (the confirm names the no-undo
+        rule; the definition file only)."""
+        if self._vault is None:
+            self._set_status(self._("explore_empty_vault"))
+            return
+        row = self._selected_search_row()
+        if not row:
+            self._set_status(self._("explore_search_pick"))
+            return
+        name = row["name"]
+        answer = QMessageBox.question(
+            self, self._("explore_search_remove"),
+            self._("explore_search_remove_confirm"),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+
+        def write():
+            return properties_model.search_remove_exec(self._vault, name)
+
+        self._pending_search_action = "search_remove"
+        self._pending_search_line = None
+        self._start_worker("search_write", self._vault, write=write,
+                           job_key="searches_write")
+
+    def _record_search_action(self, action, result):
+        """One search write's history row: the action word and the
+        counts only - the search's name, its conditions and its
+        description never reach the row."""
+        if self._storage is None:
+            return
+        try:
+            self._storage.record_property_run({
+                "ts_utc": datetime.now(timezone.utc).isoformat(
+                    timespec="seconds"),
+                "vault": str(self._vault),
+                **properties_model.search_history_record(action, result),
+            })
+        except Exception:
+            pass
+        self.history_changed.emit()
 
     def _bulk_ops(self):
         """The op list one action builds (the engine's own op shapes);
@@ -12635,8 +13270,18 @@ class ExploreNotesPage(QScrollArea):
         if ops is None:
             self._set_status(self._("explore_pick_key_first"))
             return
-        notes = self._bulk_target_paths()
-        self._fill_targets(notes)
+        if self.explore_targets_search_radio.isChecked():
+            # 2.43.0: the saved-search mode - the targets are the
+            # picked search's own matches (the plan and the apply ride
+            # the same checked list; the definition's later change
+            # keeps the plan's targets)
+            notes = self._bulk_targets()
+            if not notes:
+                self._set_status(self._("explore_search_pick"))
+                return
+        else:
+            notes = self._bulk_target_paths()
+            self._fill_targets(notes)
         self._start_worker("plan", self._vault, ops=ops, notes=notes)
 
     def _on_plan_ready(self, plan):
@@ -12832,6 +13477,13 @@ class ExploreNotesPage(QScrollArea):
         self._selected_variant = None
         self._matched_paths = None
         self._last_plan = None
+        # 2.43.0: the searches' listing resets with the vault (the
+        # observe's finish re-runs the background lane)
+        self._search_listing = None
+        self._running_search_name = None
+        self.explore_searches_table.setRowCount(0)
+        self.explore_search_result_caption.setText("")
+        self.explore_search_results_list.clear()
         self.explore_values_caption.setText("")
         self.explore_values_table.setRowCount(0)
         self.explore_keys_table.setRowCount(0)
@@ -12905,6 +13557,71 @@ class ExploreNotesPage(QScrollArea):
             self._fill_keys_table()
             self._fill_tags_table()
             self._set_status("")
+            # 2.43.0: the searches' listing runs after the observe (the
+            # tab's open state; the counts ride the background lane) -
+            # the queue post keeps the observe's own thread from
+            # swallowing the start (the running check ignores a start
+            # while the lane is still quitting)
+            QTimer.singleShot(0, self._run_searches)
+        elif job == "searches":
+            # 2.43.0: the saved searches' listing (a broken definition
+            # file reads back the engine's error word - the rest of
+            # the page stays alive)
+            self._search_listing = result["searches"]
+            self._fill_searches_table()
+            if self.explore_targets_search_radio.isChecked():
+                self._fill_bulk_search_combo()
+            self._set_status("")
+        elif job == "search_run":
+            run = result["search_run"]
+            if job_key == "bulk_targets":
+                if run.get("error") is not None:
+                    self._fill_targets([])
+                    self._set_status(self._search_word_text(run["error"]))
+                    return
+                self._fill_targets(
+                    [row["path"] for row in run.get("notes") or []])
+                return
+            self._fill_search_run(run)
+        elif job == "search_find":
+            find = result["search_find"]
+            if find.get("error") is not None:
+                self._set_status(self._(
+                    "explore_filter_bad",
+                    reason=str(find.get("reason") or find["error"])))
+                return
+            self._fill_targets(
+                [row["path"] for row in find.get("notes") or []])
+        elif job == "search_write":
+            # 2.43.0: the executed write the dialogs confirmed (the
+            # history row carries the counts only)
+            write = result["search_write"]
+            action = getattr(self._worker, "_search_action", None) \
+                or self._pending_search_action or "search_save"
+            line = getattr(self._worker, "_search_line", None) \
+                or self._pending_search_line
+            if write.get("error") is not None:
+                self._set_status(self._search_word_text(write["error"]))
+                return
+            if write.get("action") != "executed":
+                blocked = write.get("blocked") or []
+                word = str((blocked[0] or {}).get("word") or "") \
+                    if blocked else str(write.get("action") or "")
+                if word:
+                    self._set_status(self._search_word_text(word))
+                return
+            self._record_search_action(action, write)
+            status = self._("explore_search_saved") if action == \
+                "search_save" else self._("explore_search_renamed") \
+                if action == "search_edit" else \
+                self._("explore_search_removed")
+            if line:
+                self._set_status(line + "  " + status)
+            else:
+                self._set_status(status)
+            # the same queue post the observe's finish rides (the
+            # write's own thread is still quitting)
+            QTimer.singleShot(0, self._run_searches)
         elif job == "find":
             find = result["find"]
             if find is None:

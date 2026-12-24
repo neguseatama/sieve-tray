@@ -1732,9 +1732,34 @@ def render_preview(text, link_states, *, math=False, footnotes=False,
                 # image, a refused one keeps the code form with its
                 # own note line (the block's numbering stays the
                 # note's own, one numbering across the kinds)
-                figure, record, svg = diagrams.preview_figure(
-                    len(diagram_records) + 1, diagram_block, lang,
-                    scale=scale, color=color)
+                # 2.43.0: the call sits inside its own guard - one
+                # engine crash (a raised exception or an unexpected
+                # result shape) returns only its own block to the code
+                # form with the one-line note, the other diagrams and
+                # the preview itself stay on the page
+                figure = record = svg = None
+                try:
+                    drawn = diagrams.preview_figure(
+                        len(diagram_records) + 1, diagram_block, lang,
+                        scale=scale, color=color)
+                    if not (isinstance(drawn, tuple) and len(drawn) == 3):
+                        raise TypeError("the unexpected figure shape")
+                    figure, record, svg = drawn
+                    if figure is None:
+                        if not (isinstance(record, dict)
+                                and isinstance(record.get("word"), str)
+                                and isinstance(record.get("line"), int)
+                                and isinstance(record.get("start"), int)):
+                            raise TypeError("the unexpected failed record")
+                    elif not (isinstance(figure, str) and isinstance(svg, str)
+                              and isinstance(record, dict)
+                              and isinstance(record.get("name"), str)):
+                        raise TypeError("the unexpected drawn record")
+                except Exception:
+                    figure = svg = None
+                    record = {"index": len(diagram_records) + 1,
+                              "start": start, "state": "failed",
+                              "word": "render_failed", "line": start}
                 if figure is not None:
                     body.append(figure)
                     diagram_images[record["name"]] = svg

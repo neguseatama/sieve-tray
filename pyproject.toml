@@ -226,7 +226,18 @@ requires-python = ">=3.10"
 # word, the gantt's 252x128 with its own word, the ER's 256x48, the
 # pie's kind word with the title, the chart bar's 208x236, the
 # notices' kinds and lines, and the four insert bodies render clean).
-dependencies = ["sieve-lens[pdf,html-css-full]>=0.26.0", "sieve-scope>=1.5.0", "sieve-referee>=1.7.0", "sieve-notes>=0.31.0", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"]
+# v2.43.0 (the saved searches): sieve-notes>=0.32.0 - the published
+# 0.32.0 is the release the screen reads: the definition file
+# (.sieve-notes/searches.json), the searches/run/save/remove/rename
+# lanes with their dry runs, the searches_vault counts and the
+# diagnose's searches check ride it.  Measured in a fresh venv against
+# the PyPI 0.32.0 wheel: the sample vault's listing counts (2/1/4/0
+# with the unknown_predicate reason on the invalid one), the run's
+# find shape, the diagnose findings (the search's name and number,
+# the reason word), the bulk targets over the picked search (2 notes,
+# 2 changed, 0 rejected) and the byte-stable writes reproduce on the
+# engine's own functions.
+dependencies = ["sieve-lens[pdf,html-css-full]>=0.26.0", "sieve-scope>=1.5.0", "sieve-referee>=1.7.0", "sieve-notes>=0.32.0", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",

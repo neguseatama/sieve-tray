@@ -471,3 +471,176 @@ def read_note_props(path):
     """One note file's properties through the engine (the same shape
     the CLI answers)."""
     return props_file(path)
+
+
+# ---------------------------------------------------------------------
+# the saved searches (2.43.0): the entry points build the predicates,
+# the listing and the run ride the engine's own lanes verbatim
+# ---------------------------------------------------------------------
+
+def files_tab_predicates(tag_text, property_text):
+    """The predicates the files tab's own condition saves: the
+    property first (``property:KEY=VALUE``), then the tag
+    (``tag:name``), one predicate per typed condition - the AND the
+    engine rides.  An empty text builds nothing."""
+    predicates = []
+    condition = (property_text or "").strip()
+    if condition:
+        predicates.append("property:" + condition)
+    tag = (tag_text or "").strip()
+    if tag:
+        predicates.append("tag:" + tag)
+    return predicates
+
+
+def property_tab_predicates(key, value):
+    """The predicates the properties tab's picked key and value save
+    (``property:KEY=VALUE``).  A key without a value builds nothing -
+    the engine's predicate needs the value (measured: ``property:status``
+    reads back ``bad_syntax``)."""
+    key = (key or "").strip()
+    value = str(value or "").strip()
+    if not key or not value:
+        return []
+    return ["property:%s=%s" % (key, value)]
+
+
+def tag_tab_predicates(tag):
+    """The predicate the tags tab's picked tag saves (``tag:name``)."""
+    tag = (tag or "").strip()
+    if not tag:
+        return []
+    return ["tag:" + tag]
+
+
+def search_default_name(conditions):
+    """The name one entry point suggests: the typed texts joined with
+    one space (``status=draft x``).  An all-blank set suggests nothing."""
+    texts = [str(c or "").strip() for c in conditions or []]
+    return " ".join(t for t in texts if t)
+
+
+def search_listing(vault, file=None):
+    """The saved searches' listing rows (the engine's ``searches``
+    lane with the counts): one row per search in the file's own order
+    - the name, the note count, the description and the predicates;
+    an invalid search carries the engine's reason word instead of a
+    count.  A broken definition file reads back the engine's error
+    word (with the search's number when the engine carries one) - the
+    screen keeps the rest of its tabs alive."""
+    result = sieve_notes.searches_vault(vault, file=file, counts=True)
+    if result.get("error") is not None:
+        return {"rows": [], "error": {"word": str(result.get("error")),
+                                      "search": result.get("search")}}
+    rows = []
+    for search in result.get("searches") or []:
+        rows.append({
+            "name": str(search.get("name") or ""),
+            "count": search.get("matches"),
+            "description": search.get("description"),
+            "predicates": list(search.get("where") or []),
+            "invalid": bool(search.get("invalid")),
+            "reason": search.get("reason"),
+            "search": search.get("search"),
+        })
+    return {"rows": rows, "error": None}
+
+
+def search_run(vault, name):
+    """One saved search's matches (the engine's ``search-run`` lane,
+    the find output shape verbatim).  An unknown name carries the
+    engine's ``name_not_found``; a broken file the engine's own
+    error word."""
+    result = sieve_notes.run_search(vault, name)
+    if result.get("error") is not None:
+        return {"error": str(result.get("error")), "notes": [],
+                "totals": {}}
+    return result
+
+
+def search_find(vault, predicates):
+    """One predicate set's matches (the engine's find lane; the bulk
+    targets' computation and the saved searches' tab ride it)."""
+    return find_vault(vault, predicates=list(predicates))
+
+
+def search_predicates_check(vault, predicates):
+    """The engine's own predicate check the edit dialog rides (the
+    ``find`` lane's parse, nothing is written): the first defect's
+    line (1-based) and reason word, or ``None`` when every line
+    parses.  An empty list carries nothing to check."""
+    predicates = [p for p in (predicates or []) if str(p).strip()]
+    if not predicates:
+        return None
+    result = find_vault(vault, predicates=predicates)
+    if result.get("error") is not None:
+        return {"line": result.get("where"),
+                "reason": str(result.get("reason") or "")}
+    return None
+
+
+def search_save_preview(vault, name, predicates, description=None,
+                        file=None):
+    """The dry run one save rides first: the ``added`` / ``changed`` /
+    ``removed`` names the write would carry - nothing is written."""
+    return sieve_notes.save_search(vault, name, where=list(predicates),
+                                   description=description, file=file,
+                                   execute=False)
+
+
+def search_save_exec(vault, name, predicates, description=None, file=None):
+    """The executed save (the engine replaces the same name in
+    place)."""
+    return sieve_notes.save_search(vault, name, where=list(predicates),
+                                   description=description, file=file,
+                                   execute=True)
+
+
+def search_remove_preview(vault, name, file=None):
+    """The dry run one remove rides first."""
+    return sieve_notes.remove_search(vault, name, file=file,
+                                     execute=False)
+
+
+def search_remove_exec(vault, name, file=None):
+    """The executed remove (the definition file only)."""
+    return sieve_notes.remove_search(vault, name, file=file,
+                                     execute=True)
+
+
+def search_rename_preview(vault, name, new_name, file=None):
+    """The dry run one rename rides first."""
+    return sieve_notes.rename_search(vault, name, new_name, file=file,
+                                     execute=False)
+
+
+def search_rename_exec(vault, name, new_name, file=None):
+    """The executed rename (the definition file only)."""
+    return sieve_notes.rename_search(vault, name, new_name, file=file,
+                                     execute=True)
+
+
+# the closed history actions the search dialogs record (the storage's
+# own closed set carries the same words)
+SEARCH_HISTORY_ACTIONS = ("search_save", "search_edit", "search_remove",
+                          "search_rename")
+
+
+def search_history_record(action, result):
+    """The allowlisted history row one search action builds: the
+    action word and the counts only - the search's name, its
+    predicates and its description never reach the row (the request's
+    own rule; the counts ride the write's totals)."""
+    totals = (result or {}).get("totals") or {}
+    count = int(totals.get("added") or 0) + int(totals.get("changed") or 0) \
+        + int(totals.get("removed") or 0)
+    return {
+        "action": action,
+        "key": "",
+        "new_key": "",
+        "changed": count,
+        "unchanged": 0,
+        "rejected": 0,
+        "undo_log": "",
+        "undone": 0,
+    }

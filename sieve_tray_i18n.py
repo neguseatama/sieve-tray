@@ -2503,6 +2503,50 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "explore_bulk_no_plan": "Preview the plan first.",
         "explore_bulk_blocked": "The apply stopped: {reason}",
         "explore_undo_none": "Nothing to undo.",
+        # the 2.43.0 saved searches (the engine 0.32.0's own lanes)
+        "explore_searches_tab": "Saved searches",
+        "explore_search_col_name": "Name",
+        "explore_search_col_count": "Notes",
+        "explore_search_col_description": "Description",
+        "explore_search_new": "New search",
+        "explore_search_edit": "Edit",
+        "explore_search_remove": "Remove",
+        "explore_search_reload": "Reload",
+        "explore_search_result_caption": "Search: {name} ({count})",
+        "explore_search_broken": "The definition file does not read: "
+                                 "{word}",
+        "explore_search_broken_at": "The definition file does not read: "
+                                    "{word} (search {search})",
+        "explore_search_save_condition": "Save this condition...",
+        "explore_search_save_caption": "Save the condition",
+        "explore_search_name_label": "Name",
+        "explore_search_description_label": "Description (up to 200 "
+                                            "characters)",
+        "explore_search_predicates_label": "Conditions (one per line; "
+                                           "several lines join with AND)",
+        "explore_search_empty_name": "Type a name.",
+        "explore_search_replace_confirm": "A search of this name exists. "
+                                          "Replace it?",
+        "explore_search_save_preview": "Adds {added} / changes {changed} "
+                                       "/ removes {removed}",
+        "explore_search_saved": "Saved.",
+        "explore_search_renamed": "Renamed.",
+        "explore_search_edit_caption": "Edit the search",
+        "explore_search_line_bad": "Line {line}: {reason}",
+        "explore_search_condition_bad": "A condition does not parse; the "
+                                        "save stays off.",
+        "explore_search_remove_confirm": "Remove this search? No undo "
+                                         "record is kept - saving the same "
+                                         "condition again restores it.",
+        "explore_search_removed": "Removed.",
+        "explore_bulk_targets_mode_condition": "The current condition",
+        "explore_bulk_targets_mode_search": "A saved search",
+        "explore_bulk_search_label": "Search",
+        "explore_search_pick": "Pick a search.",
+        "explore_bulk_action_search_save": "Save a search",
+        "explore_bulk_action_search_edit": "Edit a search",
+        "explore_bulk_action_search_remove": "Remove a search",
+        "explore_bulk_action_search_rename": "Rename a search",
         "explore_def_edit": "Edit definitions...",
         "explore_def_caption": "Key definitions",
         "explore_def_col_key": "Key",
@@ -2630,6 +2674,10 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                                  "go together",
         "diagram_error_unsupported_date_format": "This date format has "
                                                  "no support",
+        # the 2.43.0 guard word: the renderer raised or answered a
+        # shape the screen does not read (the block keeps its code form)
+        "diagram_error_render_failed": "The diagram renderer did not "
+                                       "answer",
         "diagram_error_bad_task": "A task line's spelling is not right",
         "diagram_error_bad_date": "A date is not a date",
         "diagram_error_bad_duration": "A duration is not right",
@@ -2679,6 +2727,13 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "notes_check_chart": "Chart checks",
         "notes_check_chart_tooltip": "Looks for the chart block's syntax "
                                      "errors and the unsupported keys.",
+        # the engine 0.32.0 saved-search check (one checkbox, the
+        # diagnose's own searches lane)
+        "notes_check_searches": "Saved searches",
+        "notes_check_searches_tooltip": "Adds the saved searches' "
+                                        "definition errors and the "
+                                        "zero-match searches to the "
+                                        "diagnose.",
         "notes_kind_mermaid_syntax_error": "Diagram syntax error "
                                            "(mermaid_syntax_error)",
         "notes_kind_mermaid_unsupported": "Diagram construct without "
@@ -2691,6 +2746,35 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                          "(chart_syntax_error)",
         "notes_kind_chart_unsupported": "Chart construct without support "
                                         "(chart_unsupported)",
+        # the engine 0.32.0 search finding kinds (the counts table reads
+        # the engine's own SEARCH_FINDING_KINDS)
+        "notes_kind_search_invalid": "Searches that do not run "
+                                     "(search_invalid)",
+        "notes_kind_search_empty": "Searches that match nothing "
+                                   "(search_empty)",
+        # the engine 0.32.0 search words (the listing's error cells and
+        # the dialogs read the engine's own SEARCH_ERROR_WORDS and
+        # SEARCH_PREDICATE_REASONS)
+        "search_error_bad_json": "The definition file does not read "
+                                 "(bad_json)",
+        "search_error_bad_schema": "The definition file's shape is not "
+                                   "right (bad_schema)",
+        "search_error_bad_name": "The name's spelling is not right "
+                                 "(bad_name)",
+        "search_error_duplicate_name": "The same name twice "
+                                       "(duplicate_name)",
+        "search_error_bad_where": "The conditions' shape is not right "
+                                  "(bad_where)",
+        "search_error_bad_predicate": "The condition does not read "
+                                      "(bad_predicate)",
+        "search_error_too_many": "Over the limit (too_many)",
+        "search_error_name_not_found": "No search of this name "
+                                       "(name_not_found)",
+        "search_reason_bad_syntax": "The spelling is not right "
+                                    "(bad_syntax)",
+        "search_reason_unknown_predicate": "A condition without support "
+                                           "(unknown_predicate)",
+        "search_reason_bad_glob": "The pattern does not read (bad_glob)",
     },
     "ja": {
         "window_title": "Sieve Tray",
@@ -3401,6 +3485,19 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "notes_kind_property_type_mismatch": "プロパティの型が違う (property_type_mismatch)",
         "notes_kind_property_value_not_allowed": "プロパティの値が選択肢にない (property_value_not_allowed)",
         "notes_kind_property_key_variant": "プロパティキーの表記ゆれ (property_key_variant)",
+        "notes_kind_search_invalid": "読めない検索 (search_invalid)",
+        "notes_kind_search_empty": "0 件の検索 (search_empty)",
+        "search_error_bad_json": "定義ファイルが読めない (bad_json)",
+        "search_error_bad_schema": "定義ファイルの書式が違う (bad_schema)",
+        "search_error_bad_name": "名前の書き方が違う (bad_name)",
+        "search_error_duplicate_name": "同じ名前が重複 (duplicate_name)",
+        "search_error_bad_where": "条件の形が違う (bad_where)",
+        "search_error_bad_predicate": "条件が読めない (bad_predicate)",
+        "search_error_too_many": "数が上限を超える (too_many)",
+        "search_error_name_not_found": "その名前の検索はない (name_not_found)",
+        "search_reason_bad_syntax": "書き方が違う (bad_syntax)",
+        "search_reason_unknown_predicate": "対応していない条件 (unknown_predicate)",
+        "search_reason_bad_glob": "パターンが読めない (bad_glob)",
         "notes_graph_view_label": "図の種類",
         "notes_graph_format_label": "形式",
         "notes_graph_draw": "図を描く",
@@ -4953,6 +5050,49 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "explore_bulk_no_plan": "先に予定を見てください。",
         "explore_bulk_blocked": "適用は止まりました: {reason}",
         "explore_undo_none": "元に戻せる操作はありません。",
+        # 2.43.0 の保存した検索（エンジン 0.32.0 の経路を使う）
+        "explore_searches_tab": "保存した検索",
+        "explore_search_col_name": "名前",
+        "explore_search_col_count": "件数",
+        "explore_search_col_description": "説明",
+        "explore_search_new": "新しい検索",
+        "explore_search_edit": "編集",
+        "explore_search_remove": "削除",
+        "explore_search_reload": "再読み込み",
+        "explore_search_result_caption": "検索：{name}（{count}）",
+        "explore_search_broken": "定義ファイルが読めません：{word}",
+        "explore_search_broken_at": "定義ファイルが読めません：{word}"
+                                    "（検索 {search}）",
+        "explore_search_save_condition": "この条件を保存...",
+        "explore_search_save_caption": "条件を保存",
+        "explore_search_name_label": "名前",
+        "explore_search_description_label": "説明（200 文字まで）",
+        "explore_search_predicates_label": "条件（1 行に 1 つ。"
+                                           "複数行は AND）",
+        "explore_search_empty_name": "名前を入れてください。",
+        "explore_search_replace_confirm": "同じ名前の検索があります。"
+                                          "置き換えますか？",
+        "explore_search_save_preview": "増える {added}・変わる {changed}"
+                                       "・減る {removed}",
+        "explore_search_saved": "保存しました。",
+        "explore_search_renamed": "名前を変更しました。",
+        "explore_search_edit_caption": "検索を編集",
+        "explore_search_line_bad": "{line} 行目：{reason}",
+        "explore_search_condition_bad": "条件に誤りがあります。"
+                                         "保存はできません。",
+        "explore_search_remove_confirm": "この検索を削除しますか？"
+                                         "取り消しの記録は作りません。"
+                                         "同じ条件で保存し直せば"
+                                         "元に戻ります。",
+        "explore_search_removed": "削除しました。",
+        "explore_bulk_targets_mode_condition": "いま絞り込んでいる条件",
+        "explore_bulk_targets_mode_search": "保存した検索",
+        "explore_bulk_search_label": "検索",
+        "explore_search_pick": "検索を選んでください。",
+        "explore_bulk_action_search_save": "保存した検索を保存",
+        "explore_bulk_action_search_edit": "保存した検索を編集",
+        "explore_bulk_action_search_remove": "保存した検索を削除",
+        "explore_bulk_action_search_rename": "保存した検索の名前を変更",
         "explore_def_edit": "定義を編集...",
         "explore_def_caption": "キーの定義",
         "explore_def_col_key": "キー",
@@ -5068,6 +5208,7 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                                  "いっしょに使えません",
         "diagram_error_unsupported_date_format": "この日付の形式には"
                                                  "対応していません",
+        "diagram_error_render_failed": "図の描画が失敗しました",
         "diagram_error_bad_task": "課題の行の書き方が正しくありません",
         "diagram_error_bad_date": "日付の書き方が正しくありません",
         "diagram_error_bad_duration": "期間の書き方が正しくありません",
@@ -5110,6 +5251,9 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "notes_check_chart": "グラフの点検",
         "notes_check_chart_tooltip": "グラフの囲みの書き方の誤りと、"
                                      "対応していないキーを探します。",
+        "notes_check_searches": "保存した検索の点検",
+        "notes_check_searches_tooltip": "診断に、保存した検索の定義の誤りと"
+                                        "0 件の検索を出します。",
         "notes_kind_mermaid_syntax_error": "図の書き方の誤り "
                                            "(mermaid_syntax_error)",
         "notes_kind_mermaid_unsupported": "対応していない図の構文 "

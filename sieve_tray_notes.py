@@ -103,6 +103,12 @@ def notes_findings_model(diagnose_result, index_explain_result=None):
         if hit is not None and \
                 str(hit.get("reason", "")).startswith("several"):
             row["candidates"] = list(hit.get("candidates") or [])
+        # 2.43.0: a search finding rides its reason in the name cell -
+        # the engine's own reason word (`unknown_predicate`), verbatim
+        # when the engine carries one and the finding's own name cell
+        # is empty (the counts table and the kind column name the kind)
+        if row["name"] is None and finding.get("reason") is not None:
+            row["name"] = str(finding.get("reason"))
         rows.append(row)
     return {"counts": counts, "rows": rows}
 
