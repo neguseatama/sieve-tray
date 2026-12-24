@@ -2540,6 +2540,107 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "props_history_undoable": "undoable",
         "props_history_undone": "undone",
         "props_history_none": "-",
+        # 2.41.0 (the diagrams and the math): the preview draws the
+        # mermaid fences as the engine's own SVG pictures - the text
+        # color rides the sheet, the size rides the screen's scale -
+        # and the formulas the engine's unicode conversion covers show
+        # as their own characters.  The note rows under the figures
+        # carry the kinds' names and the note lines only; the diagram
+        # code and the formula bodies stay out of every list, every
+        # record and the history.
+        "editor_menu_insert": "Insert",
+        "editor_menu_insert_diagram": "Diagram (flowchart)",
+        "diagram_insert_start": "Start",
+        "diagram_insert_end": "End",
+        "diagram_save_svg": "Save the SVG",
+        "diagram_save_failed": "The SVG did not write to that place.",
+        "diagram_preview_failed": "This diagram does not draw: {word} "
+                                  "(line {line})",
+        "diagram_list_title": "The lines not drawn",
+        "math_list_title": "The formulas that stay code",
+        "diagram_list_item": "{word} (line {line})",
+        "diagram_list_close": "Close",
+        "math_export_note": "{count} formula(s) stay code in the export",
+        # the engine's own notice words, one name each (the quiet
+        # lists' rows read them)
+        "diagram_notice_unsupported_subgraph": "The group (subgraph) "
+                                               "draws without its frame",
+        "diagram_notice_unsupported_style": "The color and shape "
+                                            "settings are not used",
+        "diagram_notice_unsupported_click": "The click settings are "
+                                            "not used",
+        "diagram_notice_unsupported_shape": "The shapes outside the "
+                                            "subset draw as squares",
+        "diagram_notice_unsupported_link_type": "The lines outside the "
+                                                "subset draw as solid "
+                                                "arrows",
+        "diagram_notice_unsupported_directive": "The setting lines are "
+                                                "not used",
+        "diagram_notice_unsupported_label_markup": "The label tags stay "
+                                                   "as characters",
+        "diagram_notice_self_loop_skipped": "The lines back to the node "
+                                            "itself are not drawn",
+        # the engine's own error words, one name each
+        "diagram_error_missing_header": "The first line carries no "
+                                        "diagram type (flowchart and "
+                                        "friends)",
+        "diagram_error_bad_direction": "The direction word is not right",
+        "diagram_error_unclosed_label": "A bracket does not close",
+        "diagram_error_bad_edge": "The line's spelling is not right",
+        "diagram_error_bad_node": "The node name is not right",
+        "diagram_error_too_large": "The diagram is too large",
+        "diagram_error_unsupported_diagram_type": "This diagram type "
+                                                  "has no support",
+        # the engine 0.30.0 pie words (the same renderer's own error
+        # list gained the two, so the screen names them)
+        "diagram_error_bad_slice": "The slice line's spelling is not "
+                                   "right",
+        "diagram_error_bad_value": "The slice value is not right",
+        # the math reasons (the export's code-stayed formulas)
+        "math_reason_unsupported_command": "a command without support",
+        "math_reason_unsupported_environment": "an environment without "
+                                               "support",
+        "math_reason_unbalanced": "a bracket does not close",
+        "math_reason_macro_recursion": "a macro calls itself",
+        "math_reason_empty": "the formula is empty",
+        "math_reason_command": "{name} ({command})",
+        # the export's own choice (the editor lane, the site lane and
+        # the book lane; the slides lane shows the item disabled with
+        # its one-line reason) and the notes page's two new checks (the
+        # engine's own DIAGNOSE_CHECKS words) with their counts rows
+        "diagram_export_cb": "Include the diagrams as pictures",
+        "diagram_export_tooltip": "On, the mermaid fences export as the "
+                                  "drawn SVG figures. Off, the fences "
+                                  "stay code.",
+        "diagrams_slides_unavailable": "The slides export cannot include "
+                                       "the diagrams as pictures (the "
+                                       "slides export takes no diagrams "
+                                       "argument).",
+        "diagram_failed": "Diagrams not drawn",
+        "notes_check_mermaid": "Diagram checks",
+        "notes_check_mermaid_tooltip": "Looks for the diagram syntax "
+                                       "errors and the unsupported "
+                                       "constructs.",
+        "notes_check_math": "Math checks",
+        "notes_check_math_tooltip": "Looks for the formulas the export "
+                                    "keeps as code.",
+        # the engine 0.30.0 check word (the checkbox list follows the
+        # engine's own DIAGNOSE_CHECKS at run time)
+        "notes_check_chart": "Chart checks",
+        "notes_check_chart_tooltip": "Looks for the chart block's syntax "
+                                     "errors and the unsupported keys.",
+        "notes_kind_mermaid_syntax_error": "Diagram syntax error "
+                                           "(mermaid_syntax_error)",
+        "notes_kind_mermaid_unsupported": "Diagram construct without "
+                                          "support (mermaid_unsupported)",
+        "notes_kind_math_not_rendered": "Formula the export keeps as "
+                                        "code (math_not_rendered)",
+        # the engine 0.30.0 finding kinds (the counts and the findings
+        # tables read the engine's own FINDING_KINDS)
+        "notes_kind_chart_syntax_error": "Chart syntax error "
+                                         "(chart_syntax_error)",
+        "notes_kind_chart_unsupported": "Chart construct without support "
+                                        "(chart_unsupported)",
     },
     "ja": {
         "window_title": "Sieve Tray",
@@ -4837,6 +4938,94 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "props_history_undoable": "元に戻せる",
         "props_history_undone": "元に戻した",
         "props_history_none": "-",
+        # 2.41.0（図と数式）：プレビューは mermaid の囲みをエンジンの
+        # SVG で描きます。文字の色は画面の配色に合わせ、大きさは画面の
+        # 倍率に従います。変換できる数式は、その文字のまま出ます。
+        # 図の下の注記の行は、種類の呼び名とノートの行番号だけを持ち、
+        # 図のコードも式の本文も一覧にも記録にも入りません。
+        "editor_menu_insert": "挿入",
+        "editor_menu_insert_diagram": "図（フローチャート）",
+        "diagram_insert_start": "開始",
+        "diagram_insert_end": "終了",
+        "diagram_save_svg": "SVG を保存",
+        "diagram_save_failed": "その場所に SVG を保存できませんでした。",
+        "diagram_preview_failed": "この図は描けません：{word}"
+                                  "（{line} 行目）",
+        "diagram_list_title": "描いていない行の一覧",
+        "math_list_title": "コードのまま出る式",
+        "diagram_list_item": "{word}（{line} 行目）",
+        "diagram_list_close": "閉じる",
+        "math_export_note": "{count} 個の式は、書き出しでは"
+                            "コードのまま出ます",
+        "diagram_notice_unsupported_subgraph": "グループ（subgraph）は"
+                                               "枠なしで描きました",
+        "diagram_notice_unsupported_style": "色や形の指定は"
+                                            "使っていません",
+        "diagram_notice_unsupported_click": "クリックの指定は"
+                                            "使っていません",
+        "diagram_notice_unsupported_shape": "対応していない形は"
+                                            "四角にしました",
+        "diagram_notice_unsupported_link_type": "対応していない線は"
+                                                "実線の矢印にしました",
+        "diagram_notice_unsupported_directive": "設定の行は"
+                                                "使っていません",
+        "diagram_notice_unsupported_label_markup": "ラベルのタグは"
+                                                   "文字のままです",
+        "diagram_notice_self_loop_skipped": "自分自身へ戻る線は"
+                                            "描いていません",
+        "diagram_error_missing_header": "先頭に図の種類（flowchart など）"
+                                        "がありません",
+        "diagram_error_bad_direction": "向きの指定が正しくありません",
+        "diagram_error_unclosed_label": "括弧が閉じていません",
+        "diagram_error_bad_edge": "線の書き方が正しくありません",
+        "diagram_error_bad_node": "ノードの名前が正しくありません",
+        "diagram_error_too_large": "図が大きすぎます",
+        "diagram_error_unsupported_diagram_type": "この種類の図には"
+                                                  "対応していません",
+        # エンジン 0.30.0 の円グラフの語（同じ描画の語の並びに加わった
+        # 2 つを、画面も同じ名前で示す）
+        "diagram_error_bad_slice": "円グラフの行の書き方が"
+                                   "正しくありません",
+        "diagram_error_bad_value": "円グラフの値が正しくありません",
+        "math_reason_unsupported_command": "対応していないコマンド",
+        "math_reason_unsupported_environment": "対応していない環境",
+        "math_reason_unbalanced": "括弧が閉じていません",
+        "math_reason_macro_recursion": "マクロが自分自身を呼んでいます",
+        "math_reason_empty": "式が空です",
+        "math_reason_command": "{name}（{command}）",
+        # 書き出しの選択（エディタ・サイト・電子書籍の 3 つの行。スライド
+        # の行は、理由を 1 行つけて無効で示す）と、ノートを見るの点検に
+        # 加わる 2 つの種類（エンジンの DIAGNOSE_CHECKS の語）と件数の行。
+        "diagram_export_cb": "図を絵にして入れる",
+        "diagram_export_tooltip": "オンで、mermaid の囲みを描いた SVG の"
+                                  "図に入れて書き出します。オフは、囲みを"
+                                  "コードのまま書き出します。",
+        "diagrams_slides_unavailable": "スライドの書き出しは、図を絵にして"
+                                       "入れられません（スライドの書き出しが"
+                                       "図に対応していません）。",
+        "diagram_failed": "描けなかった図",
+        "notes_check_mermaid": "図の点検",
+        "notes_check_mermaid_tooltip": "図の書き方の誤りと、対応していない"
+                                       "構文を探します。",
+        "notes_check_math": "数式の点検",
+        "notes_check_math_tooltip": "書き出しでコードのまま出る式を探します。",
+        # エンジン 0.30.0 の点検の語（点検の一覧は実行時にエンジンの
+        # DIAGNOSE_CHECKS に従う）
+        "notes_check_chart": "グラフの点検",
+        "notes_check_chart_tooltip": "グラフの囲みの書き方の誤りと、"
+                                     "対応していないキーを探します。",
+        "notes_kind_mermaid_syntax_error": "図の書き方の誤り "
+                                           "(mermaid_syntax_error)",
+        "notes_kind_mermaid_unsupported": "対応していない図の構文 "
+                                          "(mermaid_unsupported)",
+        "notes_kind_math_not_rendered": "書き出しでコードのまま出る式 "
+                                        "(math_not_rendered)",
+        # エンジン 0.30.0 の点検の種類（件数と検出の一覧はエンジンの
+        # FINDING_KINDS に従う）
+        "notes_kind_chart_syntax_error": "グラフの書き方の誤り "
+                                         "(chart_syntax_error)",
+        "notes_kind_chart_unsupported": "対応していないグラフの構文 "
+                                        "(chart_unsupported)",
     },
 }
 

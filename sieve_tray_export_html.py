@@ -281,7 +281,7 @@ def call_args(math_on, toc_on, embeds_expand=False, *, theme=None,
               aliases=False, tag_pages=False, date_pages=False,
               speaker_notes=None, footnotes=False, highlight=None,
               paper=None, orientation=None, margin=None, component=False,
-              where_lines=(), exclude_lines=()):
+              where_lines=(), exclude_lines=(), diagrams_on=False):
     """The engine call arguments of the checkboxes and the combos: all
     off and on the defaults hands no argument at all (the engine's own
     defaults decide the output), each on one carries its own value.
@@ -299,7 +299,11 @@ def call_args(math_on, toc_on, embeds_expand=False, *, theme=None,
     The paper and the orientation choices ride the unspecified entry:
     the combos' first item carries no word (data None) and hands no
     argument, a chosen word carries its own value.  The margin choice
-    rides the same unspecified-entry rule."""
+    rides the same unspecified-entry rule.  The 2.41.0 diagram choice
+    inverts the rule once on purpose: the checkbox starts on (the
+    request's own default), so an ON choice carries ``diagrams=True``
+    and an OFF choice hands no argument at all - the engine's own
+    default keeps the plain run's bytes."""
     kwargs = {}
     if math_on:
         kwargs["math"] = "mathml"
@@ -307,6 +311,8 @@ def call_args(math_on, toc_on, embeds_expand=False, *, theme=None,
         kwargs["toc"] = True
     if embeds_expand:
         kwargs["embeds"] = "expand"
+    if diagrams_on:
+        kwargs["diagrams"] = True
     if theme is not None and theme != theme_default_word():
         kwargs["theme"] = theme
     if aliases:

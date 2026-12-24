@@ -431,7 +431,8 @@ def test_fn_t06_editor_footnotes_gui(tmp_path, monkeypatch):
         # the worker carried exactly the draw word (the other choices
         # start on the engine's own defaults)
         word = export_html_model.footnotes_draw_word()
-        assert page._html_worker.extra == {"footnotes": word}
+        assert page._html_worker.extra == {"footnotes": word,
+                                           "diagrams": True}
         # the real engine ran the call: the drawn file carries the
         # engine's own footnote section
         assert b'<section class="footnotes">' in \
@@ -456,7 +457,7 @@ def test_fn_t06_editor_footnotes_gui(tmp_path, monkeypatch):
         assert _pump(lambda: page.html_browser_button.isEnabled()
                      and opened)
         assert page._html_worker.extra == {
-            "math": "mathml", "footnotes": word}
+            "math": "mathml", "footnotes": word, "diagrams": True}
         check_file = Path(opened[0])
         assert check_file.exists()
         assert b'<section class="footnotes">' in check_file.read_bytes()
@@ -506,7 +507,9 @@ def test_fn_t07_export_page_footnotes_gui(tmp_path, monkeypatch):
         # default draws the footnotes, so the count rows ride already
         _click(app, page.export_site_confirm_button)
         assert _pump(lambda: page.export_site_confirm_button.isEnabled())
-        assert page._export_worker.extra == {}
+        # the 2.41.0 diagram choice starts on (the site call carries
+        # the engine's own diagrams flag)
+        assert page._export_worker.extra == {"diagrams": True}
         rows = dict(_pairs(page.export_site_result_table))
         assert rows[tr("ja", "footnote_rendered")] == "5"
         assert rows[tr("ja", "footnote_undefined")] == "1"
@@ -520,7 +523,8 @@ def test_fn_t07_export_page_footnotes_gui(tmp_path, monkeypatch):
         assert page.storage.get_setting("export_footnotes") == "1"
         _click(app, page.export_site_confirm_button)
         assert _pump(lambda: page.export_site_confirm_button.isEnabled())
-        assert page._export_worker.extra == {"footnotes": word}
+        assert page._export_worker.extra == {"footnotes": word,
+                                             "diagrams": True}
         rows = dict(_pairs(page.export_site_result_table))
         assert rows[tr("ja", "footnote_rendered")] == "5"
         assert rows[tr("ja", "footnote_undefined")] == "1"
@@ -532,7 +536,8 @@ def test_fn_t07_export_page_footnotes_gui(tmp_path, monkeypatch):
         _set_out_dir(app, page, monkeypatch, out)
         _click(app, page.export_site_run_button)
         assert _pump(lambda: page.export_site_open_out_button.isEnabled())
-        assert page._export_worker.extra == {"footnotes": word}
+        assert page._export_worker.extra == {"footnotes": word,
+                                             "diagrams": True}
         assert b'<section class="footnotes">' in \
             (out / "n1.html").read_bytes()
 
@@ -555,7 +560,8 @@ def test_fn_t07_export_page_footnotes_gui(tmp_path, monkeypatch):
         _click(app, page.export_site_confirm_button)
         assert _pump(lambda: page.export_site_confirm_button.isEnabled())
         assert page._export_worker.job == "epub_preview"
-        assert page._export_worker.extra == {"footnotes": word}
+        assert page._export_worker.extra == {"footnotes": word,
+                                             "diagrams": True}
         rows = dict(_pairs(page.export_site_result_table))
         assert rows[tr("ja", "export_epub_chapters")] == "3"
         assert rows[tr("ja", "footnote_rendered")] == "5"
@@ -572,7 +578,8 @@ def test_fn_t07_export_page_footnotes_gui(tmp_path, monkeypatch):
         assert _pump(lambda: book.exists()
                      and page.export_site_status_label.text()
                      == tr("ja", "export_epub_sha_same"))
-        assert page._export_worker.extra == {"footnotes": word}
+        assert page._export_worker.extra == {"footnotes": word,
+                                             "diagrams": True}
         assert book.exists()
 
         # the vault stays byte-identical through every run

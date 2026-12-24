@@ -1,10 +1,19 @@
 # ページの登録（PAGE_DEFS）
 
-Sieve Tray 2.40.0。サイドバーの 38 行（ページ 32 + 見出し 6）は、
+Sieve Tray 2.41.0。サイドバーの 38 行（ページ 32 + 見出し 6）は、
 `sieve_tray_gui.py` のモジュール層にある **1 か所の登録表 `PAGE_DEFS`** だけで定義される。
 サイドバーの行・「はじめに」のカード・`Ctrl/Cmd+1〜9`・`last_page` の復元・
 ドロップの候補（純関数 `drop_candidates`）・**行のアイコン**は、すべてこの表から作られる。
 画面ごとの対照表は存在しない。
+
+2.41.0（図と数式）：新しいページは加わらない。ノートを書く画面の
+プレビューと書き出しの欄、書き出しのページ、スライドのページが
+2.41.0 の機能を担い、図と数式の章（`manual/ja/diagrams_math.md`・
+`manual/en/diagrams_math.md`。`page` を持たない独立の章）と
+`docs/diagrams-and-math.md` が読み方を運ぶ。目的のカードは
+`sieve_tray_help.py` の `HELP_INTENTS` の 2 行（`図を描きたい` /
+`Draw a diagram`、`数式を書きたい` / `Write math`。どちらも `editor`
+へ）。
 
 ## 各定義の欄
 

@@ -89,22 +89,12 @@ MATH_NOTE = (
     "$$\n\n"
     "未対応は $\\foo{x}$ です。\n")
 
-# the engine's own bytes for the three rendered formulas and the
-# verbatim element for the refused one (the pure function must carry
-# exactly these)
-MATHML_X2 = ('<math xmlns="http://www.w3.org/1998/Math/MathML"><semantics>'
-             '<msup><mi>x</mi><mn>2</mn></msup>'
-             '<annotation encoding="application/x-tex">x^2</annotation>'
-             '</semantics></math>')
-MATHML_ALPHA = ('<math xmlns="http://www.w3.org/1998/Math/MathML"><semantics>'
-                '<msub><mi>α</mi><mn>1</mn></msub>'
-                '<annotation encoding="application/x-tex">\\alpha_1'
-                '</annotation></semantics></math>')
-MATHML_BLOCK = ('<div class="preview-math-block"><math '
-                'xmlns="http://www.w3.org/1998/Math/MathML" '
-                'display="block"><semantics><mfrac><mi>a</mi><mi>b</mi>'
-                '</mfrac><annotation encoding="application/x-tex">'
-                '\\frac{a}{b}</annotation></semantics></math></div>')
+# the unicode display the three convertible formulas ride since 2.41.0
+# (the engine's own latex_to_unicode values, the display never carries
+# the code) and the verbatim element for the refused one
+UNICODE_X2 = '<code class="preview-math-inline">x²</code>'
+UNICODE_ALPHA = '<code class="preview-math-inline">α₁</code>'
+UNICODE_BLOCK = '<div class="preview-math-block">a/b</div>'
 RAW_ELEMENTS = (
     '<code class="preview-math-inline">$x^2$</code>',
     '<code class="preview-math-inline">$\\alpha_1$</code>',
@@ -479,29 +469,48 @@ def test_math_off_stays_byte_identical():
 def test_math_on_carries_the_engine_values():
     out = editor.render_preview(MATH_NOTE, _STATES_EMPTY, math=True)
     html = out["html"]
-    assert MATHML_X2 in html
-    assert MATHML_ALPHA in html
-    assert MATHML_BLOCK in html
+    # 2.41.0: the three convertible formulas ride their own unicode
+    # characters (the engine's own latex_to_unicode values), the
+    # refused one stays the verbatim element
+    assert UNICODE_X2 in html
+    assert UNICODE_ALPHA in html
+    assert UNICODE_BLOCK in html
     assert '<code class="preview-math-inline">$\\foo{x}$</code>' in html
     assert "$$" not in html
+    # the preview carries the one note line for the formulas the
+    # export keeps as code: the line and the reason word only, the
+    # body stays out
+    assert out["math_notes"] == [{"line": 9,
+                                  "reason": "unsupported_command",
+                                  "command": "foo"}]
+    assert "preview-list/math" in html
     assert out["links"] == []
 
 
 def test_math_matches_the_engine_conversion():
     out = editor.render_preview(MATH_NOTE, _STATES_EMPTY, math=True)
-    preview_mathml = re.findall(r"<math .*?</math>", out["html"])
+    # the convertible formulas show their own characters, so the
+    # document carries no <math> element any more - the refusal stays
+    # the raw code and the note row reads the engine's own verdict
+    assert re.findall(r"<math .*?</math>", out["html"]) == []
     engine = sieve_notes.render_html_body(MATH_NOTE, math="mathml")
     engine_body = engine[0] if isinstance(engine, tuple) else engine
     engine_mathml = re.findall(r"<math .*?</math>", engine_body)
-    assert sorted(preview_mathml) == sorted(engine_mathml)
-    assert len(preview_mathml) == 3
+    assert len(engine_mathml) == 3
+    for latex, shown in (("x^2", UNICODE_X2),
+                         ("\\alpha_1", UNICODE_ALPHA),
+                         ("\\frac{a}{b}", UNICODE_BLOCK)):
+        converted = sieve_notes.latex_to_unicode(latex)
+        assert converted["state"] == "converted"
+        assert converted["text"] in shown
 
 
 def test_math_block_shapes():
-    # the one-line block and the refused block ride their own shapes
+    # the one-line block rides the unicode div now, the refused block
+    # keeps the verbatim shape
     one_line = "前\n\n$$\\frac{a}{b}$$\n\n後\n"
     out = editor.render_preview(one_line, _STATES_EMPTY, math=True)
-    assert MATHML_BLOCK in out["html"]
+    assert UNICODE_BLOCK in out["html"]
     # a pre the block shape does not fit stays verbatim (the shape guard
     # rides the substitution itself, on a crafted document)
     crafted = ('<html><body><pre class="preview-math">$$\n\\frac{a}{b}\n'
@@ -815,7 +824,13 @@ def test_pane_fallback_keeps_the_previous_preview(tmp_path, monkeypatch):
         assert pane.browser is not None
         html = pane.browser.toHtml()
         assert 'href="使い方"' in html
-        assert "preview-math-block" not in html
+        # 2.41.0: the MathML-less surface keeps the unicode pass - the
+        # converted formulas show their own characters (the toHtml
+        # rewrite drops the classes, the plain text carries the values)
+        plain = pane.browser.toPlainText()
+        assert "a/b" in plain
+        assert "$$" not in plain
+        assert "x²" in plain
         # the anchor path reports the same entry it always did
         from PySide6.QtCore import QUrl
         hits = []

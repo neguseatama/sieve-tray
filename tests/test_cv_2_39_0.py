@@ -649,7 +649,7 @@ def test_cv_t19_installed_wheel_answers_the_measured_values(cv_wheel_path,
         capture_output=True, encoding="utf-8", env=env, cwd=str(tmp_path))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
-    assert out["version"] == "2.40.0"
+    assert out["version"] == "2.41.0"
     assert (out["replaced"], out["added"], out["removed"], out["moved"],
             out["unchanged"]) == (2, 1, 0, 0, 2)
     assert out["number_changed"] == 1

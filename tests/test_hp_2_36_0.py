@@ -515,8 +515,8 @@ def test_hp_t11_wheel_bundles_the_help_module_and_chapters(hp_wheel_path):
           and n.endswith(".md")]
     en = [n for n in names if n.startswith("manual/en/")
           and n.endswith(".md")]
-    assert len(ja) == 35 and "manual/ja/help.md" in ja
-    assert len(en) == 35 and "manual/en/help.md" in en
+    assert len(ja) == 36 and "manual/ja/help.md" in ja
+    assert len(en) == 36 and "manual/en/help.md" in en
 
 
 _HP_WHEEL_SCRIPT = """\

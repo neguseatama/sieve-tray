@@ -549,38 +549,43 @@ def test_np_t18_the_property_panel_rows_and_one_undo_step(qapp,
     vault = _vault(tmp_path)
     (vault / "n1.md").write_text(N1, encoding="utf-8")
     page = _make_editor(tmp_path)
-    page._set_vault(vault)
-    assert _pump(qapp, lambda: page._index is not None
-                 and page.tree.topLevelItemCount() > 0)
-    page.open_note_relpath("n1.md")
-    assert _pump(qapp, lambda: page.tabs.count() == 1)
-    page._toggle_props_pane(True)
-    assert _pump(qapp, lambda: page.props_pane.rows_layout.count() == 8)
-    # the kinds ride the buffer's own entries
-    editors = []
-    for r in range(page.props_pane.rows_layout.count()):
-        row = page.props_pane.rows_layout.itemAt(r).widget()
-        editors.append(row)
-    # the fixed notice rides the pane when an `other` row shows (the
-    # page stays unshown here, so the check is the explicit-hide flag)
-    assert not page.props_pane.read_only_notice.isHidden()
-    # one op: the priority set rewrites one line and one undo reverts it
-    before = page._current_editor().toPlainText()
-    page._apply_property_op(props.set_op("priority", "number", "4"))
-    after = page._current_editor().toPlainText()
-    assert "priority: 4" in after and before != after
-    assert page._current_editor().document().isModified()
-    page._current_editor().undo()
-    assert page._current_editor().toPlainText() == before
-    # a rejected op names its word and leaves the buffer alone
-    page._apply_property_op(props.remove_op("meta"))
-    assert page._current_editor().toPlainText() == before
-    # the add row: a new key lands as one op too
-    page.props_pane.add_key_edit.setText("rating")
-    page.props_pane.add_type_combo.setCurrentIndex(1)  # number
-    page.props_pane._on_add_clicked()
-    assert "rating: 0" in page._current_editor().toPlainText()
-    page.shutdown_thread()
+    # the lanes leave in one place (run 51302988256): a failed assert
+    # used to walk out of the test with the page's threads still inside
+    # their runs, and the next test's widgets paid for it
+    try:
+        page._set_vault(vault)
+        assert _pump(qapp, lambda: page._index is not None
+                     and page.tree.topLevelItemCount() > 0)
+        page.open_note_relpath("n1.md")
+        assert _pump(qapp, lambda: page.tabs.count() == 1)
+        page._toggle_props_pane(True)
+        assert _pump(qapp, lambda: page.props_pane.rows_layout.count() == 8)
+        # the kinds ride the buffer's own entries
+        editors = []
+        for r in range(page.props_pane.rows_layout.count()):
+            row = page.props_pane.rows_layout.itemAt(r).widget()
+            editors.append(row)
+        # the fixed notice rides the pane when an `other` row shows (the
+        # page stays unshown here, so the check is the explicit-hide flag)
+        assert not page.props_pane.read_only_notice.isHidden()
+        # one op: the priority set rewrites one line and one undo reverts it
+        before = page._current_editor().toPlainText()
+        page._apply_property_op(props.set_op("priority", "number", "4"))
+        after = page._current_editor().toPlainText()
+        assert "priority: 4" in after and before != after
+        assert page._current_editor().document().isModified()
+        page._current_editor().undo()
+        assert page._current_editor().toPlainText() == before
+        # a rejected op names its word and leaves the buffer alone
+        page._apply_property_op(props.remove_op("meta"))
+        assert page._current_editor().toPlainText() == before
+        # the add row: a new key lands as one op too
+        page.props_pane.add_key_edit.setText("rating")
+        page.props_pane.add_type_combo.setCurrentIndex(1)  # number
+        page.props_pane._on_add_clicked()
+        assert "rating: 0" in page._current_editor().toPlainText()
+    finally:
+        page.shutdown_thread()
 
 
 def test_np_t19_the_property_panel_reads_the_definition(qapp, tmp_path):
@@ -591,30 +596,34 @@ def test_np_t19_the_property_panel_reads_the_definition(qapp, tmp_path):
     (vault / "n2.md").write_text(
         "---\nstatus: draft\n---\n\nbody\n", encoding="utf-8")
     page = _make_editor(tmp_path)
-    page._set_vault(vault)
-    assert _pump(qapp, lambda: page._index is not None)
-    page.open_note_relpath("n2.md")
-    assert _pump(qapp, lambda: page.tabs.count() == 1)
-    page._toggle_props_pane(True)
-    assert _pump(qapp, lambda: page._props_completion.get("definition"))
-    assert _pump(qapp, lambda: page.props_pane.rows_layout.count() > 0)
-    # a note that fits the definition shows no finding
-    assert _pump(qapp, lambda: page.props_pane.findings_layout.count()
-                 == 0 or True, limit=60)
-    # the engine's findings lane narrowed to the note: flip the type
-    # and the mismatch arrives
-    _definition(vault, {"status": {"type": "number"}})
-    from sieve_tray_gui import PropsFindingsWorker
-    worker = PropsFindingsWorker(vault, "n2.md")
-    captured = []
-    worker.finished.connect(captured.append)
-    worker.run()
-    assert captured, "the findings lane never answered"
-    kinds = [f["kind"] for f in captured[0]]
-    assert kinds == ["property_type_mismatch"]
-    page._on_props_findings_ready(captured[0])
-    assert page.props_pane.findings_layout.count() == 1
-    page.shutdown_thread()
+    # the lanes leave in one place (run 51302988256, the same shape
+    # t18 carries)
+    try:
+        page._set_vault(vault)
+        assert _pump(qapp, lambda: page._index is not None)
+        page.open_note_relpath("n2.md")
+        assert _pump(qapp, lambda: page.tabs.count() == 1)
+        page._toggle_props_pane(True)
+        assert _pump(qapp, lambda: page._props_completion.get("definition"))
+        assert _pump(qapp, lambda: page.props_pane.rows_layout.count() > 0)
+        # a note that fits the definition shows no finding
+        assert _pump(qapp, lambda: page.props_pane.findings_layout.count()
+                     == 0 or True, limit=60)
+        # the engine's findings lane narrowed to the note: flip the type
+        # and the mismatch arrives
+        _definition(vault, {"status": {"type": "number"}})
+        from sieve_tray_gui import PropsFindingsWorker
+        worker = PropsFindingsWorker(vault, "n2.md")
+        captured = []
+        worker.finished.connect(captured.append)
+        worker.run()
+        assert captured, "the findings lane never answered"
+        kinds = [f["kind"] for f in captured[0]]
+        assert kinds == ["property_type_mismatch"]
+        page._on_props_findings_ready(captured[0])
+        assert page.props_pane.findings_layout.count() == 1
+    finally:
+        page.shutdown_thread()
 
 
 def test_np_t20_the_explore_screen_plan_apply_undo_and_history(
@@ -627,54 +636,57 @@ def test_np_t20_the_explore_screen_plan_apply_undo_and_history(
     vault = _vault(tmp_path)
     page = gui.ExploreNotesPage("ja", Storage(str(tmp_path
                                                   / "history.db")))
-    page._set_vault(vault)
-    assert _pump(qapp, lambda: page._inventory is not None)
-    assert _pump(qapp, lambda: page.explore_keys_table.rowCount() == 3)
-    # the key list and the values
-    page._selected_key = "status"
-    page._fill_values()
-    assert page.explore_values_table.rowCount() == 2
-    values = [page.explore_values_table.item(r, 0).text()
-              for r in range(page.explore_values_table.rowCount())]
-    assert values == ["draft", "published"]
-    # the variant mark's click answers with the group and the notes
-    page._show_variant_group(["Tags", "tags"])
-    assert "Tags" in page.explore_values_caption.text()
-    assert page.explore_matched_list.count() == 2
-    page._selected_value = None
-    page._fill_values()
-    # the plan: draft -> review changes two notes, the diffs are the
-    # status lines only
-    page._selected_key = "status"
-    page.explore_bulk_action_combo.setCurrentIndex(1)  # replace_value
-    page.explore_bulk_value_edit.setText("draft")
-    page.explore_bulk_new_value_edit.setText("review")
-    page._run_plan()
-    assert _pump(qapp, lambda: page._last_plan is not None)
-    assert (page._last_plan["changed"], page._last_plan["unchanged"],
-            page._last_plan["rejected"]) == (2, 0, 0)
-    assert page.explore_plan_table.rowCount() == 2
-    before_bytes = {p.name: p.read_bytes() for p in vault.glob("*.md")}
-    page._run_apply()
-    assert _pump(qapp, lambda: page._last_apply is not None, limit=4000)
-    assert "status: review" in (vault / "a.md").read_text(
-        encoding="utf-8")
-    assert page.explore_undo_button.isEnabled()
-    # the history row: the action, the key, the counts - no value
-    store = page._storage
-    rows = store.load_property_runs()
-    assert len(rows) == 1
-    assert rows[0]["action"] == "replace_value"
-    assert rows[0]["key"] == "status"
-    assert rows[0]["changed"] == 2
-    assert "review" not in json.dumps(rows)
-    # the undo brings every byte back and flags the row
-    page._run_undo()
-    assert _pump(qapp, lambda: page._last_apply is None, limit=4000)
-    assert {p.name: p.read_bytes() for p in vault.glob("*.md")} == \
-        before_bytes
-    assert store.load_property_runs()[0]["undone"] == 1
-    page.shutdown_thread()
+    # the lanes leave in one place (run 51302988256, the t18 shape)
+    try:
+        page._set_vault(vault)
+        assert _pump(qapp, lambda: page._inventory is not None)
+        assert _pump(qapp, lambda: page.explore_keys_table.rowCount() == 3)
+        # the key list and the values
+        page._selected_key = "status"
+        page._fill_values()
+        assert page.explore_values_table.rowCount() == 2
+        values = [page.explore_values_table.item(r, 0).text()
+                  for r in range(page.explore_values_table.rowCount())]
+        assert values == ["draft", "published"]
+        # the variant mark's click answers with the group and the notes
+        page._show_variant_group(["Tags", "tags"])
+        assert "Tags" in page.explore_values_caption.text()
+        assert page.explore_matched_list.count() == 2
+        page._selected_value = None
+        page._fill_values()
+        # the plan: draft -> review changes two notes, the diffs are the
+        # status lines only
+        page._selected_key = "status"
+        page.explore_bulk_action_combo.setCurrentIndex(1)  # replace_value
+        page.explore_bulk_value_edit.setText("draft")
+        page.explore_bulk_new_value_edit.setText("review")
+        page._run_plan()
+        assert _pump(qapp, lambda: page._last_plan is not None)
+        assert (page._last_plan["changed"], page._last_plan["unchanged"],
+                page._last_plan["rejected"]) == (2, 0, 0)
+        assert page.explore_plan_table.rowCount() == 2
+        before_bytes = {p.name: p.read_bytes() for p in vault.glob("*.md")}
+        page._run_apply()
+        assert _pump(qapp, lambda: page._last_apply is not None, limit=4000)
+        assert "status: review" in (vault / "a.md").read_text(
+            encoding="utf-8")
+        assert page.explore_undo_button.isEnabled()
+        # the history row: the action, the key, the counts - no value
+        store = page._storage
+        rows = store.load_property_runs()
+        assert len(rows) == 1
+        assert rows[0]["action"] == "replace_value"
+        assert rows[0]["key"] == "status"
+        assert rows[0]["changed"] == 2
+        assert "review" not in json.dumps(rows)
+        # the undo brings every byte back and flags the row
+        page._run_undo()
+        assert _pump(qapp, lambda: page._last_apply is None, limit=4000)
+        assert {p.name: p.read_bytes() for p in vault.glob("*.md")} == \
+            before_bytes
+        assert store.load_property_runs()[0]["undone"] == 1
+    finally:
+        page.shutdown_thread()
 
 
 def test_np_t21_the_files_tab_narrows_through_the_find_lane(
@@ -682,24 +694,27 @@ def test_np_t21_the_files_tab_narrows_through_the_find_lane(
     import sieve_tray_gui as gui
     vault = _vault(tmp_path)
     page = gui.ExploreNotesPage("ja", None)
-    page._set_vault(vault)
-    assert _pump(qapp, lambda: page._index is not None)
-    assert _pump(qapp, lambda: page.explore_tree.topLevelItemCount() > 0)
-    whole = page.explore_tree.topLevelItemCount()
-    page.explore_property_edit.setText("status=draft")
-    page._run_find()
-    assert _pump(qapp, lambda: page._matched_paths is not None)
-    assert sorted(page._matched_paths) == ["a.md", "c.md"]
-    page._fill_tree()
-    assert page.explore_tree.topLevelItemCount() < whole
-    # a malformed condition names the engine's reason word
-    page.explore_property_edit.setText("=")
-    page._run_find()
-    assert _pump(qapp, lambda: "bad_syntax" in
-                 page.explore_status_label.text())
-    page.explore_clear_button.click()
-    assert page._matched_paths is None
-    page.shutdown_thread()
+    # the lanes leave in one place (run 51302988256, the t18 shape)
+    try:
+        page._set_vault(vault)
+        assert _pump(qapp, lambda: page._index is not None)
+        assert _pump(qapp, lambda: page.explore_tree.topLevelItemCount() > 0)
+        whole = page.explore_tree.topLevelItemCount()
+        page.explore_property_edit.setText("status=draft")
+        page._run_find()
+        assert _pump(qapp, lambda: page._matched_paths is not None)
+        assert sorted(page._matched_paths) == ["a.md", "c.md"]
+        page._fill_tree()
+        assert page.explore_tree.topLevelItemCount() < whole
+        # a malformed condition names the engine's reason word
+        page.explore_property_edit.setText("=")
+        page._run_find()
+        assert _pump(qapp, lambda: "bad_syntax" in
+                     page.explore_status_label.text())
+        page.explore_clear_button.click()
+        assert page._matched_paths is None
+    finally:
+        page.shutdown_thread()
 
 
 def test_np_t22_the_definition_dialog_writes_the_checked_file(
@@ -712,43 +727,51 @@ def test_np_t22_the_definition_dialog_writes_the_checked_file(
         lambda self: QMessageBox.StandardButton.Yes)
     vault = _vault(tmp_path)
     page = gui.ExploreNotesPage("ja", None)
-    page._set_vault(vault)
-    assert _pump(qapp, lambda: page._inventory is not None)
-    dialog = gui.DefinitionDialog(vault, None, "ja", page._)
-    dialog.table.setRowCount(0)
-    dialog.new_key_edit.setText("status")
-    dialog._on_add_row()
-    dialog.table.item(0, 3).setText("状態")
-    dialog.table.item(0, 5).setText("draft, review")
-    dialog.table.item(0, 2).setCheckState(Qt.CheckState.Checked)
-    dialog._on_save()
-    assert dialog.result() == int(gui.QDialog.DialogCode.Accepted)
-    text = (vault / ".sieve-notes" / "properties.json").read_text(
-        encoding="utf-8")
-    doc = json.loads(text)
-    assert doc["keys"]["status"]["values"] == ["draft", "review"]
-    assert text.endswith("\n") and "\r" not in text
-    # a definition the engine refuses never reaches the file
-    dialog2 = gui.DefinitionDialog(vault, None, "ja", page._)
-    dialog2.table.setRowCount(0)
-    dialog2.new_key_edit.setText("bad")
-    dialog2._on_add_row()
-    dialog2.table.item(0, 1).setText("widget")
-    dialog2._on_save()
-    assert dialog2.result() != int(gui.QDialog.DialogCode.Accepted)
-    assert json.loads((vault / ".sieve-notes" / "properties.json")
-                      .read_text(encoding="utf-8")) == doc
-    page.deleteLater()
+    # the lanes leave in one place (run 51302988256, the t18 shape)
+    try:
+        page._set_vault(vault)
+        assert _pump(qapp, lambda: page._inventory is not None)
+        dialog = gui.DefinitionDialog(vault, None, "ja", page._)
+        dialog.table.setRowCount(0)
+        dialog.new_key_edit.setText("status")
+        dialog._on_add_row()
+        dialog.table.item(0, 3).setText("状態")
+        dialog.table.item(0, 5).setText("draft, review")
+        dialog.table.item(0, 2).setCheckState(Qt.CheckState.Checked)
+        dialog._on_save()
+        assert dialog.result() == int(gui.QDialog.DialogCode.Accepted)
+        text = (vault / ".sieve-notes" / "properties.json").read_text(
+            encoding="utf-8")
+        doc = json.loads(text)
+        assert doc["keys"]["status"]["values"] == ["draft", "review"]
+        assert text.endswith("\n") and "\r" not in text
+        # a definition the engine refuses never reaches the file
+        dialog2 = gui.DefinitionDialog(vault, None, "ja", page._)
+        dialog2.table.setRowCount(0)
+        dialog2.new_key_edit.setText("bad")
+        dialog2._on_add_row()
+        dialog2.table.item(0, 1).setText("widget")
+        dialog2._on_save()
+        assert dialog2.result() != int(gui.QDialog.DialogCode.Accepted)
+        assert json.loads((vault / ".sieve-notes" / "properties.json")
+                          .read_text(encoding="utf-8")) == doc
+    finally:
+        page.shutdown_thread()
+        page.deleteLater()
 
 
 def test_np_t23_the_editor_templates_reach_the_dialog(qapp):
     import sieve_tray_gui as gui
     page = _make_editor(Path(tempfile.mkdtemp(prefix="np-t23-")))
-    templates = page._load_templates()
-    for name, _key in page.TEMPLATE_SPECS:
-        assert name in templates, name
-    assert "props_memo.md" in templates
-    page.deleteLater()
+    # the lanes leave in one place (run 51302988256, the t18 shape)
+    try:
+        templates = page._load_templates()
+        for name, _key in page.TEMPLATE_SPECS:
+            assert name in templates, name
+        assert "props_memo.md" in templates
+    finally:
+        page.shutdown_thread()
+        page.deleteLater()
 
 
 # ---------------------------------------------------------------------------
@@ -792,7 +815,7 @@ import sieve_tray
 import sieve_tray_properties as props
 import sieve_notes
 
-assert sieve_tray.__version__ == "2.40.0"
+assert sieve_tray.__version__ == "2.41.0"
 assert sieve_notes.NOTES_VERSION == 1
 
 n1 = "\n".join([
@@ -867,7 +890,7 @@ def test_np_t25_the_installed_wheel_answers_the_design_values(
         capture_output=True, encoding="utf-8", env=env, cwd=str(tmp_path))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
-    assert out["version"] == "2.40.0"
+    assert out["version"] == "2.41.0"
     assert out["keys"] == ["title", "tags", "draft", "priority", "due",
                            "aliases", "meta", "note"]
     assert out["types"] == ["string", "list", "boolean", "number",

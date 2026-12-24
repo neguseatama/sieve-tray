@@ -296,7 +296,9 @@ def test_gui_export_page_epub(tmp_path, monkeypatch):
         assert worker.roots is None
         assert worker.lang == "ja"
         assert worker.include_frontmatter is False
-        assert worker.extra == {}
+        # the 2.41.0 diagram choice starts on, so the book call
+        # carries the engine's own diagrams flag
+        assert worker.extra == {"diagrams": True}
 
         # the table carries the book's rows (the Chapter 5 values)
         rows = dict(_pairs(page.export_site_result_table))
@@ -447,7 +449,7 @@ def test_gui_export_page_epub_refusals(tmp_path, monkeypatch):
         _click(app, page.export_site_confirm_button)
         assert _pump(lambda: page.export_site_confirm_button.isEnabled())
         worker = page._export_worker
-        assert worker.extra == {"title": "題名"}
+        assert worker.extra == {"title": "題名", "diagrams": True}
         rows = dict(_pairs(page.export_site_result_table))
         assert rows[tr("ja", "export_epub_chapters")] == "4"
         _click(app, page.export_site_run_button)

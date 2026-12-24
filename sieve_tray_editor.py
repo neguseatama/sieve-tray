@@ -21,6 +21,11 @@ import re
 
 import sieve_notes
 
+# 2.41.0: the diagram lane's pure helpers (the figure markup, the SVG
+# color pass, the export rows).  The module imports the engine and the
+# i18n tables only - no cycle with this one.
+import sieve_tray_diagrams as diagrams
+
 # the color-coding cutoff (the color-coding cutoff): notes above this
 # many characters keep the plain view, with the one-line notice.
 EDITOR_HIGHLIGHT_LIMIT = 200_000
@@ -346,6 +351,16 @@ SNIPPET_PRESETS = (
     ("footnote", "[^1]\n\n[^1]: "),
     ("math_block", "$$\n{{cursor}}\n$$"),
 )
+
+
+def diagram_insert_text(start_word, end_word):
+    """The mermaid fence the 挿入 menu puts at the caret: the four
+    lines exactly as they draw, the two node labels in the screen's
+    own language.  The buffer's own undo groups the insert (the page
+    rides beginEditBlock / endEditBlock) - one undo step takes the
+    fence back out."""
+    return "```mermaid\nflowchart LR\n  %s --> %s\n```" % (start_word,
+                                                           end_word)
 
 
 def toggle_bookmark(marks, line):
@@ -1306,6 +1321,28 @@ PREVIEW_CSS = (
 PREVIEW_MATH_CSS = (".preview-math-block { text-align: center;"
                     " margin: 0.6em 0; }")
 
+# the 2.41.0 sheet the diagram figures and the note rows add: the
+# figure's own block, the horizontal scroll the wide canvases ride
+# (the picture keeps its size - the pane scrolls, nothing scales) and
+# the note rows under the figures.  A note without diagrams and
+# without the math note never carries it, so its bytes stay the ones
+# above.
+PREVIEW_DIAGRAM_CSS = (
+    ".preview-diagram { margin: 0.6em 0; }"
+    ".preview-diagram-scroll { overflow-x: auto; }"
+    ".preview-diagram img { display: block; }"
+    ".preview-diagram-note { color: #82898f; font-size: small;"
+    " margin: 0.2em 0 0.6em; }")
+
+# the preview's own text colors, the hex strings the diagram SVGs
+# ride instead of `currentColor` (the sheet above names the same
+# colors in its body rule - the structural test reads the pairs off
+# the sheets so the two cannot drift apart)
+PREVIEW_TEXT_COLORS = {
+    "light": "#22262b",
+    "dark": "#d7dde5",
+}
+
 # the 2.24.0 dark sheet - the same selectors with the dark palette's
 # own colors; the light preview never carries it, so its bytes stay
 # the ones above
@@ -1361,11 +1398,13 @@ def _attr(value):
     return html.escape(value, quote=True)
 
 
-def _render_inline(line, line_no, pending, links_out):
+def _render_inline(line, line_no, pending, links_out, math_out=None):
     """One pass over the line's tokens: the wikilink states are
     consumed in occurrence order, every rendered link appends its
     entry (line, kind, target, state and the line columns) to
-    ``links_out`` - the anchors and the link list always agree."""
+    ``links_out`` - the anchors and the link list always agree.  With
+    ``math_out`` every math token appends its record (line, LaTeX, the
+    display mark) - the same spans the math switch reads."""
     parts = []
     for kind, raw, start, end in _inline_tokens(line):
         if kind == "text":
@@ -1373,6 +1412,9 @@ def _render_inline(line, line_no, pending, links_out):
         elif kind == "code":
             parts.append("<code>%s</code>" % _escaped(raw))
         elif kind == "math":
+            if math_out is not None:
+                math_out.append({"line": line_no, "latex": raw[1:-1],
+                                 "display": raw.startswith("$$")})
             parts.append('<code class="preview-math-inline">%s</code>'
                          % _escaped(raw))
         elif kind == "wikilink":
@@ -1417,12 +1459,38 @@ _MATH_BLOCK_RE = re.compile(r'<pre class="preview-math">(.*?)</pre>',
                             re.DOTALL)
 
 
-def _inline_math_substitute(match):
-    """The inline element with the engine's MathML, or the element
-    itself when the engine refuses the formula (the verbatim text the
-    plain preview shows)."""
+def _display_math_content(lines):
+    """The LaTeX inside one ``$$`` ... ``$$`` block pair, or ``None``
+    when the first line does not open and the last line does not close
+    with the pair (the one extraction both the math switch and the
+    note rows read, so the two can never drift apart)."""
+    lines = list(lines or [])
+    if not lines:
+        return None
+    if not (lines[0].startswith("$$") and lines[-1].endswith("$$")):
+        return None
+    if len(lines) == 1:
+        return lines[0][2:-2]
+    return (lines[0][2:] + "\n" + "\n".join(lines[1:-1])
+            + "\n" + lines[-1][:-2])
+
+
+def _inline_math_substitute(match, unicode_only=False):
+    """The inline element with the formula's own Unicode text (the
+    engine's ``latex_to_unicode`` converts the simple expressions, the
+    display keeps the formula's characters and never the code), or the
+    engine's MathML, or the element itself when the engine refuses the
+    formula (the verbatim text the plain preview shows).  With
+    ``unicode_only`` the conversion stops after the Unicode pass - the
+    surface without MathML keeps the verbatim element."""
     raw = html.unescape(match.group(1))
     if not (raw.startswith("$") and raw.endswith("$") and len(raw) >= 2):
+        return match.group(0)
+    fallback = sieve_notes.latex_to_unicode(raw[1:-1])
+    if fallback.get("state") == "converted" and fallback.get("text"):
+        return ('<code class="preview-math-inline">%s</code>'
+                % _escaped(fallback["text"]))
+    if unicode_only:
         return match.group(0)
     result = sieve_notes.latex_to_mathml(raw[1:-1])
     if result.get("state") == "rendered" and result.get("mathml"):
@@ -1430,47 +1498,67 @@ def _inline_math_substitute(match):
     return match.group(0)
 
 
-def _block_math_substitute(match):
-    """The math block element wrapped as the block div with the
-    engine's display MathML - only when the first line opens and the
-    last line closes with ``$$`` and the engine renders the formula;
-    every other block keeps the verbatim element."""
+def _block_math_substitute(match, unicode_only=False):
+    """The math block element wrapped as the block div - with the
+    formula's own Unicode text when the engine's ``latex_to_unicode``
+    converts it, with the engine's display MathML when the engine
+    renders the formula; every other block keeps the verbatim
+    element.  With ``unicode_only`` the conversion stops after the
+    Unicode pass."""
     raw = html.unescape(match.group(1))
-    lines = raw.split("\n")
-    if not (lines[0].startswith("$$") and lines[-1].endswith("$$")):
+    content = _display_math_content(raw.split("\n"))
+    if content is None:
         return match.group(0)
-    if len(lines) == 1:
-        content = lines[0][2:-2]
-    else:
-        content = (lines[0][2:] + "\n" + "\n".join(lines[1:-1])
-                   + "\n" + lines[-1][:-2])
+    fallback = sieve_notes.latex_to_unicode(content)
+    if fallback.get("state") == "converted" and fallback.get("text"):
+        return ('<div class="preview-math-block">%s</div>'
+                % _escaped(fallback["text"]))
+    if unicode_only:
+        return match.group(0)
     result = sieve_notes.latex_to_mathml(content.strip(), display=True)
     if result.get("state") == "rendered" and result.get("mathml"):
         return '<div class="preview-math-block">%s</div>' % result["mathml"]
     return match.group(0)
 
 
-def _replace_math(doc):
+def _replace_math(doc, unicode_only=False):
     """The document with the rendered math elements swapped for the
     engine's MathML - the conversion rides the engine's own function
-    alone; nothing here reads or rewrites LaTeX."""
-    doc = _MATH_INLINE_RE.sub(_inline_math_substitute, doc)
-    return _MATH_BLOCK_RE.sub(_block_math_substitute, doc)
+    alone; nothing here reads or rewrites LaTeX.  With
+    ``unicode_only`` the swap stops after the Unicode pass (the
+    MathML-less surface keeps the verbatim elements)."""
+    doc = _MATH_INLINE_RE.sub(
+        lambda m: _inline_math_substitute(m, unicode_only), doc)
+    return _MATH_BLOCK_RE.sub(
+        lambda m: _block_math_substitute(m, unicode_only), doc)
 
 
 def render_preview(text, link_states, *, math=False, footnotes=False,
-                   theme=None):
+                   theme=None, lang="ja", scale=1.0,
+                   math_unicode_only=False):
     """The read-only preview of one buffer: ``{"html", "links",
-    "headings"}``.  ``html`` is a full document built from the
-    engine's block tree (headings, paragraphs, lists, code, quotes,
-    callouts, tables, rules; the front matter stays verbatim in a grey
-    box, LaTeX stays verbatim in monospace, every text is escaped so
-    nothing in the body acts as a tag).  ``links`` carries the rendered
-    ``[[target]]`` occurrences with line, kind, target and state;
-    ``headings`` is ``[(level, text)]`` in document order.  With
-    ``math=True`` the rendered inline formulas and the ``$$`` math
-    blocks carry the engine's MathML instead (the refused formulas
-    stay verbatim).  With ``footnotes=True`` the body rides the
+    "headings", "diagrams", "images", "math_notes"}``.  ``html`` is a
+    full document built from the engine's block tree (headings,
+    paragraphs, lists, code, quotes, callouts, tables, rules; the
+    front matter stays verbatim in a grey box, LaTeX stays verbatim in
+    monospace, every text is escaped so nothing in the body acts as a
+    tag).  ``links`` carries the rendered ``[[target]]`` occurrences
+    with line, kind, target and state; ``headings`` is
+    ``[(level, text)]`` in document order.  With ``math=True`` the
+    rendered inline formulas and the ``$$`` math blocks carry the
+    formula's own Unicode text when the engine's ``latex_to_unicode``
+    converts it, the engine's MathML when it renders it (the refused
+    formulas stay verbatim), and ``math_notes`` lists the formulas the
+    export keeps as code - the note lines and the reason words only,
+    the bodies stay out.  The `` ```mermaid `` fences ride the engine's
+    own renderer since 2.41.0: a drawn diagram shows as the figure
+    image the pane loads (the SVG's ``currentColor`` swapped for the
+    theme's own text color, the canvas size carried through
+    ``scale``), the quiet note and the save line under it, a refused
+    diagram keeps the code form with its own note line - ``diagrams``
+    carries the per-figure records the note rows read, ``images`` the
+    colored SVG texts.  ``lang`` is the screen's own language word
+    (the engine's fixed words ride it).  With ``footnotes=True`` the body rides the
     engine's own footnote render pass (0.19.1) - the definition
     paragraphs leave the body, the references take the engine's own
     numbers and links, and the referenced definitions gather into the
@@ -1492,10 +1580,24 @@ def render_preview(text, link_states, *, math=False, footnotes=False,
     links = []
     headings = []
     body = []
+    # 2.41.0: the mermaid blocks ride the engine's own fence parser -
+    # the block's start line keys the code branch (the same numbering
+    # the engine's own checks read)
+    mermaid_blocks = {int(block["start"]): block
+                      for block in sieve_notes.find_mermaid_blocks(text)}
+    diagram_records = []
+    diagram_images = {}
+    math_records = []
+    # the figure color: the sheet's own text color (the dark word swaps
+    # the sheet, the color follows)
+    color = PREVIEW_TEXT_COLORS["dark"] if theme == _PREVIEW_THEME_DARK \
+        else PREVIEW_TEXT_COLORS["light"]
 
     def inline(line, line_no):
-        """The rendered line; its link entries land in ``links``."""
-        return _render_inline(line, line_no, pending, links)
+        """The rendered line; its link entries land in ``links``, its
+        math records in ``math_records``."""
+        return _render_inline(line, line_no, pending, links,
+                              math_records if math else None)
 
     blocks = tree.get("blocks", [])
     index = 0
@@ -1572,11 +1674,37 @@ def render_preview(text, link_states, *, math=False, footnotes=False,
             inner = chunk[1:]
             if inner and (inner[-1].strip().startswith("```")):
                 inner = inner[:-1]
-            body.append('<pre class="preview-code">%s</pre>'
-                        % _escaped("\n".join(inner)))
+            mermaid = mermaid_blocks.get(start)
+            if mermaid is not None:
+                # 2.41.0: the engine's own renderer draws the block -
+                # a drawn diagram rides the figure image, a refused
+                # one keeps the code form with its own note line (the
+                # block's numbering stays the note's own)
+                figure, record, svg = diagrams.preview_figure(
+                    len(diagram_records) + 1, mermaid, lang,
+                    scale=scale, color=color)
+                if figure is not None:
+                    body.append(figure)
+                    diagram_images[record["name"]] = svg
+                    diagram_records.append(record)
+                else:
+                    body.append('<pre class="preview-code">%s</pre>'
+                                % _escaped("\n".join(inner)))
+                    body.append(diagrams.failed_note_html(
+                        lang, record["word"], record["line"]))
+                    diagram_records.append(record)
+            else:
+                body.append('<pre class="preview-code">%s</pre>'
+                            % _escaped("\n".join(inner)))
         elif btype == "math":
             body.append('<pre class="preview-math">%s</pre>'
                         % _escaped("\n".join(chunk)))
+            if math:
+                content = _display_math_content(chunk)
+                if content is not None:
+                    math_records.append({"line": start,
+                                         "latex": content.strip(),
+                                         "display": True})
         elif btype == "comment":
             body.append('<div class="preview-comment">%s</div>'
                         % _escaped("\n".join(chunk)))
@@ -1618,15 +1746,38 @@ def render_preview(text, link_states, *, math=False, footnotes=False,
         rendered, _counts = sieve_notes._footnote_render_pass(joined)
         body = rendered.split("\n")
 
+    # 2.41.0: the math note line rides under the body (one line, the
+    # formulas' own bodies stay out) - the rows read the engine's own
+    # mathml verdict on the same spans the switch reads
+    math_notes = []
+    math_footer = ""
+    if math:
+        for record in math_records:
+            verdict = sieve_notes.latex_to_mathml(
+                record["latex"], display=record["display"])
+            if verdict.get("state") != "rendered":
+                math_notes.append({"line": record["line"],
+                                   "reason": verdict.get("reason"),
+                                   "command": verdict.get("command")})
+        if math_notes:
+            math_footer = diagrams.math_footer_html(lang, len(math_notes))
+            body.append(math_footer)
     # the 2.24.0 dark pass: the engine's dark word swaps the sheet -
-    # the light bytes stay exactly the ones the page has always drawn
+    # the light bytes stay exactly the ones the page has always drawn;
+    # the 2.41.0 diagram sheet rides only when the body carries a
+    # figure or a note row (a plain note keeps the previous bytes)
     sheet = PREVIEW_CSS
     if theme is not None and theme == _PREVIEW_THEME_DARK:
         sheet = PREVIEW_DARK_CSS
+    extra_css = PREVIEW_MATH_CSS if math else ""
+    if diagram_records or math_footer:
+        extra_css += PREVIEW_DIAGRAM_CSS
     doc = ('<!doctype html><html><head><meta charset="utf-8">'
            "<style>%s</style></head><body>%s</body></html>"
-           % (sheet + PREVIEW_MATH_CSS if math else sheet,
+           % (sheet + extra_css,
               "".join(body)))
     if math:
-        doc = _replace_math(doc)
-    return {"html": doc, "links": links, "headings": headings}
+        doc = _replace_math(doc, unicode_only=math_unicode_only)
+    return {"html": doc, "links": links, "headings": headings,
+            "diagrams": diagram_records, "images": diagram_images,
+            "math_notes": math_notes}

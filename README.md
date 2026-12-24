@@ -1,6 +1,6 @@
 **English** | [日本語](https://github.com/neguseatama/sieve-tray/blob/main/README.ja.md)
 
-# Sieve Tray v2.40.0
+# Sieve Tray v2.41.0
 
 **A desktop app for everyday notes and for the checks you run before
 handing things over**
@@ -61,7 +61,17 @@ they were — and the status line counts the characters, the size and the
 approximate tokens while you write. The preview shows the rendered note
 beside the editor with the link states and the drawn math, typing `[[`
 offers the note names, and the six LaTeX math templates join the sixteen
-bundled templates. The note's leading metadata (the properties) edits
+bundled templates. The preview draws the ` ```mermaid ` fences as the
+diagram pictures: the text color follows the screen's own scheme, a
+diagram wider than the pane scrolls sideways, and the line under a
+figure opens the list of the lines it did not draw and saves that
+figure's SVG. The `$…$` formulas show as their own characters when the
+conversion reaches them (`α`, and friends). The insert menu places the
+diagram fence at the caret in one undo step, and the exports carry the
+"Include the diagrams as pictures" choice (on by default) — the HTML
+site and the book carry the drawn figures (the slides lane shows the
+choice disabled with its reason). The note's leading metadata (the
+properties) edits
 in the **property panel** with the input each type takes — strings,
 numbers, booleans, dates and lists, one row per key, one operation per
 undo step — and the property region's diff comes up before the save.
@@ -89,6 +99,8 @@ when the run ends.
 
 ![The write-notes page with the preview](https://raw.githubusercontent.com/neguseatama/sieve-tray/main/docs/screenshots/editor-preview-en.png)
 
+![The write-notes page with the diagram preview](https://raw.githubusercontent.com/neguseatama/sieve-tray/main/docs/screenshots/editor-diagram-en.png)
+
 ![The write-notes page with the property panel](https://raw.githubusercontent.com/neguseatama/sieve-tray/main/docs/screenshots/editor-properties-en.png)
 
 ![The explore screen's properties](https://raw.githubusercontent.com/neguseatama/sieve-tray/main/docs/screenshots/explore-properties-page-en.png)
@@ -98,6 +110,7 @@ when the run ends.
 Details: [the write-notes page](https://github.com/neguseatama/sieve-tray/blob/main/docs/editor-page.md),
 [the browse-notes page](https://github.com/neguseatama/sieve-tray/blob/main/docs/notes-page.md),
 [the properties](https://github.com/neguseatama/sieve-tray/blob/main/docs/properties.md),
+[the diagrams and the math](https://github.com/neguseatama/sieve-tray/blob/main/docs/diagrams-and-math.md),
 [the explore screen](https://github.com/neguseatama/sieve-tray/blob/main/docs/explore-notes.md),
 [the export page](https://github.com/neguseatama/sieve-tray/blob/main/docs/export-page.md),
 [the slides page](https://github.com/neguseatama/sieve-tray/blob/main/docs/slides-page.md),

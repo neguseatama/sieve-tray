@@ -9,13 +9,43 @@ on:
 jobs:
   test:
     runs-on: ${{ matrix.os }}
+    # a hung leg still dies on a finite ceiling: 45 minutes sits far
+    # above what the two-shard legs spend (the acquired macOS legs
+    # measured three minutes, the ubuntu legs eleven) and keeps a
+    # stuck install or a stuck pytest from running for hours
+    timeout-minutes: 45
     env:
       QT_QPA_PLATFORM: offscreen
+      # the shard number this leg runs (the Run tests step reads it)
+      TEST_SHARD: ${{ matrix.shard }}
+      # 2.41.0 (run 51325215719): the offscreen WebEngine carries the
+      # same Chromium switches the local acceptance runs always used -
+      # without them the runners' Chromium (its sandbox, GPU and shm
+      # probes) crashed the pytest process pages away from the test
+      # whose pane built the viewer, and the switches are inert where
+      # the runner does not need them
+      QTWEBENGINE_CHROMIUM_FLAGS: "--no-sandbox --disable-gpu --disable-dev-shm-usage"
     strategy:
       fail-fast: false
       matrix:
         python-version: ["3.12"]
         os: [ubuntu-24.04, windows-latest, macos-15]
+        # the suite runs as per-file shards (the Run tests step carries
+        # the reasoning): two shards on every OS.  2.41.0's wider macOS
+        # splits died on the hosted runner pool, not on the test clock:
+        # the three-shard legs (run 51325215719) and the five-shard legs
+        # (run 51352633350) were all cancelled at exactly 15:00, and the
+        # eight-shard split (run 51393662457) lost six of its eight
+        # macOS legs to "The job was not acquired by Runner of type
+        # hosted even after multiple attempts" while the two legs that
+        # did get a runner finished their 13-14 test files in about
+        # three minutes.  GitHub flags the pool itself ("jobs targeting
+        # macOS arm64 runners may experience longer queue times"), so
+        # the macOS leg asks the pool for two runners instead of five
+        # or eight: each job carries half the suite, the pip cache
+        # keeps the install short, and the whole run fits the job's
+        # own timeout above.
+        shard: [0, 1]
         # no lower-floor leg: the tree requires Python >=3.10 (pyproject)
         # and pip refuses the tree on 3.9 before a single test - a 3.9
         # leg cannot even install, so the matrix stays the three release
@@ -28,6 +58,13 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+          # 2.41.0 (run 51352633350): the pip download cache rides every
+          # OS leg - the macOS legs spent a large slice of their 15
+          # minutes re-downloading the same wheels (PySide6 alone is
+          # hundreds of megabytes) on every shard, and a warm cache
+          # gives that slice back to the tests
+          cache: pip
+          cache-dependency-path: pyproject.toml
 
       - name: Install Qt system libraries for offscreen tests
         if: runner.os == 'Linux'
@@ -42,7 +79,7 @@ jobs:
           # backend must exist here (PR #1 CI red: no module named setuptools)
           pip install setuptools
           pip install ".[gui]"
-          pip install build pytest pypdf tinycss2 cssselect2
+          pip install build pytest pytest-timeout pypdf tinycss2 cssselect2
           # 2.30.0: the Scratch Run page's frozen-child measurement - a
           # small replica entry is built with PyInstaller on each OS and
           # re-started in the run-only mode (the build takes seconds, the
@@ -102,7 +139,53 @@ jobs:
               assert got2 == pin, "%s: %s != %s" % (name, got2, pin)
           print("vendor sync verified on", sys.platform)
       - name: Run tests
-        run: python -m pytest -v
+        # 2.41.0: the suite splits into per-OS shards and every test
+        # file runs in its own pytest process - a file's shard is its
+        # position in the sorted test-file list alone.  The one-job
+        # whole-suite run spent 20.2 minutes on the macOS leg alone,
+        # so each OS keeps the whole coverage across smaller jobs.  The
+        # per-file process is
+        # the run 51325215719 isolation move for the ubuntu leg too: its
+        # one-process shard died in a segmentation fault pages after
+        # the property panel's test - a fresh interpreter per file
+        # keeps one file's Qt or WebEngine state from poisoning the
+        # next file's run, a crashed or hung file only spends its own
+        # minutes, and the log names the file that died.  A new test
+        # file joins a shard by its position - no list to maintain, and
+        # no file can fall out of every shard.  The per-test ceiling
+        # turns a stuck test into a red failure that names the test and
+        # dumps the stacks, instead of a silent cancellation.
+        # 2.41.0 (run 51393662457): the runner queue, not the tests, ate
+        # the macOS wall time - the eight-shard split asked the hosted
+        # arm64 pool for eight runners at once, six legs never acquired
+        # one, and the two legs that did finished their 13-14 files in
+        # about three minutes.  Every OS rides two shards again, so the
+        # macOS leg asks the pool for two runners, and the per-file
+        # seconds printed after each pytest call keep each shard's own
+        # spend visible in the log for the next split discussion.
+        shell: python
+        run: |
+          import glob, os, subprocess, sys, time
+          files = sorted(glob.glob("tests/test_*.py"))
+          shard = int(os.environ["TEST_SHARD"])
+          shards = 2
+          mine = [f for i, f in enumerate(files) if i % shards == shard]
+          print("shard %d of %d: %d of %d test files"
+                % (shard + 1, shards, len(mine), len(files)))
+          bad = []
+          for f in mine:
+            started = time.monotonic()
+            rc = subprocess.call(
+                [sys.executable, "-m", "pytest", "-v", "--timeout=480",
+                 "--durations=25", f])
+            print("file %s: exit %d, %.1fs"
+                  % (f, rc, time.monotonic() - started), flush=True)
+            if rc != 0:
+              bad.append("%s (exit %d)" % (f, rc))
+          if bad:
+            for name in bad:
+              print("FAILED file: " + name)
+            sys.exit(1)
 
       - name: Public-text watch
         run: python tools/check_public_text.py

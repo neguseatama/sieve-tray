@@ -16,6 +16,11 @@ them.
 
 import sieve_notes
 
+# 2.41.0: the failed-diagram rows (the engine's own error words with
+# the counts the covered notes carry) - the pure shaping layer, the
+# same contract as this one.
+import sieve_tray_diagrams as diagrams_model
+
 from sieve_tray_export_html import math_rows, embed_expand_rows, \
     footnote_rows, highlight_rows
 
@@ -91,6 +96,11 @@ def result_rows(result, tr_fn=None):
     if result.get("date_pages") is not None:
         rows.append(("export_site_date_pages", result.get("date_pages")))
     rows.extend(math_rows(result.get("math")))
+    # v2.41.0: the failed-diagram counts ride the end of the math block
+    # - the engine's own error words with the counts the covered notes
+    # carry (an all-clear export or a call without the diagrams choice
+    # adds no row)
+    rows.extend(diagrams_model.diagram_rows(result.get("diagram_counts")))
     # v2.23.0: the footnote counts ride the end - only the words the
     # return carries (the engine 0.25.0 draws the footnotes on its own
     # default, so its own answer carries the counts)

@@ -127,6 +127,10 @@ import sieve_tray_convert as convert_model
 import sieve_tray_export_site as export_site_model
 import sieve_tray_export_slides as slides_model
 import sieve_tray_export_epub as epub_model
+# 2.41.0: the diagram lane (the preview's figure records, the save's
+# SVG bytes and the export's failed-diagram rows).  The engine words
+# and the fixed note words ride the module, Tray carries no copy.
+import sieve_tray_diagrams as diagrams_model
 # v2.15.0 (the math render and the table of contents): the two
 # checkboxes' engine arguments, the math count rows and the browser
 # check folder.  The reason words ride the engine's own constant.
@@ -4887,6 +4891,90 @@ class PropsFindingsWorker(QObject):
             self.failed.emit(f"{type(e).__name__}: {e}")
 
 
+class PropsPanelWorker(QObject):
+    """The property panel's one lane (2.41.0, run 51352633350): the
+    vault's inventory + definition (the completion job) and the open
+    note's property findings (the findings job) run on this single
+    worker, one job at a time.  The page used to ride two lanes here -
+    the completion lane and the findings lane beside the index lane -
+    and the three-thread page died on the ubuntu runner with a native
+    crash pages after the property panel's own test (exit -11, the
+    faulting thread inside the interpreter's attribute machinery on a
+    lane's thread; this tree reproduces the same bus error when a test
+    repeats the three-lane page, and the one- and two-lane shapes run
+    clean).  The page therefore keeps the index lane's own thread count:
+    one index lane, one property lane, the jobs queued on the lane."""
+
+    finished = Signal(object)   # {"job": ..., "payload"/"error"}
+    failed = Signal(object)
+
+    def __init__(self, vault, job, relpath=None):
+        super().__init__()
+        self.vault = vault
+        self.job = job            # "completion" | "findings"
+        self.relpath = relpath
+
+    def run(self):
+        try:
+            if self.job == "completion":
+                inventory = properties_model.read_inventory(self.vault)
+                definition, _error = properties_model.read_definition(
+                    self.vault)
+                payload = properties_model.completion_model(
+                    inventory, definition)
+                self.finished.emit({"job": self.job,
+                                    "payload": payload})
+            elif self.job == "findings":
+                result = sieve_notes.diagnose_vault(self.vault,
+                                                    properties=True)
+                findings = [f for f in result.get("findings") or []
+                            if f.get("note") == self.relpath
+                            and str(f.get("kind", ""))
+                            .startswith("property_")]
+                self.finished.emit({"job": self.job, "payload": findings})
+            else:
+                raise ValueError(f"unknown property job: {self.job}")
+        except Exception as e:
+            self.failed.emit({"job": self.job,
+                              "error": f"{type(e).__name__}: {e}"})
+
+
+def _write_svg_file(path, svg):
+    """One figure's SVG to the picked place (2.41.0's save line): the
+    utf-8 text outside every vault.  True when the file landed, False
+    when the place refused - the caller carries the quiet wording."""
+    try:
+        Path(path).write_text(svg, encoding="utf-8")
+        return True
+    except OSError:
+        return False
+
+
+def _attach_diagram_counts(extra, vault, result, epub_path=None):
+    """The 2.41.0 failed-diagram counts of one export run: the covered
+    notes come off the return value alone (the one note's path, the
+    site's file list, the book's own chapter listing), the counts ride
+    the engine's own diagnose findings (the mermaid check) filtered to
+    them.  A call without the diagrams choice, a refused run and a
+    scan failure all leave the return untouched (the rows stay out).
+    Runs on the worker thread only - the scan reads the vault and the
+    engine, never a widget."""
+    try:
+        if not isinstance(extra, dict) or not extra.get("diagrams"):
+            return
+        if not isinstance(result, dict) or result.get("error") is not None:
+            return
+        covered = diagrams_model.covered_note_rels(vault, result,
+                                                   epub_path=epub_path)
+        if not covered:
+            return
+        counts = diagrams_model.diagram_export_counts(vault, covered)
+        if counts is not None:
+            result["diagram_counts"] = counts
+    except Exception:
+        pass
+
+
 class PreviewWorker(QObject):
     """render_preview on a worker thread (2.10.0): the screen never
     waits on the rendering, the pane keeps its last document until the
@@ -4900,7 +4988,8 @@ class PreviewWorker(QObject):
     failed = Signal(str)
 
     def __init__(self, relpath, text, link_states, *, math=False,
-                 footnotes=False, theme=None):
+                 footnotes=False, theme=None, lang="ja", scale=1.0,
+                 math_unicode_only=False):
         super().__init__()
         self.relpath = relpath
         self.text = text
@@ -4912,6 +5001,15 @@ class PreviewWorker(QObject):
         # v2.24.0: the preview theme - the engine's own word (dark when
         # the application draws dark), None keeps the light bytes
         self.theme = theme
+        # v2.41.0: the screen's own language (the engine's fixed words
+        # ride it) and the screen's own scale (the figure images carry
+        # the canvas size through it)
+        self.lang = lang
+        self.scale = float(scale)
+        # v2.41.0: the surface's own math mode - the MathML-less
+        # surface keeps the Unicode pass only (the verbatim elements
+        # stay verbatim)
+        self.math_unicode_only = bool(math_unicode_only)
 
     def run(self):
         try:
@@ -4919,7 +5017,10 @@ class PreviewWorker(QObject):
             out = editor.render_preview(self.text, self.link_states,
                                         math=self.math,
                                         footnotes=self.footnotes,
-                                        theme=self.theme)
+                                        theme=self.theme,
+                                        lang=self.lang,
+                                        scale=self.scale,
+                                        math_unicode_only=self.math_unicode_only)
             self.finished.emit((self.relpath, self.text, out,
                                 threading.get_ident()))
         except Exception as e:
@@ -4975,6 +5076,7 @@ class RenameWorker(QObject):
                 result = sieve_notes.export_html(
                     self.vault, self.note, self.out_dir,
                     on_exists=self.on_exists, **self.extra)
+                _attach_diagram_counts(self.extra, self.vault, result)
             else:
                 raise ValueError(f"unknown editor job: {self.job}")
             self.finished.emit((self.job, result))
@@ -5031,6 +5133,7 @@ class ExportWorker(QObject):
                     include_frontmatter=self.include_frontmatter,
                     copy_attachments=self.copy_attachments,
                     on_exists=self.on_exists, **self.extra)
+            _attach_diagram_counts(self.extra, self.vault, result)
             self.finished.emit((self.job, result))
         except Exception as e:
             self.failed.emit(f"{type(e).__name__}: {e}")
@@ -5128,6 +5231,8 @@ class EpubWorker(QObject):
                     lang=self.lang,
                     include_frontmatter=self.include_frontmatter,
                     on_exists=self.on_exists, **self.extra)
+            _attach_diagram_counts(self.extra, self.vault, result,
+                                   epub_path=self.out_path)
             self.finished.emit((self.job, result))
         except Exception as e:
             self.failed.emit(f"{type(e).__name__}: {e}")
@@ -6438,6 +6543,40 @@ class _WordCompletion:
         return False
 
 
+class _PreviewListDialog(QDialog):
+    """The one list a preview note row opens (2.41.0): the kinds' own
+    names and the note lines, one row per item, no body text and no
+    formula bodies - a click moves the editor to the line and closes
+    the list."""
+
+    item_picked = Signal(int)
+
+    def __init__(self, title, rows, tr_fn, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(title)
+        self.setModal(False)
+        layout = QVBoxLayout(self)
+        self.list = QListWidget(self)
+        for name, line in rows:
+            item = QListWidgetItem(tr_fn("diagram_list_item", word=name,
+                                         line=int(line)))
+            item.setData(Qt.ItemDataRole.UserRole, int(line))
+            self.list.addItem(item)
+        self.list.itemClicked.connect(
+            lambda item: self._pick(int(item.data(Qt.ItemDataRole.UserRole))))
+        layout.addWidget(self.list)
+        close_row = QHBoxLayout()
+        close_row.addStretch(1)
+        close = QPushButton(tr_fn("diagram_list_close"))
+        close.clicked.connect(self.close)
+        close_row.addWidget(close)
+        layout.addLayout(close_row)
+
+    def _pick(self, line):
+        self.item_picked.emit(line)
+        self.close()
+
+
 class _PreviewPane(QWidget):
     """The read-only preview pane (2.10.0; the math renders since
     2.17.0): the header (the title, the one-line notice, the update
@@ -6454,6 +6593,10 @@ class _PreviewPane(QWidget):
     link_activated = Signal(dict)
     refresh_requested = Signal()
     back_requested = Signal()
+    # 2.41.0: the preview's own note rows (a figure's quiet list, the
+    # save line and the math note) - the kind names the list, the index
+    # the figure it rides (the math note carries 0)
+    list_requested = Signal(str, int)
 
     # the offline viewer's own scheme name; the link target rides the
     # url's path (and the fragment), percent-decoded by the QUrl parse
@@ -6464,6 +6607,11 @@ class _PreviewPane(QWidget):
         super().__init__(parent)
         self._tr = tr_fn
         self._links = []
+        # 2.41.0: the render's own diagram records, images and math
+        # note rows (the note lists and the save read them)
+        self._diagrams = []
+        self._images = {}
+        self._math_notes = []
         self._surface = None   # the display widget, on the first show
         self._viewer = None    # the offline viewer (QtWebEngine here)
         self.browser = None    # the QTextBrowser fallback
@@ -6527,11 +6675,19 @@ class _PreviewPane(QWidget):
 
     def set_result(self, out, fragment=None):
         self._links = list(out.get("links") or [])
+        self._diagrams = list(out.get("diagrams") or [])
+        self._images = dict(out.get("images") or {})
+        self._math_notes = list(out.get("math_notes") or [])
         self._build_surface()
         html = out.get("html") or ""
         if self._viewer is not None:
-            self._viewer.set_html(html, fragment=fragment)
+            # 2.41.0: the figures ride data URLs (the CSP's img-src
+            # allows them, the request blocker sees no request at all)
+            self._viewer.set_html(
+                diagrams_model.inline_images(html, self._images),
+                fragment=fragment)
             return
+        self._attach_browser_images()
         if fragment:
             # the anchor brings its own position up - the kept scroll
             # offset has no part in this render
@@ -6542,6 +6698,45 @@ class _PreviewPane(QWidget):
         keep = bar.value()
         self.browser.setHtml(html)
         bar.setValue(keep)
+
+    def _attach_browser_images(self):
+        """The QTextBrowser's own image resources for the figures: the
+        SVG rasterizes once per render at the size the markup names
+        (the same pixels the attributes carry), the document scales
+        nothing on its own."""
+        from PySide6.QtCore import QByteArray, QRectF, QUrl
+        from PySide6.QtGui import QImage, QPainter
+        try:
+            from PySide6.QtSvg import QSvgRenderer
+        except Exception:
+            return
+        for name in sorted(self._images):
+            record = next((r for r in self._diagrams
+                           if r.get("name") == name), None)
+            width = int((record or {}).get("width") or 0)
+            height = int((record or {}).get("height") or 0)
+            if width <= 0 or height <= 0:
+                continue
+            renderer = QSvgRenderer(
+                QByteArray(self._images[name].encode("utf-8")))
+            if not renderer.isValid():
+                continue
+            image = QImage(width, height,
+                           QImage.Format.Format_ARGB32_Premultiplied)
+            image.fill(0)
+            painter = QPainter(image)
+            renderer.render(painter, QRectF(0.0, 0.0, float(width),
+                                            float(height)))
+            painter.end()
+            self.browser.document().addResource(
+                QTextDocument.ResourceType.ImageResource,
+                QUrl(name), image)
+
+    def diagram_svg(self, index):
+        """The colored SVG text of one figure (the bytes the save
+        writes), or an empty string when the figure carries none."""
+        return str(self._images.get(
+            diagrams_model.figure_name(int(index))) or "")
 
     def renders_math(self):
         """True when this render carries the engine's MathML: the math
@@ -6556,8 +6751,39 @@ class _PreviewPane(QWidget):
     def set_tab_mode(self, tab_mode):
         self.back_button.setVisible(bool(tab_mode))
 
+    def _route_target(self, target):
+        """The preview's own note rows (the figure's list, the save and
+        the math note) leave before the link list reads - their kind
+        and figure land on ``list_requested``.  True when the target
+        was one of them."""
+        if not target.startswith("preview-list/"):
+            return False
+        rest = target[len("preview-list/"):]
+        kind, _sep, query = rest.partition("?")
+        index = 0
+        for part in query.split("&"):
+            name, _s2, value = part.partition("=")
+            if name == "index":
+                try:
+                    index = int(value)
+                except ValueError:
+                    index = 0
+        self.list_requested.emit(kind, index)
+        return True
+
     def _on_anchor(self, url):
         target = url.toString()
+        if target.startswith(self._VIEWER_SCHEME + "://"):
+            parsed = QUrl(target)
+            target = parsed.path()
+            if target.startswith("/"):
+                target = target[1:]
+            if parsed.query():
+                target = target + "?" + parsed.query()
+            if parsed.fragment():
+                target = target + "#" + parsed.fragment()
+        if self._route_target(target):
+            return
         for link in self._links:
             if link.get("target") == target \
                     and link.get("state") == STATE_RESOLVED:
@@ -6583,6 +6809,8 @@ class _PreviewPane(QWidget):
             target = target + "?" + url.query()
         if url.fragment():
             target = target + "#" + url.fragment()
+        if self._route_target(target):
+            return
         for link in self._links:
             if link.get("target") == target \
                     and link.get("state") == STATE_RESOLVED:
@@ -7368,6 +7596,18 @@ class ExportSitePage(QScrollArea):
         params.addWidget(self.export_site_tag_pages_cb, 4, 4, 1, 2)
         params.addWidget(self.export_site_date_pages_cb, 5, 0, 1, 3)
         params.addWidget(self.export_site_footnotes_cb, 5, 3, 1, 3)
+        # v2.41.0: the diagram draw choice - one saved value shared by
+        # the site lane and the book lane (the checkbox stays the same
+        # across the format switch).  The choice starts on (the
+        # request's own default): an ON choice carries diagrams=True,
+        # an OFF choice hands no argument at all - the engine's own
+        # default keeps the plain run's bytes.  A changed choice voids
+        # the check like every other choice.
+        self.export_site_diagrams_cb = QCheckBox(
+            self._("diagram_export_cb"))
+        self.export_site_diagrams_cb.setToolTip(
+            self._("diagram_export_tooltip"))
+        params.addWidget(self.export_site_diagrams_cb, 7, 0, 1, 3)
         self._restore_theme_combo(self.export_site_theme_combo,
                                   "export_site_theme")
         self._restore_flag(self.export_site_aliases_cb,
@@ -7378,6 +7618,8 @@ class ExportSitePage(QScrollArea):
                            "export_site_date_pages")
         self._restore_flag(self.export_site_footnotes_cb,
                            "export_footnotes")
+        self._restore_flag_on(self.export_site_diagrams_cb,
+                              "export_site_diagrams")
         # v2.27.0: the color-coding, the paper and the orientation
         # choices.  The color-coding words ride the engine's own
         # EXPORT_HIGHLIGHT (the combo starts on the engine's own
@@ -7457,7 +7699,8 @@ class ExportSitePage(QScrollArea):
                 (self.export_site_tag_pages_cb, "export_site_tag_pages"),
                 (self.export_site_date_pages_cb,
                  "export_site_date_pages"),
-                (self.export_site_footnotes_cb, "export_footnotes")):
+                (self.export_site_footnotes_cb, "export_footnotes"),
+                (self.export_site_diagrams_cb, "export_site_diagrams")):
             cb.toggled.connect(self._invalidate_preview)
             cb.toggled.connect(lambda on, k=key: self._store_flag(k, on))
         self.export_site_theme_combo.currentIndexChanged.connect(
@@ -7751,6 +7994,16 @@ class ExportSitePage(QScrollArea):
         if self.storage is not None:
             self.storage.set_setting(key, "1" if on else "0")
 
+    def _restore_flag_on(self, cb, key):
+        """The flag whose own default is on (a missing key reads on -
+        the 2.41.0 diagram choice's own shape)."""
+        if self.storage is None:
+            return
+        try:
+            cb.setChecked(self.storage.get_setting(key) != "0")
+        except Exception:
+            pass
+
     def _restore_theme_combo(self, combo, key):
         if self.storage is None:
             return
@@ -7956,6 +8209,7 @@ class ExportSitePage(QScrollArea):
                     self.export_site_aliases_cb.isChecked(),
                     self.export_epub_title_edit.text(),
                     footnotes=self.export_site_footnotes_cb.isChecked(),
+                    diagrams_on=self.export_site_diagrams_cb.isChecked(),
                     highlight=self.export_site_highlight_combo.currentData(),
                     author=self.export_epub_author_edit.text(),
                     description=self.export_epub_description_edit.text(),
@@ -7986,6 +8240,7 @@ class ExportSitePage(QScrollArea):
                 tag_pages=self.export_site_tag_pages_cb.isChecked(),
                 date_pages=self.export_site_date_pages_cb.isChecked(),
                 footnotes=self.export_site_footnotes_cb.isChecked(),
+                diagrams_on=self.export_site_diagrams_cb.isChecked(),
                 highlight=self.export_site_highlight_combo.currentData(),
                 paper=self.export_site_paper_combo.currentData(),
                 orientation=self.export_site_orientation_combo.currentData(),
@@ -8247,6 +8502,7 @@ class ExportSitePage(QScrollArea):
                     self.export_site_aliases_cb.isChecked(),
                     self.export_epub_title_edit.text(),
                     footnotes=self.export_site_footnotes_cb.isChecked(),
+                    diagrams_on=self.export_site_diagrams_cb.isChecked(),
                     highlight=self.export_site_highlight_combo.currentData(),
                     author=self.export_epub_author_edit.text(),
                     description=self.export_epub_description_edit.text(),
@@ -8274,6 +8530,7 @@ class ExportSitePage(QScrollArea):
                 tag_pages=self.export_site_tag_pages_cb.isChecked(),
                 date_pages=self.export_site_date_pages_cb.isChecked(),
                 footnotes=self.export_site_footnotes_cb.isChecked(),
+                diagrams_on=self.export_site_diagrams_cb.isChecked(),
                 highlight=self.export_site_highlight_combo.currentData(),
                 paper=self.export_site_paper_combo.currentData(),
                 orientation=self.export_site_orientation_combo.currentData(),
@@ -8439,6 +8696,17 @@ class SlidesPage(QScrollArea):
             self._("export_theme_tooltip"))
         self.slides_speaker_combo.setToolTip(
             self._("slides_speaker_tooltip"))
+        # v2.41.0: the diagram draw choice has no part in the slide
+        # deck (the engine's slides lane takes no diagrams argument) -
+        # the item shows disabled with its one-line reason
+        self.slides_diagrams_cb = QCheckBox(self._("diagram_export_cb"))
+        self.slides_diagrams_cb.setEnabled(False)
+        params.addWidget(self.slides_diagrams_cb, 3, 0)
+        self.slides_diagrams_note = QLabel(
+            self._("diagrams_slides_unavailable"))
+        self.slides_diagrams_note.setWordWrap(True)
+        self.slides_diagrams_note.setStyleSheet("color: #82898f;")
+        params.addWidget(self.slides_diagrams_note, 3, 1, 1, 3)
         layout.addLayout(params)
         self._restore_theme_combo(self.slides_theme_combo, "slides_theme")
         self.slides_aliases_cb.setChecked(self._stored_flag("slides_aliases"))
@@ -12709,6 +12977,9 @@ class EditorPage(QScrollArea):
         self.lang = lang
         self.storage = storage
         self._ = lambda key, **kw: tr(lang, key, **kw)
+        # 2.41.0: the screen's own language word (the preview's engine
+        # words and the note rows ride it)
+        self._lang = lang
         self._vault = None
         self._index = None
         self._thread = None
@@ -12761,7 +13032,12 @@ class EditorPage(QScrollArea):
         self._props_thread = None
         self._props_worker = None
         self._props_completion = {}
-        self._props_findings_thread = None
+        # 2.41.0 (run 51352633350): one property lane carries both jobs
+        # (the completion and the findings) - the second lane's thread
+        # rode beside the index lane and the three-thread page died on
+        # the ubuntu runner (the merged lane's comment lives on the
+        # PropsPanelWorker class)
+        self._props_pending_job = None
         # 2.40.0: the panel's lanes stop with the page's close - the
         # timers never start a worker past the shutdown
         self._props_active = True
@@ -12917,6 +13193,11 @@ class EditorPage(QScrollArea):
         # keeps the body exactly as it was)
         self.preview_pane = _PreviewPane(self._)
         self.preview_pane.link_activated.connect(self._on_preview_link)
+        # 2.41.0: the note rows' own lists and the save ride the pane's
+        # signal (the dialog reads the pane's records, the jump rides
+        # the editor's own reveal)
+        self.preview_pane.list_requested.connect(
+            self._on_preview_list_requested)
         self.preview_pane.refresh_requested.connect(
             self._on_preview_manual_refresh)
         self.preview_pane.back_requested.connect(self._show_editor_pane)
@@ -13153,7 +13434,9 @@ class EditorPage(QScrollArea):
 
     def refresh_appearance(self):
         """The 2.24.0 colors follow the settings dialog's choice: the
-        scheme resolves once and every open editor repaints."""
+        scheme resolves once and every open editor repaints.  The
+        visible preview re-renders with the scheme, so the diagrams
+        draw again in the sheet's own text color."""
         appearance = self.storage.get_setting("appearance") \
             if self.storage is not None else None
         self._scheme = editor.effective_scheme(
@@ -13162,6 +13445,12 @@ class EditorPage(QScrollArea):
             widget = self.tabs.widget(i)
             if isinstance(widget, _NoteEditor):
                 widget.set_editor_scheme(self._scheme)
+        # 2.41.0: the figures recolor with the scheme - the same lane
+        # the 数式を描画する check rides (a visible preview only)
+        widget = self._current_editor()
+        if self._preview_mode != "off" and widget is not None \
+                and self._index is not None:
+            self._run_preview_update(widget)
 
     def _apply_editor_basics(self):
         """The 2.24.0 per-editor basics ride the page's stored choices:
@@ -13288,6 +13577,13 @@ class EditorPage(QScrollArea):
         self._act_auto_bracket = add_action(
             edit_menu, "editor_menu_auto_bracket", checkable=True,
             handler=self._toggle_auto_bracket)
+
+        # 2.41.0: the 挿入 menu - the diagram fence at the caret (one
+        # undo step, the node labels in the screen's own language)
+        insert_menu = menu_bar.addMenu(self._("editor_menu_insert"))
+        self._act_insert_diagram = add_action(
+            insert_menu, "editor_menu_insert_diagram",
+            handler=self._insert_diagram_block)
 
         view_menu = menu_bar.addMenu(self._("editor_menu_view"))
         self._act_side = add_action(view_menu, "editor_menu_side_panel",
@@ -13588,6 +13884,20 @@ class EditorPage(QScrollArea):
         self._fill_tree()
         if self.editor_stack.currentWidget() is not self.editor_pane:
             self.editor_stack.setCurrentWidget(self.editor_pane)
+        # 2.41.0 (run 51352633350): the first preview request can land
+        # while this lane still builds - the mode switch, the manual
+        # refresh and the debounce all ran their index guards, saw no
+        # index and returned, and nothing re-armed the render (the
+        # windows runner lost the redraw test's first preview exactly
+        # there: the pump waited on diagrams=[] with no render in
+        # flight, and the mode switch that dropped it never retries on
+        # its own).  The index landing is the latest point a visible
+        # pane can wait for, so the render the guards dropped runs
+        # here, once - the same call the mode switch would have made
+        # with the index present.
+        widget = self._current_editor()
+        if self._preview_mode != "off" and widget is not None:
+            self._run_preview_update(widget)
 
     def rebuild_index(self):
         if self._index is not None:
@@ -13607,7 +13917,18 @@ class EditorPage(QScrollArea):
             self._thread.quit()
             self._thread.wait(5000)
         # 2.40.0: the property panel's two lanes stop the same way
-        for thread_name in ("_props_thread", "_props_findings_thread"):
+        for thread_name in ("_props_thread",
+                            # 2.41.0 (run 51302988256): the three lanes
+                            # that always rode their own guard but never
+                            # rode the shutdown - the rename panel, the
+                            # html export (the browser check's lane too)
+                            # and the convert lane.  A lane left running
+                            # dies inside the window's destruction (a
+                            # QThread destroyed while running is
+                            # undefined behavior), and the death landed
+                            # pages away from its cause
+                            "_rename_thread", "_html_thread",
+                            "_convert_thread"):
             thread = getattr(self, thread_name, None)
             try:
                 running = thread is not None and thread.isRunning()
@@ -13625,6 +13946,20 @@ class EditorPage(QScrollArea):
         if running:
             self._preview_thread.quit()
             self._preview_thread.wait(5000)
+        # 2.41.0 (run 51352633350): every lane's worker reference leaves
+        # here, while all the lanes are joined and the GUI thread is
+        # quiet.  The workers are parentless QObjects living on their
+        # lanes' threads; a Python-only reference meant their C++
+        # destruction rode whatever garbage collection reached the page
+        # next - sometimes pages into the following test, while another
+        # lane of the same shape was already running.  The ubuntu
+        # runner's property-panel death (the segfault at the next
+        # test's start, exit -11) is the shape this closes.
+        for worker_name in ("_worker", "_props_worker", "_preview_worker"):
+            try:
+                setattr(self, worker_name, None)
+            except RuntimeError:
+                pass  # the page's own wrapper is already gone
 
     # ------------------------------------------------------------------
     # the tree (the notes only, the attachments gray
@@ -14551,6 +14886,21 @@ class EditorPage(QScrollArea):
         widget.setTextCursor(caret)
         widget.ensureCursorVisible()
 
+    def _insert_diagram_block(self):
+        """The 挿入 menu's diagram fence (2.41.0): the four lines at
+        the caret, the node labels in the screen's own language - the
+        insert is the buffer's own one undo step (beginEditBlock /
+        endEditBlock), one undo takes the fence back out."""
+        widget = self._current_editor()
+        if widget is None:
+            return
+        cursor = widget.textCursor()
+        cursor.beginEditBlock()
+        cursor.insertText(editor.diagram_insert_text(
+            self._("diagram_insert_start"), self._("diagram_insert_end")))
+        cursor.endEditBlock()
+        widget.ensureCursorVisible()
+
     # -- the word completion --------------------------------------------
 
     def _trigger_word_completion(self):
@@ -14702,12 +15052,19 @@ class EditorPage(QScrollArea):
         # word - the light render hands no word at all
         theme = editor.preview_dark_word() if self._scheme == "dark" \
             else None
+        # v2.41.0: the math choice rides both surfaces - the offline
+        # viewer carries the MathML pass, the MathML-less surface keeps
+        # the Unicode pass only (the converted formulas show as their
+        # own characters on both)
         self._start_preview_worker(
             PreviewWorker(widget.relpath, text, link_states,
-                          math=self._preview_math
-                          and self.preview_pane.renders_math(),
+                          math=self._preview_math,
                           footnotes=footnotes,
-                          theme=theme))
+                          theme=theme,
+                          lang=self._lang,
+                          scale=self.preview_pane.devicePixelRatioF(),
+                          math_unicode_only=not
+                          self.preview_pane.renders_math()))
 
     def _start_preview_worker(self, worker):
         """One render at a time, the index thread's guard (a still
@@ -14719,9 +15076,21 @@ class EditorPage(QScrollArea):
         except RuntimeError:
             running = False
         if running:
-            self._preview_thread.quit()
-            if not self._preview_thread.wait(5000):
-                return
+            # 2.41.0 (run 51325215719): the new render is never dropped
+            # silently - the old lane's stop waits in slices and re-
+            # issues the quit each slice, so the new render starts as
+            # soon as the old one returns, however long the loaded
+            # runner made the old lane's exit take.  The wait was one
+            # 5-second call before: a lane that ran past it silently
+            # swallowed the request that followed, and the pane then
+            # kept the previous rendering with nothing pending.
+            for _ in range(12):
+                self._preview_thread.quit()
+                if self._preview_thread.wait(5000):
+                    running = False
+                    break
+            if running:
+                return  # the lane is past rescue - nothing queued
         self._preview_thread = QThread(self)
         self._preview_worker = worker
         worker.moveToThread(self._preview_thread)
@@ -14758,6 +15127,51 @@ class EditorPage(QScrollArea):
         self.navigate_link(widget, entry.get("target"),
                            entry.get("state", STATE_RESOLVED),
                            entry.get("candidates"))
+
+    def _on_preview_list_requested(self, kind, index):
+        """A preview note row clicked (2.41.0): the save line writes
+        its figure's SVG (the place is picked, an existing file asks
+        before the overwrite), the two list kinds open the one list -
+        the kinds' own names and the note lines, a click reveals the
+        line in the editor.  The lists carry no body text and no
+        formula bodies."""
+        if kind == "save":
+            self._save_preview_svg(index)
+            return
+        if kind == "diagrams":
+            record = next((r for r in self.preview_pane._diagrams
+                           if int(r.get("index") or 0) == int(index)),
+                          None)
+            rows = diagrams_model.note_rows(record, self._lang)
+            title = self._("diagram_list_title")
+        else:
+            rows = diagrams_model.math_note_rows(
+                self.preview_pane._math_notes, self._lang)
+            title = self._("math_list_title")
+        self._preview_list_dialog = _PreviewListDialog(
+            title, rows, self._, self)
+        self._preview_list_dialog.item_picked.connect(self.reveal_line)
+        self._preview_list_dialog.show()
+
+    def _save_preview_svg(self, index):
+        """The save line's own flow: the figure's colored SVG (the
+        bytes the picture shows) to the picked place - an existing
+        file asks before the overwrite, the vault is never written.
+        The write itself rides the module-level helper (the page's own
+        sources never write - the same rule the notes and the drafts
+        follow)."""
+        from PySide6.QtWidgets import QFileDialog
+        svg = self.preview_pane.diagram_svg(index)
+        if not svg:
+            return
+        path, _filter = QFileDialog.getSaveFileName(
+            self, self._("diagram_save_svg"),
+            "diagram-%d.svg" % int(index), "SVG (*.svg)")
+        if not path:
+            return
+        if _write_svg_file(path, svg):
+            return
+        self._set_status(self._("diagram_save_failed"))
 
     # ------------------------------------------------------------------
     # 2.10.0: the link navigation (the editor click, the context menu
@@ -15052,6 +15466,14 @@ class EditorPage(QScrollArea):
         self.html_footnotes_cb = QCheckBox(self._("footnotes_draw_cb"))
         self.html_footnotes_cb.setToolTip(self._("footnotes_draw_tooltip"))
         row.addWidget(self.html_footnotes_cb)
+        # v2.41.0: the diagram draw choice (default on - the request's
+        # own default; on carries diagrams=True, off hands no argument
+        # and the engine's own default keeps the plain run's bytes).
+        # The choice rides the settings and carries to the export, the
+        # browser check and the status rows.
+        self.html_diagrams_cb = QCheckBox(self._("diagram_export_cb"))
+        self.html_diagrams_cb.setToolTip(self._("diagram_export_tooltip"))
+        row.addWidget(self.html_diagrams_cb)
         # v2.18.0: the theme and the alias resolution (the theme words
         # ride the engine's own EXPORT_THEMES, the display names the
         # per-word keys; both start on the engine's own default and
@@ -15113,6 +15535,8 @@ class EditorPage(QScrollArea):
             self._stored_flag("editor_html_aliases"))
         self.html_footnotes_cb.setChecked(
             self._stored_flag("editor_html_footnotes"))
+        self.html_diagrams_cb.setChecked(
+            self._stored_flag_on("editor_html_diagrams"))
         self._restore_word_combo(self.html_highlight_combo,
                                  "editor_html_highlight",
                                  export_html_model.highlight_default_word())
@@ -15129,6 +15553,8 @@ class EditorPage(QScrollArea):
             lambda on: self._store_flag("editor_html_aliases", on))
         self.html_footnotes_cb.toggled.connect(
             lambda on: self._store_flag("editor_html_footnotes", on))
+        self.html_diagrams_cb.toggled.connect(
+            lambda on: self._store_flag("editor_html_diagrams", on))
         self.html_highlight_combo.currentIndexChanged.connect(
             lambda _i: self._store_combo_word(self.html_highlight_combo,
                                               "editor_html_highlight"))
@@ -15191,6 +15617,16 @@ class EditorPage(QScrollArea):
             return self.storage.get_setting(key) == "1"
         except Exception:
             return False
+
+    def _stored_flag_on(self, key):
+        """The flag whose own default is on (a missing key reads on -
+        the 2.41.0 diagram choice's own shape)."""
+        if self.storage is None:
+            return True
+        try:
+            return self.storage.get_setting(key) != "0"
+        except Exception:
+            return True
 
     def _store_flag(self, key, on):
         if self.storage is not None:
@@ -15675,6 +16111,7 @@ class EditorPage(QScrollArea):
                 theme=self.html_theme_combo.currentData(),
                 aliases=self.html_aliases_cb.isChecked(),
                 footnotes=self.html_footnotes_cb.isChecked(),
+                diagrams_on=self.html_diagrams_cb.isChecked(),
                 highlight=self.html_highlight_combo.currentData(),
                 paper=self.html_paper_combo.currentData(),
                 orientation=self.html_orientation_combo.currentData(),
@@ -15708,6 +16145,7 @@ class EditorPage(QScrollArea):
             theme=self.html_theme_combo.currentData(),
             aliases=self.html_aliases_cb.isChecked(),
             footnotes=self.html_footnotes_cb.isChecked(),
+            diagrams_on=self.html_diagrams_cb.isChecked(),
             highlight=self.html_highlight_combo.currentData(),
             paper=self.html_paper_combo.currentData(),
             orientation=self.html_orientation_combo.currentData(),
@@ -15730,6 +16168,12 @@ class EditorPage(QScrollArea):
         # math value, or an all-zero one, adds no line)
         for row_key, count in export_html_model.math_rows(
                 result.get("math")):
+            text += "\n" + self._(row_key) + ": " + str(count)
+        # v2.41.0: the failed-diagram counts ride the status too - the
+        # engine's own error words with the counts the covered notes
+        # carry (a call without the diagrams choice adds no line)
+        for row_key, count in diagrams_model.diagram_rows(
+                result.get("diagram_counts")):
             text += "\n" + self._(row_key) + ": " + str(count)
         # v2.16.0: the embed expansion counts ride the status too - the
         # function reads the return as-is, so a return without the
@@ -16565,8 +17009,16 @@ class EditorPage(QScrollArea):
         dialog.exec()
 
     def _start_props_completion_worker(self):
-        """The vault's inventory + definition on one worker (the index
-        worker's own shape); the result feeds the rows' completion."""
+        """The vault's inventory + definition on the property lane (the
+        index worker's own shape); the result feeds the rows' completion."""
+        self._start_props_worker("completion")
+
+    def _start_props_worker(self, job, relpath=None):
+        """One property job on the one property lane (2.41.0, run
+        51352633350): a request that meets a busy lane waits as the
+        lane's pending job instead of being dropped - the old two-lane
+        shape dropped it silently, and the pending job runs the moment
+        the lane is quiet again."""
         if self._vault is None or not self._props_active:
             return
         try:
@@ -16575,18 +17027,53 @@ class EditorPage(QScrollArea):
         except RuntimeError:
             running = False
         if running:
-            return  # the lane is quiet - the next refresh rides it
+            self._props_pending_job = (job, relpath)
+            return
         self._props_thread = QThread(self)
-        self._props_worker = PropsCompletionWorker(self._vault)
+        self._props_worker = PropsPanelWorker(self._vault, job, relpath)
         worker = self._props_worker
         worker.moveToThread(self._props_thread)
         self._props_thread.started.connect(worker.run)
-        worker.finished.connect(self._on_props_completion_ready)
-        worker.failed.connect(self._on_props_completion_failed)
+        worker.finished.connect(self._on_props_worker_ready)
+        worker.failed.connect(self._on_props_worker_failed)
         worker.finished.connect(self._props_thread.quit)
         worker.failed.connect(self._props_thread.quit)
+        # the lane's own quiet moment runs the pending job - the quit
+        # rides the thread's event loop, so the worker's finished alone
+        # cannot tell whether the lane has really stopped
+        self._props_thread.finished.connect(self._start_pending_props_job)
         self._props_thread.finished.connect(self._props_thread.deleteLater)
         self._props_thread.start()
+
+    def _on_props_worker_ready(self, payload):
+        job = (payload or {}).get("job")
+        if job == "completion":
+            self._on_props_completion_ready(payload.get("payload"))
+        elif job == "findings":
+            self._on_props_findings_ready(payload.get("payload"))
+
+    def _on_props_worker_failed(self, payload):
+        job = (payload or {}).get("job")
+        if job == "completion":
+            self._on_props_completion_failed((payload or {}).get("error"))
+
+    def _start_pending_props_job(self):
+        """The property lane's quiet moment (the thread's own finished
+        signal runs this): a job that waited for the lane starts here.
+        A pending job is kept while the lane is still winding down and
+        retried at the next quiet moment."""
+        pending = self._props_pending_job
+        if pending is None:
+            return
+        try:
+            running = self._props_thread is not None \
+                and self._props_thread.isRunning()
+        except RuntimeError:
+            running = False
+        if running:
+            return  # the pending job waits for the next quiet moment
+        self._props_pending_job = None
+        self._start_props_worker(pending[0], pending[1])
 
     def _on_props_completion_ready(self, completion):
         self._props_completion = completion or {}
@@ -16596,28 +17083,13 @@ class EditorPage(QScrollArea):
         self._props_completion = {}
 
     def _schedule_props_findings(self, widget):
-        """The engine's property findings for the open note (one lane
-        at a time; the panel shows them when the answer arrives)."""
+        """The engine's property findings for the open note (the one
+        property lane; the panel shows them when the answer arrives -
+        a request that meets a busy lane waits as the pending job)."""
         if self._vault is None or widget is None \
                 or not self._props_active:
             return
-        try:
-            running = self._props_findings_thread is not None \
-                and self._props_findings_thread.isRunning()
-        except (RuntimeError, AttributeError):
-            running = False
-        if running:
-            return
-        self._props_findings_thread = QThread(self)
-        worker = PropsFindingsWorker(self._vault, widget.relpath)
-        worker.moveToThread(self._props_findings_thread)
-        self._props_findings_thread.started.connect(worker.run)
-        worker.finished.connect(self._on_props_findings_ready)
-        worker.finished.connect(self._props_findings_thread.quit)
-        worker.failed.connect(self._props_findings_thread.quit)
-        self._props_findings_thread.finished.connect(
-            self._props_findings_thread.deleteLater)
-        self._props_findings_thread.start()
+        self._start_props_worker("findings", widget.relpath)
 
     def _on_props_findings_ready(self, findings):
         if getattr(self, "_props_pane_on", False):
@@ -19888,6 +20360,17 @@ class MainWindow(QMainWindow):
         # 2.40.0: the explore observation winds down the same way.
         if getattr(self, "explore_page", None) is not None:
             self.explore_page.shutdown_thread()
+        # 2.41.0 (run 51302988256): the site export, the probe and the
+        # whole-folder masking wind down the same way - the export page's
+        # worker rides the site and book runs (the 2.41.0 diagrams flag
+        # makes each run carry the mermaid pass), and a lane still inside
+        # its run at the destruction crashes the process pages later.
+        if getattr(self, "export_site_page", None) is not None:
+            self.export_site_page.shutdown_thread()
+        if getattr(self, "probe_page", None) is not None:
+            self.probe_page.shutdown_thread()
+        if getattr(self, "mask_page", None) is not None:
+            self.mask_page.shutdown_thread()
         # 2.31.0: the page images & OCR runs wind down the same way -
         # the page's run and the language fetch each carry a thread.
         if getattr(self, "ocr_page", None) is not None:

@@ -179,7 +179,7 @@ def test_me_t01_chapter_sets_and_frontmatter_parity():
     ja = _load_chapters(JA_DIR)
     en = _load_chapters(EN_DIR)
     assert set(ja) == set(en), sorted(set(ja) ^ set(en))
-    assert len(en) == 35
+    assert len(en) == 36
     for cid, chapter in en.items():
         assert chapter["page"] == ja[cid]["page"], cid
         assert chapter["order"] == ja[cid]["order"], cid
@@ -199,7 +199,7 @@ def test_me_t01_chapter_sets_and_frontmatter_parity():
     assert ordered[0]["page"] == "" and ordered[1]["page"] == ""
     # the reading order carries every order exactly once
     orders = [c["order"] for c in ordered]
-    assert orders == list(range(1, 36))
+    assert orders == list(range(1, 37))
 
 
 def test_me_t02_heading_counts_match_the_japanese_chapters():
@@ -293,7 +293,7 @@ def test_me_t06_english_screen_reads_the_english_chapters(tmp_path):
     try:
         page.show()
         assert page._manual_language == "en"
-        assert page.chapter_count() == 35
+        assert page.chapter_count() == 36
         assert not page.manual_notice_label.isVisible()
         assert page.manual_notice_label.text() == ""
     finally:
@@ -366,10 +366,10 @@ def test_me_t07_wheel_bundles_the_english_chapters(me_wheel_path,
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
     assert out["en_language"] == "en"
-    assert out["en_count"] == 35
-    # the three standalone chapters carry an empty page, the 32 page
+    assert out["en_count"] == 36
+    # the four standalone chapters carry an empty page, the 32 page
     # chapters carry one registered page each
-    assert out["en_pages"] == ["", "", ""] + sorted(manual.PAGE_KEYS)
+    assert out["en_pages"] == ["", "", "", ""] + sorted(manual.PAGE_KEYS)
     # the self-check inspects the English chapters: an installed wheel
     # answers with nothing missing
     assert out["missing"] == []

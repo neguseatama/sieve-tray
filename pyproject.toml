@@ -215,7 +215,21 @@ requires-python = ">=3.10"
 # the three-note vault's counts and the draft/review plan with the
 # byte-exact undo).  Keeping the 0.26.2 floor would pin two engine
 # behaviors at once, so the floor follows the suite.
-dependencies = ["sieve-lens[pdf,html-css-full]>=0.26.0", "sieve-scope>=1.5.0", "sieve-referee>=1.7.0", "sieve-notes>=0.27.0", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"]
+# v2.41.0 (the diagrams and the math): sieve-notes>=0.29.0 - the
+# published 0.29.0 is the release the request names as the start
+# condition: the mermaid renderer's per-document marker ids (the
+# figures of one book or one site keep unique arrow ids, the fix the
+# electronic-book export needed) and the wider math set ride it.  The
+# preview and the export read the API from the installed distribution
+# (find_mermaid_blocks / render_mermaid / latex_to_mathml /
+# latex_to_unicode with the state words the docstrings carry).
+# Measured in a fresh venv against the PyPI 0.29.0 wheel: the
+# request's chapter-5 design values all reproduce on the engine's own
+# functions (the flowchart figure's 360x144 canvas with four nodes,
+# four edges and no notice, the graph figure's two notices on the
+# note's own lines 6 and 9, the three error words with their lines,
+# the alpha+beta conversion and the color command's refusal).
+dependencies = ["sieve-lens[pdf,html-css-full]>=0.26.0", "sieve-scope>=1.5.0", "sieve-referee>=1.7.0", "sieve-notes>=0.29.0", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -273,7 +287,11 @@ packages = ["sieve_crowd", "sieve_order", "samples", "manual"]
 # sieve_tray_properties joins py-modules for 2.40.0 (the property
 # features): the pure layer calls the Sieve Notes property lanes, so
 # the wheel carries the module with the engine floor it needs.
-py-modules = ["sieve_tray", "sieve_tray_gui", "sieve_tray_viewer", "sieve_tray_storage", "sieve_tray_i18n", "sieve_tray_notes", "sieve_tray_pack", "sieve_tray_rename", "sieve_tray_editor", "sieve_tray_convert", "sieve_tray_export_site", "sieve_tray_export_slides", "sieve_tray_export_epub", "sieve_tray_export_html", "sieve_tray_attachments", "sieve_tray_selection", "sieve_tray_probe", "sieve_tray_pdf", "sieve_tray_scratch", "sieve_tray_ocr", "sieve_tray_manual", "sieve_tray_icons", "sieve_tray_help", "sieve_tray_compare", "sieve_tray_properties", "sieve_redact", "sieve_canon"]
+# sieve_tray_diagrams joins py-modules for 2.41.0 (the diagrams and
+# the math): the pure layer shapes the engine's own render results
+# into the preview's figures, the save's SVG and the export rows, so
+# the wheel carries the module with the engine floor it needs.
+py-modules = ["sieve_tray", "sieve_tray_gui", "sieve_tray_viewer", "sieve_tray_storage", "sieve_tray_i18n", "sieve_tray_notes", "sieve_tray_pack", "sieve_tray_rename", "sieve_tray_editor", "sieve_tray_convert", "sieve_tray_export_site", "sieve_tray_export_slides", "sieve_tray_export_epub", "sieve_tray_export_html", "sieve_tray_attachments", "sieve_tray_selection", "sieve_tray_probe", "sieve_tray_pdf", "sieve_tray_scratch", "sieve_tray_ocr", "sieve_tray_manual", "sieve_tray_icons", "sieve_tray_help", "sieve_tray_compare", "sieve_tray_properties", "sieve_tray_diagrams", "sieve_redact", "sieve_canon"]
 # v1.1.0: the vendored sieve_crowd may carry data files
 # (.json etc.) in a future vendor update (v1.2.0). Declaring the patterns
 # now keeps such files from silently dropping out of wheels/sdists; with

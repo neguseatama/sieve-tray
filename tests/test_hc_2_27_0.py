@@ -663,8 +663,8 @@ def test_hc_t12_wheel_smoke(tmp_path):
     assert out["book_empty"] == {}
     assert out["exts"] == ["png", "jpg", "jpeg", "gif"]
     # the installed wheel's own Requires-Dist carries the new floor
-    assert out["requires"] == ["sieve-notes>=0.27.0"]
-    assert out["version"] == "2.40.0"
+    assert out["requires"] == ["sieve-notes>=0.29.0"]
+    assert out["version"] == "2.41.0"
 
 
 # ---------------------------------------------------------------------------
