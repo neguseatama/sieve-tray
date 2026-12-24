@@ -2752,6 +2752,12 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                      "(search_invalid)",
         "notes_kind_search_empty": "Searches that match nothing "
                                    "(search_empty)",
+        # the engine 0.33.0 view finding kinds (the counts table reads
+        # the engine's own VIEW_FINDING_KINDS)
+        "notes_kind_view_invalid": "Views that do not run "
+                                   "(view_invalid)",
+        "notes_kind_view_empty": "Views that match nothing "
+                                 "(view_empty)",
         # the engine 0.32.0 search words (the listing's error cells and
         # the dialogs read the engine's own SEARCH_ERROR_WORDS and
         # SEARCH_PREDICATE_REASONS)
@@ -3487,6 +3493,8 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "notes_kind_property_key_variant": "プロパティキーの表記ゆれ (property_key_variant)",
         "notes_kind_search_invalid": "読めない検索 (search_invalid)",
         "notes_kind_search_empty": "0 件の検索 (search_empty)",
+        "notes_kind_view_invalid": "読めないビュー (view_invalid)",
+        "notes_kind_view_empty": "0 件のビュー (view_empty)",
         "search_error_bad_json": "定義ファイルが読めない (bad_json)",
         "search_error_bad_schema": "定義ファイルの書式が違う (bad_schema)",
         "search_error_bad_name": "名前の書き方が違う (bad_name)",

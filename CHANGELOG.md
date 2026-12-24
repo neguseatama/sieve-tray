@@ -27,9 +27,11 @@
   word).
 
 ### Changed
-- The Sieve Notes floor rose to 0.32.0 - the release that carries the
+- The Sieve Notes floor rose to 0.33.0 - the release that carries the
   saved searches' definition file and the `diagnose` searches check
-  the screen reads.
+  the screen reads, and the views lane whose two finding kinds (the
+  views that do not run and the ones that match nothing) join the
+  words the notes page's counts and findings tables name.
 
 ### Fixed
 - One diagram's crash in the write screen's preview (the renderer
