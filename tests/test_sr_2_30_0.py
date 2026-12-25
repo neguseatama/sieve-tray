@@ -567,7 +567,7 @@ def test_sr_t10_registration_and_docs():
     # the page-registry wording stays in step with the table
     registry = (REPO_ROOT / "docs" / "page-registry.md").read_text(
         encoding="utf-8")
-    assert "Sieve Tray 2.43.0" in registry
+    assert "Sieve Tray 2.43.1" in registry
     assert "`scratch` は `grp_notes` の見出しの下" in registry
     for lang in ("en", "ja"):
         assert tr(lang, "scratch_tab") != "scratch_tab"
