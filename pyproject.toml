@@ -261,6 +261,16 @@ requires-python = ">=3.10"
 # cells, the three sorts' row orders, the CSV / Markdown / HTML byte
 # counts, the save's dry runs and the byte-stable writes reproduce on
 # both engines alike.
+# v2.44.1 (the canvas words): no dependency change - the floor stays
+# 0.34.0 and the published 0.35.0 adds the canvas check word to
+# DIAGNOSE_CHECKS (the notes screen builds the checkbox row from it at
+# run time) and the canvas_invalid and canvas_file_missing kinds to
+# FINDING_KINDS; the screen's own wording names the check and the two
+# kinds.  Measured against the PyPI 0.35.0 wheel: the canvas findings
+# carry the note (the .canvas path), the zero line and the name (the
+# engine's error word for the broken file, the file node's id for the
+# missing file), and the searches', the diagrams', the views' and the
+# tables' measured values reproduce unchanged on both wheels.
 dependencies = ["sieve-lens[pdf,html-css-full]>=0.26.0", "sieve-scope>=1.5.0", "sieve-referee>=1.7.0", "sieve-notes>=0.34.0", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"]
 classifiers = [
     "Development Status :: 3 - Alpha",
