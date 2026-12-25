@@ -715,7 +715,7 @@ def test_dg2_t19_the_wheel_carries_the_module_and_the_floor(dg2_wheel_path):
         meta = next(n for n in z.namelist()
                     if n.endswith("METADATA"))
         text = z.read(meta).decode("utf-8")
-    assert "sieve-notes>=0.33.0" in text
+    assert "sieve-notes>=0.34.0" in text
 
 
 def test_dg2_t20_the_installed_wheel_answers_the_values(tmp_path,
@@ -735,7 +735,7 @@ def test_dg2_t20_the_installed_wheel_answers_the_values(tmp_path,
     assert proc.returncode == 0, proc.stdout + proc.stderr
     proc = subprocess.run(
         [py, "-m", "pip", "install", "--no-cache-dir", "--no-deps",
-         "--quiet", "sieve-notes==0.33.0", "sieve-lens>=0.26.0",
+         "--quiet", "sieve-notes==0.34.0", "sieve-lens>=0.26.0",
          "sieve-scope>=1.5.0", "sieve-referee>=1.7.0"],
         capture_output=True, encoding="utf-8", env=env, cwd=str(tmp_path))
     assert proc.returncode == 0, proc.stdout + proc.stderr
@@ -749,7 +749,7 @@ def test_dg2_t20_the_installed_wheel_answers_the_values(tmp_path,
         capture_output=True, encoding="utf-8", env=env, cwd=str(tmp_path))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
-    assert out["notes_version"] == "0.33.0"
+    assert out["notes_version"] == "0.34.0"
     assert out["records"] == [[3, "drawn"], [9, "drawn"]]
     assert out["bar_alt"] is True
     assert out["state_alt"] is True

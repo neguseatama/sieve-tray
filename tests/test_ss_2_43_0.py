@@ -3,7 +3,7 @@
 The guard keeps one diagram's crash (an engine exception or an
 unexpected result shape) on its own block: the block returns to the
 code form with its one-line note and the preview still draws the other
-diagrams.  The saved-search tests ride the installed engine 0.33.0's
+diagrams.  The saved-search tests ride the installed engine 0.34.0's
 own values on the sample vault: the tab listing, the counts, the
 diagnose findings, the batch targets and the byte stability.
 """
@@ -709,7 +709,7 @@ def test_ss_t24_the_wheel_carries_the_saved_searches(ss_wheel_path):
         meta_name = [n for n in names
                      if n.endswith(".dist-info/METADATA")][0]
         meta = z.read(meta_name).decode("utf-8")
-    assert "sieve-notes>=0.33.0" in meta
+    assert "sieve-notes>=0.34.0" in meta
 
 
 def test_ss_t25_the_installed_wheel_answers_the_values(tmp_path,
@@ -729,7 +729,7 @@ def test_ss_t25_the_installed_wheel_answers_the_values(tmp_path,
     assert proc.returncode == 0, proc.stdout + proc.stderr
     proc = subprocess.run(
         [py, "-m", "pip", "install", "--no-cache-dir", "--no-deps",
-         "--quiet", "sieve-notes==0.33.0", "sieve-lens>=0.26.0",
+         "--quiet", "sieve-notes==0.34.0", "sieve-lens>=0.26.0",
          "sieve-scope>=1.5.0", "sieve-referee>=1.7.0"],
         capture_output=True, encoding="utf-8", env=env, cwd=str(tmp_path))
     assert proc.returncode == 0, proc.stdout + proc.stderr
@@ -743,8 +743,8 @@ def test_ss_t25_the_installed_wheel_answers_the_values(tmp_path,
         capture_output=True, encoding="utf-8", env=env, cwd=str(tmp_path))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
-    assert out["tray"] == "2.43.0"
-    assert out["engine"] == "0.33.0"
+    assert out["tray"] == "2.43.1"
+    assert out["engine"] == "0.34.0"
     assert out["counts"] == [
         ["下書き", 2, False, None], ["下書きの x タグ", 1, False, None],
         ["孤立", 4, False, None], ["空", 0, False, None],
