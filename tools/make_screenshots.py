@@ -122,6 +122,18 @@ def build_workdir():
             ("孤立ノート", ["orphan"], None)):
         sieve_notes.save_search(WORKDIR / "notes", name, where=where,
                                 description=desc, execute=True)
+    # 2.44.0: the note tables' tab shoots the three fictional tables
+    # (the definition file rides the engine's own write)
+    for name, kwargs in (
+            ("一覧", {"columns": ["name", "property:status", "tags",
+                                 "property:priority"]}),
+            ("公開の表", {"columns": ["name", "property:status"],
+                          "search": "公開の記録"}),
+            ("企画の表", {"columns": ["name"],
+                          "search": "企画の下書き"})):
+        r = sieve_notes.save_view(WORKDIR / "notes", name, execute=True,
+                                  **kwargs)
+        assert r.get("error") is None, (name, r)
     # 2.41.0: the diagram and math preview shoots one fictional note
     # (the fence and the formulas carry no real names and no paths)
     (WORKDIR / "notes" / "企画の流れ.md").write_text(
@@ -221,14 +233,16 @@ def _scroll_bottom(area, app):
 TALL_SHOTS = ("docx-mask", "crowd-link", "pdf-page", "help-page",
               "compare-versions-page", "editor-properties",
               "explore-properties-page", "props-plan",
-              "explore-searches-page")
+              "explore-searches-page", "explore-tables-page")
 
 
 def _resize_tall(win, app, name, on):
     if name in TALL_SHOTS:
-        # the saved searches' tab carries the listing, the caption and
-        # the run's rows (one tall window fits all three)
-        height = 1040 if name == "explore-searches-page" else 880
+        # the saved searches' and the note tables' tabs carry the
+        # listing, the caption and the run's rows (one tall window
+        # fits all three)
+        height = 1040 if name in ("explore-searches-page",
+                                  "explore-tables-page") else 880
         win.resize(960, height if on else 640)
         _pump(app, lambda: True, limit=30)
 
@@ -612,6 +626,29 @@ def shoot(lang, out_dir, app):
     _save(_grab_page(win.pages.currentWidget()), out_dir,
           "explore-searches-page", lang)
     _resize_tall(win, app, "explore-searches-page", False)
+
+    # -- 2.44.0: the note tables' tab - the three fictional tables in
+    # the definition file's own order, the first one picked with its
+    # own table under the listing (the listing re-runs here: the
+    # chain's queued start may have landed while another lane ran)
+    explore._run_tables()
+    ok = _pump(app, lambda: explore.explore_tables_table.rowCount() == 3)
+    if not ok:
+        raise SystemExit("the table rows never arrived (%s)" % lang)
+    explore.explore_tabs.setCurrentIndex(4)
+    app.processEvents()
+    _scroll_to(win, app, explore.explore_tables_table, margin=8)
+    app.processEvents()
+    explore.explore_tables_table.selectRow(0)
+    ok = _pump(app, lambda: explore.explore_table_result.rowCount() > 0)
+    if not ok:
+        raise SystemExit("the table never arrived (%s)" % lang)
+    _resize_tall(win, app, "explore-tables-page", True)
+    _scroll_to(win, app, explore.explore_tables_table, margin=8)
+    _pump(app, lambda: True, limit=10)
+    _save(_grab_page(win.pages.currentWidget()), out_dir,
+          "explore-tables-page", lang)
+    _resize_tall(win, app, "explore-tables-page", False)
     explore.shutdown_thread()
 
     # -- the help page with one question answered

@@ -1,6 +1,6 @@
 **English** | [日本語](https://github.com/neguseatama/sieve-tray/blob/main/README.ja.md)
 
-# Sieve Tray v2.43.1
+# Sieve Tray v2.44.0
 
 **A desktop app for everyday notes and for the checks you run before
 handing things over**
@@ -87,7 +87,9 @@ editor writes the keys' description, type, required mark and choices
 to `.sieve-notes/properties.json`. The condition you narrowed with
 saves under a name into the **saved searches**, the listing runs the
 picked search's own notes, and one saved search can drive the bulk
-operations' targets. The **Browse notes** page observes
+operations' targets. The **note tables** show the notes of a saved
+condition in a table whose columns you pick, and **Export...** writes
+the table as CSV, Markdown or HTML. The **Browse notes** page observes
 the same folder
 read-only:
 the findings name every broken link with its note and line, the tasks
@@ -113,6 +115,8 @@ when the run ends.
 ![The explore screen's properties](https://raw.githubusercontent.com/neguseatama/sieve-tray/main/docs/screenshots/explore-properties-page-en.png)
 
 ![The explore screen's saved searches](https://raw.githubusercontent.com/neguseatama/sieve-tray/main/docs/screenshots/explore-searches-page-en.png)
+
+![The explore screen's note tables](https://raw.githubusercontent.com/neguseatama/sieve-tray/main/docs/screenshots/explore-tables-page-en.png)
 
 ![The browse-notes page](https://raw.githubusercontent.com/neguseatama/sieve-tray/main/docs/screenshots/notes-page-en.png)
 

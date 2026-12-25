@@ -691,4 +691,4 @@ def test_tp_t17_wheel_smoke(tmp_path):
     # the installed wheel's own Requires-Dist carries the new floor
     # (the packaging canonical order, the sieve-probe line's shape)
     assert out["requires"] == ["sieve-notes>=0.34.0", "pypdf<8,>=6.10.0"]
-    assert out["version"] == "2.43.1"
+    assert out["version"] == "2.44.0"
