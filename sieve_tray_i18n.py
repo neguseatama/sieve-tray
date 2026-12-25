@@ -2821,6 +2821,12 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                         "definition errors and the "
                                         "zero-match searches to the "
                                         "diagnose.",
+        # the engine 0.35.0 canvas check (one checkbox, the diagnose's
+        # own canvas lane)
+        "notes_check_canvas": "Canvas checks",
+        "notes_check_canvas_tooltip": "Adds the canvas files' JSON "
+                                      "errors and the missing file "
+                                      "references to the diagnose.",
         "notes_kind_mermaid_syntax_error": "Diagram syntax error "
                                            "(mermaid_syntax_error)",
         "notes_kind_mermaid_unsupported": "Diagram construct without "
@@ -2845,6 +2851,13 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                    "(view_invalid)",
         "notes_kind_view_empty": "Views that match nothing "
                                  "(view_empty)",
+        # the engine 0.35.0 canvas finding kinds (the counts table
+        # reads the engine's own CANVAS_FINDING_KINDS)
+        "notes_kind_canvas_invalid": "Canvas files that do not read "
+                                     "(canvas_invalid)",
+        "notes_kind_canvas_file_missing": "Canvases that name a "
+                                          "missing file "
+                                          "(canvas_file_missing)",
         # the engine 0.32.0 search words (the listing's error cells and
         # the dialogs read the engine's own SEARCH_ERROR_WORDS and
         # SEARCH_PREDICATE_REASONS)
@@ -3582,6 +3595,10 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "notes_kind_search_empty": "0 件の検索 (search_empty)",
         "notes_kind_view_invalid": "読めない表 (view_invalid)",
         "notes_kind_view_empty": "0 件の表 (view_empty)",
+        "notes_kind_canvas_invalid": "読めないキャンバス (canvas_invalid)",
+        "notes_kind_canvas_file_missing": "見つからないファイルを指す"
+                                          "キャンバス "
+                                          "(canvas_file_missing)",
         "search_error_bad_json": "定義ファイルが読めない (bad_json)",
         "search_error_bad_schema": "定義ファイルの書式が違う (bad_schema)",
         "search_error_bad_name": "名前の書き方が違う (bad_name)",
@@ -5424,6 +5441,12 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "notes_check_searches": "保存した検索の点検",
         "notes_check_searches_tooltip": "診断に、保存した検索の定義の誤りと"
                                         "0 件の検索を出します。",
+        # エンジン 0.35.0 のキャンバスの点検（点検の一覧は実行時に
+        # エンジンの DIAGNOSE_CHECKS に従う）
+        "notes_check_canvas": "キャンバスの点検",
+        "notes_check_canvas_tooltip": "診断に、キャンバスのファイルの"
+                                      "書き方の誤りと、見つからない"
+                                      "ファイルを指す参照を加えます。",
         "notes_kind_mermaid_syntax_error": "図の書き方の誤り "
                                            "(mermaid_syntax_error)",
         "notes_kind_mermaid_unsupported": "対応していない図の構文 "
