@@ -241,7 +241,17 @@ requires-python = ">=3.10"
 # (the search's name and number, the reason word), the bulk targets
 # over the picked search (2 notes, 2 changed, 0 rejected) and the
 # byte-stable writes reproduce on the engine's own functions.
-dependencies = ["sieve-lens[pdf,html-css-full]>=0.26.0", "sieve-scope>=1.5.0", "sieve-referee>=1.7.0", "sieve-notes>=0.33.0", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"]
+# v2.43.1 (the bounded floor): sieve-notes>=0.34.0 - the published
+# 0.34.0 draws the sequence diagrams, the mind maps and the timelines
+# (the engine's own unsupported-diagram-type example moves to
+# classDiagram), and the three lanes' words join the engine's own
+# tables without touching FINDING_KINDS.  Measured in a fresh venv
+# against the PyPI 0.34.0 wheel: the flowchart figures' geometry
+# (360.0x144.0 with 4 nodes and 4 edges), the bad_edge and the
+# missing_header errors, the classDiagram unsupported answer, the
+# sequence diagram's own draw (errors empty, svg present) and the
+# latex states reproduce on the engine's own functions.
+dependencies = ["sieve-lens[pdf,html-css-full]>=0.26.0", "sieve-scope>=1.5.0", "sieve-referee>=1.7.0", "sieve-notes>=0.34.0", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",

@@ -10,12 +10,15 @@
   thread's destruction aborted the app pages away from its cause.
   The stopped page starts no lane now, and the window's own shutdowns
   close the page right after, so no live path re-opens one.
-- The Sieve Notes floor is bounded at 0.33.0: the 2.43.0 wheel allowed
+- The Sieve Notes floor is bounded at 0.34.0: the 2.43.0 wheel allowed
   any newer engine, and the published 0.33.0 carries the views lane's
   two finding kinds (the views that do not run and the ones that match
   nothing) that the notes page's closed vocabularies did not name.
   The English and the Japanese wording name the two words now, and the
-  wheel tests' child installs ride the 0.33.0 engine.
+  wheel tests' child installs ride the 0.34.0 engine - the engine's
+  sequence diagrams, mind maps and timelines draw on it, so the
+  preview draws them, and the engine's own unsupported-diagram-type
+  example rides classDiagram.
 
 ## [2.43.0] - 2026-12-24
 
