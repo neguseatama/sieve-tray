@@ -1,6 +1,6 @@
 **日本語** | [English](https://github.com/neguseatama/sieve-tray/blob/main/README.md)
 
-# Sieve Tray v2.43.1
+# Sieve Tray v2.44.0
 
 **日々のノートと、人に渡す前の確認をひとつにまとめたデスクトップアプリ**
 
@@ -83,7 +83,9 @@ SVG の保存ができます。` ```chart ` の囲み（棒・折れ線・円）
 戻せます。キーの説明・型・必須・選択肢は、**定義を編集**で
 `.sieve-notes/properties.json` に書けます。探した条件は、
 名前を付けて**保存した検索**に置けます。一覧の行を選ぶと該当する
-ノートが出て、一括の操作の対象にも選べます。
+ノートが出て、一括の操作の対象にも選べます。**ノートの表**は、
+探した条件のノートを、列を選んだ表で出します。**書き出す...**で、
+表を CSV・Markdown・HTML にも書けます。
 
 **ノートを見る**画面は、同じフォルダを読み取り専用で観察します。
 壊れたリンクは、ノート名と行とともに 1 件ずつ挙がります。タスクは
@@ -111,6 +113,8 @@ SVG の保存ができます。` ```chart ` の囲み（棒・折れ線・円）
 ![ノートを探すのプロパティ](https://raw.githubusercontent.com/neguseatama/sieve-tray/main/docs/screenshots/explore-properties-page-ja.png)
 
 ![ノートを探すの保存した検索](https://raw.githubusercontent.com/neguseatama/sieve-tray/main/docs/screenshots/explore-searches-page-ja.png)
+
+![ノートを探すのノートの表](https://raw.githubusercontent.com/neguseatama/sieve-tray/main/docs/screenshots/explore-tables-page-ja.png)
 
 ![ノートを見る画面](https://raw.githubusercontent.com/neguseatama/sieve-tray/main/docs/screenshots/notes-page-ja.png)
 

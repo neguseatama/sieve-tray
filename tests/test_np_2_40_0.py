@@ -815,7 +815,7 @@ import sieve_tray
 import sieve_tray_properties as props
 import sieve_notes
 
-assert sieve_tray.__version__ == "2.43.1"
+assert sieve_tray.__version__ == "2.44.0"
 assert sieve_notes.NOTES_VERSION == 1
 
 n1 = "\n".join([
@@ -890,7 +890,7 @@ def test_np_t25_the_installed_wheel_answers_the_design_values(
         capture_output=True, encoding="utf-8", env=env, cwd=str(tmp_path))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
-    assert out["version"] == "2.43.1"
+    assert out["version"] == "2.44.0"
     assert out["keys"] == ["title", "tags", "draft", "priority", "due",
                            "aliases", "meta", "note"]
     assert out["types"] == ["string", "list", "boolean", "number",

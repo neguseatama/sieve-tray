@@ -98,6 +98,7 @@ import sieve_tray_compare as compare_model
 # completion, the bulk plan and the definition document.  The note text
 # is written only by the engine's apply_property_ops / props_apply_vault.
 import sieve_tray_properties as properties_model
+import sieve_tray_views as views_model
 # 2.34.0 (the icon layer): the one-place icon definitions.  The SVGs
 # travel as strings inside the module, so the wheel and the frozen
 # build render them without reading an external file.
@@ -935,7 +936,8 @@ class NotesWorker(QObject):
 
     def __init__(self, vault: Path, job: str, *, include_hidden_dirs=False,
                  view="links", fmt="svg", rules_text=None, order=None,
-                 checks=(), require_keys=(), aliases=False, searches=False):
+                 checks=(), require_keys=(), aliases=False, searches=False,
+                 views=False):
         super().__init__()
         self.vault = vault
         self.job = job                # "observe" | "graph" | "plan"
@@ -952,6 +954,9 @@ class NotesWorker(QObject):
         # 2.43.0: the saved searches' diagnose rides the page's own
         # checkbox (one item - the engine's own searches lane)
         self.searches = bool(searches)
+        # 2.44.0: the note tables' diagnose rides the page's own
+        # checkbox (one item - the engine's own views lane)
+        self.views = bool(views)
 
     def run(self):
         try:
@@ -973,11 +978,12 @@ class NotesWorker(QObject):
                 # own checkbox - off hands no argument at all (the
                 # engine's own default keeps the plain run)
                 search_kwargs = {"searches": True} if self.searches else {}
+                view_kwargs = {"views": True} if self.views else {}
                 diagnose = sieve_notes.diagnose_vault(
                     self.vault,
                     include_hidden_dirs=self.include_hidden_dirs,
                     checks=self.checks, require_keys=self.require_keys,
-                    **alias_kwargs, **search_kwargs)
+                    **alias_kwargs, **search_kwargs, **view_kwargs)
                 self.progress.emit("diagnose")
                 tags = sieve_notes.tags_vault(
                     self.vault,
@@ -4070,6 +4076,14 @@ class NotesPage(QScrollArea):
         self.notes_searches_cb.toggled.connect(
             lambda on: self._store_flag("notes_check_searches", on))
         checks_row.addWidget(self.notes_searches_cb)
+        # 2.44.0: the note tables' diagnose (default off, one item)
+        self.notes_views_cb = QCheckBox(self._("notes_check_views"))
+        self.notes_views_cb.setToolTip(self._("notes_check_views_tooltip"))
+        self.notes_views_cb.setChecked(
+            self._stored_flag("notes_check_views"))
+        self.notes_views_cb.toggled.connect(
+            lambda on: self._store_flag("notes_check_views", on))
+        checks_row.addWidget(self.notes_views_cb)
         checks_row.addWidget(QLabel(self._("notes_require_keys_label")))
         self.notes_require_keys_edit = QLineEdit()
         self.notes_require_keys_edit.setPlaceholderText(
@@ -4524,7 +4538,8 @@ class NotesPage(QScrollArea):
             include_hidden_dirs=self.notes_hidden_cb.isChecked(),
             checks=checks, require_keys=require_keys,
             aliases=self.notes_aliases_cb.isChecked(),
-            searches=self.notes_searches_cb.isChecked()))
+            searches=self.notes_searches_cb.isChecked(),
+            views=self.notes_views_cb.isChecked()))
 
     def run_graph(self):
         vault = self.notes_input_edit.text()
@@ -11821,6 +11836,26 @@ class ExploreWorker(QObject):
                 # the executed write the dialogs confirm first: one of
                 # save / edit / remove / rename, the engine's own lane
                 result = {"search_write": self.kwargs["write"]()}
+            elif self.job == "tables":
+                # 2.44.0: the note tables' listing (the counts ride
+                # the background lane - the tab never computes them
+                # on the UI thread)
+                result = {"tables": views_model.views_listing(self.vault)}
+            elif self.job == "view_run":
+                result = {"view_run": views_model.run_view_table(
+                    self.vault, self.kwargs["name"],
+                    lang=self.kwargs.get("lang", "ja"))}
+            elif self.job == "view_write":
+                # the executed write the dialogs confirm first: one of
+                # save / edit / remove / rename, the engine's own lane
+                result = {"view_write": self.kwargs["write"]()}
+            elif self.job == "view_export":
+                # 2.44.0: the executed export the dialog picks (one new
+                # file outside the vault; the engine's own refusals)
+                result = {"view_export": views_model.view_export_exec(
+                    self.vault, self.kwargs["name"], self.kwargs["fmt"],
+                    self.kwargs["out_path"],
+                    lang=self.kwargs.get("lang", "ja"))}
             else:
                 raise ValueError(f"unknown explore job: {self.job}")
             self.finished.emit((self.job, result))
@@ -12146,6 +12181,372 @@ class _SearchEditDialog(QDialog):
         self._save_button.setEnabled(False)
 
 
+class _ViewEditDialog(QDialog):
+    """The 2.44.0 table editor: the name, the description (up to 200
+    characters), the source search (all notes or one saved search), the
+    conditions (one predicate per line; the saved searches' own input
+    and check), the columns (the closed five and the vault's property
+    columns, added from the choices, ordered with up and down, taken
+    out) and the sort (none, or one column of the table with its
+    order).  The engine's own checks run once the typing pauses - the
+    check function itself carries no timer (the tests call it
+    directly), the save stays off while a defect shows and the check's
+    line names the reason's own display name."""
+
+    def __init__(self, vault, searches_rows, choices, row, lang,
+                 translator, parent=None):
+        super().__init__(parent)
+        self.lang = lang
+        self._ = translator
+        self.vault = vault
+        self.searches_rows = list(searches_rows or [])
+        self.choices = [str(form) for form in choices or []]
+        row = row or {}
+        self.setWindowTitle(self._("explore_table_edit_caption"))
+        layout = QVBoxLayout(self)
+        name_row = QHBoxLayout()
+        name_row.addWidget(QLabel(self._("explore_table_name_label")))
+        self.name_edit = QLineEdit(str(row.get("name") or ""))
+        name_row.addWidget(self.name_edit, stretch=1)
+        layout.addLayout(name_row)
+        desc_row = QHBoxLayout()
+        desc_row.addWidget(
+            QLabel(self._("explore_table_description_label")))
+        self.description_edit = QLineEdit(
+            str(row.get("description") or ""))
+        self.description_edit.setMaxLength(200)
+        desc_row.addWidget(self.description_edit, stretch=1)
+        layout.addLayout(desc_row)
+        source_row = QHBoxLayout()
+        source_row.addWidget(QLabel(self._("explore_table_source_label")))
+        self.source_combo = QComboBox()
+        source_row.addWidget(self.source_combo, stretch=1)
+        layout.addLayout(source_row)
+        layout.addWidget(QLabel(self._("explore_search_predicates_label")))
+        self.conditions_edit = QPlainTextEdit()
+        self.conditions_edit.setPlainText(
+            "\n".join(row.get("where") or []))
+        layout.addWidget(self.conditions_edit, stretch=1)
+        layout.addWidget(QLabel(self._("explore_table_columns_label")))
+        columns_row = QHBoxLayout()
+        self.columns_list = QListWidget()
+        self.columns_list.setMaximumHeight(120)
+        columns_row.addWidget(self.columns_list, stretch=1)
+        column_buttons = QVBoxLayout()
+        self.column_up_button = QPushButton(
+            self._("explore_table_column_up"))
+        self.column_down_button = QPushButton(
+            self._("explore_table_column_down"))
+        self.column_out_button = QPushButton(
+            self._("explore_table_column_out"))
+        for button in (self.column_up_button, self.column_down_button,
+                       self.column_out_button):
+            column_buttons.addWidget(button)
+        column_buttons.addStretch(1)
+        columns_row.addLayout(column_buttons)
+        layout.addLayout(columns_row)
+        add_row = QHBoxLayout()
+        self.column_combo = QComboBox()
+        add_row.addWidget(self.column_combo, stretch=1)
+        self.column_add_button = QPushButton(
+            self._("explore_table_column_add"))
+        add_row.addWidget(self.column_add_button)
+        layout.addLayout(add_row)
+        sort_row = QHBoxLayout()
+        sort_row.addWidget(QLabel(self._("explore_table_sort_label")))
+        self.sort_combo = QComboBox()
+        sort_row.addWidget(self.sort_combo, stretch=1)
+        self.order_combo = QComboBox()
+        self.order_combo.addItem(self._("explore_table_sort_asc"), "asc")
+        self.order_combo.addItem(self._("explore_table_sort_desc"),
+                                 "desc")
+        sort_row.addWidget(self.order_combo)
+        layout.addLayout(sort_row)
+        self.check_label = QLabel("")
+        self.check_label.setWordWrap(True)
+        layout.addWidget(self.check_label)
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        buttons.button(QDialogButtonBox.Ok).setText(
+            self._("explore_def_save"))
+        buttons.button(QDialogButtonBox.Cancel).setText(
+            self._("cancel_button"))
+        buttons.accepted.connect(self._on_save)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+        self._save_button = buttons.button(QDialogButtonBox.Ok)
+        # the source's items (all notes first, then the searches that
+        # run - a refusing search names its reason in the searches' own
+        # listing)
+        self.source_combo.addItem(self._("explore_table_source_none"),
+                                  None)
+        for search_row in self.searches_rows:
+            self.source_combo.addItem(str(search_row["name"]),
+                                      search_row["name"])
+        source = row.get("search")
+        if source is not None:
+            index = self.source_combo.findData(source)
+            if index >= 0:
+                self.source_combo.setCurrentIndex(index)
+        self._fill_choices()
+        for form in row.get("columns") or ["name"]:
+            self._append_column(str(form))
+        self._rebuild_sort_combo()
+        sort = row.get("sort")
+        if sort is not None:
+            index = self.sort_combo.findData(str(sort.get("column")))
+            if index >= 0:
+                self.sort_combo.setCurrentIndex(index)
+            order_index = self.order_combo.findData(
+                str(sort.get("order") or "asc"))
+            if order_index >= 0:
+                self.order_combo.setCurrentIndex(order_index)
+        self.column_add_button.clicked.connect(self._add_column)
+        self.column_up_button.clicked.connect(self._move_column_up)
+        self.column_down_button.clicked.connect(self._move_column_down)
+        self.column_out_button.clicked.connect(self._take_column_out)
+        self._check_timer = QTimer(self)
+        self._check_timer.setSingleShot(True)
+        self._check_timer.setInterval(600)
+        self._check_timer.timeout.connect(self._run_check)
+        self.name_edit.textChanged.connect(self._on_input_changed)
+        self.description_edit.textChanged.connect(self._on_input_changed)
+        self.conditions_edit.textChanged.connect(self._on_input_changed)
+        self.source_combo.currentIndexChanged.connect(
+            self._on_input_changed)
+        self.sort_combo.currentIndexChanged.connect(
+            self._on_input_changed)
+        self.order_combo.currentIndexChanged.connect(
+            self._on_input_changed)
+        self._run_check()
+
+    def _column_display_name(self, form):
+        """One column's own display name (the closed forms ride the
+        screen's words; a property column names the key with the
+        screen's own template)."""
+        form = str(form)
+        if form.startswith("property:"):
+            return self._("view_column_property",
+                          name=form[len("property:"):])
+        key = "view_column_" + form
+        return self._(key) if key in STRINGS_KEYS() else form
+
+    def _fill_choices(self):
+        """The add combo's items (the choices the columns do not carry
+        yet - the engine refuses the same column twice)."""
+        chosen = set(self.columns())
+        self.column_combo.clear()
+        for form in self.choices:
+            if form in chosen:
+                continue
+            self.column_combo.addItem(self._column_display_name(form),
+                                      form)
+        self.column_add_button.setEnabled(
+            self.column_combo.count() > 0)
+
+    def _append_column(self, form):
+        item = QListWidgetItem(self._column_display_name(form))
+        item.setData(Qt.ItemDataRole.UserRole, str(form))
+        self.columns_list.addItem(item)
+
+    def _add_column(self):
+        form = self.column_combo.currentData()
+        if form is None:
+            return
+        self._append_column(str(form))
+        self._fill_choices()
+        self._rebuild_sort_combo()
+        self._on_input_changed()
+
+    def _move_column_up(self):
+        row = self.columns_list.currentRow()
+        if row <= 0:
+            return
+        item = self.columns_list.takeItem(row)
+        self.columns_list.insertItem(row - 1, item)
+        self.columns_list.setCurrentRow(row - 1)
+        self._on_input_changed()
+
+    def _move_column_down(self):
+        row = self.columns_list.currentRow()
+        if row < 0 or row >= self.columns_list.count() - 1:
+            return
+        item = self.columns_list.takeItem(row)
+        self.columns_list.insertItem(row + 1, item)
+        self.columns_list.setCurrentRow(row + 1)
+        self._on_input_changed()
+
+    def _take_column_out(self):
+        row = self.columns_list.currentRow()
+        if row < 0:
+            return
+        self.columns_list.takeItem(row)
+        self._fill_choices()
+        self._rebuild_sort_combo()
+        self._on_input_changed()
+
+    def _rebuild_sort_combo(self):
+        """The sort column's items (none first, then one per column of
+        the table; the picked column stays when it survives)."""
+        picked = self.sort_combo.currentData()
+        self.sort_combo.blockSignals(True)
+        self.sort_combo.clear()
+        self.sort_combo.addItem(self._("explore_table_sort_none"), None)
+        for index in range(self.columns_list.count()):
+            item = self.columns_list.item(index)
+            self.sort_combo.addItem(item.text(), item.data(
+                Qt.ItemDataRole.UserRole))
+        if picked is not None:
+            index = self.sort_combo.findData(picked)
+            if index >= 0:
+                self.sort_combo.setCurrentIndex(index)
+        self.sort_combo.blockSignals(False)
+        self.order_combo.setEnabled(self.sort_combo.currentData()
+                                    is not None)
+
+    def columns(self):
+        return [str(self.columns_list.item(index).data(
+            Qt.ItemDataRole.UserRole))
+            for index in range(self.columns_list.count())]
+
+    def search(self):
+        return self.source_combo.currentData()
+
+    def where(self):
+        return [line.strip() for line in
+                self.conditions_edit.toPlainText().splitlines()
+                if line.strip()]
+
+    def sort(self):
+        column = self.sort_combo.currentData()
+        if column is None:
+            return None
+        return {"column": str(column),
+                "order": str(self.order_combo.currentData() or "asc")}
+
+    def name_text(self):
+        return self.name_edit.text().strip()
+
+    def description_text(self):
+        return self.description_edit.text().strip()
+
+    def _on_input_changed(self):
+        self._check_timer.start()
+
+    def _on_save(self):
+        self.accept()
+
+    def _run_check(self):
+        """The typing-paused check (the tests call this directly - no
+        clock rides the test lane): the engine's own save dry run for
+        the definition's shape, then the conditions' spelling through
+        the find lane.  The first defect's display name keeps the save
+        off."""
+        checked = views_model.dialog_check(
+            self.vault, self.name_text(), self.columns(), self.search(),
+            self.where(), self.sort(),
+            self.description_text() or None)
+        if checked.get("error") is None:
+            self.check_label.setText("")
+            self._save_button.setEnabled(
+                bool(self.name_edit.text().strip()))
+            return
+        if checked.get("stage") == "condition":
+            reason = str(checked.get("reason") or "")
+            key = "search_reason_" + reason
+            reason_text = tr(self.lang, key) if key in STRINGS_KEYS() \
+                else reason
+            self.check_label.setText(self._("explore_search_line_bad",
+                                            line=checked.get("line"),
+                                            reason=reason_text))
+        else:
+            word = str(checked.get("error") or "")
+            key = "view_error_" + word
+            self.check_label.setText(
+                self._(key) if key in STRINGS_KEYS() else word)
+        self._save_button.setEnabled(False)
+
+
+class _ViewExportDialog(QDialog):
+    """The 2.44.0 export dialog: the format (CSV, Markdown, HTML) and
+    the destination.  The suggested file name is the view's name with
+    the reserved file-name characters replaced (the pure layer's own
+    rule); the engine's own refusals ride the page's flow after the
+    accept - nothing is overwritten."""
+
+    def __init__(self, view_name, lang, translator, parent=None,
+                 path_text=""):
+        super().__init__(parent)
+        self.lang = lang
+        self._ = translator
+        self.view_name = str(view_name or "")
+        self.setWindowTitle(self._("explore_table_export_caption"))
+        layout = QVBoxLayout(self)
+        format_row = QHBoxLayout()
+        format_row.addWidget(QLabel(self._("explore_table_format_label")))
+        self.format_combo = QComboBox()
+        for label, fmt in (("CSV", "csv"), ("Markdown", "md"),
+                           ("HTML", "html")):
+            self.format_combo.addItem(label, fmt)
+        format_row.addWidget(self.format_combo, stretch=1)
+        layout.addLayout(format_row)
+        path_row = QHBoxLayout()
+        path_row.addWidget(QLabel(self._("explore_table_path_label")))
+        self.path_edit = QLineEdit()
+        path_row.addWidget(self.path_edit, stretch=1)
+        self.browse_button = QPushButton(self._("explore_table_browse"))
+        self.browse_button.clicked.connect(self._browse)
+        path_row.addWidget(self.browse_button)
+        layout.addLayout(path_row)
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        buttons.button(QDialogButtonBox.Ok).setText(self._("ok_button"))
+        buttons.button(QDialogButtonBox.Cancel).setText(
+            self._("cancel_button"))
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+        self.format_combo.currentIndexChanged.connect(
+            self._on_format_changed)
+        self.path_edit.setText(path_text or self._suggested())
+        self.path_edit.setFocus()
+
+    def _suggested(self):
+        """The suggested destination (the view's own name with the
+        reserved characters replaced, under the folder the user's home
+        carries)."""
+        name = views_model.export_default_name(
+            self.view_name, str(self.format_combo.currentData() or ""))
+        if not name:
+            return ""
+        return str(Path.home() / name)
+
+    def _on_format_changed(self, _index):
+        """The format's switch keeps the folder and re-suggests the
+        name (the extension rides the format)."""
+        current = self.path_edit.text().strip()
+        folder = Path(current).parent if current else None
+        suggested = self._suggested()
+        if not suggested:
+            self.path_edit.setText("")
+            return
+        if folder is not None and str(folder):
+            self.path_edit.setText(str(folder / Path(suggested).name))
+        else:
+            self.path_edit.setText(suggested)
+
+    def _browse(self):
+        start = self.path_edit.text().strip() or self._suggested()
+        target, _filter = QFileDialog.getSaveFileName(
+            self, self._("explore_table_export_caption"), start)
+        if target:
+            self.path_edit.setText(target)
+
+    def values(self):
+        return (self.format_combo.currentData(),
+                self.path_edit.text().strip())
+
+
 class ExploreNotesPage(QScrollArea):
     """The 2.40.0 Explore notes page: the vault's files, properties
     and tags in one screen.  The Files tab reuses the editor tree's
@@ -12191,6 +12592,14 @@ class ExploreNotesPage(QScrollArea):
         self._running_search_name = None
         self._pending_search_action = None
         self._pending_search_line = None
+        # 2.44.0: the note tables' listing (the background lane's
+        # rows), the run's own name and the pending write's display
+        # pieces (the worker never reads a widget)
+        self._tables_listing = None
+        self._running_table_name = None
+        self._pending_table_action = None
+        self._pending_table_line = None
+        self._exporting_table_name = None
         self._thread = None
         self._worker = None
         # 2.43.0 (run 51641825608): the stopped page starts no lane
@@ -12240,6 +12649,9 @@ class ExploreNotesPage(QScrollArea):
         self._build_properties_tab()
         self._build_tags_tab()
         self._build_searches_tab()
+        # 2.44.0: the note tables ride the fifth tab (the listing, the
+        # table, the editor and the export)
+        self._build_tables_tab()
 
         self.setWidget(content)
 
@@ -12722,6 +13134,14 @@ class ExploreNotesPage(QScrollArea):
         self.explore_search_edit_button.clicked.connect(
             self._open_edit_search_dialog)
         button_row.addWidget(self.explore_search_edit_button)
+        # 2.44.0: the picked search's table (the editor opens with the
+        # search as the source and the name column)
+        self.explore_search_to_table_button = QPushButton(
+            self._("explore_search_to_table"))
+        self.explore_search_to_table_button.setEnabled(False)
+        self.explore_search_to_table_button.clicked.connect(
+            self._make_table_from_search)
+        button_row.addWidget(self.explore_search_to_table_button)
         self.explore_search_remove_button = QPushButton(
             self._("explore_search_remove"))
         self.explore_search_remove_button.clicked.connect(
@@ -13005,6 +13425,7 @@ class ExploreNotesPage(QScrollArea):
         result's rows land under the listing, the caption names the
         search and its count)."""
         row = self._selected_search_row()
+        self.explore_search_to_table_button.setEnabled(bool(row))
         if not row:
             return
         if self._vault is None:
@@ -13176,6 +13597,390 @@ class ExploreNotesPage(QScrollArea):
                     timespec="seconds"),
                 "vault": str(self._vault),
                 **properties_model.search_history_record(action, result),
+            })
+        except Exception:
+            pass
+        self.history_changed.emit()
+
+    # ------------------------------------------------------------------
+    # the 2.44.0 note tables (the fifth tab: the listing, the table,
+    # the editor dialog, the export and the removal; the counts ride
+    # the background lane)
+    # ------------------------------------------------------------------
+
+    def _build_tables_tab(self):
+        tables = QWidget()
+        layout = QVBoxLayout(tables)
+        button_row = QHBoxLayout()
+        self.explore_table_new_button = QPushButton(
+            self._("explore_table_new"))
+        self.explore_table_new_button.clicked.connect(
+            self._open_new_table_dialog)
+        button_row.addWidget(self.explore_table_new_button)
+        self.explore_table_edit_button = QPushButton(
+            self._("explore_table_edit"))
+        self.explore_table_edit_button.clicked.connect(
+            self._open_edit_table_dialog)
+        button_row.addWidget(self.explore_table_edit_button)
+        self.explore_table_remove_button = QPushButton(
+            self._("explore_table_remove"))
+        self.explore_table_remove_button.clicked.connect(
+            self._remove_selected_table)
+        button_row.addWidget(self.explore_table_remove_button)
+        self.explore_table_export_button = QPushButton(
+            self._("explore_table_export"))
+        self.explore_table_export_button.clicked.connect(
+            self._open_export_dialog)
+        button_row.addWidget(self.explore_table_export_button)
+        self.explore_table_reload_button = QPushButton(
+            self._("explore_table_reload"))
+        self.explore_table_reload_button.clicked.connect(
+            self._run_tables)
+        button_row.addWidget(self.explore_table_reload_button)
+        button_row.addStretch(1)
+        layout.addLayout(button_row)
+        self.explore_tables_table = self._make_table([
+            self._("explore_table_col_name"),
+            self._("explore_table_col_rows"),
+            self._("explore_table_col_columns"),
+            self._("explore_table_col_description"),
+        ])
+        self.explore_tables_table.itemSelectionChanged.connect(
+            self._on_table_selected)
+        self.explore_tables_table.itemDoubleClicked.connect(
+            lambda _item, _column: self._on_table_selected())
+        layout.addWidget(self.explore_tables_table, stretch=2)
+        self.explore_table_caption = QLabel("")
+        layout.addWidget(self.explore_table_caption)
+        self.explore_table_truncated_label = QLabel(
+            self._("explore_table_truncated"))
+        self.explore_table_truncated_label.setWordWrap(True)
+        self.explore_table_truncated_label.setVisible(False)
+        layout.addWidget(self.explore_table_truncated_label)
+        self.explore_table_result = self._make_table([])
+        self.explore_table_result.itemDoubleClicked.connect(
+            self._on_result_open)
+        layout.addWidget(self.explore_table_result, stretch=1)
+        self.explore_tabs.addTab(tables, self._("explore_tables_tab"))
+
+    def _view_word_text(self, word):
+        """The view error word's own display name (the closed set the
+        engine's VIEW_ERROR_WORDS carries)."""
+        key = "view_error_" + str(word)
+        return self._(key) if self._has_key(key) else str(word)
+
+    def _run_tables(self):
+        """The saved tables' listing rides the background lane (the
+        tab's open, the reload's click and every write re-run it)."""
+        if self._vault is None:
+            return
+        self._start_worker("tables", self._vault,
+                           job_key="tables_listing")
+
+    def _fill_tables_table(self):
+        """The listing's rows (the file's own order): a refusing view
+        carries its reason's display name in the row-count cell (the
+        word rides beside it); a broken definition file reads back the
+        engine's error word and keeps the rest of the page alive."""
+        table = self.explore_tables_table
+        table.setSortingEnabled(False)
+        table.setRowCount(0)
+        listing = self._tables_listing or {}
+        if listing.get("error") is not None:
+            error = listing["error"]
+            word_text = self._view_word_text(error.get("word"))
+            if error.get("view"):
+                text = self._("explore_table_broken_at",
+                              word=word_text,
+                              view=int(error.get("view") or 0))
+            else:
+                text = self._("explore_table_broken", word=word_text)
+            table.setRowCount(1)
+            item = QTableWidgetItem(text)
+            item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable
+                          & ~Qt.ItemFlag.ItemIsSelectable)
+            table.setItem(0, 0, item)
+            table.setSpan(0, 0, 1, 4)
+            return
+        table.removeRow(0)
+        table.clearSpans()
+        rows = listing.get("rows") or []
+        table.setRowCount(len(rows))
+        for r, row in enumerate(rows):
+            if row.get("invalid"):
+                count_text = self._view_word_text(row.get("reason") or "")
+            else:
+                count_text = str(row.get("count")
+                                 if row.get("count") is not None else 0)
+            cells = [row["name"], count_text,
+                     str(row.get("columns")
+                         if row.get("columns") is not None else 0),
+                     row.get("description") or ""]
+            for c, text in enumerate(cells):
+                item = QTableWidgetItem(text)
+                item.setFlags(item.flags()
+                              & ~Qt.ItemFlag.ItemIsEditable)
+                table.setItem(r, c, item)
+            table.item(r, 0).setData(Qt.ItemDataRole.UserRole, row)
+        # the file's own order stays (the engine's own sequence) -
+        # sorting never re-applies here
+
+    def _selected_table_row(self):
+        """The listing row the selection carries (the dialogs' own
+        starting values)."""
+        items = self.explore_tables_table.selectedItems()
+        if not items:
+            return None
+        name_item = self.explore_tables_table.item(items[0].row(), 0)
+        if name_item is None:
+            return None
+        return name_item.data(Qt.ItemDataRole.UserRole)
+
+    def _on_table_selected(self):
+        """The picked table runs on the engine's view-run lane (the
+        table's own rows land under the listing; a double-click on a
+        row opens the note)."""
+        row = self._selected_table_row()
+        if not row:
+            return
+        if self._vault is None:
+            self._set_status(self._("explore_empty_vault"))
+            return
+        if row.get("invalid"):
+            self._set_status(self._view_word_text(row.get("reason") or ""))
+            return
+        self._running_table_name = row["name"]
+        self._start_worker("view_run", self._vault,
+                           name=row["name"], lang=self.lang,
+                           job_key="tables_run")
+
+    def _fill_view_run(self, run):
+        """The run's own table (the headings and the rows are the
+        engine's answer verbatim; the caption names the table and its
+        uncapped row count; the truncation rides its own line)."""
+        table = self.explore_table_result
+        table.setRowCount(0)
+        table.clearSpans()
+        if run.get("error") is not None:
+            self.explore_table_caption.setText(
+                self._view_word_text(run["error"]))
+            self.explore_table_truncated_label.setVisible(False)
+            return
+        columns = run.get("columns") or []
+        table.setColumnCount(len(columns))
+        table.setHorizontalHeaderLabels(
+            [str(column["label"]) for column in columns])
+        rows = run.get("rows") or []
+        table.setRowCount(len(rows))
+        for r, row in enumerate(rows):
+            for c, text in enumerate([str(cell) for cell in row["cells"]]):
+                item = QTableWidgetItem(text)
+                item.setFlags(item.flags()
+                              & ~Qt.ItemFlag.ItemIsEditable)
+                table.setItem(r, c, item)
+            table.item(r, 0).setData(Qt.ItemDataRole.UserRole,
+                                     row["path"])
+        totals = run.get("totals") or {}
+        self.explore_table_caption.setText(self._(
+            "explore_table_caption", name=self._running_table_name or "",
+            count=int(totals.get("notes") or 0)))
+        self.explore_table_truncated_label.setVisible(
+            bool(totals.get("truncated")))
+
+    def _on_result_open(self, item, _column):
+        """The table row's double-click opens the note (the path the
+        row carries)."""
+        path = item.data(Qt.ItemDataRole.UserRole)
+        if path and self._vault is not None:
+            self.open_note_requested.emit(str(self._vault), path, 1)
+
+    def _valid_search_rows(self):
+        """The saved searches one dialog offers as the source (the ones
+        that run; a refusing search names its reason in the searches'
+        own listing)."""
+        return [row for row in (self._search_listing or {}).get("rows")
+                or [] if not row.get("invalid")]
+
+    def _save_table_with_preview(self, action, original_name, name,
+                                 columns, search, where, sort,
+                                 description):
+        """The confirm-then-write flow one save rides: the same name
+        asks for the replacement (the engine's own dry run names the
+        change), the dry run's counts show in one line, then the write
+        runs on the background lane."""
+        preview = views_model.view_save_preview(
+            self._vault, name, columns, search=search, where=where,
+            sort=sort, description=description)
+        if preview.get("error") is not None:
+            self._set_status(self._view_word_text(preview["error"]))
+            return
+        totals = preview.get("totals") or {}
+        if int(totals.get("changed") or 0):
+            answer = QMessageBox.question(
+                self, self._("explore_table_edit_caption"),
+                self._("explore_table_replace_confirm"),
+                QMessageBox.StandardButton.Yes
+                | QMessageBox.StandardButton.No)
+            if answer != QMessageBox.StandardButton.Yes:
+                return
+        line = self._("explore_search_save_preview",
+                      added=int(totals.get("added") or 0),
+                      changed=int(totals.get("changed") or 0),
+                      removed=int(totals.get("removed") or 0))
+
+        def write():
+            if name != original_name:
+                views_model.view_rename_exec(self._vault,
+                                             original_name, name)
+            return views_model.view_save_exec(
+                self._vault, name, columns, search=search, where=where,
+                sort=sort, description=description)
+
+        self._pending_table_action = action
+        self._pending_table_line = line
+        self._start_worker("view_write", self._vault, write=write,
+                           job_key="tables_write")
+
+    def _open_new_table_dialog(self):
+        """The tables tab's own new table (the editor dialog opens
+        empty with the name column; the save rides the same preview
+        flow)."""
+        if self._vault is None:
+            self._set_status(self._("explore_empty_vault"))
+            return
+        dialog = _ViewEditDialog(
+            self._vault, self._valid_search_rows(),
+            views_model.column_choices(self._inventory),
+            None, self.lang, self._, self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        name = dialog.name_text()
+        if not name:
+            self._set_status(self._("explore_search_empty_name"))
+            return
+        self._save_table_with_preview(
+            "view_save", name, name, dialog.columns(), dialog.search(),
+            dialog.where(), dialog.sort(),
+            dialog.description_text() or None)
+
+    def _open_edit_table_dialog(self):
+        """The picked table's editor: the name rides rename_view, the
+        rest save_view (the request's own split)."""
+        if self._vault is None:
+            self._set_status(self._("explore_empty_vault"))
+            return
+        row = self._selected_table_row()
+        if not row:
+            self._set_status(self._("explore_table_pick"))
+            return
+        dialog = _ViewEditDialog(
+            self._vault, self._valid_search_rows(),
+            views_model.column_choices(self._inventory),
+            row, self.lang, self._, self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        name = dialog.name_text()
+        if not name:
+            self._set_status(self._("explore_search_empty_name"))
+            return
+        self._save_table_with_preview(
+            "view_edit", row["name"], name, dialog.columns(),
+            dialog.search(), dialog.where(), dialog.sort(),
+            dialog.description_text() or None)
+
+    def _make_table_from_search(self):
+        """The searches tab's own entry: the picked search's new table
+        (the suggested name rides the screen's own template, the
+        columns start at the name column)."""
+        if self._vault is None:
+            self._set_status(self._("explore_empty_vault"))
+            return
+        row = self._selected_search_row()
+        if not row:
+            self._set_status(self._("explore_search_pick"))
+            return
+        suggested = views_model.table_name_from_search(
+            row["name"], self._("explore_table_default_name"))
+        dialog = _ViewEditDialog(
+            self._vault, self._valid_search_rows(),
+            views_model.column_choices(self._inventory),
+            {"name": suggested, "search": row["name"], "where": [],
+             "columns": ["name"], "sort": None, "description": None},
+            self.lang, self._, self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        name = dialog.name_text()
+        if not name:
+            self._set_status(self._("explore_search_empty_name"))
+            return
+        self._save_table_with_preview(
+            "view_save", name, name, dialog.columns(), dialog.search(),
+            dialog.where(), dialog.sort(),
+            dialog.description_text() or None)
+
+    def _remove_selected_table(self):
+        """The picked table's removal (the confirm names the no-undo
+        rule; the definition file only)."""
+        if self._vault is None:
+            self._set_status(self._("explore_empty_vault"))
+            return
+        row = self._selected_table_row()
+        if not row:
+            self._set_status(self._("explore_table_pick"))
+            return
+        name = row["name"]
+        answer = QMessageBox.question(
+            self, self._("explore_table_remove"),
+            self._("explore_table_remove_confirm"),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+
+        def write():
+            return views_model.view_remove_exec(self._vault, name)
+
+        self._pending_table_action = "view_remove"
+        self._pending_table_line = None
+        self._start_worker("view_write", self._vault, write=write,
+                           job_key="tables_write")
+
+    def _open_export_dialog(self, view_name=None, path_text=""):
+        """The picked table's export (the format and the destination;
+        the engine's own refusals come back through the page's flow -
+        nothing is overwritten)."""
+        if self._vault is None:
+            self._set_status(self._("explore_empty_vault"))
+            return
+        row = self._selected_table_row()
+        name = view_name or (row or {}).get("name")
+        if not name:
+            self._set_status(self._("explore_table_pick"))
+            return
+        dialog = _ViewExportDialog(name, self.lang, self._, self,
+                                   path_text=path_text)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        fmt, out_path = dialog.values()
+        if not fmt or not out_path:
+            self._set_status(self._("explore_table_pick"))
+            return
+        self._exporting_table_name = name
+        self._start_worker("view_export", self._vault, name=name,
+                           fmt=fmt, out_path=out_path, lang=self.lang,
+                           job_key="tables_export")
+
+    def _record_table_action(self, action, result):
+        """One table write's history row: the action word and the
+        counts only - the table's name, its columns, its conditions and
+        its description never reach the row."""
+        if self._storage is None:
+            return
+        try:
+            self._storage.record_property_run({
+                "ts_utc": datetime.now(timezone.utc).isoformat(
+                    timespec="seconds"),
+                "vault": str(self._vault),
+                **views_model.view_history_record(action, result),
             })
         except Exception:
             pass
@@ -13486,6 +14291,16 @@ class ExploreNotesPage(QScrollArea):
         self.explore_searches_table.setRowCount(0)
         self.explore_search_result_caption.setText("")
         self.explore_search_results_list.clear()
+        # 2.44.0: the tables' listing resets with the vault (the same
+        # queued restart)
+        self._tables_listing = None
+        self._running_table_name = None
+        self._exporting_table_name = None
+        self.explore_tables_table.setRowCount(0)
+        self.explore_table_caption.setText("")
+        self.explore_table_truncated_label.setVisible(False)
+        self.explore_table_result.setRowCount(0)
+        self.explore_table_result.setColumnCount(0)
         self.explore_values_caption.setText("")
         self.explore_values_table.setRowCount(0)
         self.explore_keys_table.setRowCount(0)
@@ -13585,6 +14400,10 @@ class ExploreNotesPage(QScrollArea):
             if self.explore_targets_search_radio.isChecked():
                 self._fill_bulk_search_combo()
             self._set_status("")
+            # 2.44.0: the tables' listing rides the same chain (the
+            # searches' own state decides the views' counts; the lanes
+            # run one at a time)
+            QTimer.singleShot(0, self._run_tables)
         elif job == "search_run":
             run = result["search_run"]
             if job_key == "bulk_targets":
@@ -13635,6 +14454,57 @@ class ExploreNotesPage(QScrollArea):
             # the same queue post the observe's finish rides (the
             # write's own thread is still quitting)
             QTimer.singleShot(0, self._run_searches)
+        elif job == "tables":
+            # 2.44.0: the note tables' listing (a broken definition
+            # file reads back the engine's error word - the rest of
+            # the page stays alive)
+            self._tables_listing = result["tables"]
+            self._fill_tables_table()
+            self._set_status("")
+        elif job == "view_run":
+            self._fill_view_run(result["view_run"])
+        elif job == "view_write":
+            # 2.44.0: the executed write the dialogs confirmed (the
+            # history row carries the counts only)
+            write = result["view_write"]
+            action = self._pending_table_action or "view_save"
+            line = self._pending_table_line
+            if write.get("error") is not None:
+                self._set_status(self._view_word_text(write["error"]))
+                return
+            if write.get("action") != "executed":
+                blocked = write.get("blocked") or []
+                word = str((blocked[0] or {}).get("word") or "") \
+                    if blocked else str(write.get("action") or "")
+                if word:
+                    self._set_status(self._view_word_text(word))
+                return
+            self._record_table_action(action, write)
+            status = self._("explore_table_saved") if action == \
+                "view_save" else self._("explore_table_renamed") \
+                if action == "view_edit" else \
+                self._("explore_table_removed")
+            if line:
+                self._set_status(line + "  " + status)
+            else:
+                self._set_status(status)
+            # the same queue post the observe's finish rides (the
+            # write's own thread is still quitting)
+            QTimer.singleShot(0, self._run_tables)
+        elif job == "view_export":
+            # 2.44.0: the executed export (the success line counts the
+            # rows; a refusal names the engine's word and brings the
+            # dialog back for the destination - nothing is overwritten)
+            exported = result["view_export"]
+            name = self._exporting_table_name or ""
+            if exported.get("error") is not None:
+                self._set_status(self._view_word_text(exported["error"]))
+                QTimer.singleShot(0, lambda: self._open_export_dialog(
+                    view_name=name))
+                return
+            count = int((exported.get("totals") or {}).get("rows") or 0)
+            self._set_status(self._("explore_table_exported",
+                                    count=count))
         elif job == "find":
             find = result["find"]
             if find is None:

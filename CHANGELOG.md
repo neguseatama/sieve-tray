@@ -1,5 +1,38 @@
 # Changelog
 
+## [2.44.0] - 2026-12-25
+
+### Added
+- The Explore notes screen carries the note tables: the fifth tab
+  lists the vault's saved tables with their row and column counts in
+  the definition file's own order, a table whose conditions refuse
+  names its reason's word in the row-count column, and the picked
+  table lands below with the engine's own headings and rows - the
+  caption names the table and its row count, a table over 5000 rows
+  says so on one line, and a double-click opens the note.
+- The tables are made and edited in one dialog: the name, the
+  description, the source search (all notes or one saved search), the
+  conditions (one predicate per line, the saved searches' own check),
+  the columns (the closed five and the vault's property columns,
+  added from the choices and ordered with up, down and out) and the
+  sort (none, or one column with its order).  The engine's own checks
+  run while the typing pauses and keep the save off while a defect
+  shows; the dry run's adds, changes and removes show before the
+  write, a same-name save asks for the replacement, and the searches
+  tab's Make a table entry starts from the picked search.
+- The tables export through the engine's CSV, Markdown and HTML
+  lanes: the suggested file name is the table's name with the
+  reserved file-name characters replaced, a refused destination names
+  the engine's own word and brings the dialog back (nothing is
+  overwritten), and the success line counts the rows.  The notes
+  page's diagnose carries the note tables' check (the tables that do
+  not run and the ones that match nothing, the findings carry the
+  table's name and number), the help page answers the table questions
+  from the chapter, and the history rows carry the action word and
+  the counts only (the new actions are `view_save`, `view_edit`,
+  `view_remove` and `view_rename`; the tables' kind names read
+  読めない表 and 0 件の表 on the Japanese screen).
+
 ## [2.43.1] - 2026-12-25
 
 ### Fixed

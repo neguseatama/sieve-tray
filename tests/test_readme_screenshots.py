@@ -40,7 +40,10 @@ EXPECTED = {SHOTS + f"{key}-{lang}.png"
                         "editor-diagram",
                         # 2.43.0: the saved searches' tab over the
                         # four fictional searches
-                        "explore-searches-page")
+                        "explore-searches-page",
+                        # 2.44.0: the note tables' tab over the three
+                        # fictional tables
+                        "explore-tables-page")
             for lang in ("ja", "en")}
 
 # one image may weigh at most this much (a README page stays light)

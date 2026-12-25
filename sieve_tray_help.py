@@ -159,6 +159,17 @@ HELP_INTENTS = (
     {"id": "rerun_a_search", "page": "explore_notes",
      "ja": "同じ条件でまた探したい",
      "en": "saved searches"},
+    # 2.44.0 (the note tables; the cards point at the explore screen -
+    # the fifth tab answers the searches)
+    {"id": "make_note_table", "page": "explore_notes",
+     "ja": "ノートを表にしたい",
+     "en": "Make a table of the notes"},
+    {"id": "list_note_properties", "page": "explore_notes",
+     "ja": "プロパティを一覧にしたい",
+     "en": "List the properties in one table"},
+    {"id": "export_a_table", "page": "explore_notes",
+     "ja": "CSVに書き出したい",
+     "en": "Export notes to CSV"},
 )
 
 # the section head of the manual's chapters: the ``##`` lines carry

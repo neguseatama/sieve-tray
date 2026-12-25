@@ -2547,6 +2547,93 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "explore_bulk_action_search_edit": "Edit a search",
         "explore_bulk_action_search_remove": "Remove a search",
         "explore_bulk_action_search_rename": "Rename a search",
+        # the 2.44.0 note tables (the engine 0.33.0's own view lanes)
+        "explore_tables_tab": "Note tables",
+        "explore_table_col_name": "Name",
+        "explore_table_col_rows": "Rows",
+        "explore_table_col_columns": "Columns",
+        "explore_table_col_description": "Description",
+        "explore_table_new": "New table",
+        "explore_table_edit": "Edit",
+        "explore_table_remove": "Remove",
+        "explore_table_export": "Export...",
+        "explore_table_reload": "Reload",
+        "explore_table_caption": "Table: {name} ({count} rows)",
+        "explore_table_truncated": "Over 5000 rows; the table "
+                                   "carries the first 5000.",
+        "explore_table_broken": "The definition file does not read: "
+                                "{word}",
+        "explore_table_broken_at": "The definition file does not read: "
+                                   "{word} (table {view})",
+        "explore_table_pick": "Pick a table.",
+        "explore_table_edit_caption": "Edit the table",
+        "explore_table_name_label": "Name",
+        "explore_table_description_label": "Description (up to 200 "
+                                           "characters)",
+        "explore_table_source_label": "Source search",
+        "explore_table_source_none": "All notes",
+        "explore_table_columns_label": "Columns",
+        "explore_table_column_add": "Add",
+        "explore_table_column_up": "Up",
+        "explore_table_column_down": "Down",
+        "explore_table_column_out": "Out",
+        "explore_table_sort_label": "Sort",
+        "explore_table_sort_none": "None",
+        "explore_table_sort_asc": "Ascending",
+        "explore_table_sort_desc": "Descending",
+        "explore_table_replace_confirm": "A table of this name exists. "
+                                         "Replace it?",
+        "explore_table_saved": "Saved.",
+        "explore_table_renamed": "Renamed.",
+        "explore_table_removed": "Removed.",
+        "explore_table_remove_confirm": "Remove this table? No undo "
+                                        "record is kept. Saving the "
+                                        "same content again brings it "
+                                        "back.",
+        "explore_table_export_caption": "Export the table",
+        "explore_table_format_label": "Format",
+        "explore_table_path_label": "Save to",
+        "explore_table_browse": "Browse...",
+        "explore_table_exported": "Exported {count} rows.",
+        "explore_search_to_table": "Make a table",
+        "explore_table_default_name": "{name} table",
+        # the engine 0.33.0 view words (the listing's cells and the
+        # dialogs read the engine's own VIEW_ERROR_WORDS)
+        "view_error_bad_json": "The definition file does not read "
+                               "(bad_json)",
+        "view_error_bad_schema": "The definition file's shape is not "
+                                 "right (bad_schema)",
+        "view_error_bad_name": "The name's spelling is not right "
+                               "(bad_name)",
+        "view_error_duplicate_name": "The same name twice "
+                                     "(duplicate_name)",
+        "view_error_bad_columns": "The columns' shape is not right "
+                                  "(bad_columns)",
+        "view_error_bad_column": "A column does not read (bad_column)",
+        "view_error_bad_sort": "The sort does not read (bad_sort)",
+        "view_error_bad_where": "The conditions' shape is not right "
+                                "(bad_where)",
+        "view_error_bad_predicate": "The condition does not read "
+                                    "(bad_predicate)",
+        "view_error_unknown_search": "A search of this name is not "
+                                     "saved (unknown_search)",
+        "view_error_too_many": "Over the limit (too_many)",
+        "view_error_name_not_found": "No table of this name "
+                                     "(name_not_found)",
+        # the engine 0.33.0 view column forms (the dialogs read the
+        # engine's own VIEW_COLUMN_FORMS; a property column names the
+        # key with the screen's own template)
+        "view_column_name": "Name",
+        "view_column_path": "Path",
+        "view_column_tags": "Tags",
+        "view_column_links_out": "Links out",
+        "view_column_links_in": "Links in",
+        "view_column_property": "Property: {name}",
+        "notes_check_views": "Note tables",
+        "notes_check_views_tooltip": "Adds the note tables' own "
+                                     "defects and the zero-match "
+                                     "tables to the diagnose counts "
+                                     "and findings.",
         "explore_def_edit": "Edit definitions...",
         "explore_def_caption": "Key definitions",
         "explore_def_col_key": "Key",
@@ -3493,8 +3580,8 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "notes_kind_property_key_variant": "プロパティキーの表記ゆれ (property_key_variant)",
         "notes_kind_search_invalid": "読めない検索 (search_invalid)",
         "notes_kind_search_empty": "0 件の検索 (search_empty)",
-        "notes_kind_view_invalid": "読めないビュー (view_invalid)",
-        "notes_kind_view_empty": "0 件のビュー (view_empty)",
+        "notes_kind_view_invalid": "読めない表 (view_invalid)",
+        "notes_kind_view_empty": "0 件の表 (view_empty)",
         "search_error_bad_json": "定義ファイルが読めない (bad_json)",
         "search_error_bad_schema": "定義ファイルの書式が違う (bad_schema)",
         "search_error_bad_name": "名前の書き方が違う (bad_name)",
@@ -5101,6 +5188,81 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "explore_bulk_action_search_edit": "保存した検索を編集",
         "explore_bulk_action_search_remove": "保存した検索を削除",
         "explore_bulk_action_search_rename": "保存した検索の名前を変更",
+        # the 2.44.0 note tables (the engine 0.33.0's own view lanes)
+        "explore_tables_tab": "ノートの表",
+        "explore_table_col_name": "名前",
+        "explore_table_col_rows": "行数",
+        "explore_table_col_columns": "列",
+        "explore_table_col_description": "説明",
+        "explore_table_new": "新しい表",
+        "explore_table_edit": "編集",
+        "explore_table_remove": "削除",
+        "explore_table_export": "書き出す...",
+        "explore_table_reload": "再読み込み",
+        "explore_table_caption": "表：{name}（{count} 行）",
+        "explore_table_truncated": "行が 5000 を超えています。"
+                                   "先頭の 5000 行を出します。",
+        "explore_table_broken": "定義ファイルが読めません：{word}",
+        "explore_table_broken_at": "定義ファイルが読めません：{word}"
+                                   "（表 {view}）",
+        "explore_table_pick": "表を選んでください。",
+        "explore_table_edit_caption": "表を編集",
+        "explore_table_name_label": "名前",
+        "explore_table_description_label": "説明（200 文字まで）",
+        "explore_table_source_label": "元になる検索",
+        "explore_table_source_none": "すべてのノート",
+        "explore_table_columns_label": "列",
+        "explore_table_column_add": "足す",
+        "explore_table_column_up": "上へ",
+        "explore_table_column_down": "下へ",
+        "explore_table_column_out": "外す",
+        "explore_table_sort_label": "並び順",
+        "explore_table_sort_none": "なし",
+        "explore_table_sort_asc": "昇順",
+        "explore_table_sort_desc": "降順",
+        "explore_table_replace_confirm": "同じ名前の表があります。"
+                                         "置き換えますか？",
+        "explore_table_saved": "保存しました。",
+        "explore_table_renamed": "名前を変更しました。",
+        "explore_table_removed": "削除しました。",
+        "explore_table_remove_confirm": "この表を削除しますか？"
+                                        "取り消しの記録は作りません。"
+                                        "同じ内容で保存し直せば"
+                                        "元に戻ります。",
+        "explore_table_export_caption": "表を書き出す",
+        "explore_table_format_label": "形式",
+        "explore_table_path_label": "保存先",
+        "explore_table_browse": "選ぶ...",
+        "explore_table_exported": "{count} 行を書き出しました。",
+        "explore_search_to_table": "表にする...",
+        "explore_table_default_name": "{name}の表",
+        # the engine 0.33.0 view words (the listing's cells and the
+        # dialogs read the engine's own VIEW_ERROR_WORDS)
+        "view_error_bad_json": "定義ファイルが読めない (bad_json)",
+        "view_error_bad_schema": "定義ファイルの書式が違う (bad_schema)",
+        "view_error_bad_name": "名前の書き方が違う (bad_name)",
+        "view_error_duplicate_name": "同じ名前が重複 (duplicate_name)",
+        "view_error_bad_columns": "列の形が違う (bad_columns)",
+        "view_error_bad_column": "読めない列がある (bad_column)",
+        "view_error_bad_sort": "並び順が読めない (bad_sort)",
+        "view_error_bad_where": "条件の形が違う (bad_where)",
+        "view_error_bad_predicate": "条件が読めない (bad_predicate)",
+        "view_error_unknown_search": "その名前の検索はない "
+                                     "(unknown_search)",
+        "view_error_too_many": "数が上限を超える (too_many)",
+        "view_error_name_not_found": "その名前の表はない (name_not_found)",
+        # the engine 0.33.0 view column forms (the dialogs read the
+        # engine's own VIEW_COLUMN_FORMS; a property column names the
+        # key with the screen's own template)
+        "view_column_name": "名前",
+        "view_column_path": "パス",
+        "view_column_tags": "タグ",
+        "view_column_links_out": "リンク（出）",
+        "view_column_links_in": "リンク（入）",
+        "view_column_property": "プロパティ：{name}",
+        "notes_check_views": "ノートの表の点検",
+        "notes_check_views_tooltip": "診断に、ノートの表の定義の誤りと、"
+                                     "0 件の表を加えます。",
         "explore_def_edit": "定義を編集...",
         "explore_def_caption": "キーの定義",
         "explore_def_col_key": "キー",
