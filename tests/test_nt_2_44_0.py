@@ -888,7 +888,7 @@ def test_nt_t24_the_wheel_carries_the_note_tables(nt_wheel_path):
         meta_name = [n for n in names
                      if n.endswith(".dist-info/METADATA")][0]
         meta = z.read(meta_name).decode("utf-8")
-    assert "sieve-notes>=0.34.0" in meta
+    assert "sieve-notes>=0.35.0" in meta
 
 
 def test_nt_t25_the_installed_wheel_answers_the_values(tmp_path,

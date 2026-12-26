@@ -224,15 +224,16 @@ def test_no_t01_sidebar_structure(tmp_path):
         assert page is win.notes_page
         assert isinstance(page, gui.NotesPage)
         assert "notes" in win._page_keys
-        # the six tabs, by key-suffixed i18n titles (no row numbers;
-        # 2.12.0 adds the tasks tab)
+        # the seven tabs, by key-suffixed i18n titles (no row numbers;
+        # 2.12.0 adds the tasks tab, 2.45.0 adds the canvas tab)
         tabs = page.notes_tabs
-        assert tabs.count() == 6
+        assert tabs.count() == 7
         titles = [tabs.tabText(i) for i in range(tabs.count())]
         assert titles == [tr(win.lang, k) for k in
                           ("notes_overview_tab", "notes_findings_tab",
                            "notes_tasks_tab", "notes_graph_tab",
-                           "notes_tags_tab", "notes_plan_tab")]
+                           "notes_tags_tab", "notes_plan_tab",
+                           "notes_canvas_tab")]
         # the new rows' names are unique per language (the NV-T13
         # lesson, focused on the two new rows)
         for lang in ("en", "ja"):
@@ -742,7 +743,7 @@ def test_no_t10_drop_and_navigation(tmp_path):
 
 def test_no_t11_release_pack():
     pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert '"sieve-notes>=0.34.0"' in pyproject
+    assert '"sieve-notes>=0.35.0"' in pyproject
     assert '"sieve_tray_notes"' in pyproject
     assert '"sieve_tray_editor"' in pyproject
     assert '"sieve_tray_rename"' in pyproject
@@ -756,12 +757,12 @@ def test_no_t11_release_pack():
     assert '"sieve_tray_attachments"' in pyproject
     registry = (REPO_ROOT / "docs" / "page-registry.md").read_text(
         encoding="utf-8")
-    assert "Sieve Tray 2.44.1" in registry
+    assert "Sieve Tray 2.45.0" in registry
     assert "38 行（ページ 32 + 見出し 6）" in registry
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert "## [2.10.0]" in changelog
     for name in ("README.md", "README.ja.md"):
-        assert "# Sieve Tray v2.44.1" in \
+        assert "# Sieve Tray v2.45.0" in \
             (REPO_ROOT / name).read_text(encoding="utf-8")
 
 

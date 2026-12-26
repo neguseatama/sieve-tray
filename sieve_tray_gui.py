@@ -132,6 +132,10 @@ import sieve_tray_export_epub as epub_model
 # SVG bytes and the export's failed-diagram rows).  The engine words
 # and the fixed note words ride the module, Tray carries no copy.
 import sieve_tray_diagrams as diagrams_model
+# 2.45.0 (the canvas lanes): the vault canvases' listing rows, the one
+# canvas's preview payload and the embed figures.  The engine words
+# ride the engine's own returns and constants - Tray carries no copy.
+import sieve_tray_canvases as canvases_model
 # v2.15.0 (the math render and the table of contents): the two
 # checkboxes' engine arguments, the math count rows and the browser
 # check folder.  The reason words ride the engine's own constant.
@@ -937,10 +941,11 @@ class NotesWorker(QObject):
     def __init__(self, vault: Path, job: str, *, include_hidden_dirs=False,
                  view="links", fmt="svg", rules_text=None, order=None,
                  checks=(), require_keys=(), aliases=False, searches=False,
-                 views=False):
+                 views=False, canvas_rel=None, canvas_lang="ja"):
         super().__init__()
         self.vault = vault
-        self.job = job                # "observe" | "graph" | "plan"
+        self.job = job                # "observe" | "graph" | "plan" |
+        #                 "canvases" | "canvas"
         self.include_hidden_dirs = include_hidden_dirs
         self.view = view
         self.fmt = fmt
@@ -957,6 +962,11 @@ class NotesWorker(QObject):
         # 2.44.0: the note tables' diagnose rides the page's own
         # checkbox (one item - the engine's own views lane)
         self.views = bool(views)
+        # 2.45.0: the canvas tab's own jobs - the vault's listing and
+        # the picked row's own read + render (the pure layer's lanes;
+        # nothing here writes to disk)
+        self.canvas_rel = canvas_rel
+        self.canvas_lang = canvas_lang
 
     def run(self):
         try:
@@ -1023,6 +1033,13 @@ class NotesWorker(QObject):
                         order=self.order,
                         include_hidden_dirs=self.include_hidden_dirs)
                 self.finished.emit(("plan", result))
+            elif self.job == "canvases":
+                result = canvases_model.canvas_listing(self.vault)
+                self.finished.emit(("canvases", result))
+            elif self.job == "canvas":
+                detail = canvases_model.canvas_detail(
+                    self.vault, self.canvas_rel, lang=self.canvas_lang)
+                self.finished.emit(("canvas", detail))
             else:
                 raise ValueError(f"unknown notes job: {self.job}")
         except Exception as e:
@@ -4108,7 +4125,7 @@ class NotesPage(QScrollArea):
         self.notes_progress.setVisible(False)
         layout.addWidget(self.notes_progress)
 
-        # -- the six tabs (2.12.0 adds タスク)
+        # -- the seven tabs (2.12.0 adds タスク, 2.45.0 adds キャンバス)
         self.notes_tabs = QTabWidget()
         layout.addWidget(self.notes_tabs, stretch=1)
         self._build_overview_tab()
@@ -4117,6 +4134,7 @@ class NotesPage(QScrollArea):
         self._build_graph_tab()
         self._build_tags_tab()
         self._build_plan_tab()
+        self._build_canvas_tab()
 
         self._notes_thread: QThread | None = None
         self._notes_worker: NotesWorker | None = None
@@ -4436,6 +4454,63 @@ class NotesPage(QScrollArea):
         self.notes_plan_order_results.setVisible(False)
         self.notes_tabs.addTab(plan, self._("notes_plan_tab"))
 
+    def _build_canvas_tab(self) -> None:
+        """The キャンバス tab (2.45.0): the vault's `.canvas` listing
+        (the engine's own canvases lane, the walk's own order) and the
+        picked row's own SVG preview (the engine's own render, the
+        colors the existing preview rides - the svg keeps the
+        `currentColor` words for the detail's own color pass).  Opening
+        a row reads and draws read-only - the original bytes never
+        change."""
+        canvas = QWidget()
+        canvas_layout = QVBoxLayout(canvas)
+        run_row = QHBoxLayout()
+        self.notes_canvas_run_button = QPushButton(
+            self._("notes_canvas_run"))
+        icons.attach(self.notes_canvas_run_button, "run")
+        self.notes_canvas_run_button.setToolTip(
+            self._("notes_canvas_run_tooltip"))
+        self.notes_canvas_run_button.clicked.connect(self.run_canvases)
+        run_row.addWidget(self.notes_canvas_run_button)
+        self.notes_canvas_status = QLabel("")
+        run_row.addWidget(self.notes_canvas_status, stretch=1)
+        canvas_layout.addLayout(run_row)
+
+        self.notes_canvas_table = QTableWidget(0, 6)
+        self.notes_canvas_table.setHorizontalHeaderLabels([
+            self._("notes_canvas_col_path"),
+            self._("notes_canvas_col_nodes"),
+            self._("notes_canvas_col_edges"),
+            self._("notes_canvas_col_files"),
+            self._("notes_canvas_col_missing"),
+            self._("notes_canvas_col_status")])
+        self.notes_canvas_table.horizontalHeader().setSectionResizeMode(
+            QHeaderView.ResizeToContents)
+        self.notes_canvas_table.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.notes_canvas_table.setSelectionBehavior(
+            QTableWidget.SelectRows)
+        canvas_layout.addWidget(self.notes_canvas_table, stretch=2)
+
+        self.notes_canvas_detail_label = QLabel("")
+        self.notes_canvas_detail_label.setWordWrap(True)
+        canvas_layout.addWidget(self.notes_canvas_detail_label)
+        self.notes_canvas_stack = QStackedWidget()
+        self.notes_canvas_placeholder = QLabel(
+            self._("notes_canvas_placeholder"))
+        self.notes_canvas_placeholder.setAlignment(
+            Qt.AlignmentFlag.AlignCenter)
+        self.notes_canvas_placeholder.setForegroundRole(
+            QPalette.ColorRole.PlaceholderText)
+        self.notes_canvas_svg = QSvgWidget()
+        self.notes_canvas_stack.addWidget(self.notes_canvas_placeholder)
+        self.notes_canvas_stack.addWidget(self.notes_canvas_svg)
+        self.notes_canvas_stack.setCurrentWidget(
+            self.notes_canvas_placeholder)
+        canvas_layout.addWidget(self.notes_canvas_stack, stretch=1)
+        self.notes_canvas_table.itemDoubleClicked.connect(
+            self._on_canvas_open)
+        self.notes_tabs.addTab(canvas, self._("notes_canvas_tab"))
+
     # ------------------------------------------------------------------
     # the folder picker + the runs (outside the UI thread, the Cohort
     # page's pattern)
@@ -4514,6 +4589,7 @@ class NotesPage(QScrollArea):
         self.notes_run_button.setEnabled(not running)
         self.notes_draw_button.setEnabled(not running)
         self.notes_plan_run_button.setEnabled(not running)
+        self.notes_canvas_run_button.setEnabled(not running)
         self.notes_progress.setVisible(running)
 
     def run_observe(self):
@@ -4571,6 +4647,14 @@ class NotesPage(QScrollArea):
             include_hidden_dirs=self.notes_hidden_cb.isChecked(),
             rules_text=rules_text, order=order))
 
+    def run_canvases(self):
+        """The キャンバス tab's run (2.45.0): the vault's own listing
+        (the engine's canvases lane on the worker thread)."""
+        vault = self.notes_input_edit.text()
+        if not vault:
+            return
+        self._start_notes_worker(NotesWorker(Path(vault), "canvases"))
+
     def _on_notes_progress(self, step: str):
         # the engine's own command words, as-is
         self.notes_status_label.setText(step)
@@ -4589,6 +4673,10 @@ class NotesPage(QScrollArea):
             self._fill_graph(result)
         elif job == "plan":
             self._fill_plan(result)
+        elif job == "canvases":
+            self._fill_canvases(result)
+        elif job == "canvas":
+            self._fill_canvas_detail(result)
 
     # ------------------------------------------------------------------
     # the fills (every value a verbatim piece of the engine's return)
@@ -4746,6 +4834,87 @@ class NotesPage(QScrollArea):
         # the engine's output string, byte for byte
         Path(path).write_bytes(
             self._notes_graph_output_text.encode("utf-8"))
+
+    def _fill_canvases(self, result: dict):
+        """The キャンバス tab's listing (2.45.0): the rows verbatim (the
+        engine's own walk order), the status cell naming the engine's
+        own words (the diagram words' and the skipped-file words'
+        tables), the detail cleared.  A broken listing names the
+        engine's own word and keeps the table empty."""
+        self.notes_canvas_detail_label.setText("")
+        self.notes_canvas_stack.setCurrentWidget(
+            self.notes_canvas_placeholder)
+        if result.get("error") is not None:
+            self.notes_canvas_table.setRowCount(0)
+            self.notes_canvas_status.setText(str(result["error"]))
+            return
+        rows = result.get("rows") or []
+        self.notes_canvas_table.setRowCount(len(rows))
+        for r, row in enumerate(rows):
+            status_key = canvases_model.canvas_status_key(row.get("status"))
+            status_text = self._(status_key) if status_key \
+                else str(row.get("status") or "")
+            values = [row.get("path"), str(row.get("nodes")),
+                      str(row.get("edges")), str(row.get("files")),
+                      str(row.get("missing")), status_text]
+            for c, value in enumerate(values):
+                cell = QTableWidgetItem(str(value))
+                cell.setFlags(cell.flags()
+                              & ~Qt.ItemFlag.ItemIsEditable)
+                self.notes_canvas_table.setItem(r, c, cell)
+            if row.get("path"):
+                # the double-click reads the row's own canvas (the
+                # vault-relative path rides the row's first cell)
+                self.notes_canvas_table.item(r, 0).setData(
+                    Qt.ItemDataRole.UserRole, str(row["path"]))
+        self.notes_canvas_status.setText(
+            self._("notes_canvas_totals", count=len(rows)))
+
+    def _on_canvas_open(self, item):
+        """The キャンバス tab's row open (2.45.0): the picked row's own
+        read and render on the worker thread (the read-only page's
+        pattern) - the original bytes never change."""
+        if item is None:
+            return
+        first = self.notes_canvas_table.item(item.row(), 0)
+        rel = first.data(Qt.ItemDataRole.UserRole) if first else None
+        vault = self.notes_input_edit.text()
+        if not rel or not vault:
+            return
+        self.notes_canvas_detail_label.setText("")
+        self.notes_canvas_stack.setCurrentWidget(
+            self.notes_canvas_placeholder)
+        self._start_notes_worker(NotesWorker(
+            Path(vault), "canvas", canvas_rel=str(rel),
+            canvas_lang=getattr(self, "lang", "ja") or "ja"))
+
+    def _fill_canvas_detail(self, detail: dict):
+        """The row's own preview (2.45.0): the engine's own svg with the
+        existing preview's own color pass, the errors' and the notices'
+        own names beside it.  A read the engine refuses names the
+        engine's own word; a render that carries an error word draws no
+        svg and the names still show."""
+        if detail.get("error") is not None:
+            self.notes_canvas_stack.setCurrentWidget(
+                self.notes_canvas_placeholder)
+            self.notes_canvas_detail_label.setText(str(detail["error"]))
+            return
+        rows = canvases_model.canvas_detail_rows(
+            detail, getattr(self, "lang", "ja") or "ja")
+        self.notes_canvas_detail_label.setText(
+            " / ".join(
+                self._("notes_canvas_detail_item", name=name, piece=piece)
+                if piece else name
+                for name, piece in rows))
+        svg = detail.get("svg")
+        if not svg:
+            self.notes_canvas_stack.setCurrentWidget(
+                self.notes_canvas_placeholder)
+            return
+        colored = diagrams_model.replace_current_color(
+            svg, editor.PREVIEW_TEXT_COLORS["light"])
+        self.notes_canvas_svg.load(QByteArray(colored.encode("utf-8")))
+        self.notes_canvas_stack.setCurrentWidget(self.notes_canvas_svg)
 
     def _fill_plan(self, result: dict):
         model = notes_plan_model(result)
@@ -5021,7 +5190,7 @@ class PreviewWorker(QObject):
 
     def __init__(self, relpath, text, link_states, *, math=False,
                  footnotes=False, theme=None, lang="ja", scale=1.0,
-                 math_unicode_only=False):
+                 math_unicode_only=False, vault=None, index=None):
         super().__init__()
         self.relpath = relpath
         self.text = text
@@ -5042,17 +5211,30 @@ class PreviewWorker(QObject):
         # surface keeps the Unicode pass only (the verbatim elements
         # stay verbatim)
         self.math_unicode_only = bool(math_unicode_only)
+        # 2.45.0: the vault and the engine index the canvas embed
+        # figures read (the vault's own .canvas files, the engine's own
+        # answers); either missing keeps every embed in the file-name
+        # form
+        self.vault = vault
+        self.index = index
 
     def run(self):
         try:
             self.progress.emit("preview")
+            figures = {}
+            if self.vault is not None and self.index is not None:
+                figures = canvases_model.canvas_embed_figures(
+                    self.vault, self.index, editor.embed_names(self.text),
+                    lang=self.lang, scale=self.scale,
+                    color=editor.preview_text_color(self.theme))
             out = editor.render_preview(self.text, self.link_states,
                                         math=self.math,
                                         footnotes=self.footnotes,
                                         theme=self.theme,
                                         lang=self.lang,
                                         scale=self.scale,
-                                        math_unicode_only=self.math_unicode_only)
+                                        math_unicode_only=self.math_unicode_only,
+                                        canvas_figures=figures)
             self.finished.emit((self.relpath, self.text, out,
                                 threading.get_ident()))
         except Exception as e:
@@ -15203,6 +15385,22 @@ class EditorPage(QScrollArea):
         self._act_insert_er = add_action(
             insert_menu, "editor_menu_insert_er",
             handler=self._insert_er_block)
+        # 2.45.0: the three fences the engine 0.34.0 draws join the
+        # menu (the same one-undo insert, the screen's own language),
+        # and the vault's own canvases give the embed form
+        self._act_insert_sequence = add_action(
+            insert_menu, "editor_menu_insert_sequence",
+            handler=self._insert_sequence_block)
+        self._act_insert_mindmap = add_action(
+            insert_menu, "editor_menu_insert_mindmap",
+            handler=self._insert_mindmap_block)
+        self._act_insert_timeline = add_action(
+            insert_menu, "editor_menu_insert_timeline",
+            handler=self._insert_timeline_block)
+        insert_menu.addSeparator()
+        self._act_insert_canvas = add_action(
+            insert_menu, "editor_menu_insert_canvas",
+            handler=self._insert_canvas_embed)
 
         view_menu = menu_bar.addMenu(self._("editor_menu_view"))
         self._act_side = add_action(view_menu, "editor_menu_side_panel",
@@ -16547,6 +16745,43 @@ class EditorPage(QScrollArea):
     def _insert_er_block(self):
         self._insert_diagram_fence("er")
 
+    def _insert_sequence_block(self):
+        self._insert_diagram_fence("sequence")
+
+    def _insert_mindmap_block(self):
+        self._insert_diagram_fence("mindmap")
+
+    def _insert_timeline_block(self):
+        self._insert_diagram_fence("timeline")
+
+    def _insert_canvas_embed(self):
+        """The 挿入 menu's canvas embed (2.45.0): the vault's own
+        `.canvas` files are the only choices (the engine index's own
+        attachment listing), the picked one lands as the embed form in
+        one undo step.  No vault, or a vault without canvases, names it
+        on the status line and inserts nothing."""
+        widget = self._current_editor()
+        if widget is None:
+            return
+        if self._index is None:
+            self._set_status(self._("editor_vault_missing"))
+            return
+        choices = canvases_model.canvas_insert_choices(self._index)
+        if not choices:
+            self._set_status(self._("canvas_pick_empty"))
+            return
+        from PySide6.QtWidgets import QInputDialog
+        name, ok = QInputDialog.getItem(
+            self, self._("canvas_pick_title"),
+            self._("canvas_pick_label"), list(choices), 0, False)
+        if not ok or not name:
+            return
+        cursor = widget.textCursor()
+        cursor.beginEditBlock()
+        cursor.insertText("![[%s]]" % name)
+        cursor.endEditBlock()
+        widget.ensureCursorVisible()
+
     # -- the word completion --------------------------------------------
 
     def _trigger_word_completion(self):
@@ -16710,7 +16945,8 @@ class EditorPage(QScrollArea):
                           lang=self._lang,
                           scale=self.preview_pane.devicePixelRatioF(),
                           math_unicode_only=not
-                          self.preview_pane.renders_math()))
+                          self.preview_pane.renders_math(),
+                          vault=self._vault, index=self._index))
 
     def _start_preview_worker(self, worker):
         """One render at a time, the index thread's guard (a still

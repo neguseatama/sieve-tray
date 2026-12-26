@@ -7,12 +7,12 @@ order: 19
 
 ## What it can do
 
-The notes folder (the vault) is observed without writing a byte to the disk. Six views - Overview, Findings, Tasks, Link Graph, Tags and Tidy Plan - read the vault as it stands.
+The notes folder (the vault) is observed without writing a byte to the disk. Seven views - Overview, Findings, Tasks, Link Graph, Tags, Tidy Plan and Canvas - read the vault as it stands.
 
 ## How to use it
 
 1. Choose the vault folder (choosing a `.md` file makes its parent folder the target).
-2. Run the observation and the view tabs above switch between the six views.
+2. Run the observation and the view tabs above switch between the seven views.
 3. A double click on a Findings or a Tasks row opens that row's note in [[editor]].
 4. As needed, tick "Markdown checks", "Resolve links through aliases (aliases)", "Look for unreferenced attachments" or "Look for notes with the same content".
 
@@ -24,6 +24,7 @@ The notes folder (the vault) is observed without writing a byte to the disk. Six
 - Link Graph: how the notes' links connect.
 - Tags: the vault's tags with their counts.
 - Tidy Plan: the plan of the tidying candidates that the observation suggests.
+- Canvas: the vault's `.canvas` files with their path, nodes, edges, files, missing count and status. Opening a row draws that canvas (2.45.0). The original never changes.
 - Markdown checks: heading jumps, code fences without a language and frontmatter missing a required key join the findings.
 
 ## Tips

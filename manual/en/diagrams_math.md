@@ -12,7 +12,8 @@ preview of the **Write notes** screen turns a ` ```mermaid ` fence into
 an SVG picture through the engine's own renderer (Sieve Notes). Since
 2.42.0 the pie, the Gantt chart, the ER diagram and the state diagram
 forms and the ` ```chart ` fences (the bar, the line and the pie) draw
-as the same pictures. The
+as the same pictures. Since 2.45.0 the sequence diagram, the mind map
+and the timeline forms draw as the same pictures too. The
 text color follows the preview's own scheme (light / dark), and
 switching the scheme redraws the diagrams. The image's size follows the
 screen's scale; a diagram wider than the pane scrolls sideways (nothing
@@ -30,8 +31,9 @@ file.
 ## How to use it (writing the fences and the formulas)
 
 A diagram is the ` ```mermaid ` fence in the note. The subset carries
-six forms: the `flowchart` and the `graph`, the `pie`, the `gantt`,
-the `erDiagram` and the `stateDiagram-v2`. A chart rides the
+nine forms: the `flowchart` and the `graph`, the `pie`, the `gantt`,
+the `erDiagram`, the `stateDiagram-v2`, the `sequenceDiagram`, the
+`mindmap` and the `timeline`. A chart rides the
 ` ```chart ` fence (the `type` is one of `bar`, `line` and `pie`; the
 `labels` and the `values` lines pair up). A shape outside the subset draws
 as a square, a line outside the subset draws as a solid arrow, and a
@@ -39,11 +41,19 @@ group (subgraph) draws without its frame. The color, shape, click and
 directive settings stay unused. The keys outside the subset stay
 unused (the note line names them).
 
-The insert menu carries five fences (2.41.0's "Diagram (flowchart)"
+A paragraph that carries nothing but one `![[name.canvas]]` embed draws
+that canvas's figure in the preview (2.45.0; only a `.canvas` of the
+vault draws, an embed inside a longer paragraph keeps the file-name
+form).
+
+The insert menu carries eight fences (2.41.0's "Diagram (flowchart)"
 plus 2.42.0's "State diagram", "Chart", "Gantt chart" and "ER
-diagram"). Each places its fence at the caret in one undo step, the
+diagram", plus 2.45.0's "Sequence diagram", "Mind map" and
+"Timeline"). Each places its fence at the caret in one undo step, the
 screen's own language inside (the English screen carries `Draft`,
-`Count`, `Jan`, and friends).
+`Count`, `Jan`, and friends). The same menu's "Canvas embed" picks one
+of the vault's `.canvas` files and places the `![[name.canvas]]` line
+(2.45.0; only the vault's own `.canvas` files are the choices).
 
 The save line under a figure ("Save the SVG") writes that figure's SVG
 where you pick (an existing file asks before the overwrite).
@@ -96,5 +106,5 @@ and no diagram code.
 - The screen words and the engine words' correspondence table rides
   `docs/diagrams-and-math.md`.
 - The subset is the engine's own closed vocabulary; the diagram types
-  outside it (the sequence and the class diagrams, and friends) join
+  outside it (the class diagram, and friends) join
   when the engine carries them.

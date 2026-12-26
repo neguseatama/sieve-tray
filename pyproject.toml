@@ -271,7 +271,19 @@ requires-python = ">=3.10"
 # engine's error word for the broken file, the file node's id for the
 # missing file), and the searches', the diagrams', the views' and the
 # tables' measured values reproduce unchanged on both wheels.
-dependencies = ["sieve-lens[pdf,html-css-full]>=0.26.0", "sieve-scope>=1.5.0", "sieve-referee>=1.7.0", "sieve-notes>=0.34.0", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"]
+# v2.45.0 (the canvas lanes): the floor moves to the published
+# 0.35.0 - the release the canvas lanes read (the vault's listing
+# `list_canvases`, the one canvas's read through `open_note` and its
+# draw `render_canvas`, the vault canvases the attachment listing
+# carries for the embed resolution, and the four diagram families'
+# word tuples the completeness test names).  Measured in a fresh venv
+# against the PyPI 0.35.0 wheel: the sample canvas's listing row
+# (nodes=3 edges=1 files=2 missing=1 status=ok), the 576.0x276.0 svg,
+# the one file_missing notice, the three clean insert bodies in both
+# languages and the embed figure's own pixels reproduce on the
+# engine's own functions.  Keeping the 0.34 floor would pin two
+# engine behaviors at once, so the floor follows the suite.
+dependencies = ["sieve-lens[pdf,html-css-full]>=0.26.0", "sieve-scope>=1.5.0", "sieve-referee>=1.7.0", "sieve-notes>=0.35.0", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -336,7 +348,10 @@ packages = ["sieve_crowd", "sieve_order", "samples", "manual"]
 # sieve_tray_views joins py-modules for 2.44.0 (the note tables): the
 # pure layer calls the Sieve Notes view lanes, so the wheel carries
 # the module with the engine floor it needs.
-py-modules = ["sieve_tray", "sieve_tray_gui", "sieve_tray_viewer", "sieve_tray_storage", "sieve_tray_i18n", "sieve_tray_notes", "sieve_tray_pack", "sieve_tray_rename", "sieve_tray_editor", "sieve_tray_convert", "sieve_tray_export_site", "sieve_tray_export_slides", "sieve_tray_export_epub", "sieve_tray_export_html", "sieve_tray_attachments", "sieve_tray_selection", "sieve_tray_probe", "sieve_tray_pdf", "sieve_tray_scratch", "sieve_tray_ocr", "sieve_tray_manual", "sieve_tray_icons", "sieve_tray_help", "sieve_tray_compare", "sieve_tray_properties", "sieve_tray_diagrams", "sieve_tray_views", "sieve_redact", "sieve_canon"]
+# sieve_tray_canvases joins py-modules for 2.45.0 (the canvas lanes):
+# the pure layer calls the Sieve Notes canvas lanes, so the wheel
+# carries the module with the engine floor it needs.
+py-modules = ["sieve_tray", "sieve_tray_gui", "sieve_tray_viewer", "sieve_tray_storage", "sieve_tray_i18n", "sieve_tray_notes", "sieve_tray_pack", "sieve_tray_rename", "sieve_tray_editor", "sieve_tray_convert", "sieve_tray_export_site", "sieve_tray_export_slides", "sieve_tray_export_epub", "sieve_tray_export_html", "sieve_tray_attachments", "sieve_tray_selection", "sieve_tray_probe", "sieve_tray_pdf", "sieve_tray_scratch", "sieve_tray_ocr", "sieve_tray_manual", "sieve_tray_icons", "sieve_tray_help", "sieve_tray_compare", "sieve_tray_properties", "sieve_tray_diagrams", "sieve_tray_views", "sieve_tray_canvases", "sieve_redact", "sieve_canon"]
 # v1.1.0: the vendored sieve_crowd may carry data files
 # (.json etc.) in a future vendor update (v1.2.0). Declaring the patterns
 # now keeps such files from silently dropping out of wheels/sdists; with
