@@ -669,7 +669,7 @@ class TR2_T11_DependencyFloors(unittest.TestCase):
         # (scope 1.5.0 carries strip_base_sources, referee 1.6.0 the
         # explanation spans) - both on PyPI at the raise time.
         self.assertIn("sieve-scope>=1.5.0", deps)
-        self.assertIn("sieve-referee>=1.7.0", deps)
+        self.assertIn("sieve-referee>=1.8.0", deps)
         # v2.29.0 (the Tidy PDF page): pypdf joins with the
         # measured floor.
         self.assertIn("pypdf>=6.10.0,<8", deps)

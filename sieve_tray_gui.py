@@ -359,15 +359,16 @@ PAGE_DEFS = (
     # 2.39.0 (the Compare Versions page): the two versions line up -
     # one file or a folder each, the engine's diff lane reads both
     # shapes.  The folder drop fills the page's old-version field (the
-    # gate / cohort shape); the file lane carries TEXT_EXTS - the same
-    # extensions the engine's diff lane reads - and a matched file only
-    # opens the page (the notes ruling): the two versions are a pair,
-    # so the page fills its own fields through its own buttons and its
-    # own drop handler.
+    # gate / cohort shape); the file lane carries the compare lane's
+    # own input kinds - the text pair and the two document kinds the
+    # engine extracts - and a matched file only opens the page (the
+    # notes ruling): the two versions are a pair, so the page fills
+    # its own fields through its own buttons and its own drop handler.
     {"kind": "page", "key": "compare_versions", "icon": "compare_versions",
      "name_key": "compare_versions_tab", "tip_key": "compare_versions_tip",
      "folder_input": True, "folder_delivers": True,
-     "file_exts": TEXT_EXTS, "file_delivers": False},
+     "file_exts": frozenset(compare_model.INPUT_SUFFIXES),
+     "file_delivers": False},
     {"kind": "head", "key": "grp_tidy", "name_key": "grp_tidy_tab",
      "tip_key": "grp_tidy_tip"},
     {"kind": "page", "key": "rename", "icon": "rename", "name_key": "rename_tab",
@@ -3027,6 +3028,16 @@ class CompareVersionsPage(QScrollArea):
             "compare_versions_load_review_tooltip"))
         self.compare_load_review_button.clicked.connect(self.load_review)
         run_row.addWidget(self.compare_load_review_button)
+        # 2.46.0: the engine's own one-file HTML report, next to the
+        # JSON save (the same bytes the engine's --html-file writes)
+        self.compare_export_html_button = QPushButton(
+            self._("compare_versions_html"))
+        icons.attach(self.compare_export_html_button, "save")
+        self.compare_export_html_button.setToolTip(self._(
+            "compare_versions_html_tooltip"))
+        self.compare_export_html_button.setEnabled(False)
+        self.compare_export_html_button.clicked.connect(self.save_html)
+        run_row.addWidget(self.compare_export_html_button)
         self.compare_status_label = QLabel(
             self._("compare_versions_status_placeholder"))
         self.compare_status_label.setWordWrap(True)
@@ -3038,6 +3049,15 @@ class CompareVersionsPage(QScrollArea):
         self.compare_busy.setVisible(False)
         run_row.addWidget(self.compare_busy)
         layout.addLayout(run_row)
+
+        # -- the skipped elements' row (2.46.0): the extraction's
+        # notice lines ("docx_skipped comments" and friends) with the
+        # kinds' own names, one line for the sides that carry one.
+        # Hidden while no run carries a notice.
+        self.compare_skipped_label = QLabel("")
+        self.compare_skipped_label.setWordWrap(True)
+        self.compare_skipped_label.setVisible(False)
+        layout.addWidget(self.compare_skipped_label)
 
         # -- the counts row and the tag chips: the chips are checkable,
         # one active at a time, and the counts stay the engine's own.
@@ -3136,13 +3156,15 @@ class CompareVersionsPage(QScrollArea):
 
     def choose_old(self):
         path, _f = QFileDialog.getOpenFileName(
-            self, self._("compare_versions_old_label"))
+            self, self._("compare_versions_old_label"), "",
+            self._("compare_versions_file_filter"))
         if path:
             self.compare_versions_old_edit.setText(path)
 
     def choose_new(self):
         path, _f = QFileDialog.getOpenFileName(
-            self, self._("compare_versions_new_label"))
+            self, self._("compare_versions_new_label"), "",
+            self._("compare_versions_file_filter"))
         if path:
             self.compare_versions_new_edit.setText(path)
 
@@ -3244,7 +3266,10 @@ class CompareVersionsPage(QScrollArea):
 
     def _on_failed(self, message: str):
         self._set_running(False)
-        self.compare_status_label.setText(message)
+        # the engine's own document error word rides its name (the
+        # closed table both languages name); every other message stays
+        self.compare_status_label.setText(
+            compare_model.doc_error_display(self.lang, message))
         self.compare_status_label.setForegroundRole(QPalette.ColorRole.Text)
 
     def _on_finished(self, result):
@@ -3274,7 +3299,34 @@ class CompareVersionsPage(QScrollArea):
         self.compare_status_label.setText(self._("compare_versions_done"))
         self.compare_status_label.setForegroundRole(QPalette.ColorRole.Text)
         self.compare_export_button.setEnabled(True)
+        self.compare_export_html_button.setEnabled(True)
+        self._show_skipped(result)
         self._record_run(payload)
+
+    def _show_skipped(self, result):
+        """The skipped elements' row (2.46.0): one line for a side that
+        carries notices, the kinds' own names (a folder's lines carry
+        the file's own name).  A run without notices hides the row."""
+        joiner = "、" if self.lang == "ja" else "; "
+        side_rows = []
+        for side, label_key in (("old", "compare_versions_old_label"),
+                                ("new", "compare_versions_new_label")):
+            rows = compare_model.doc_skip_rows(
+                self.lang, result.get("%s_notices" % side) or ())
+            if not rows:
+                continue
+            parts = ["%s: %s" % (file_part, joiner.join(names))
+                     if file_part else joiner.join(names)
+                     for file_part, names in rows]
+            side_rows.append("%s %s" % (self._(label_key), joiner.join(parts)))
+        if side_rows:
+            self.compare_skipped_label.setText(
+                "%s: %s" % (self._("compare_versions_doc_skipped_label"),
+                            "／".join(side_rows) if self.lang == "ja"
+                            else " / ".join(side_rows)))
+            self.compare_skipped_label.setVisible(True)
+        else:
+            self.compare_skipped_label.setVisible(False)
 
     def _record_run(self, payload):
         """One allowlisted history row: the counts, the per-tag counts,
@@ -3557,6 +3609,47 @@ class CompareVersionsPage(QScrollArea):
         Path(path).write_text(
             compare_model.export_json_text(self._result["payload"]),
             encoding="utf-8")
+        self.compare_status_label.setText(
+            self._("compare_versions_saved", path=path))
+        self.compare_status_label.setForegroundRole(QPalette.ColorRole.Text)
+
+    def save_html(self):
+        """The engine's own one-file HTML report (2.46.0), the same
+        bytes the engine's ``--html-file`` writes (the UTF-8 bytes of
+        the report text, the line ends the engine fixed).  An output
+        name that already exists writes nothing and says so (the
+        existing never-overwrite wording)."""
+        if self._result is None:
+            return
+        default_dir = ""
+        if self._storage is not None:
+            try:
+                default_dir = self._storage.get_setting("export_dir")
+            except Exception:  # noqa: BLE001 - the default stays empty
+                default_dir = ""
+        default_path = str(Path(default_dir) / "compare-versions.html") \
+            if default_dir else "compare-versions.html"
+        path, _f = QFileDialog.getSaveFileName(
+            self, self._("compare_versions_html"), default_path,
+            self._("compare_versions_html_filter"))
+        if not path:
+            return
+        if Path(path).exists():
+            self.compare_status_label.setText(
+                self._("compare_versions_html_exists"))
+            self.compare_status_label.setForegroundRole(
+                QPalette.ColorRole.Text)
+            return
+        try:
+            Path(path).write_bytes(
+                compare_model.export_html_text(self._result)
+                .encode("utf-8"))
+        except OSError:
+            self.compare_status_label.setText(
+                self._("compare_versions_html_failed"))
+            self.compare_status_label.setForegroundRole(
+                QPalette.ColorRole.Text)
+            return
         self.compare_status_label.setText(
             self._("compare_versions_saved", path=path))
         self.compare_status_label.setForegroundRole(QPalette.ColorRole.Text)
@@ -15397,6 +15490,11 @@ class EditorPage(QScrollArea):
         self._act_insert_timeline = add_action(
             insert_menu, "editor_menu_insert_timeline",
             handler=self._insert_timeline_block)
+        # 2.46.0: the class fence the engine 0.36.0 draws joins the
+        # menu (the same one-undo insert)
+        self._act_insert_class = add_action(
+            insert_menu, "editor_menu_insert_class",
+            handler=self._insert_class_block)
         insert_menu.addSeparator()
         self._act_insert_canvas = add_action(
             insert_menu, "editor_menu_insert_canvas",
@@ -16753,6 +16851,9 @@ class EditorPage(QScrollArea):
 
     def _insert_timeline_block(self):
         self._insert_diagram_fence("timeline")
+
+    def _insert_class_block(self):
+        self._insert_diagram_fence("class")
 
     def _insert_canvas_embed(self):
         """The 挿入 menu's canvas embed (2.45.0): the vault's own

@@ -2289,16 +2289,19 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "compare_versions_tip": "Line up two versions of a document and "
                                 "see which sentences changed, with the "
                                 "kind of each change.",
-        "compare_versions_desc": "Pick the old and the new version (a .txt "
-                                 "or .md file, or a folder of them) and "
-                                 "run the comparison. The tags are the "
-                                 "engine's observations, not judgments.",
+        "compare_versions_desc": "Pick the old and the new version (a "
+                                 ".txt, .md, Word .docx or ODT .odt "
+                                 "file, or a folder of them) and run the "
+                                 "comparison. The tags are the engine's "
+                                 "observations, not judgments.",
         "compare_versions_old_label": "Old version",
         "compare_versions_new_label": "New version",
-        "compare_versions_old_tooltip": "The old version: one .txt or .md "
-                                        "file, or a folder of them.",
-        "compare_versions_new_tooltip": "The new version: one .txt or .md "
-                                        "file, or a folder of them.",
+        "compare_versions_old_tooltip": "The old version: one .txt, .md, "
+                                        ".docx or .odt file, or a folder "
+                                        "of them.",
+        "compare_versions_new_tooltip": "The new version: one .txt, .md, "
+                                        ".docx or .odt file, or a folder "
+                                        "of them.",
         "compare_versions_pick_file": "Choose a file...",
         "compare_versions_pick_folder": "Choose a folder...",
         "compare_versions_lang_label": "Language",
@@ -2379,6 +2382,39 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "compare_versions_missing_input": "Pick both the old and the new "
                                           "version.",
         "compare_versions_note": "No tag does not mean no change.",
+        # 2.46.0: the document inputs (the Word and the ODT files ride
+        # the engine's own extraction - the skipped kinds and the
+        # error words are the engine's own closed vocabulary, one name
+        # each) and the one-file HTML report the engine's own
+        # --html-file lane writes
+        "compare_versions_file_filter": "Documents (*.txt *.md "
+                                        "*.docx *.odt)",
+        "compare_versions_doc_skipped_label": "Skipped elements",
+        "compare_versions_doc_skip_images": "Images",
+        "compare_versions_doc_skip_math": "Math",
+        "compare_versions_doc_skip_headers_footers": "Headers and "
+                                                     "footers",
+        "compare_versions_doc_skip_footnotes": "Footnotes",
+        "compare_versions_doc_skip_comments": "Comments",
+        "compare_versions_doc_skip_tracked_deletions": "Tracked "
+                                                       "deletions",
+        "compare_versions_doc_error_not_zip": "Not a Word or ODT file",
+        "compare_versions_doc_error_no_body_xml": "The document "
+                                                  "carries no body "
+                                                  "part",
+        "compare_versions_doc_error_bad_xml": "The document body does "
+                                              "not read",
+        "compare_versions_doc_error_too_large": "The document is too "
+                                                "large",
+        "compare_versions_html": "Save HTML...",
+        "compare_versions_html_tooltip": "Save the engine's one-file "
+                                         "HTML report (no outside "
+                                         "reads).",
+        "compare_versions_html_filter": "HTML files (*.html)",
+        "compare_versions_html_exists": "An output name already "
+                                        "exists. Nothing was written.",
+        "compare_versions_html_failed": "The HTML could not be "
+                                        "written.",
         # 2.40.0 (the property features): the editor's property panel
         # shows the note's frontmatter as typed inputs, the Explore
         # notes page observes the vault's keys, values and tags, and
@@ -2707,6 +2743,7 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "editor_menu_insert_sequence": "Sequence diagram",
         "editor_menu_insert_mindmap": "Mind map",
         "editor_menu_insert_timeline": "Timeline",
+        "editor_menu_insert_class": "Class diagram",
         "editor_menu_insert_canvas": "Canvas embed",
         "canvas_pick_title": "Pick a canvas",
         "canvas_pick_label": "The vault's .canvas files:",
@@ -2837,6 +2874,14 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "diagram_error_no_nodes": "The canvas carries no node",
         "diagram_notice_file_missing": "The file a node names is not in "
                                        "the folder",
+        # the engine 0.36.0 words (the class lane joins the same
+        # renderer - the screen names every word the class family
+        # carries)
+        "diagram_error_class_none": "The diagram carries no class",
+        "diagram_error_bad_member": "A member line's spelling is not "
+                                    "right",
+        "diagram_notice_unsupported_syntax": "The lines the class lane "
+                                             "does not draw stay out",
         # the math reasons (the export's code-stayed formulas)
         "math_reason_unsupported_command": "a command without support",
         "math_reason_unsupported_environment": "an environment without "
@@ -5011,14 +5056,18 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "compare_versions_tab": "版の比較",
         "compare_versions_tip": "文書の新旧 2 つの版を並べ、変わった文と"
                                 "その種類を見ます。",
-        "compare_versions_desc": "旧の版と新の版（.txt か .md のファイル、"
-                                 "またはフォルダ）を選んで実行します。タグは"
-                                 "エンジンの観測で、判定ではありません。",
+        "compare_versions_desc": "旧の版と新の版（.txt・.md・Word の"
+                                 ".docx・ODT の .odt のファイル、"
+                                 "またはフォルダ）を選んで実行します。"
+                                 "タグはエンジンの観測で、判定では"
+                                 "ありません。",
         "compare_versions_old_label": "旧の版",
         "compare_versions_new_label": "新の版",
-        "compare_versions_old_tooltip": "旧の版です。.txt か .md のファイル、"
+        "compare_versions_old_tooltip": "旧の版です。.txt・.md・.docx・"
+                                        ".odt のファイル、"
                                         "またはフォルダを 1 つ選びます。",
-        "compare_versions_new_tooltip": "新の版です。.txt か .md のファイル、"
+        "compare_versions_new_tooltip": "新の版です。.txt・.md・.docx・"
+                                        ".odt のファイル、"
                                         "またはフォルダを 1 つ選びます。",
         "compare_versions_pick_file": "ファイルを選ぶ...",
         "compare_versions_pick_folder": "フォルダを選ぶ...",
@@ -5097,6 +5146,33 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "compare_versions_missing_input": "旧の版と新の版を選んでください。",
         "compare_versions_note": "タグがないことは、変化がないことでは"
                                  "ありません。",
+        # 2.46.0（文書の入力と HTML の書き出し）：Word・ODT のファイルは
+        # エンジンの取り出しに乗ります。取り出さなかった要素の種類と
+        # 文書の誤りの語は、エンジンの閉じた語彙で、全語に名前を持ち
+        # ます。HTML の書き出しは、エンジンの --html-file と同じ
+        # 自己完結の 1 ファイルです。
+        "compare_versions_file_filter": "文書 (*.txt *.md *.docx *.odt)",
+        "compare_versions_doc_skipped_label": "取り出さなかった要素",
+        "compare_versions_doc_skip_images": "画像",
+        "compare_versions_doc_skip_math": "数式",
+        "compare_versions_doc_skip_headers_footers": "ヘッダーとフッター",
+        "compare_versions_doc_skip_footnotes": "脚注",
+        "compare_versions_doc_skip_comments": "コメント",
+        "compare_versions_doc_skip_tracked_deletions": "変更履歴の削除",
+        "compare_versions_doc_error_not_zip": "Word・ODT のファイル"
+                                              "ではありません",
+        "compare_versions_doc_error_no_body_xml": "文書の本文の部分が"
+                                                  "ありません",
+        "compare_versions_doc_error_bad_xml": "文書の本文が読めません",
+        "compare_versions_doc_error_too_large": "文書が大きすぎます",
+        "compare_versions_html": "HTML を保存...",
+        "compare_versions_html_tooltip": "エンジンの自己完結の HTML"
+                                         "（外部の読み込みなし）を"
+                                         "保存します。",
+        "compare_versions_html_filter": "HTML ファイル (*.html)",
+        "compare_versions_html_exists": "出力と同じ名前のファイルが"
+                                        "既にあります。何も書きません。",
+        "compare_versions_html_failed": "HTML を書けませんでした。",
         # 2.40.0（プロパティの機能）：エディタのプロパティ欄は、ノートの
         # 先頭のメタデータを型に合わせた入力で出します。「ノートを探す」
         # はフォルダのキー・値・タグを観察し、一括の変更は適用の前に
@@ -5402,6 +5478,7 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "editor_menu_insert_sequence": "シーケンス図",
         "editor_menu_insert_mindmap": "マインドマップ",
         "editor_menu_insert_timeline": "年表",
+        "editor_menu_insert_class": "クラス図",
         "editor_menu_insert_canvas": "キャンバスの埋め込み",
         "canvas_pick_title": "キャンバスを選ぶ",
         "canvas_pick_label": "vault の .canvas:",
@@ -5516,6 +5593,13 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "diagram_error_no_nodes": "ノードが 1 つもありません",
         "diagram_notice_file_missing": "ノードが指すファイルが"
                                        "フォルダにありません",
+        # エンジン 0.36.0 の語（クラス図の系が同じ描画に加わる。画面は
+        # クラス図の語彙の全語に名前を持つ）
+        "diagram_error_class_none": "クラスが 1 つもありません",
+        "diagram_error_bad_member": "メンバーの行の書き方が"
+                                    "正しくありません",
+        "diagram_notice_unsupported_syntax": "描かないクラスの行は"
+                                             "使っていません",
         "math_reason_unsupported_command": "対応していないコマンド",
         "math_reason_unsupported_environment": "対応していない環境",
         "math_reason_unbalanced": "括弧が閉じていません",

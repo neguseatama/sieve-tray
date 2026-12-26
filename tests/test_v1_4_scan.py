@@ -583,7 +583,7 @@ def test_t14_dependency_floors_are_published_versions():
     # published 0.26.0.
     assert '"sieve-lens[pdf,html-css-full]>=0.26.0"' in text
     assert '"sieve-scope>=1.5.0"' in text
-    assert '"sieve-referee>=1.7.0"' in text
+    assert '"sieve-referee>=1.8.0"' in text
 
 
 # ---------------------------------------------------------------------------

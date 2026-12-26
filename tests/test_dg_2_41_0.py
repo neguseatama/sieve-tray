@@ -88,13 +88,16 @@ def test_dg_t01_the_engine_values_reproduce():
     assert bad_edge["svg"] is None
     missing = sieve_notes.render_mermaid("A --> B", "ja")
     assert missing["errors"] == [{"word": "missing_header", "line": 1}]
-    # 0.34.0: the sequence diagram draws now, so the unsupported
-    # answer rides classDiagram - the engine's own self-check moved
-    # the example the same way
-    other = sieve_notes.render_mermaid("classDiagram\nA : b", "ja")
+    # 0.36.0: the class diagram draws now (the one-class member form
+    # answers clean with its own aria word), so the unsupported answer
+    # rides a header the engine does not carry
+    other = sieve_notes.render_mermaid("journey\ntitle x", "ja")
     assert other["errors"] == [{"word": "unsupported_diagram_type",
                                 "line": 1}]
     assert other["svg"] is None
+    class_body = sieve_notes.render_mermaid("classDiagram\nA : b", "ja")
+    assert class_body["errors"] == [] and class_body["notices"] == []
+    assert class_body["classes"] == 1 and class_body["svg"] is not None
     sequence = sieve_notes.render_mermaid("sequenceDiagram\nA->>B: hi",
                                           "ja")
     assert sequence["errors"] == [] and sequence["notices"] == []
@@ -714,7 +717,7 @@ def test_dg_t20_the_wheel_carries_the_module_and_the_chapters(
         meta = next(n for n in z.namelist()
                     if n.endswith("METADATA"))
         text = z.read(meta).decode("utf-8")
-    assert "sieve-notes>=0.35.0" in text
+    assert "sieve-notes>=0.36.0" in text
 
 
 def test_dg_t21_the_installed_wheel_answers_the_values(tmp_path, \
@@ -737,7 +740,7 @@ def test_dg_t21_the_installed_wheel_answers_the_values(tmp_path, \
     proc = subprocess.run(
         [py, "-m", "pip", "install", "--no-cache-dir", "--no-deps",
          "--quiet", "sieve-notes==0.34.0", "sieve-lens>=0.26.0",
-         "sieve-scope>=1.5.0", "sieve-referee>=1.7.0"],
+         "sieve-scope>=1.5.0", "sieve-referee>=1.8.0"],
         capture_output=True, encoding="utf-8", env=env, cwd=str(tmp_path))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     proc = subprocess.run(

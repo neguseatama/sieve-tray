@@ -538,7 +538,7 @@ def test_cn_t14_the_wheel_carries_the_module_and_the_floor(cn_wheel_path):
         meta = next(n for n in z.namelist()
                     if n.endswith("METADATA"))
         text = z.read(meta).decode("utf-8")
-    assert "sieve-notes>=0.35.0" in text
+    assert "sieve-notes>=0.36.0" in text
 
 
 def test_cn_t15_the_installed_wheel_answers_the_values(tmp_path,
@@ -559,7 +559,7 @@ def test_cn_t15_the_installed_wheel_answers_the_values(tmp_path,
     proc = subprocess.run(
         [py, "-m", "pip", "install", "--no-cache-dir", "--no-deps",
          "--quiet", "sieve-notes==0.35.0", "sieve-lens>=0.26.0",
-         "sieve-scope>=1.5.0", "sieve-referee>=1.7.0"],
+         "sieve-scope>=1.5.0", "sieve-referee>=1.8.0"],
         capture_output=True, encoding="utf-8", env=env, cwd=str(tmp_path))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     proc = subprocess.run(

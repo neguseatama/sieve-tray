@@ -283,7 +283,27 @@ requires-python = ">=3.10"
 # languages and the embed figure's own pixels reproduce on the
 # engine's own functions.  Keeping the 0.34 floor would pin two
 # engine behaviors at once, so the floor follows the suite.
-dependencies = ["sieve-lens[pdf,html-css-full]>=0.26.0", "sieve-scope>=1.5.0", "sieve-referee>=1.7.0", "sieve-notes>=0.35.0", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"]
+# v2.46.0 (the document inputs, the HTML report and the class fence):
+# sieve-referee>=1.8.0 - the published 1.8.0 carries the document
+# input lane the page reads (doc_input.read_document_text over the
+# file's own bytes, the DOC_SKIPPED_KINDS notice lines, the
+# DOC_ERROR_WORDS error words and the DiffInputError) and the one-file
+# HTML report (diff_html.render_diff_html, the --html-file bytes);
+# the page reads both from the installed distribution.  sieve-notes
+# gains >=0.36.0 - the published 0.36.0 draws the class diagrams (the
+# CLASS_ERROR_WORDS and CLASS_NOTICE_WORDS word tuples the
+# completeness test names, and the classDiagram form the insert
+# fence's clean body rides).  Measured in a fresh venv against the
+# PyPI 1.8.0 and 0.36.0 wheels: the o.md/n.md comparison (replaced 1,
+# added 1, unchanged 2, POLARITY_FLIPPED 1, ADDED_SENTENCE 1), the
+# same-content o.docx/n.docx and o.odt/n.odt comparisons answering the
+# same changes, the SHA-256 riding the file's own bytes, the
+# --html-file output carrying no script and no outside read and
+# answering byte-identical runs, the tracked-deletions and the
+# comments notice lines, the not_zip error word, and the class
+# template drawing clean (errors 0, notices 0, classes 2,
+# relations 1) all reproduce on the engines' own functions.
+dependencies = ["sieve-lens[pdf,html-css-full]>=0.26.0", "sieve-scope>=1.5.0", "sieve-referee>=1.8.0", "sieve-notes>=0.36.0", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",

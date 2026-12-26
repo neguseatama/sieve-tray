@@ -641,7 +641,7 @@ def test_cv_t19_installed_wheel_answers_the_measured_values(cv_wheel_path,
     # the wheel rides --no-deps, so the engine floor installs beside it
     proc = subprocess.run(
         [str(py), "-m", "pip", "install", "--no-cache-dir",
-         "sieve-referee==1.7.0"],
+         "sieve-referee==1.8.0"],
         capture_output=True, encoding="utf-8", env=env, cwd=str(tmp_path))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     proc = subprocess.run(
