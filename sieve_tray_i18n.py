@@ -774,6 +774,52 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "notes_graph_save_tooltip": "Writes the engine's output string to "
                                     "a file, byte for byte.",
         "notes_graph_placeholder": "Draw the graph to fill this area.",
+        # 2.47.0: the graph's narrowing items (the focus, the depth,
+        # the saved searches' filter, the colors and the orphan mark;
+        # the words ride the engine's own constants)
+        "notes_graph_focus_label": "Focus note",
+        "notes_graph_focus_whole": "(whole vault)",
+        "notes_graph_focus_tooltip": "Draws only the notes around the "
+                                     "chosen note. Clearing the choice "
+                                     "returns to the whole vault.",
+        "notes_graph_focus_pick": "Use the list's selection",
+        "notes_graph_focus_pick_tooltip": "Puts the overview table's "
+                                          "selected note in the focus "
+                                          "box.",
+        "notes_graph_depth_label": "Depth",
+        "notes_graph_depth_tooltip": "How many steps around the focus "
+                                     "note stay.",
+        "notes_graph_search_label": "Filter",
+        "notes_graph_search_none": "(no filter)",
+        "notes_graph_search_tooltip": "Draws only the notes the chosen "
+                                      "saved search matches. The list "
+                                      "is the saved searches' screen's "
+                                      "own list.",
+        "notes_graph_search_reload": "Reload",
+        "notes_graph_search_reload_tooltip": "Reads the saved searches' "
+                                             "list again.",
+        "notes_graph_search_broken": "The definition file does not "
+                                     "read: {word}",
+        "notes_graph_color_label": "Color",
+        "notes_graph_color_tooltip": "Colors the notes and shows the "
+                                     "legend beside the result.",
+        "notes_graph_color_none": "None",
+        "notes_graph_color_tag": "Tag",
+        "notes_graph_color_folder": "Folder",
+        "notes_graph_orphans": "Mark orphan notes",
+        "notes_graph_orphans_tooltip": "Draws the notes without any "
+                                       "link with a dashed line.",
+        "notes_graph_svg_only": "The theme and the orphan marks ride "
+                                "the svg format only.",
+        "notes_graph_legend_title": "Legend",
+        "notes_graph_legend_name": "Name",
+        "notes_graph_legend_color": "Color",
+        "notes_graph_legend_count": "Notes",
+        "notes_graph_error_focus_not_found": "The focus note is not in "
+                                             "the vault "
+                                             "(focus_not_found)",
+        "notes_graph_error_graph_empty": "The filter keeps no note "
+                                         "(graph_empty)",
         # 2.45.0: the canvas tab (the listing, the statuses and the
         # row's own preview; the words ride the engine's own lanes)
         "notes_canvas_tab": "Canvas",
@@ -3720,6 +3766,46 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "notes_graph_save_tooltip": "エンジンの出力文字列をファイルにそのまま"
                                     "書きます。",
         "notes_graph_placeholder": "図を描くと、ここに入ります。",
+        # 2.47.0: リンク図を絞る項目（中心のノート・深さ・保存済みの
+        # 検索・色分け・孤立の印。語はエンジンの定数に乗る）
+        "notes_graph_focus_label": "中心のノート",
+        "notes_graph_focus_whole": "(全体)",
+        "notes_graph_focus_tooltip": "選んだノートの周りだけを描きます。"
+                                     "選択を外すと全体に戻ります。",
+        "notes_graph_focus_pick": "一覧の選択を入れる",
+        "notes_graph_focus_pick_tooltip": "概要の表で選んでいるノートを"
+                                          "中心の欄に入れます。",
+        "notes_graph_depth_label": "深さ",
+        "notes_graph_depth_tooltip": "中心のノートから、何ステップまでを"
+                                     "残すか。",
+        "notes_graph_search_label": "絞り込み",
+        "notes_graph_search_none": "(絞り込みなし)",
+        "notes_graph_search_tooltip": "選んだ保存済みの検索に当たるノート"
+                                      "だけを描きます。一覧は保存済みの"
+                                      "検索の画面と同じです。",
+        "notes_graph_search_reload": "読み直す",
+        "notes_graph_search_reload_tooltip": "保存済みの検索の一覧を、"
+                                             "もう一度読みます。",
+        "notes_graph_search_broken": "定義ファイルが読めない: {word}",
+        "notes_graph_color_label": "色分け",
+        "notes_graph_color_tooltip": "ノートを色分けし、結果の脇に凡例を"
+                                     "出します。",
+        "notes_graph_color_none": "なし",
+        "notes_graph_color_tag": "タグ",
+        "notes_graph_color_folder": "フォルダ",
+        "notes_graph_orphans": "孤立ノートに印",
+        "notes_graph_orphans_tooltip": "リンクのないノートを破線で"
+                                       "描きます。",
+        "notes_graph_svg_only": "見た目と孤立の印は、svg の形式のときだけ"
+                                "効きます。",
+        "notes_graph_legend_title": "凡例",
+        "notes_graph_legend_name": "名前",
+        "notes_graph_legend_color": "色",
+        "notes_graph_legend_count": "件数",
+        "notes_graph_error_focus_not_found": "中心のノートが vault にない "
+                                             "(focus_not_found)",
+        "notes_graph_error_graph_empty": "絞り込みで 0 件になった "
+                                         "(graph_empty)",
         # 2.45.0: キャンバスのタブ（一覧と状態、行の図。語は
         # エンジンの返す値に乗る）
         "notes_canvas_tab": "キャンバス",

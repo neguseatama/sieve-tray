@@ -821,7 +821,14 @@ ENGINE_CONSTANTS = {"FINDING_KINDS", "LINK_STATES", "LINK_TYPES",
                     "DIAGNOSE_CHECKS",
                     # 2.24.0: the save-encoding choice reads the
                     # engine's own words
-                    "EDITOR_ENCODINGS"}
+                    "EDITOR_ENCODINGS",
+                    # 2.47.0: the graph's narrowing items read the
+                    # engine's own words (the color keys and the
+                    # themes, the focus cap, the two error-word
+                    # tables and the searches' words)
+                    "GRAPH_COLOR_KEYS", "GRAPH_THEMES",
+                    "GRAPH_FOCUS_DEPTH_MAX", "GRAPH_ERROR_WORDS",
+                    "SEARCH_ERROR_WORDS"}
 MUTATORS = {"open", "remove", "unlink", "mkdir", "makedirs", "rmdir",
             "rmtree", "rename", "replace", "move", "copy", "copytree",
             "touch", "write_bytes", "write_text"}

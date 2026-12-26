@@ -21,6 +21,8 @@ and so on).  sieve_tray_i18n carries the per-word display strings for
 both languages; the closed vocabulary itself stays here.
 """
 
+import inspect
+
 import sieve_notes
 
 
@@ -212,13 +214,98 @@ def notes_plan_model(plan_result):
 
 def notes_graph_output(graph_result):
     """The リンク図 output: the engine's ``output_text`` string as-is
-    (the bytes the save writes), or the engine error dict verbatim
-    (``too_many_nodes`` when the vault exceeds the engine's default
-    node cap - Tray does not raise the cap, the request §3.2-3)."""
+    (the bytes the save writes), the color groups verbatim when the
+    run carries them (the legend's rows), or the engine error dict
+    verbatim (``too_many_nodes`` when the vault exceeds the engine's
+    default node cap - Tray does not raise the cap)."""
     if graph_result.get("error") is not None:
         return {"error": dict(graph_result)}
     return {"view": graph_result.get("view"),
-            "output_text": graph_result.get("output_text")}
+            "output_text": graph_result.get("output_text"),
+            "groups": list(graph_result.get("groups") or [])}
+
+
+# the engine's own words ride at call time (the module's own rule);
+# the no-color word reads off the graph call's own default, the
+# currentcolor word off the themes' pair (the unpack names the shape
+# loudly if the engine ever changes it)
+
+
+def notes_graph_color_default():
+    """The engine's own no-color word (the color argument's default on
+    the graph call - Tray carries no copy)."""
+    return inspect.signature(
+        sieve_notes.graph_vault).parameters["color_by"].default
+
+
+def notes_graph_currentcolor_theme():
+    """The engine's own currentcolor theme word (the second word of
+    the engine's ``GRAPH_THEMES`` pair - Tray carries no copy)."""
+    _fixed, currentcolor = sieve_notes.GRAPH_THEMES
+    return currentcolor
+
+
+def notes_graph_color_words():
+    """The color words in the screen's own order: the engine's own
+    no-color word first, then the rest in the engine's own order (the
+    words ride the engine's ``GRAPH_COLOR_KEYS`` - Tray carries no
+    copy)."""
+    none_word = notes_graph_color_default()
+    return [none_word] + [word for word in sieve_notes.GRAPH_COLOR_KEYS
+                          if word != none_word]
+
+
+def notes_graph_args(*, view, fmt, include_hidden_dirs, aliases=False,
+                     focus=None, depth=None, search=None, color_by=None,
+                     mark_orphans=False):
+    """The graph call's arguments, the engine's own names.
+
+    The nothing-selected run hands the plain call's arguments alone -
+    the same shape the 2.46.0 screen handed the engine, so the drawn
+    bytes stay the same.  An argument joins only when its item is
+    chosen: the depth rides the focus (the engine answers
+    ``invalid_option`` for a depth without one), the color joins when
+    the choice is not the engine's own no-color word, and the theme
+    and the orphan mark ride the svg figure only (the engine's own
+    rule) - the screen draws the svg with the engine's currentcolor
+    theme so the color pass follows the light and the dark scheme.
+    The words ride the callers - Tray adds none."""
+    args = {"view": view, "fmt": fmt,
+            "include_hidden_dirs": bool(include_hidden_dirs)}
+    if aliases:
+        args["aliases"] = True
+    narrowed = False
+    if focus:
+        args["focus"] = focus
+        if depth is not None:
+            args["depth"] = depth
+        narrowed = True
+    if search:
+        args["search"] = search
+        narrowed = True
+    if color_by and color_by != notes_graph_color_default():
+        args["color_by"] = color_by
+        narrowed = True
+    if mark_orphans and fmt == "svg":
+        args["mark_orphans"] = True
+        narrowed = True
+    if narrowed and fmt == "svg":
+        args["theme"] = notes_graph_currentcolor_theme()
+    return args
+
+
+def notes_graph_focus_choices(index_result):
+    """The vault's note paths in the engine's own order (the overview
+    table's own rows) - the focus box's choices."""
+    return [note["path"] for note in index_result["notes"]]
+
+
+def notes_graph_legend_rows(groups):
+    """The legend's rows: one ``(name, color, count)`` tuple per color
+    group, every piece the engine's own return verbatim (the engine's
+    own group order)."""
+    return [(str(group.get("key")), str(group.get("color")),
+             group.get("count")) for group in groups or []]
 
 
 def line_ranges(numbers):
