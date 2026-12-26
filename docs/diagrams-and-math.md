@@ -1,8 +1,9 @@
 # 図と数式（`docs/diagrams-and-math.md`）
 
-Sieve Tray 2.42.0。この文書は、ノートのプレビューと書き出しにおける
+Sieve Tray 2.46.0。この文書は、ノートのプレビューと書き出しにおける
 mermaid の図（フローチャート・円グラフ・ガントチャート・ER 図・
-状態遷移図・シーケンス図・マインドマップ・年表。2.45.0 で 3 つ加わる）と
+状態遷移図・シーケンス図・マインドマップ・年表。2.45.0 で 3 つ、
+クラス図。2.46.0 で 1 つ加わる）と
 グラフの囲み（` ```chart `。棒・折れ線・円）、`![[x.canvas]]` の
 埋め込み（2.45.0）、LaTeX の
 数式の扱い、画面の語とエンジン（Sieve Notes）の語の対応、実測の例を
@@ -82,9 +83,12 @@ mermaid の図（フローチャート・円グラフ・ガントチャート・
 
 対応している書き方は、`flowchart` と `graph`、`pie`、`gantt`、
 `erDiagram`、`stateDiagram-v2`、`sequenceDiagram`、`mindmap`、
-`timeline` の 9 つ（2.42.0 までは 6 つ。0.30.0 から `pie`、
-0.31.0 から `gantt`・`erDiagram`・`stateDiagram-v2`、0.34.0 から
-`sequenceDiagram`・`mindmap`・`timeline`）。グラフは ` ```chart ` の囲み（`type` は `bar`・
+`timeline`、`classDiagram` の 10 の書き方（2.42.0 までは 6 つ。
+0.30.0 から `pie`、0.31.0 から `gantt`・`erDiagram`・
+`stateDiagram-v2`、0.34.0 から `sequenceDiagram`・`mindmap`・
+`timeline`、0.36.0 から `classDiagram`）。クラス図では、`note`・
+`namespace`・`direction`・`click`・`cssClass`・`title` で始まる行は
+描かない（通知 `unsupported_syntax`）。グラフは ` ```chart ` の囲み（`type` は `bar`・
 `line`・`pie`）。対応外の形は
 四角に、対応外の線は実線の矢印に、グループは枠なしで描く。色・形・
 クリック・設定の行・ラベルのタグは使わない。対応していないキーは
@@ -204,6 +208,19 @@ mermaid の図（フローチャート・円グラフ・ガントチャート・
 | `too_large` | 図が大きすぎます |
 | 通知 `file_missing` | ノードが指すファイルがフォルダにありません |
 
+エンジンのクラス図の誤りの語（`CLASS_ERROR_WORDS`。通知は
+`CLASS_NOTICE_WORDS`。2.46.0 から）と、画面の呼び名：
+
+| エンジンの語 | 画面の呼び名（ja） |
+|---|---|
+| `missing_header` | 先頭に図の種類（flowchart など）がありません |
+| `unsupported_diagram_type` | この種類の図には対応していません |
+| `class_none` | クラスが 1 つもありません |
+| `bad_relation` | 関係の行の書き方が正しくありません |
+| `bad_member` | メンバーの行の書き方が正しくありません |
+| `too_large` | 図が大きすぎます |
+| 通知 `unsupported_syntax` | 描かないクラスの行は使っていません |
+
 ## 3. 数式の語彙（閉じた集合）
 
 エンジンの理由の語と、画面の呼び名：
@@ -241,7 +258,7 @@ mermaid の図（フローチャート・円グラフ・ガントチャート・
 - 誤りの例: `A -->` は `bad_edge`（2 行目）。先頭行のない
   `A --> B` は `missing_header`。`classDiagram` は
   `unsupported_diagram_type`（シーケンス図・マインドマップ・年表は
-  0.34.0 から描けます）。ガントの `99q` は `bad_duration`、
+  0.34.0 から、クラス図は 0.36.0 から描けます）。ガントの `99q` は `bad_duration`、
   ER 図の `||--x` は `bad_relation`、状態遷移図の `[*] -->` は
   `bad_edge`（いずれも 2.42.0 の実測）。グラフの `labels: [a, b]` と
   `values: [1]` は `length_mismatch`、`colour:` は
@@ -272,6 +289,16 @@ mermaid の図（フローチャート・円グラフ・ガントチャート・
   コマンド `color`）で、プレビューの注記に出る。
 - 色: `currentColor` を `#202020` に置き換えた SVG には
   `currentColor` が残らず、`#202020` が現れる。
+- 2.46.0 のクラス図の実測（Sieve Notes 0.36.0）: 挿入メニューの
+  クラス図の囲みの本文（`classDiagram` ／ `class Animal {` ／
+  `+name` ／ `+speak()` ／ `}` ／ `class Dog` ／ `Animal <|-- Dog`）は、
+  日英のどちらでも誤り 0・通知 0・クラス 2・関係 1（エンジンの
+  `render_mermaid` の戻り値）。プレビューはこの囲みを図に描く
+  （SVG の縦横と `aria-label` の「クラス図」を戻り値から読む）。
+  画面はクラス図の誤りの語 6 つ（`missing_header`・
+  `unsupported_diagram_type`・`class_none`・`bad_relation`・
+  `bad_member`・`too_large`）と通知の語 1 つ
+  （`unsupported_syntax`）に名前を持つ（ja・en）。
 - 2.45.0 のキャンバスの実測（Sieve Notes 0.35.0。`c.canvas`＋
   `a.md`＋`host.md`。倍率 1）: 一覧は 1 件で、行は
   `nodes=3 edges=1 files=2 missing=1 status=ok`（Sieve Notes の
@@ -291,7 +318,7 @@ mermaid の図（フローチャート・円グラフ・ガントチャート・
 
 「図と数式」は、エンジンの描画と変換の戻り値を画面と書き出しにそのまま
 出すことだけを示す。描けなかった図や式を直す案内は出さない（理由の
-呼び名と行番号だけを出す）。対応していない図の種類（クラス図など）は、
+呼び名と行番号だけを出す）。対応していない図の種類は、
 エンジンが対応してから加わる。画面が
 自前で語を足すことはなく、エンジンの閉じた語彙の外に出ない
 （不足は構造試験で赤になる）。キャンバスの一覧とプレビューは、

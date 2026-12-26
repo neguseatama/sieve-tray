@@ -743,7 +743,7 @@ def test_ss_t25_the_installed_wheel_answers_the_values(tmp_path,
         capture_output=True, encoding="utf-8", env=env, cwd=str(tmp_path))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
-    assert out["tray"] == "2.45.0"
+    assert out["tray"] == "2.46.0"
     assert out["engine"] == "0.34.0"
     assert out["counts"] == [
         ["下書き", 2, False, None], ["下書きの x タグ", 1, False, None],
