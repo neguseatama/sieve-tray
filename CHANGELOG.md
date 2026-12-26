@@ -1,5 +1,26 @@
 # Changelog
 
+## [2.47.0] - 2026-12-26
+
+### Added
+- The Link Graph tab carries the focus note and the depth: the graph
+  draws only the notes around the chosen note (the overview table's
+  selection rides the box too), and clearing the choice returns to
+  the whole vault.
+- The Link Graph tab carries the saved searches' filter: the box
+  lists the same searches the saved searches' screen shows, and the
+  notes the chosen search matches are the ones that draw.
+- The Link Graph tab carries the color choice (the tag and the folder
+  words the engine carries) with the legend beside the result: one
+  colored row per color with the name and the note count.
+- The Link Graph tab carries the orphan-notes mark (the notes without
+  any link draw with a dashed line), and the engine's own error words
+  carry their names in both languages.
+
+### Changed
+- The Sieve Notes floor moves to the published 0.37.0 (the graph's
+  focus, filters, colors and orphan marks).
+
 ## [2.46.0] - 2026-12-26
 
 ### Added

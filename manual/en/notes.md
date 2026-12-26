@@ -21,7 +21,10 @@ The notes folder (the vault) is observed without writing a byte to the disk. Sev
 - Overview: the vault-wide counts - the notes, the links, the tags and more.
 - Findings: the points to tidy, such as broken links (a note that is not there, an ambiguous name, a missing heading), with the note and the line.
 - Tasks: the unfinished, the done and the other counts per note. The task bodies never come out.
-- Link Graph: how the notes' links connect.
+- Link Graph: how the notes' links connect, drawn with a focus note
+  and a depth, a saved search as the filter, the tag or folder colors
+  with their legend beside the figure, and a dashed mark on the notes
+  without any link.
 - Tags: the vault's tags with their counts.
 - Tidy Plan: the plan of the tidying candidates that the observation suggests.
 - Canvas: the vault's `.canvas` files with their path, nodes, edges, files, missing count and status. Opening a row draws that canvas (2.45.0). The original never changes.

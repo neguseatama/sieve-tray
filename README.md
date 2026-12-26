@@ -1,6 +1,6 @@
 **English** | [日本語](https://github.com/neguseatama/sieve-tray/blob/main/README.ja.md)
 
-# Sieve Tray v2.46.0
+# Sieve Tray v2.47.0
 
 **A desktop app for everyday notes and for the checks you run before
 handing things over**
@@ -94,7 +94,11 @@ the table as CSV, Markdown or HTML. The **Browse notes** page observes
 the same folder
 read-only:
 the findings name every broken link with its note and line, the tasks
-count their items per note, and nothing is written to disk. The notes
+count their items per note, and nothing is written to disk. The link
+graph narrows what it draws: a focus note with a depth (the notes
+around it), a saved search as the filter, the tag or folder colors
+with their legend beside the figure, and a dashed mark on the notes
+without any link. The notes
 travel too: **Export site** writes one interlinked HTML site or one
 electronic book (EPUB), **Slides** turns one note into slides the
 browser sends one page at a time, **Attachments** lists the images and PDFs
