@@ -1,6 +1,6 @@
 **English** | [日本語](https://github.com/neguseatama/sieve-tray/blob/main/README.ja.md)
 
-# Sieve Tray v2.45.0
+# Sieve Tray v2.46.0
 
 **A desktop app for everyday notes and for the checks you run before
 handing things over**
@@ -66,10 +66,11 @@ diagram pictures: the text color follows the screen's own scheme, a
 diagram wider than the pane scrolls sideways, and the line under a
 figure opens the list of the lines it did not draw and saves that
 figure's SVG. The ` ```chart ` fences (the bar, the line
-and the pie) and the pie, the Gantt, the ER and the state diagram
-forms draw as the same pictures, and the insert menu carries the
-state, the chart, the Gantt and the ER fence next to the flowchart
-fence. The `$…$` formulas show as their own characters when the
+and the pie) and the pie, the Gantt, the ER, the state, the sequence,
+the mind map, the timeline and the class diagram forms draw as the
+same pictures, and the insert menu carries the state, the chart, the
+Gantt, the ER, the sequence, the mind map, the timeline and the class
+fence next to the flowchart fence. The `$…$` formulas show as their own characters when the
 conversion reaches them (`α`, and friends). The insert menu places a
 diagram fence at the caret in one undo step, and the exports carry the
 "Include the diagrams as pictures" choice (on by default) — the HTML
@@ -145,9 +146,12 @@ with **Compare Texts**, **Compare Code** and
 **Detect Universal Statements** riding the text, the code structure
 and the unbacked universal claims. **Compare Versions** lines up two
 versions of a document and tags every changed sentence with its kind —
-the tag chips count the changed numbers, the dates and the swapped
-affirmatives and negatives, and a sentence you mark checked carries
-over to the next comparison. The **Masking** page masks folders of text files, PNG
+Word (`.docx`) and ODT (`.odt`) files compare through the engine's own
+extraction, the elements it leaves out show with their own names, the
+tag chips count the changed numbers, the dates and the swapped
+affirmatives and negatives, a sentence you mark checked carries
+over to the next comparison, and the result saves as the
+sentence-carrying JSON or as the engine's one-file HTML report. The **Masking** page masks folders of text files, PNG
 images and Word documents through one rules file — the same value keeps
 the same symbol in every file, a Word run reports the removed comments
 and the emptied properties, and the comments and the properties stay

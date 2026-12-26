@@ -669,7 +669,7 @@ class TR2_T11_DependencyFloors(unittest.TestCase):
         # (scope 1.5.0 carries strip_base_sources, referee 1.6.0 the
         # explanation spans) - both on PyPI at the raise time.
         self.assertIn("sieve-scope>=1.5.0", deps)
-        self.assertIn("sieve-referee>=1.7.0", deps)
+        self.assertIn("sieve-referee>=1.8.0", deps)
         # v2.29.0 (the Tidy PDF page): pypdf joins with the
         # measured floor.
         self.assertIn("pypdf>=6.10.0,<8", deps)
@@ -680,7 +680,7 @@ class TR2_T12_Version140(unittest.TestCase):
     CHANGELOG (pin refreshed for the 2.2.1 release)."""
 
     def test_version_is_2_0_0(self):
-        self.assertEqual(sieve_tray.__version__, "2.45.0")
+        self.assertEqual(sieve_tray.__version__, "2.46.0")
 
     def test_pyproject_reads_version_from_module(self):
         text = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")

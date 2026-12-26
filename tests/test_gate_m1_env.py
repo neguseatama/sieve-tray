@@ -365,7 +365,7 @@ def test_t20_dependency_floors():
     # cohort lane once the engines are published - refreshed from the
     # M1-era >=1.3.0 observation to the published 1.5.0 / 1.6.0.
     assert "sieve-scope>=1.5.0" in pyproject
-    assert "sieve-referee>=1.7.0" in pyproject
+    assert "sieve-referee>=1.8.0" in pyproject
     # v2.2.0 (Seal, request §3.8-4): the lens dependency carries the
     # html-css-full extra (tinycss2 + cssselect2) - the floor itself is
     # unchanged at the published 0.22.0.
@@ -427,7 +427,7 @@ def test_t21_readme_no_limits_section_added():
 # ---------------------------------------------------------------------------
 
 def test_t22_version_consistency():
-    assert sieve_tray.__version__ == "2.45.0"
+    assert sieve_tray.__version__ == "2.46.0"
     pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert 'dynamic = ["version"]' in pyproject or \
         'version = "2.7.0"' in pyproject

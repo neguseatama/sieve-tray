@@ -418,16 +418,27 @@ DIAGRAM_INSERT_BODIES = {
         "en": "```mermaid\ntimeline\n  title Timeline\n  2020 : One\n"
               "  2021 : Two\n```",
     },
+    # 2.46.0: the class fence the engine 0.36.0 draws - the measured
+    # clean body (no natural words inside, so both languages ride the
+    # same bytes; two classes, one relation)
+    "class": {
+        "ja": "```mermaid\nclassDiagram\nclass Animal {\n"
+              "  +name\n  +speak()\n}\nclass Dog\n"
+              "Animal <|-- Dog\n```",
+        "en": "```mermaid\nclassDiagram\nclass Animal {\n"
+              "  +name\n  +speak()\n}\nclass Dog\n"
+              "Animal <|-- Dog\n```",
+    },
 }
 
 
 def diagram_insert_body(key, lang):
     """The fence one 挿入 menu entry (2.42.0) places at the caret: the
-    state, the chart, the gantt and the ER fence, the screen's own
-    language inside (the ER fence carries no words and rides both
-    languages' bytes).  The buffer's own undo groups the insert - one
-    undo step takes the fence back out.  A key outside the preset
-    raises."""
+    state, the chart, the gantt, the ER and the class fence (2.46.0),
+    the screen's own language inside (the ER and the class fences
+    carry no words and ride both languages' bytes).  The buffer's own
+    undo groups the insert - one undo step takes the fence back out.
+    A key outside the preset raises."""
     bodies = DIAGRAM_INSERT_BODIES.get(str(key))
     if bodies is None:
         raise ValueError("the insert fence must be one of the preset "

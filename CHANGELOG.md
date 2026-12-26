@@ -1,5 +1,34 @@
 # Changelog
 
+## [2.46.0] - 2026-12-26
+
+### Added
+- The Compare Versions page reads the Word and the ODT files (the
+  `.docx` and the `.odt` files beside the `.txt` and the `.md` pair, a
+  folder's documents in the name order too): the extraction rides
+  Sieve Referee 1.8.0's own document lane, the SHA-256 stays the
+  file's own bytes, and the originals are only read.
+- The elements the extraction leaves out (the images, the math, the
+  headers and footers, the footnotes, the comments and the tracked
+  deletions) show above the result with their own names, and a
+  document the engine refuses names its own word (not a Word or ODT
+  file, no body part, the body does not read, too large) while the
+  page stays alive.
+- The Compare Versions page carries "Save HTML..." next to the JSON
+  save: the engine's own one-file HTML report (no script, no outside
+  read, the same bytes the engine's `--html-file` writes), the
+  document notices riding it, and an output name that already exists
+  writes nothing and says so.
+
+### Changed
+- The insert menu carries the class diagram fence (the body renders
+  with no error word and no notice on the engine), and the screen
+  names the class words (the diagram carries no class, a member
+  line's spelling, the lines the class lane does not draw).
+- The Sieve Referee floor moves to the published 1.8.0 (the document
+  input lane and the one-file HTML report) and the Sieve Notes floor
+  to the published 0.36.0 (the class diagrams).
+
 ## [2.45.0] - 2026-12-26
 
 ### Added
