@@ -367,8 +367,13 @@ def test_cv2_t09_the_text_and_folder_payloads_stay_the_2450_bytes(
         tmp_path):
     old = tmp_path / "o.md"
     new = tmp_path / "n.md"
-    old.write_text(OLD_TEXT, encoding="utf-8")
-    new.write_text(NEW_TEXT, encoding="utf-8")
+    # the writes pin the line ends (newline="\n"): the pin is the
+    # bytes the LF inputs build, and a write that lets the platform
+    # translate the line ends (the write default) builds CRLF bytes on
+    # the one OS whose lines differ - the pin answers the same bytes
+    # on every machine, the docstring's own promise
+    old.write_text(OLD_TEXT, encoding="utf-8", newline="\n")
+    new.write_text(NEW_TEXT, encoding="utf-8", newline="\n")
     payload = compare_model.run_compare(old, new)["payload"]
     digest = hashlib.sha256(
         compare_model.export_json_text(payload).encode("utf-8"))
@@ -378,12 +383,14 @@ def test_cv2_t09_the_text_and_folder_payloads_stay_the_2450_bytes(
     folder_new = tmp_path / "in_new"
     folder_old.mkdir()
     folder_new.mkdir()
-    (folder_old / "a.md").write_text(OLD_TEXT, encoding="utf-8")
+    (folder_old / "a.md").write_text(OLD_TEXT, encoding="utf-8",
+                                     newline="\n")
     (folder_old / "b.txt").write_text("全ての鳥は飛べる。\n",
-                                      encoding="utf-8")
-    (folder_new / "a.md").write_text(NEW_TEXT, encoding="utf-8")
+                                      encoding="utf-8", newline="\n")
+    (folder_new / "a.md").write_text(NEW_TEXT, encoding="utf-8",
+                                     newline="\n")
     (folder_new / "b.txt").write_text("全ての鳥は飛べる。\n",
-                                      encoding="utf-8")
+                                      encoding="utf-8", newline="\n")
     payload = compare_model.run_compare(folder_old, folder_new)["payload"]
     digest = hashlib.sha256(
         compare_model.export_json_text(payload).encode("utf-8"))

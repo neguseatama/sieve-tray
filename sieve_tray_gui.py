@@ -359,16 +359,16 @@ PAGE_DEFS = (
     # 2.39.0 (the Compare Versions page): the two versions line up -
     # one file or a folder each, the engine's diff lane reads both
     # shapes.  The folder drop fills the page's old-version field (the
-    # gate / cohort shape); the file lane carries the compare lane's
-    # own input kinds - the text pair and the two document kinds the
-    # engine extracts - and a matched file only opens the page (the
+    # gate / cohort shape); a matched file only opens the page (the
     # notes ruling): the two versions are a pair, so the page fills
-    # its own fields through its own buttons and its own drop handler.
+    # its own fields through its own buttons and its own drop handler,
+    # whose dialogs and drop accept the four kinds the engine reads -
+    # the text pair and the two document kinds (the page's own filter
+    # strings carry them; 2.46.0).
     {"kind": "page", "key": "compare_versions", "icon": "compare_versions",
      "name_key": "compare_versions_tab", "tip_key": "compare_versions_tip",
      "folder_input": True, "folder_delivers": True,
-     "file_exts": frozenset(compare_model.INPUT_SUFFIXES),
-     "file_delivers": False},
+     "file_exts": TEXT_EXTS, "file_delivers": False},
     {"kind": "head", "key": "grp_tidy", "name_key": "grp_tidy_tab",
      "tip_key": "grp_tidy_tip"},
     {"kind": "page", "key": "rename", "icon": "rename", "name_key": "rename_tab",

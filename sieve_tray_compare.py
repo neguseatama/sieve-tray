@@ -76,7 +76,7 @@ from sieve_referee.quantifier_audit import TagFileError
 
 # the input kinds the diff lane reads: the text pair, and the two
 # document kinds the engine extracts through its own doc_input lane
-# (the registration table references this tuple for the drop match)
+# (the folder scan matches the folder's own listing against this tuple)
 INPUT_SUFFIXES = (".txt", ".md", ".docx", ".odt")
 
 # the document kinds (the engine extracts the body text out of the
