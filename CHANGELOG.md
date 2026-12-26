@@ -1,5 +1,26 @@
 # Changelog
 
+## [2.44.1] - 2026-12-26
+
+### Fixed
+- The notes screen names the canvas check: the published Sieve Notes
+  0.35.0 wheel adds the canvas check to the diagnose's checkbox row
+  (the row builds from the engine's own list at run time), and the
+  2.44.0 screen showed the raw key (`notes_check_canvas`) as the
+  checkbox's label and tooltip.  The English and the Japanese wording
+  name the check now (Canvas checks / キャンバスの点検).
+- The counts table names the canvas finding kinds: the published
+  0.35.0 wheel adds the two canvas kinds (the canvases that do not
+  read and the ones that name a missing file) to the engine's own
+  kind list, and the screen's wording names them now (読めない
+  キャンバス / 見つからないファイルを指すキャンバス).  The Sieve
+  Notes floor stays 0.34.0: the 0.34.0 answers reproduce unchanged,
+  and the 0.35.0 additions touch no other word.
+- The notes page's manual carries the canvas check: the new section
+  describes the two findings the check adds (the name cell carries
+  the engine's error word, or the file node's id for the missing
+  file), and the checkbox keeps the row's on/off memory.
+
 ## [2.44.0] - 2026-12-25
 
 ### Added
