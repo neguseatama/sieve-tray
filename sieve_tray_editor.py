@@ -26,6 +26,11 @@ import sieve_notes
 # i18n tables only - no cycle with this one.
 import sieve_tray_diagrams as diagrams
 
+# 2.45.0: the canvas lane's pure helpers (the embed figures, the
+# resolution).  The module imports the engine, the i18n tables and the
+# diagram lane only - no cycle with this one.
+import sieve_tray_canvases as canvases
+
 # the color-coding cutoff (the color-coding cutoff): notes above this
 # many characters keep the plain view, with the one-line notice.
 EDITOR_HIGHLIGHT_LIMIT = 200_000
@@ -392,6 +397,26 @@ DIAGRAM_INSERT_BODIES = {
               "  CUSTOMER ||--o{ ORDER : places\n```",
         "en": "```mermaid\nerDiagram\n"
               "  CUSTOMER ||--o{ ORDER : places\n```",
+    },
+    # 2.45.0: the three fences the engine 0.34.0 draws - the sequence,
+    # the mind map and the timeline fence, the measured clean bodies
+    # (the mind map's root rides the square form: the circle form the
+    # engine draws with its own unsupported-shape notice)
+    "sequence": {
+        "ja": "```mermaid\nsequenceDiagram\n  A->>B: こんにちは\n"
+              "  B-->>A: どうも\n```",
+        "en": "```mermaid\nsequenceDiagram\n  A->>B: Hello\n"
+              "  B-->>A: Hi there\n```",
+    },
+    "mindmap": {
+        "ja": "```mermaid\nmindmap\nroot[題]\n  子1\n  子2\n```",
+        "en": "```mermaid\nmindmap\nroot[Topic]\n  One\n  Two\n```",
+    },
+    "timeline": {
+        "ja": "```mermaid\ntimeline\n  title 年表\n  2020 : 事A\n"
+              "  2021 : 事B\n```",
+        "en": "```mermaid\ntimeline\n  title Timeline\n  2020 : One\n"
+              "  2021 : Two\n```",
     },
 }
 
@@ -1245,6 +1270,24 @@ def line_wikilinks(line_text):
     return out
 
 
+def embed_names(text):
+    """The ``![[...]]`` names one buffer carries, in document order,
+    deduplicated (the superset the canvas figures pre-render from - a
+    name inside a code fence never swaps, the solo-paragraph rule keeps
+    it out)."""
+    names = []
+    seen = set()
+    for line in str(text).split("\n"):
+        for kind, raw, _start, _end in _inline_tokens(line):
+            if kind != "embed":
+                continue
+            name = _EMBED.match(raw).group(1).strip()
+            if name and name not in seen:
+                seen.add(name)
+                names.append(name)
+    return names
+
+
 def _wikilink_rows(resolve_result):
     """The wikilink rows of one resolve_note result, verbatim, in the
     engine's own order."""
@@ -1389,6 +1432,14 @@ PREVIEW_TEXT_COLORS = {
     "light": "#22262b",
     "dark": "#d7dde5",
 }
+
+
+def preview_text_color(theme):
+    """The sheet's own text color one preview render draws with (the
+    dark word swaps the sheet, the color follows) - the same color the
+    canvas figures and the canvas detail ride."""
+    return PREVIEW_TEXT_COLORS["dark"] if theme == _PREVIEW_THEME_DARK \
+        else PREVIEW_TEXT_COLORS["light"]
 
 # the 2.24.0 dark sheet - the same selectors with the dark palette's
 # own colors; the light preview never carries it, so its bytes stay
@@ -1580,9 +1631,45 @@ def _replace_math(doc, unicode_only=False):
         lambda m: _block_math_substitute(m, unicode_only), doc)
 
 
+def _solo_canvas_figure(chunk, canvas_figures, records, images):
+    """The figure markup of one solo canvas embed paragraph, or
+    ``None``: the engine's own 0.35.0 ``--diagrams`` treatment draws a
+    paragraph that carries nothing but one ``![[x.canvas]]`` embed (a
+    figure inside a ``<p>`` would not be valid HTML - an embed inside a
+    longer paragraph keeps the file-name form).  The figure rides the
+    fence figures' own numbering, the engine's own missing-file note
+    word under the image, no save line (the canvas is the vault's own
+    file, not the note's fence)."""
+    if len(chunk) != 1 or not canvas_figures:
+        return None
+    solo = canvases.SOLO_EMBED_RE.fullmatch(chunk[0].strip())
+    if solo is None:
+        return None
+    figure = canvas_figures.get(solo.group(1).strip())
+    if figure is None:
+        return None
+    index = len(records) + 1
+    name = diagrams.figure_name(index)
+    img = ('<img src="%s" width="%d" height="%d" alt="%s">'
+           % (_attr(name), int(figure["width"]), int(figure["height"]),
+              _attr(figure["alt"])))
+    parts = ['<figure class="preview-diagram">',
+             '<div class="preview-diagram-scroll">%s</div>' % img]
+    caption = figure.get("caption")
+    if caption:
+        parts.append('<figcaption class="preview-diagram-note">%s</figcaption>'
+                     % _attr(caption))
+    parts.append("</figure>")
+    records.append({"index": index, "start": 0, "state": "drawn",
+                    "name": name, "width": int(figure["width"]),
+                    "height": int(figure["height"]), "notices": []})
+    images[name] = figure["svg"]
+    return "\n".join(parts)
+
+
 def render_preview(text, link_states, *, math=False, footnotes=False,
                    theme=None, lang="ja", scale=1.0,
-                   math_unicode_only=False):
+                   math_unicode_only=False, canvas_figures=None):
     """The read-only preview of one buffer: ``{"html", "links",
     "headings", "diagrams", "images", "math_notes"}``.  ``html`` is a
     full document built from the engine's block tree (headings,
@@ -1617,8 +1704,14 @@ def render_preview(text, link_states, *, math=False, footnotes=False,
     ``theme`` carries the engine's own theme word (an entry of the
     engine's ``EXPORT_THEMES`` - any other word raises); the engine's
     dark word swaps the sheet for the dark one, the default and
-    ``None`` keep the light bytes.  The same arguments always produce
-    the same bytes; nothing here writes."""
+    ``None`` keep the light bytes.  2.45.0: ``canvas_figures`` carries
+    the vault canvases one note's ``![[x.canvas]]`` embeds draw (the
+    caller shapes them through the canvas lane) - a paragraph that
+    carries nothing but one embedded canvas renders the figure form
+    under the fence figures' own numbering (the engine's own 0.35.0
+    ``--diagrams`` treatment), an embed inside a longer paragraph and
+    a canvas the engine refuses keep the file-name form.  The same
+    arguments always produce the same bytes; nothing here writes."""
     text = str(text)
     if theme is not None and theme not in sieve_notes.EXPORT_THEMES:
         raise ValueError("the preview theme must be one of the engine's "
@@ -1638,10 +1731,10 @@ def render_preview(text, link_states, *, math=False, footnotes=False,
     diagram_records = []
     diagram_images = {}
     math_records = []
+    canvas_figures = dict(canvas_figures or {})
     # the figure color: the sheet's own text color (the dark word swaps
     # the sheet, the color follows)
-    color = PREVIEW_TEXT_COLORS["dark"] if theme == _PREVIEW_THEME_DARK \
-        else PREVIEW_TEXT_COLORS["light"]
+    color = preview_text_color(theme)
 
     def inline(line, line_no):
         """The rendered line; its link entries land in ``links``, its
@@ -1668,9 +1761,14 @@ def render_preview(text, link_states, *, math=False, footnotes=False,
             body.append("<h%d>%s</h%d>" % (level, inline(title, no),
                                            level))
         elif btype == "paragraph":
-            rendered = "<br>".join(inline(line, start + offset)
-                                   for offset, line in enumerate(chunk))
-            body.append("<p>%s</p>" % rendered)
+            figure = _solo_canvas_figure(chunk, canvas_figures,
+                                         diagram_records, diagram_images)
+            if figure is not None:
+                body.append(figure)
+            else:
+                rendered = "<br>".join(inline(line, start + offset)
+                                       for offset, line in enumerate(chunk))
+                body.append("<p>%s</p>" % rendered)
         elif btype == "list_item":
             items = []
             ordered = None

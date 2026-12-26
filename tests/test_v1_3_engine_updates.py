@@ -1139,7 +1139,7 @@ class TR3_T18_DependencyFloorsStayPublished(unittest.TestCase):
         self.assertEqual(
             proj["dependencies"],
             ["sieve-lens[pdf,html-css-full]>=0.26.0", "sieve-scope>=1.5.0",
-             "sieve-referee>=1.7.0", "sieve-notes>=0.34.0",
+             "sieve-referee>=1.7.0", "sieve-notes>=0.35.0",
              "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"])
         gui = proj["optional-dependencies"]["gui"]
         self.assertIn("Pillow>=10.0", gui)

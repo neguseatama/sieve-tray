@@ -774,6 +774,22 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "notes_graph_save_tooltip": "Writes the engine's output string to "
                                     "a file, byte for byte.",
         "notes_graph_placeholder": "Draw the graph to fill this area.",
+        # 2.45.0: the canvas tab (the listing, the statuses and the
+        # row's own preview; the words ride the engine's own lanes)
+        "notes_canvas_tab": "Canvas",
+        "notes_canvas_run": "List the canvases",
+        "notes_canvas_run_tooltip": "Lists the vault's .canvas files "
+                                    "with their counts and statuses, "
+                                    "outside the window.",
+        "notes_canvas_totals": "{count} canvas(es)",
+        "notes_canvas_col_path": "Path",
+        "notes_canvas_col_nodes": "Nodes",
+        "notes_canvas_col_edges": "Edges",
+        "notes_canvas_col_files": "Files",
+        "notes_canvas_col_missing": "Missing",
+        "notes_canvas_col_status": "Status",
+        "notes_canvas_placeholder": "Open a row to draw the canvas.",
+        "notes_canvas_detail_item": "{name} ({piece})",
         "notes_verbatim_label": "The sieve_notes return value (as-is):",
         "notes_tags_col_name": "Tag",
         "notes_tags_col_notes": "Notes",
@@ -2685,6 +2701,16 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "editor_menu_insert_chart": "Chart",
         "editor_menu_insert_gantt": "Gantt chart",
         "editor_menu_insert_er": "ER diagram",
+        # 2.45.0: the three fences the engine 0.34.0 draws and the
+        # vault's own canvas embed (the picker carries the `.canvas`
+        # paths only)
+        "editor_menu_insert_sequence": "Sequence diagram",
+        "editor_menu_insert_mindmap": "Mind map",
+        "editor_menu_insert_timeline": "Timeline",
+        "editor_menu_insert_canvas": "Canvas embed",
+        "canvas_pick_title": "Pick a canvas",
+        "canvas_pick_label": "The vault's .canvas files:",
+        "canvas_pick_empty": "The vault carries no .canvas file.",
         "diagram_insert_start": "Start",
         "diagram_insert_end": "End",
         "diagram_save_svg": "Save the SVG",
@@ -2781,6 +2807,36 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                         "close",
         "diagram_error_bad_attribute": "An attribute line's spelling "
                                        "is not right",
+        # the engine 0.34.0 and 0.35.0 words (the sequence, the mind
+        # map, the timeline and the canvas lanes join the same renderer
+        # - the screen names every word the four families carry)
+        "diagram_error_bad_participant": "A participant line's spelling "
+                                         "is not right",
+        "diagram_error_bad_message": "A message line's spelling is not "
+                                     "right",
+        "diagram_notice_unsupported_arrow": "The arrows outside the four "
+                                            "draw as solid arrows with "
+                                            "the head",
+        "diagram_error_bad_indent": "A line's indent is not spaces or "
+                                    "does not follow the tree",
+        "diagram_error_multiple_roots": "The map carries more than one "
+                                        "root",
+        "diagram_error_bad_period": "A period line's spelling is not "
+                                    "right",
+        "diagram_error_bad_event": "An event line's spelling is not "
+                                   "right",
+        "diagram_error_bad_section": "A section line's spelling is not "
+                                     "right",
+        "diagram_error_bad_json": "The canvas file does not read",
+        "diagram_error_bad_schema": "The canvas file's shape is not "
+                                    "right",
+        "diagram_error_unknown_node": "An edge names a node that is not "
+                                      "there",
+        "diagram_error_bad_color": "A color is not one of the canvas "
+                                   "colors",
+        "diagram_error_no_nodes": "The canvas carries no node",
+        "diagram_notice_file_missing": "The file a node names is not in "
+                                       "the folder",
         # the math reasons (the export's code-stayed formulas)
         "math_reason_unsupported_command": "a command without support",
         "math_reason_unsupported_environment": "an environment without "
@@ -3619,6 +3675,21 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "notes_graph_save_tooltip": "エンジンの出力文字列をファイルにそのまま"
                                     "書きます。",
         "notes_graph_placeholder": "図を描くと、ここに入ります。",
+        # 2.45.0: キャンバスのタブ（一覧と状態、行の図。語は
+        # エンジンの返す値に乗る）
+        "notes_canvas_tab": "キャンバス",
+        "notes_canvas_run": "一覧を作る",
+        "notes_canvas_run_tooltip": "vault の .canvas の一覧を、数と"
+                                   "状態つきで、窓の外で作ります。",
+        "notes_canvas_totals": "{count} 件のキャンバス",
+        "notes_canvas_col_path": "パス",
+        "notes_canvas_col_nodes": "ノード",
+        "notes_canvas_col_edges": "矢印",
+        "notes_canvas_col_files": "ファイル",
+        "notes_canvas_col_missing": "見つからない",
+        "notes_canvas_col_status": "状態",
+        "notes_canvas_placeholder": "行を開くと、キャンバスの図を出します。",
+        "notes_canvas_detail_item": "{name}（{piece}）",
         "notes_verbatim_label": "sieve_notes の戻り値（そのまま）:",
         "notes_tags_col_name": "タグ",
         "notes_tags_col_notes": "ノート数",
@@ -5326,6 +5397,15 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "editor_menu_insert_chart": "グラフ",
         "editor_menu_insert_gantt": "ガントチャート",
         "editor_menu_insert_er": "ER図",
+        # 2.45.0: エンジン 0.34.0 が描く 3 つの囲みと、vault の
+        # キャンバスの埋め込み（選ぶのは .canvas のパスだけ）
+        "editor_menu_insert_sequence": "シーケンス図",
+        "editor_menu_insert_mindmap": "マインドマップ",
+        "editor_menu_insert_timeline": "年表",
+        "editor_menu_insert_canvas": "キャンバスの埋め込み",
+        "canvas_pick_title": "キャンバスを選ぶ",
+        "canvas_pick_label": "vault の .canvas:",
+        "canvas_pick_empty": "vault に .canvas がありません。",
         "diagram_insert_start": "開始",
         "diagram_insert_end": "終了",
         "diagram_save_svg": "SVG を保存",
@@ -5411,6 +5491,31 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "diagram_error_unclosed_block": "属性のブロックが閉じていません",
         "diagram_error_bad_attribute": "属性の行の書き方が"
                                        "正しくありません",
+        # エンジン 0.34.0 と 0.35.0 の語（シーケンス図・マインドマップ・
+        # 年表・キャンバスの 4 つの描画が同じ描画に加わりました。
+        # 4 つの語の並びが持つ語を、画面も同じ名前で示します）
+        "diagram_error_bad_participant": "参加者の行の書き方が"
+                                         "正しくありません",
+        "diagram_error_bad_message": "メッセージの行の書き方が"
+                                     "正しくありません",
+        "diagram_notice_unsupported_arrow": "対応していない矢印は"
+                                            "実線の矢印で描きました",
+        "diagram_error_bad_indent": "行の字下げが正しくありません",
+        "diagram_error_multiple_roots": "根（root）が 2 つ以上あります",
+        "diagram_error_bad_period": "時期の行の書き方が"
+                                    "正しくありません",
+        "diagram_error_bad_event": "出来事の行の書き方が"
+                                   "正しくありません",
+        "diagram_error_bad_section": "節の行の書き方が"
+                                     "正しくありません",
+        "diagram_error_bad_json": "キャンバスのファイルが読めません",
+        "diagram_error_bad_schema": "キャンバスの形が正しくありません",
+        "diagram_error_unknown_node": "ないノード（id）を指しています",
+        "diagram_error_bad_color": "色の指定がキャンバスの色に"
+                                   "ありません",
+        "diagram_error_no_nodes": "ノードが 1 つもありません",
+        "diagram_notice_file_missing": "ノードが指すファイルが"
+                                       "フォルダにありません",
         "math_reason_unsupported_command": "対応していないコマンド",
         "math_reason_unsupported_environment": "対応していない環境",
         "math_reason_unbalanced": "括弧が閉じていません",

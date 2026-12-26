@@ -518,7 +518,7 @@ def test_mw_t09_release_surface():
     from tools.check_public_text import scan_repository
     assert sieve_tray.__version__ == "2.44.1"
     pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert '"sieve-notes>=0.34.0"' in pyproject
+    assert '"sieve-notes>=0.35.0"' in pyproject
     assert 'version = { attr = "sieve_tray.__version__" }' in pyproject
     for name in ("README.md", "README.ja.md"):
         text = (REPO_ROOT / name).read_text(encoding="utf-8")
