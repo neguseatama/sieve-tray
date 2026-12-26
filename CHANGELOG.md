@@ -1,5 +1,31 @@
 # Changelog
 
+## [2.45.0] - 2026-12-26
+
+### Added
+- The insert menu carries the three fences the engine draws since
+  Sieve Notes 0.34.0 (the sequence diagram, the mind map and the
+  timeline; the bodies render with no error word and no notice on the
+  engine), and the vault's own canvases join the menu: the Canvas
+  embed entry lists the vault's `.canvas` files and places the
+  `![[name.canvas]]` line in one undo step.
+- The preview draws a note's `![[x.canvas]]` embed the engine's own
+  `--diagrams` way: a paragraph that carries nothing but one canvas
+  embed renders the canvas's SVG figure (the text color the other
+  figures ride, the engine's own missing-file note line, the numbering
+  shared with the fences), and an embed inside a longer paragraph and
+  a render that carries an error word keep the file-name form.
+- The Browse notes screen carries the Canvas view: the vault's
+  `.canvas` listing in the engine's own walk order (the path, the
+  nodes, the edges, the files, the missing count and the status), and
+  a double click draws that canvas's SVG with the errors' and the
+  notices' own names beside it.  The original `.canvas` never changes.
+- The screen names every word of the engine's four diagram families
+  (the sequence, the mind map, the timeline and the canvas words) in
+  both languages, and the Sieve Notes floor moves to the published
+  0.35.0 - the canvas lanes (the listing, the read and the draw) ride
+  it.
+
 ## [2.44.1] - 2026-12-26
 
 ### Fixed

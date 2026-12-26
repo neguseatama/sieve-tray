@@ -2,7 +2,9 @@
 
 Sieve Tray 2.42.0。この文書は、ノートのプレビューと書き出しにおける
 mermaid の図（フローチャート・円グラフ・ガントチャート・ER 図・
-状態遷移図）とグラフの囲み（` ```chart `。棒・折れ線・円）、LaTeX の
+状態遷移図・シーケンス図・マインドマップ・年表。2.45.0 で 3 つ加わる）と
+グラフの囲み（` ```chart `。棒・折れ線・円）、`![[x.canvas]]` の
+埋め込み（2.45.0）、LaTeX の
 数式の扱い、画面の語とエンジン（Sieve Notes）の語の対応、実測の例を
 定める。実測の例は最後の節に置く。
 
@@ -40,6 +42,16 @@ mermaid の図（フローチャート・円グラフ・ガントチャート・
   出る（書き出したノートだけを数える。表の出所はエンジンの
   `diagnose` の所見と、書き出しの戻り値自身）。数式の件数は、
   MathML 描画を選んだときの式の行に載る。
+- プレビューは、`![[x.canvas]]` の埋め込みのうち、埋め込み 1 つだけの
+  段落を、エンジンの `--diagrams` と同じ扱いで図にする（2.45.0）。
+  図は vault のキャンバス（Sieve Notes の `canvas` の描画）で、
+  `currentColor` はほかの図と同じ文字の色に置き換わる。描画が誤りの
+  語を返したときと、埋め込みが長い段落に混ざるときは、ファイル名の
+  表示のまま残る（エンジンの扱いどおり）。描けた図の下には、
+  見つからないファイルがあるとき、エンジンの固定文
+  （「見つからないファイル N 件」）が 1 行出る。図の番号は、囲みの
+  図と同じ 1 つの並びで数える。原本の `.canvas` は 1 バイトも
+  変えない（読むだけ）。
 
 ## 2. 図の語彙（閉じた集合）
 
@@ -69,9 +81,10 @@ mermaid の図（フローチャート・円グラフ・ガントチャート・
 | `unsupported_diagram_type` | この種類の図には対応していません |
 
 対応している書き方は、`flowchart` と `graph`、`pie`、`gantt`、
-`erDiagram`、`stateDiagram-v2` の 6 つ（2.42.0。2.41.0 は 2 つ。
-0.30.0 から `pie`、0.31.0 から `gantt`・`erDiagram`・
-`stateDiagram-v2`）。グラフは ` ```chart ` の囲み（`type` は `bar`・
+`erDiagram`、`stateDiagram-v2`、`sequenceDiagram`、`mindmap`、
+`timeline` の 9 つ（2.42.0 までは 6 つ。0.30.0 から `pie`、
+0.31.0 から `gantt`・`erDiagram`・`stateDiagram-v2`、0.34.0 から
+`sequenceDiagram`・`mindmap`・`timeline`）。グラフは ` ```chart ` の囲み（`type` は `bar`・
 `line`・`pie`）。対応外の形は
 四角に、対応外の線は実線の矢印に、グループは枠なしで描く。色・形・
 クリック・設定の行・ラベルのタグは使わない。対応していないキーは
@@ -132,6 +145,65 @@ mermaid の図（フローチャート・円グラフ・ガントチャート・
 | 通知 `unsupported_key` | 対応していないキーは使っていません |
 | 通知 `duplicate_key` | 同じキーが 2 回あります。後の値を使います |
 
+エンジンのシーケンス図の誤りの語（`SEQUENCE_ERROR_WORDS`。通知は
+`SEQUENCE_NOTICE_WORDS`）と、画面の呼び名：
+
+| エンジンの語 | 画面の呼び名（ja） |
+|---|---|
+| `missing_header` | 先頭に図の種類（flowchart など）がありません |
+| `bad_participant` | 参加者の行の書き方が正しくありません |
+| `bad_message` | メッセージの行の書き方が正しくありません |
+| `too_large` | 図が大きすぎます |
+| 通知 `unsupported_arrow` | 対応していない矢印は実線の矢印で描きました |
+| 通知 `unsupported_subgraph` | グループ（subgraph）は枠なしで描きました |
+| 通知 `unsupported_directive` | 設定の行は使っていません |
+| 通知 `unsupported_style` | 色や形の指定は使っていません |
+| 通知 `self_loop_skipped` | 自分自身へ戻る線は描いていません |
+
+エンジンのマインドマップの誤りの語（`MINDMAP_ERROR_WORDS`。通知は
+`MINDMAP_NOTICE_WORDS`）と、画面の呼び名：
+
+| エンジンの語 | 画面の呼び名（ja） |
+|---|---|
+| `missing_header` | 先頭に図の種類（flowchart など）がありません |
+| `bad_indent` | 行の字下げが正しくありません |
+| `multiple_roots` | 根（root）が 2 つ以上あります |
+| `bad_node` | ノードの名前が正しくありません |
+| `too_large` | 図が大きすぎます |
+| 通知 `unsupported_shape` | 対応していない形は四角にしました |
+| 通知 `unsupported_style` | 色や形の指定は使っていません |
+| 通知 `unsupported_directive` | 設定の行は使っていません |
+
+エンジンの年表の誤りの語（`TIMELINE_ERROR_WORDS`。通知は
+`TIMELINE_NOTICE_WORDS`）と、画面の呼び名：
+
+| エンジンの語 | 画面の呼び名（ja） |
+|---|---|
+| `missing_header` | 先頭に図の種類（flowchart など）がありません |
+| `bad_period` | 時期の行の書き方が正しくありません |
+| `bad_event` | 出来事の行の書き方が正しくありません |
+| `bad_section` | 節の行の書き方が正しくありません |
+| `too_large` | 図が大きすぎます |
+| 通知 `unsupported_directive` | 設定の行は使っていません |
+| 通知 `unsupported_style` | 色や形の指定は使っていません |
+
+エンジンのキャンバスの誤りの語（`CANVAS_ERROR_WORDS`。通知は
+`CANVAS_NOTICE_WORDS`）と、画面の呼び名（一覧の状態の列と、行の
+プレビューと、埋め込みの扱いで使う）：
+
+| エンジンの語 | 画面の呼び名（ja） |
+|---|---|
+| `bad_json` | キャンバスのファイルが読めません |
+| `bad_schema` | キャンバスの形が正しくありません |
+| `bad_node` | ノードの名前が正しくありません |
+| `duplicate_id` | 同じ番号（id）が 2 つあります |
+| `bad_edge` | 線の書き方が正しくありません |
+| `unknown_node` | ないノード（id）を指しています |
+| `bad_color` | 色の指定がキャンバスの色にありません |
+| `no_nodes` | ノードが 1 つもありません |
+| `too_large` | 図が大きすぎます |
+| 通知 `file_missing` | ノードが指すファイルがフォルダにありません |
+
 ## 3. 数式の語彙（閉じた集合）
 
 エンジンの理由の語と、画面の呼び名：
@@ -167,12 +239,14 @@ mermaid の図（フローチャート・円グラフ・ガントチャート・
   6 行目と 9 行目で、プレビューの注記は「2 行は描いていません」
   （語はエンジンの固定文）。
 - 誤りの例: `A -->` は `bad_edge`（2 行目）。先頭行のない
-  `A --> B` は `missing_header`。`sequenceDiagram` は
-  `unsupported_diagram_type`。ガントの `99q` は `bad_duration`、
+  `A --> B` は `missing_header`。`classDiagram` は
+  `unsupported_diagram_type`（シーケンス図・マインドマップ・年表は
+  0.34.0 から描けます）。ガントの `99q` は `bad_duration`、
   ER 図の `||--x` は `bad_relation`、状態遷移図の `[*] -->` は
   `bad_edge`（いずれも 2.42.0 の実測）。グラフの `labels: [a, b]` と
   `values: [1]` は `length_mismatch`、`colour:` は
-  通知 `unsupported_key`。
+  通知 `unsupported_key`。キャンバスの `{` は `bad_json`、
+  どのファイルも答えない `file` ノードは通知 `file_missing`。
 - 2.42.0 の図の実測（倍率 1。大きさは SVG のタグの値）:
   状態遷移図（`[*] --> Draft` ／ `Draft --> Done : 完了` ／
   `Done --> [*]`）は 88.0×356.0 で「ノード 4、線 3 の図」。ガント
@@ -198,6 +272,14 @@ mermaid の図（フローチャート・円グラフ・ガントチャート・
   コマンド `color`）で、プレビューの注記に出る。
 - 色: `currentColor` を `#202020` に置き換えた SVG には
   `currentColor` が残らず、`#202020` が現れる。
+- 2.45.0 のキャンバスの実測（Sieve Notes 0.35.0。`c.canvas`＋
+  `a.md`＋`host.md`。倍率 1）: 一覧は 1 件で、行は
+  `nodes=3 edges=1 files=2 missing=1 status=ok`（Sieve Notes の
+  `canvases`）。行の SVG は 576.0×276.0 で、通知は `file_missing`
+  1 つ（Sieve Notes の `canvas`）。`host.md` の `![[c.canvas]]` の
+  段落はプレビューで `preview-diagram-2` の図になり（囲みの図が
+  `preview-diagram-1`）、長い段落に混ざった埋め込みはファイル名の
+  表示のまま残る。
 - 図を 2 つ以上含むノートの電子書籍は、1 つの章の中で矢印の ID が
   重複しない（エンジンが文書ごとに番号を振る: `arrow-1`,
   `arrow-2`, ...）。`--diagrams` を外した書き出しは、2.40.0 と
@@ -209,7 +291,8 @@ mermaid の図（フローチャート・円グラフ・ガントチャート・
 
 「図と数式」は、エンジンの描画と変換の戻り値を画面と書き出しにそのまま
 出すことだけを示す。描けなかった図や式を直す案内は出さない（理由の
-呼び名と行番号だけを出す）。対応していない図の種類（シーケンス図・
-クラス図など）は、エンジンが対応してから加わる。画面が
+呼び名と行番号だけを出す）。対応していない図の種類（クラス図など）は、
+エンジンが対応してから加わる。画面が
 自前で語を足すことはなく、エンジンの閉じた語彙の外に出ない
-（不足は構造試験で赤になる）。
+（不足は構造試験で赤になる）。キャンバスの一覧とプレビューは、
+原本の `.canvas` を 1 バイトも変えない（読むだけ）。
