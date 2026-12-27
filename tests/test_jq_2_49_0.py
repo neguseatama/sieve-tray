@@ -7,7 +7,10 @@ languages with the axis name reading the line's shape and not its
 presence, the vocabulary constants the engine publishes are enumerated
 off the engine itself and every word they carry answers a screen name
 in both languages, the check falls when one name leaves or when a
-family the table does not classify appears, the two insert fences
+family the table does not classify appears, the calendar tool words
+the engine 0.40.0 adds carry their names when the installed engine
+publishes them (the firing conditions measured on the tool itself),
+the two insert fences
 measure clean with the design counts in both languages, the insert
 menu's uncovered lanes stay the two named exceptions, and the refused
 mermaid type words keep refusing.  The wheel answers the same values
@@ -91,7 +94,10 @@ def test_jq_t01_the_six_words_carry_their_names():
 # share the diagram_error_/diagram_notice_ table, the other lanes name
 # their words through their own prefix (the pack lane's
 # pack_error_no_sections, the view lane's view_error_bad_where and
-# friends)
+# friends).  2.49.0: the calendar tool joins them - the engine 0.40.0
+# adds the monthly calendar of the dated notes, the tray carries no
+# calendar lane yet, and the family's words still carry their names
+# through the tool lanes' own prefix
 LANE_PREFIXES = {
     "MERMAID": "diagram", "GANTT": "diagram", "ER": "diagram",
     "CHART": "diagram", "SEQUENCE": "diagram", "MINDMAP": "diagram",
@@ -101,6 +107,7 @@ LANE_PREFIXES = {
     "SEARCH": "search", "VIEW": "view", "EXPORT_HTML": "export",
     "EXPORT_SITE": "export_site", "EXPORT_EPUB": "export_epub",
     "EXPORT_SLIDES": "slides",
+    "CALENDAR": "calendar",
 }
 
 
@@ -169,6 +176,54 @@ def test_jq_t03_the_check_falls_when_one_name_leaves():
                             (sieve_notes.QUADRANT_NOTICE_WORDS, "notice"))
         for word in words
         for lang in ("ja", "en")}
+
+
+# ---------------------------------------------------------------------------
+# the engine 0.40.0's calendar tool words: the family the engine adds
+# after the floor, named through the tool lanes' own prefix (the watch
+# above keeps the same answer on both sides of the floor)
+# ---------------------------------------------------------------------------
+
+def test_jq_t12_the_engine_0_40_0_calendar_words_carry_their_names(
+        tmp_path):
+    if not hasattr(sieve_notes, "CALENDAR_ERROR_WORDS"):
+        pytest.skip("the installed engine publishes no calendar words")
+    names = {
+        "bad_month": ("月の書き方が正しくありません。",
+                      "The month's spelling is not right."),
+        "input_not_found": ("入力のボールトがありません。",
+                            "The input vault is not there."),
+        "not_a_directory": ("入力のパスがフォルダではありません。",
+                            "The input path is not a folder."),
+        "output_exists": ("出力先のファイルがすでにあります。",
+                          "The output file already exists."),
+        "invalid_option": ("カレンダーの指定が正しくありません。",
+                           "The calendar request is not valid."),
+    }
+    assert set(sieve_notes.CALENDAR_ERROR_WORDS) == set(names)
+    for word, (ja, en) in names.items():
+        assert tr("ja", "calendar_error_" + word) == ja, word
+        assert tr("en", "calendar_error_" + word) == en, word
+    # the words' firing conditions, measured on the engine's own tool
+    # (the dated notes of one month; no clock anywhere)
+    vault = tmp_path / "vault"
+    vault.mkdir()
+    (vault / "a.md").write_text(
+        "---\ndate: 2026-12-05\n---\n\n中身\n", encoding="utf-8")
+    calendar = sieve_notes.calendar_month
+    assert calendar(str(vault), "2026-13")["error"] == "bad_month"
+    assert calendar(str(vault), "December")["error"] == "bad_month"
+    assert calendar(str(tmp_path / "gone"),
+                    "2026-12")["error"] == "input_not_found"
+    assert calendar(str(vault / "a.md"),
+                    "2026-12")["error"] == "not_a_directory"
+    assert calendar(str(vault), "2026-12", fmt="json",
+                    out_path=str(vault / "a.md"))[
+        "error"] == "output_exists"
+    for bad in ({"fmt": "csv"}, {"week_start": "tue"},
+                {"lang": "fr"}):
+        assert calendar(str(vault), "2026-12", **bad)[
+            "error"] == "invalid_option"
 
 
 # ---------------------------------------------------------------------------
@@ -392,6 +447,7 @@ PREFIXES = {
     "SEARCH": "search", "VIEW": "view", "EXPORT_HTML": "export",
     "EXPORT_SITE": "export_site", "EXPORT_EPUB": "export_epub",
     "EXPORT_SLIDES": "slides",
+    "CALENDAR": "calendar",
 }
 constants = sorted(
     name for name in dir(sieve_notes)

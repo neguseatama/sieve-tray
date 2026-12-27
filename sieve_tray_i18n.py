@@ -1900,6 +1900,21 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                    "into slides.",
         "slides_error_invalid_option": "The export request is not "
                                        "valid.",
+        # 2.49.0: the calendar tool words the engine 0.40.0 publishes
+        # (the monthly calendar of the dated notes).  The tray carries
+        # no calendar lane yet - the names ride the tool lanes' own
+        # prefix, so the vocabulary watch keeps covering the family the
+        # engine added after the floor.
+        "calendar_error_bad_month": "The month's spelling is not "
+                                    "right.",
+        "calendar_error_input_not_found": "The input vault is not "
+                                          "there.",
+        "calendar_error_not_a_directory": "The input path is not a "
+                                          "folder.",
+        "calendar_error_output_exists": "The output file already "
+                                        "exists.",
+        "calendar_error_invalid_option": "The calendar request is not "
+                                         "valid.",
         # 2.14.0 (the attachments page): the observation's words ride
         # the engine's own return values (the state words, the command
         # word); the keys below carry the page's own display strings
@@ -4818,6 +4833,18 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "slides_error_empty_note": "ノートにスライドに分ける内容が"
                                    "ありません。",
         "slides_error_invalid_option": "書き出しの指定が正しくありません。",
+        # 2.49.0: エンジン 0.40.0 が出すカレンダー道具の語（日付のついた
+        # ノートの月間カレンダー）。tray はまだカレンダーのレーンを
+        # 持たない。名前は道具のレーンの接頭辞に乗り、語彙の試験は
+        # エンジンが床の後に加えた系を引き続き覆う。
+        "calendar_error_bad_month": "月の書き方が正しくありません。",
+        "calendar_error_input_not_found": "入力のボールトがありません。",
+        "calendar_error_not_a_directory": "入力のパスがフォルダでは"
+                                          "ありません。",
+        "calendar_error_output_exists": "出力先のファイルがすでに"
+                                        "あります。",
+        "calendar_error_invalid_option": "カレンダーの指定が正しく"
+                                         "ありません。",
         # 2.14.0 (the attachments page): the observation's words ride
         # the engine's own return values (the state words, the command
         # word); the keys below carry the page's own display strings
