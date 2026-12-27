@@ -14,7 +14,8 @@ an SVG picture through the engine's own renderer (Sieve Notes). Since
 forms and the ` ```chart ` fences (the bar, the line and the pie) draw
 as the same pictures. Since 2.45.0 the sequence diagram, the mind map
 and the timeline forms draw as the same pictures too. Since 2.46.0 the
-class diagram draws as the same picture. The
+class diagram draws as the same picture, and since 2.49.0 the journey
+and the quadrant chart draw as the same pictures too. The
 text color follows the preview's own scheme (light / dark), and
 switching the scheme redraws the diagrams. The image's size follows the
 screen's scale; a diagram wider than the pane scrolls sideways (nothing
@@ -32,9 +33,10 @@ file.
 ## How to use it (writing the fences and the formulas)
 
 A diagram is the ` ```mermaid ` fence in the note. The subset carries
-ten forms: the `flowchart` and the `graph`, the `pie`, the `gantt`,
+twelve forms: the `flowchart` and the `graph`, the `pie`, the `gantt`,
 the `erDiagram`, the `stateDiagram-v2`, the `sequenceDiagram`, the
-`mindmap`, the `timeline` and the `classDiagram`. A chart rides the
+`mindmap`, the `timeline`, the `classDiagram`, the `journey` and the
+`quadrantChart`. A chart rides the
 ` ```chart ` fence (the `type` is one of `bar`, `line` and `pie`; the
 `labels` and the `values` lines pair up). A shape outside the subset draws
 as a square, a line outside the subset draws as a solid arrow, and a
@@ -49,10 +51,11 @@ that canvas's figure in the preview (2.45.0; only a `.canvas` of the
 vault draws, an embed inside a longer paragraph keeps the file-name
 form).
 
-The insert menu carries nine fences (2.41.0's "Diagram (flowchart)"
+The insert menu carries eleven fences (2.41.0's "Diagram (flowchart)"
 plus 2.42.0's "State diagram", "Chart", "Gantt chart" and "ER
 diagram", plus 2.45.0's "Sequence diagram", "Mind map" and
-"Timeline", plus 2.46.0's "Class diagram"). Each places its fence at
+"Timeline", plus 2.46.0's "Class diagram", plus 2.49.0's "Journey
+diagram" and "Quadrant chart"). Each places its fence at
 the caret in one undo step, the screen's own language inside (the
 English screen carries `Draft`, `Count`, `Jan`, and friends; the class
 fence carries no words and rides the same bytes in both languages).
@@ -76,7 +79,9 @@ editor never changes.
   A chart's example is "The labels and the values do not line up"
   (`length_mismatch`), the gantt's "A duration is not right"
   (`bad_duration`), the ER's "A relation's spelling is not right"
-  (`bad_relation`).
+  (`bad_relation`), the journey's "The journey carries no task"
+  (`journey_none`) and the quadrant chart's "The axis line's shape
+  does not read" (`bad_axis`).
 - When the export keeps formulas as code, the preview carries one note
   line: "N formula(s) stay code in the export". Pressing it opens the
   list of those formulas (the reason's own name and the line) — the
@@ -112,4 +117,4 @@ and no diagram code.
   `docs/diagrams-and-math.md`.
 - The subset is the engine's own closed vocabulary; the diagram types
   outside it join when the engine carries them (2.46.0's arrival is
-  the class diagram).
+  the class diagram, 2.49.0's the journey and the quadrant chart).
