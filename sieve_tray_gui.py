@@ -8211,6 +8211,85 @@ class ExportSitePage(QScrollArea):
         self.export_site_diagrams_cb.setToolTip(
             self._("diagram_export_tooltip"))
         params.addWidget(self.export_site_diagrams_cb, 7, 0, 1, 3)
+        # v2.48.0: the graph items (the Sieve Notes 0.38.0 additions):
+        # the backlinks list, the per-page neighborhood graph with its
+        # depth (the spin answers the local-graph choice alone), the
+        # whole-site graph page, and the color choice (the engine's own
+        # color keys, the no-color word first; it picks up when one of
+        # the graph lanes is on - the engine refuses a color without a
+        # graph lane).  All four ride the settings, and a changed
+        # choice voids the check like every other choice.
+        self.export_site_backlinks_cb = QCheckBox(
+            self._("export_site_backlinks_cb"))
+        self.export_site_backlinks_cb.setToolTip(
+            self._("export_site_backlinks_tooltip"))
+        params.addWidget(self.export_site_backlinks_cb, 8, 0, 1, 4)
+        self.export_site_localgraph_cb = QCheckBox(
+            self._("export_site_localgraph_cb"))
+        self.export_site_localgraph_cb.setToolTip(
+            self._("export_site_localgraph_tooltip"))
+        params.addWidget(self.export_site_localgraph_cb, 8, 4, 1, 4)
+        self.export_site_localdepth_label = QLabel(
+            self._("export_site_localdepth_label"))
+        self.export_site_localdepth_label.setToolTip(
+            self._("export_site_localdepth_tooltip"))
+        self.export_site_localdepth_spin = QSpinBox()
+        self.export_site_localdepth_spin.setRange(1, 3)
+        self.export_site_localdepth_spin.setValue(1)
+        self.export_site_localdepth_spin.setToolTip(
+            self._("export_site_localdepth_tooltip"))
+        params.addWidget(self.export_site_localdepth_label, 9, 0)
+        params.addWidget(self.export_site_localdepth_spin, 9, 1)
+        self.export_site_graphpage_cb = QCheckBox(
+            self._("export_site_graphpage_cb"))
+        self.export_site_graphpage_cb.setToolTip(
+            self._("export_site_graphpage_tooltip"))
+        params.addWidget(self.export_site_graphpage_cb, 9, 2, 1, 6)
+        self.export_site_graphcolor_label = QLabel(
+            self._("export_site_graphcolor_label"))
+        self.export_site_graphcolor_label.setToolTip(
+            self._("export_site_graphcolor_tooltip"))
+        self.export_site_graphcolor_combo = QComboBox()
+        for w in export_site_model.graph_color_words():
+            self.export_site_graphcolor_combo.addItem(
+                self._("notes_graph_color_" + str(w)), w)
+        self.export_site_graphcolor_combo.setToolTip(
+            self._("export_site_graphcolor_tooltip"))
+        params.addWidget(self.export_site_graphcolor_label, 10, 0)
+        params.addWidget(self.export_site_graphcolor_combo, 10, 1, 1, 2)
+        self._restore_flag(self.export_site_backlinks_cb,
+                           "export_site_backlinks")
+        self._restore_flag(self.export_site_localgraph_cb,
+                           "export_site_localgraph")
+        self._restore_spin(self.export_site_localdepth_spin,
+                           "export_site_localdepth")
+        self._restore_flag(self.export_site_graphpage_cb,
+                           "export_site_graphpage")
+        self._restore_word_combo(self.export_site_graphcolor_combo,
+                                 "export_site_graphcolor",
+                                 export_site_model.graph_color_default())
+        self.export_site_backlinks_cb.toggled.connect(
+            self._invalidate_preview)
+        self.export_site_localgraph_cb.toggled.connect(
+            self._invalidate_preview)
+        self.export_site_localgraph_cb.toggled.connect(
+            lambda _on: self._update_graph_enabled())
+        self.export_site_graphpage_cb.toggled.connect(
+            self._invalidate_preview)
+        self.export_site_graphpage_cb.toggled.connect(
+            lambda _on: self._update_graph_enabled())
+        self.export_site_localdepth_spin.valueChanged.connect(
+            self._invalidate_preview)
+        self.export_site_localdepth_spin.valueChanged.connect(
+            lambda _v: self._store_setting("export_site_localdepth",
+                self.export_site_localdepth_spin.value()))
+        self.export_site_graphcolor_combo.currentIndexChanged.connect(
+            self._invalidate_preview)
+        self.export_site_graphcolor_combo.currentIndexChanged.connect(
+            lambda _i: self._store_combo_word(
+                self.export_site_graphcolor_combo,
+                "export_site_graphcolor"))
+        self._update_graph_enabled()
         self._restore_theme_combo(self.export_site_theme_combo,
                                   "export_site_theme")
         self._restore_flag(self.export_site_aliases_cb,
@@ -8493,6 +8572,13 @@ class ExportSitePage(QScrollArea):
 
         # -- the result table (the counts and the digest only)
         layout.addWidget(QLabel(self._("export_site_section_result")))
+        # v2.48.0: the result's own notices (the engine's own words,
+        # shown with their names) ride above the result - the slot
+        # stays empty while no notice rides the return
+        self.export_site_notice_label = QLabel("")
+        self.export_site_notice_label.setWordWrap(True)
+        self.export_site_notice_label.setVisible(False)
+        layout.addWidget(self.export_site_notice_label)
         self.export_site_result_table = self._make_pairs_table()
         layout.addWidget(self.export_site_result_table)
 
@@ -8596,6 +8682,23 @@ class ExportSitePage(QScrollArea):
     def _store_flag(self, key, on):
         if self.storage is not None:
             self.storage.set_setting(key, "1" if on else "0")
+
+    def _restore_spin(self, spin, key):
+        """The number choice rides the same settings store as the
+        flags - a missing key reads as the spin's own value (the
+        plain run)."""
+        if self.storage is None:
+            return
+        try:
+            spin.setValue(int(self.storage.get_setting(key)))
+        except Exception:
+            pass
+
+    def _store_setting(self, key, value):
+        """One plain value (the depth spin's number) into the same
+        settings store - the store keeps it as its own string."""
+        if self.storage is not None:
+            self.storage.set_setting(key, str(value))
 
     def _restore_flag_on(self, cb, key):
         """The flag whose own default is on (a missing key reads on -
@@ -8747,6 +8850,17 @@ class ExportSitePage(QScrollArea):
         self.export_site_hops_spin.setEnabled(roots_mode)
         self.export_site_direction_combo.setEnabled(roots_mode)
 
+    def _update_graph_enabled(self):
+        """The graph items' own rule (the engine's own refusals, kept
+        off the screen): the depth rides the local-graph choice alone
+        (the engine refuses a depth without one), and the color picks
+        up when one of the graph lanes is on (the engine refuses a
+        color without a graph lane)."""
+        local_on = self.export_site_localgraph_cb.isChecked()
+        self.export_site_localdepth_spin.setEnabled(local_on)
+        self.export_site_graphcolor_combo.setEnabled(
+            local_on or self.export_site_graphpage_cb.isChecked())
+
     def _selection_args(self):
         """The selection the engine receives: the whole vault hands no
         roots (the engine's own default hop and direction); the roots
@@ -8776,6 +8890,40 @@ class ExportSitePage(QScrollArea):
                     self.export_site_where_edit.toPlainText()),
                 selection_model.lines_to_list(
                     self.export_site_exclude_edit.toPlainText()))
+
+    def _site_extra_args(self, component, where_lines, exclude_lines):
+        """The site lane's engine arguments: the checkboxes' and the
+        combos' own values (the pure layer's call_args) plus the graph
+        items' values (the 2.48.0 additions, the pure layer's
+        graph_args).  The check and the export hand the engine the
+        same arguments, so the written manifest digest still compares
+        against the check's - and a page where nothing new is chosen
+        hands the engine no new argument at all (the plain run's own
+        bytes)."""
+        extra = export_html_model.call_args(
+            self.export_site_math_cb.isChecked(),
+            self.export_site_toc_cb.isChecked(),
+            self.export_site_embeds_cb.isChecked(),
+            theme=self.export_site_theme_combo.currentData(),
+            aliases=self.export_site_aliases_cb.isChecked(),
+            tag_pages=self.export_site_tag_pages_cb.isChecked(),
+            date_pages=self.export_site_date_pages_cb.isChecked(),
+            footnotes=self.export_site_footnotes_cb.isChecked(),
+            diagrams_on=self.export_site_diagrams_cb.isChecked(),
+            highlight=self.export_site_highlight_combo.currentData(),
+            paper=self.export_site_paper_combo.currentData(),
+            orientation=self.export_site_orientation_combo.currentData(),
+            margin=self.export_site_margin_combo.currentData(),
+            component=component,
+            where_lines=where_lines,
+            exclude_lines=exclude_lines)
+        extra.update(export_site_model.graph_args(
+            backlinks=self.export_site_backlinks_cb.isChecked(),
+            local_graph=self.export_site_localgraph_cb.isChecked(),
+            local_depth=self.export_site_localdepth_spin.value(),
+            graph_page=self.export_site_graphpage_cb.isChecked(),
+            graph_color=self.export_site_graphcolor_combo.currentData()))
+        return extra
 
     def run_preview(self):
         """The check: the site lane runs export_vault into a temporary
@@ -8834,23 +8982,8 @@ class ExportSitePage(QScrollArea):
             lang=self.export_site_lang_combo.currentText(),
             include_frontmatter=self.export_site_frontmatter_cb.isChecked(),
             copy_attachments=self.export_site_attachments_cb.isChecked(),
-            extra=export_html_model.call_args(
-                self.export_site_math_cb.isChecked(),
-                self.export_site_toc_cb.isChecked(),
-                self.export_site_embeds_cb.isChecked(),
-                theme=self.export_site_theme_combo.currentData(),
-                aliases=self.export_site_aliases_cb.isChecked(),
-                tag_pages=self.export_site_tag_pages_cb.isChecked(),
-                date_pages=self.export_site_date_pages_cb.isChecked(),
-                footnotes=self.export_site_footnotes_cb.isChecked(),
-                diagrams_on=self.export_site_diagrams_cb.isChecked(),
-                highlight=self.export_site_highlight_combo.currentData(),
-                paper=self.export_site_paper_combo.currentData(),
-                orientation=self.export_site_orientation_combo.currentData(),
-                margin=self.export_site_margin_combo.currentData(),
-                component=component,
-                where_lines=where_lines,
-                exclude_lines=exclude_lines)))
+            extra=self._site_extra_args(component, where_lines,
+                                        exclude_lines)))
 
     def _start_worker(self, worker: ExportWorker):
         """The common thread wiring (the pack page's shape): one run at
@@ -8906,6 +9039,7 @@ class ExportSitePage(QScrollArea):
             if job in ("preview", "epub_preview"):
                 self._preview_sha256 = None
                 self._fill_pairs([])
+            self._fill_notices({})  # a refusal carries no notices
             self._update_run_enabled()
             if job.startswith("epub"):
                 self.export_site_status_label.setText(self._(
@@ -8926,6 +9060,7 @@ class ExportSitePage(QScrollArea):
     def _on_epub_preview_done(self, result: dict):
         self._preview_sha256 = result.get("sha256")
         self._fill_pairs(epub_model.result_rows(result, tr_fn=self._))
+        self._fill_notices({})  # the book lane carries no notices
         self.export_site_status_label.setText(
             self._("export_site_status_preview_done"))
         self._update_run_enabled()
@@ -8940,6 +9075,7 @@ class ExportSitePage(QScrollArea):
             self.export_site_status_label.setText(
                 self._("export_epub_sha_differs") + " "
                 + self._("export_site_hint_vault_changed"))
+        self._fill_notices({})  # the book lane carries no notices
         self._last_out_dir = Path(
             self.export_site_outdir_edit.text().strip()).parent
         self.export_site_open_out_button.setEnabled(True)
@@ -8948,6 +9084,7 @@ class ExportSitePage(QScrollArea):
     def _on_preview_done(self, result: dict):
         self._preview_sha256 = result.get("manifest_sha256")
         self._fill_pairs(export_site_model.result_rows(result, tr_fn=self._))
+        self._fill_notices(result)
         self.export_site_status_label.setText(
             self._("export_site_status_preview_done"))
         self._update_run_enabled()
@@ -8962,10 +9099,24 @@ class ExportSitePage(QScrollArea):
             self.export_site_status_label.setText(
                 self._("export_site_manifest_differs") + " "
                 + self._("export_site_hint_vault_changed"))
+        self._fill_notices(result)
         self._last_out_dir = Path(self.export_site_outdir_edit.text())
         self.export_site_open_out_button.setEnabled(True)
         self.export_site_open_sitemap_button.setEnabled(True)
         self._last_export_was_site = True
+
+    def _fill_notices(self, result):
+        """The result's own notices (the engine's own words) show above
+        the result with their names - a run without notices leaves the
+        slot empty (the 2.48.0 notice slot; the words ride the engine's
+        own EXPORT_SITE_NOTICE_WORDS)."""
+        keys = export_site_model.notice_rows(result)
+        if keys:
+            self.export_site_notice_label.setText(
+                " / ".join(self._(key) for key in keys))
+            self.export_site_notice_label.setVisible(True)
+        else:
+            self.export_site_notice_label.setVisible(False)
 
     def _remove_preview_temp(self):
         """The check's temporary folder is always removed - after the
@@ -8994,6 +9145,7 @@ class ExportSitePage(QScrollArea):
             return
         self._preview_sha256 = None
         self.export_site_result_table.setRowCount(0)
+        self._fill_notices({})
         self.export_site_status_label.setText(
             self._("export_site_preview_stale"))
         self._update_run_enabled()
@@ -9036,8 +9188,22 @@ class ExportSitePage(QScrollArea):
                        self.export_site_attachments_cb,
                        self.export_site_paper_combo,
                        self.export_site_orientation_combo,
-                       self.export_site_margin_combo):
+                       self.export_site_margin_combo,
+                       # v2.48.0: the graph items are the site lane's
+                       # own additions - the book lane takes none of
+                       # them (they gray out with the site-only
+                       # choices, and the site's own rule puts them
+                       # back by the checkboxes' state)
+                       self.export_site_backlinks_cb,
+                       self.export_site_localgraph_cb,
+                       self.export_site_localdepth_label,
+                       self.export_site_localdepth_spin,
+                       self.export_site_graphpage_cb,
+                       self.export_site_graphcolor_label,
+                       self.export_site_graphcolor_combo):
             widget.setEnabled(not epub)
+        if not epub:
+            self._update_graph_enabled()
         self.export_epub_title_label.setVisible(epub)
         self.export_epub_title_edit.setVisible(epub)
         self.export_epub_author_label.setVisible(epub)
@@ -9124,23 +9290,8 @@ class ExportSitePage(QScrollArea):
             lang=self.export_site_lang_combo.currentText(),
             include_frontmatter=self.export_site_frontmatter_cb.isChecked(),
             copy_attachments=self.export_site_attachments_cb.isChecked(),
-            extra=export_html_model.call_args(
-                self.export_site_math_cb.isChecked(),
-                self.export_site_toc_cb.isChecked(),
-                self.export_site_embeds_cb.isChecked(),
-                theme=self.export_site_theme_combo.currentData(),
-                aliases=self.export_site_aliases_cb.isChecked(),
-                tag_pages=self.export_site_tag_pages_cb.isChecked(),
-                date_pages=self.export_site_date_pages_cb.isChecked(),
-                footnotes=self.export_site_footnotes_cb.isChecked(),
-                diagrams_on=self.export_site_diagrams_cb.isChecked(),
-                highlight=self.export_site_highlight_combo.currentData(),
-                paper=self.export_site_paper_combo.currentData(),
-                orientation=self.export_site_orientation_combo.currentData(),
-                margin=self.export_site_margin_combo.currentData(),
-                component=component,
-                where_lines=where_lines,
-                exclude_lines=exclude_lines),
+            extra=self._site_extra_args(component, where_lines,
+                                        exclude_lines),
             on_exists=on_exists))
 
     def open_out_dir(self):

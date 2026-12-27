@@ -318,7 +318,22 @@ requires-python = ">=3.10"
 # note each, and the nothing-selected svg/dot/mermaid/json bytes
 # byte-identical to the 0.36.0 engine's (the 2.46.0 screen's own
 # answer) all reproduce on the engine's own functions.
-dependencies = ["sieve-lens[pdf,html-css-full]>=0.26.0", "sieve-scope>=1.5.0", "sieve-referee>=1.8.0", "sieve-notes>=0.37.0", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"]
+# v2.48.0 (the site's graph items): sieve-notes>=0.38.0 - the
+# published 0.38.0 carries the export_vault arguments the site page
+# hands over (the per-page backlinks, the per-page neighborhood graph
+# with its depth cap 3, the whole-site graph page, the graph color)
+# and the word tuple the screen reads (EXPORT_SITE_NOTICE_WORDS; the
+# color words ride GRAPH_COLOR_KEYS).  Measured in a fresh venv
+# against the PyPI 0.38.0 wheel: the request's full call answering
+# pages 4 / files 6 (graph.html in the list) / links resolved 3 and
+# broken 1 / exit code 0, the plain call keeping graph.html out (5
+# files), the dead combinations (a color without a graph lane, a
+# depth without the neighborhood) answering invalid_option, the
+# colorless word writing the same bytes the omitted color writes, and
+# the nothing-selected site export byte-identical to the 0.37.0
+# engine's (the 2.47.0 screen's own answer) all reproduce on the
+# engine's own functions.
+dependencies = ["sieve-lens[pdf,html-css-full]>=0.26.0", "sieve-scope>=1.5.0", "sieve-referee>=1.8.0", "sieve-notes>=0.38.0", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",

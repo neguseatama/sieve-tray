@@ -1,6 +1,6 @@
 **English** | [日本語](https://github.com/neguseatama/sieve-tray/blob/main/README.ja.md)
 
-# Sieve Tray v2.47.0
+# Sieve Tray v2.48.0
 
 **A desktop app for everyday notes and for the checks you run before
 handing things over**
@@ -100,7 +100,11 @@ around it), a saved search as the filter, the tag or folder colors
 with their legend beside the figure, and a dashed mark on the notes
 without any link. The notes
 travel too: **Export site** writes one interlinked HTML site or one
-electronic book (EPUB), **Slides** turns one note into slides the
+electronic book (EPUB) - each page can carry the notes that link to
+it (the backlinks), a small figure of the notes around it (the
+neighborhood graph, depth 1 to 3), and the site can write one whole
+graph page colored by tag or folder,
+**Slides** turns one note into slides the
 browser sends one page at a time, **Attachments** lists the images and PDFs
 the notes use with the unused and the duplicate ones, **Make
 materials** builds the text you hand to an AI from the notes with a

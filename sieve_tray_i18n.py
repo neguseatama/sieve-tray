@@ -1709,6 +1709,39 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                                "not valid.",
         "export_site_error_invalid_option": "The export request is "
                                             "not valid.",
+        # v2.48.0: the graph items (the Sieve Notes 0.38.0 additions):
+        # the backlinks list, the per-page neighborhood graph with its
+        # depth, the whole-site graph page and the graph's color
+        # choice (the color words' own names ride the Link Graph tab's
+        # keys - the same words carry the same names).  The result's
+        # own notices show above the result with their names; the
+        # keys below are complete against the engine's own
+        # EXPORT_SITE_NOTICE_WORDS.
+        "export_site_backlinks_cb": "List the backlinks on each page",
+        "export_site_backlinks_tooltip": "Each page lists the notes "
+                                         "that link to it, under the "
+                                         "body.",
+        "export_site_localgraph_cb": "Draw a neighborhood graph on "
+                                     "each page",
+        "export_site_localgraph_tooltip": "Each page carries a small "
+                                          "figure of the notes around "
+                                          "it.",
+        "export_site_localdepth_label": "Depth",
+        "export_site_localdepth_tooltip": "How many link steps the "
+                                          "neighborhood follows (1 to "
+                                          "3). It picks up with the "
+                                          "neighborhood graphs.",
+        "export_site_graphpage_cb": "Write the whole-site graph page",
+        "export_site_graphpage_tooltip": "Writes one graph.html that "
+                                         "draws all the site's notes.",
+        "export_site_graphcolor_label": "Graph color coding",
+        "export_site_graphcolor_tooltip": "Colors the figure's notes "
+                                          "by tag or folder. It picks "
+                                          "up when one of the graph "
+                                          "items is on.",
+        "export_site_notice_graph_empty": "No notes to draw - "
+                                          "graph.html was not written "
+                                          "(graph_empty)",
         "export_site_manifest_same": "Exported. The manifest digest "
                                      "matches the check's.",
         "export_site_manifest_differs": "Exported, but the manifest "
@@ -4603,6 +4636,35 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                                "ありません。",
         "export_site_error_invalid_option": "書き出しの指定が正しく"
                                             "ありません。",
+        # v2.48.0（リンク図の項目）: Sieve Notes 0.38.0 の追加項目 —
+        # 各ページの被リンク、近傍のリンク図と深さ、サイト全体の
+        # リンク図のページ、グラフの色分け。色の語の名前はリンク図
+        # タブのキーと同じ（同じ語は同じ名前）。結果の通知は結果の
+        # 上に名前で出ます。下のキーはエンジンの EXPORT_SITE_NOTICE
+        # _WORDS の全語を賄います。
+        "export_site_backlinks_cb": "各ページに被リンクを載せる",
+        "export_site_backlinks_tooltip": "そのページにリンクを張った"
+                                         "ノートの一覧を、ページの下に"
+                                         "載せる。",
+        "export_site_localgraph_cb": "各ページに近傍のリンク図を載せる",
+        "export_site_localgraph_tooltip": "そのページの近くのノートだけを"
+                                          "描いた小さなリンク図を、ページ"
+                                          "に載せる。",
+        "export_site_localdepth_label": "深さ",
+        "export_site_localdepth_tooltip": "近傍をたどるリンクの段数"
+                                          "（1〜3）。近傍のリンク図を"
+                                          "載せるときだけ選べます。",
+        "export_site_graphpage_cb": "サイト全体のリンク図のページを書く",
+        "export_site_graphpage_tooltip": "サイトのノート全体を描いた"
+                                         " graph.html を一つ書く。",
+        "export_site_graphcolor_label": "グラフの色分け",
+        "export_site_graphcolor_tooltip": "図のノートをタグやフォルダの"
+                                          "色で分ける。リンク図を書く"
+                                          "項目が一つオンのときだけ"
+                                          "選べます。",
+        "export_site_notice_graph_empty": "ノートが 0 件のため "
+                                          "graph.html は書かれません"
+                                          "でした (graph_empty)",
         "export_site_manifest_same": "書き出しました。manifest_sha256 は"
                                      "確認と同じです。",
         "export_site_manifest_differs": "書き出しましたが、manifest_sha256 が"

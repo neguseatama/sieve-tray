@@ -89,9 +89,12 @@ def test_dg_t01_the_engine_values_reproduce():
     missing = sieve_notes.render_mermaid("A --> B", "ja")
     assert missing["errors"] == [{"word": "missing_header", "line": 1}]
     # 0.36.0: the class diagram draws now (the one-class member form
-    # answers clean with its own aria word), so the unsupported answer
-    # rides a header the engine does not carry
-    other = sieve_notes.render_mermaid("journey\ntitle x", "ja")
+    # answers clean with its own aria word).  0.39.0: the journeys and
+    # the quadrant charts draw now (the header without the tasks
+    # answers journey_none), so the unsupported answer rides a header
+    # the engine does not carry
+    other = sieve_notes.render_mermaid(
+        'C4Context\nPerson(customer, "Customer")', "ja")
     assert other["errors"] == [{"word": "unsupported_diagram_type",
                                 "line": 1}]
     assert other["svg"] is None
@@ -717,7 +720,7 @@ def test_dg_t20_the_wheel_carries_the_module_and_the_chapters(
         meta = next(n for n in z.namelist()
                     if n.endswith("METADATA"))
         text = z.read(meta).decode("utf-8")
-    assert "sieve-notes>=0.37.0" in text
+    assert "sieve-notes>=0.38.0" in text
 
 
 def test_dg_t21_the_installed_wheel_answers_the_values(tmp_path, \
