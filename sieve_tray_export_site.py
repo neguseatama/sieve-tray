@@ -9,10 +9,12 @@ rows and i18n keys, they never compute a new value, never add a word to
 the engine's closed vocabularies and never fill a gap.
 
 The layer imports no Qt, so the row builders are testable without a
-QApplication.  The words (the error words, the link and embed states)
-are read from the engine module at call time - Tray carries no copy of
-them.
+QApplication.  The words (the error words, the link and embed states,
+the notices and the color keys) are read from the engine module at
+call time - Tray carries no copy of them.
 """
+
+import inspect
 
 import sieve_notes
 
@@ -62,6 +64,78 @@ def error_key(word):
     page shows the engine's refusals through (``export_site_error_`` +
     word)."""
     return "export_site_error_" + str(word)
+
+
+# v2.48.0: the graph items' words ride the engine at call time (the
+# module's own rule); the no-color word reads off the graph call's own
+# default, so Tray carries no copy of the word itself
+
+
+def notice_words():
+    """The export's own notices, the engine's own
+    ``EXPORT_SITE_NOTICE_WORDS`` (``graph_empty``, the vault without
+    notes writes no ``graph.html``) - the display keys below are
+    complete against it."""
+    return tuple(sieve_notes.EXPORT_SITE_NOTICE_WORDS)
+
+
+def notice_key(word):
+    """The notice's display key (``export_site_notice_`` + word) - the
+    one name table the page shows the engine's notices through."""
+    return "export_site_notice_" + str(word)
+
+
+def notice_rows(result):
+    """The result's own notices as the display keys the page shows
+    above the result (the words the return carries, in the engine's
+    own order)."""
+    return [notice_key(str(word)) for word in (result.get("notices") or [])]
+
+
+def graph_color_default():
+    """The engine's own no-color word (the color argument's default on
+    the graph call - the word list the site's color choice rides is the
+    engine's own ``GRAPH_COLOR_KEYS``, Tray carries no copy)."""
+    return inspect.signature(
+        sieve_notes.graph_vault).parameters["color_by"].default
+
+
+def graph_color_words():
+    """The color words in the screen's own order: the engine's own
+    no-color word first, then the rest in the engine's own order (the
+    words ride the engine's ``GRAPH_COLOR_KEYS`` - Tray carries no
+    copy)."""
+    none_word = graph_color_default()
+    return [none_word] + [word for word in sieve_notes.GRAPH_COLOR_KEYS
+                          if word != none_word]
+
+
+def graph_args(*, backlinks=False, local_graph=False, local_depth=None,
+               graph_page=False, graph_color=None):
+    """The site export call's graph arguments, the engine's own names.
+
+    The nothing-selected run hands no argument at all - the same call
+    the 2.47.0 screen handed the engine, so the written bytes stay the
+    same.  An argument joins only when its item is chosen: the depth
+    rides the local-graph choice alone (the engine answers
+    ``invalid_option`` for a depth without one), and the color joins
+    when a graph lane is on and the choice is not the engine's own
+    no-color word (the engine answers ``invalid_option`` for a color
+    without a graph lane) - the screen keeps both combinations from
+    being assembled.  The words ride the callers - Tray adds none."""
+    args = {}
+    if backlinks:
+        args["backlinks"] = True
+    if local_graph:
+        args["local_graph"] = True
+        if local_depth is not None:
+            args["local_depth"] = local_depth
+    if graph_page:
+        args["graph_page"] = True
+    if graph_color and graph_color != graph_color_default() \
+            and (local_graph or graph_page):
+        args["graph_color"] = graph_color
+    return args
 
 
 def result_rows(result, tr_fn=None):
