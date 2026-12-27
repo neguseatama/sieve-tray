@@ -517,7 +517,7 @@ def test_jq_t10_the_wheel_carries_the_two_lanes(jq_wheel_path):
         meta_name = [n for n in names
                      if n.endswith(".dist-info/METADATA")][0]
         meta = z.read(meta_name).decode("utf-8")
-    assert "sieve-notes>=0.39.0" in meta
+    assert "sieve-notes>=0.41.0" in meta
 
 
 def test_jq_t11_the_installed_wheel_answers_the_values(tmp_path,
@@ -551,7 +551,7 @@ def test_jq_t11_the_installed_wheel_answers_the_values(tmp_path,
         capture_output=True, encoding="utf-8", env=env, cwd=str(tmp_path))
     assert proc.returncode == 0, proc.stdout[-2000:] + proc.stderr[-2000:]
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
-    assert out["tray"] == "2.49.0"
+    assert out["tray"] == "2.50.0"
     assert out["engine"] == "0.39.0"
     # the walk: the engine's own constants, every word named
     assert "JOURNEY_ERROR_WORDS" in out["constants"]

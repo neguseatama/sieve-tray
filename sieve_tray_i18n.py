@@ -836,6 +836,54 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "notes_canvas_col_status": "Status",
         "notes_canvas_placeholder": "Open a row to draw the canvas.",
         "notes_canvas_detail_item": "{name} ({piece})",
+        # 2.50.0: the calendar tab (the month box's choices ride the
+        # vault's own dated months, the week start the engine's own
+        # CALENDAR_WEEK_STARTS, the words the engine's own returns)
+        "notes_calendar_tab": "Calendar",
+        "notes_calendar_month_label": "Month",
+        "notes_calendar_month_placeholder": "YYYY-MM",
+        "notes_calendar_month_tooltip": "The month to draw, as "
+                                        "YYYY-MM. The vault's newest "
+                                        "dated month fills the box to "
+                                        "begin with; typing another "
+                                        "month draws that one.",
+        "notes_calendar_pick_month": "Choose a month - the vault "
+                                     "carries no dated note.",
+        "notes_calendar_week_start_label": "Week start",
+        "notes_calendar_week_start_mon": "Monday",
+        "notes_calendar_week_start_sun": "Sunday",
+        "notes_calendar_week_start_tooltip": "The day each week "
+                                             "starts on (the engine's "
+                                             "own choices).",
+        "notes_calendar_overlay_cb": "Overlay due tasks",
+        "notes_calendar_overlay_tooltip": "Adds the month's due "
+                                          "tasks beside the dated "
+                                          "notes (the counts stay "
+                                          "separate).",
+        "notes_calendar_draw": "Draw",
+        "notes_calendar_draw_tooltip": "Draws the month calendar "
+                                       "outside the window; the day "
+                                       "counts follow under it.",
+        "notes_calendar_format_label": "Format",
+        "notes_calendar_save": "Save...",
+        "notes_calendar_save_tooltip": "Writes the engine's own "
+                                       "output for the chosen format "
+                                       "to the place you pick - an "
+                                       "existing file is never "
+                                       "written.",
+        "notes_calendar_placeholder": "Draw the calendar to fill "
+                                      "this area.",
+        "notes_calendar_col_day": "Day",
+        "notes_calendar_col_count": "Notes",
+        "notes_calendar_col_tasks": "Due tasks",
+        "notes_calendar_summary": "{total} dated note(s)",
+        "notes_calendar_summary_tasks": "{total} dated note(s) / "
+                                        "{tasks_total} due task(s)",
+        "notes_calendar_saved": "Saved: {path}",
+        "notes_calendar_saved_html": "Saved: {path} - the html "
+                                     "carries the notes' headings "
+                                     "and links (the engine's own "
+                                     "output).",
         "notes_verbatim_label": "The sieve_notes return value (as-is):",
         "notes_tags_col_name": "Tag",
         "notes_tags_col_notes": "Notes",
@@ -910,6 +958,22 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "notes_tasks_col_open": "Open",
         "notes_tasks_col_done": "Done",
         "notes_tasks_col_other": "Other",
+        # 2.50.0: the tasks tab's due month (the words the request
+        # pins: due reads 期限が月内, bad_due reads 読めなかった期限;
+        # no 期限切れ anywhere - the engine never reads the clock)
+        "notes_tasks_due_label": "Due month",
+        "notes_tasks_due_placeholder": "YYYY-MM - empty keeps the "
+                                       "plain counts",
+        "notes_tasks_due_tooltip": "A month adds the due counts: the "
+                                   "totals gain the five due rows and "
+                                   "the note table gains the month's "
+                                   "due column.",
+        "notes_tasks_total_due": "Due in the month",
+        "notes_tasks_total_due_open": "Due in the month (open)",
+        "notes_tasks_total_due_done": "Due in the month (done)",
+        "notes_tasks_total_due_other": "Due in the month (other)",
+        "notes_tasks_total_bad_due": "Unreadable due dates",
+        "notes_tasks_col_due": "Due",
         "notes_plan_total_notes": "Notes",
         "notes_plan_col_path": "Note",
         "notes_plan_col_state": "State",
@@ -3881,6 +3945,46 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "notes_canvas_col_status": "状態",
         "notes_canvas_placeholder": "行を開くと、キャンバスの図を出します。",
         "notes_canvas_detail_item": "{name}（{piece}）",
+        # 2.50.0: the calendar tab (the month box's choices ride the
+        # vault's own dated months, the week start the engine's own
+        # CALENDAR_WEEK_STARTS, the words the engine's own returns)
+        "notes_calendar_tab": "カレンダー",
+        "notes_calendar_month_label": "月",
+        "notes_calendar_month_placeholder": "YYYY-MM",
+        "notes_calendar_month_tooltip": "描く月を YYYY-MM で選びます。"
+                                        "最初は vault の日付のあるノート"
+                                        "の最も新しい月が入ります。"
+                                        "別の月を書けばその月を描きます。",
+        "notes_calendar_pick_month": "月を選んでください。この vault には"
+                                     "日付のあるノートがありません。",
+        "notes_calendar_week_start_label": "週の始まり",
+        "notes_calendar_week_start_mon": "月曜",
+        "notes_calendar_week_start_sun": "日曜",
+        "notes_calendar_week_start_tooltip": "1 週の始まりの曜日"
+                                             "（エンジンの選択肢のまま）。",
+        "notes_calendar_overlay_cb": "期限のタスクを重ねる",
+        "notes_calendar_overlay_tooltip": "日付のあるノートに、月内の"
+                                          "期限のタスクの件数を重ねます"
+                                          "（件数は別々に数えます）。",
+        "notes_calendar_draw": "描く",
+        "notes_calendar_draw_tooltip": "月間カレンダーを窓の外で描きます。"
+                                       "下に日ごとの件数の表が付きます。",
+        "notes_calendar_format_label": "形式",
+        "notes_calendar_save": "保存...",
+        "notes_calendar_save_tooltip": "選んだ形式のエンジンの出力そのもの"
+                                       "を、選んだ保存先に書きます。"
+                                       "既存のファイルには書きません。",
+        "notes_calendar_placeholder": "描くとここにカレンダーが出ます。",
+        "notes_calendar_col_day": "日",
+        "notes_calendar_col_count": "ノートの件数",
+        "notes_calendar_col_tasks": "期限のタスク",
+        "notes_calendar_summary": "合計 {total} 件",
+        "notes_calendar_summary_tasks": "合計 {total} 件・"
+                                        "期限のタスク {tasks_total} 件",
+        "notes_calendar_saved": "保存しました：{path}",
+        "notes_calendar_saved_html": "保存しました：{path}。"
+                                     "html にはノートの見出しとリンクが"
+                                     "入ります（エンジンの出力のまま）。",
         "notes_verbatim_label": "sieve_notes の戻り値（そのまま）:",
         "notes_tags_col_name": "タグ",
         "notes_tags_col_notes": "ノート数",
@@ -3943,6 +4047,20 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "notes_tasks_col_open": "未完",
         "notes_tasks_col_done": "完了",
         "notes_tasks_col_other": "その他",
+        # 2.50.0: the tasks tab's due month (the words the request
+        # pins: due reads 期限が月内, bad_due reads 読めなかった期限;
+        # no 期限切れ anywhere - the engine never reads the clock)
+        "notes_tasks_due_label": "期限の月",
+        "notes_tasks_due_placeholder": "YYYY-MM・空欄なら普段の集計",
+        "notes_tasks_due_tooltip": "月を入れると、合計の表に期限の 5 行が"
+                                   "足され、ノートごとの表に月内の期限の"
+                                   "列が足されます。",
+        "notes_tasks_total_due": "期限が月内",
+        "notes_tasks_total_due_open": "期限が月内（未完）",
+        "notes_tasks_total_due_done": "期限が月内（完了）",
+        "notes_tasks_total_due_other": "期限が月内（その他）",
+        "notes_tasks_total_bad_due": "読めなかった期限",
+        "notes_tasks_col_due": "期限",
         "notes_plan_total_notes": "ノート数",
         "notes_plan_col_path": "ノート",
         "notes_plan_col_state": "状態",

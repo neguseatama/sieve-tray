@@ -332,7 +332,15 @@ def notes_tasks_model(tasks_result):
     and the per-note rows verbatim - the counts and the line numbers
     only.  The engine never emits the task text and the model never
     asks for it.  An engine error dict comes back verbatim under
-    ``error``."""
+    ``error``.
+
+    2.50.0: a run that carried ``due_month`` brings the due counts
+    home, and the rows grow only then - the totals gain the five due
+    rows (``due`` / ``due_open`` / ``due_done`` / ``due_other`` /
+    ``bad_due``, the engine's own keys and order) and every per-note
+    row gains its ``due`` cell.  A run without the month answers the
+    2.49.0 shape byte for byte: no due key in the return, no due row,
+    no due cell - the plain run stays the plain run (the request §0)."""
     if tasks_result.get("error") is not None:
         return {"error": dict(tasks_result)}
     totals = tasks_result["totals"]
@@ -343,9 +351,21 @@ def notes_tasks_model(tasks_result):
         ("notes_tasks_total_done", totals["done"]),
         ("notes_tasks_total_other", totals["other"]),
     ]
+    with_due = "due" in totals
+    if with_due:
+        total_rows += [
+            ("notes_tasks_total_due", totals["due"]),
+            ("notes_tasks_total_due_open", totals["due_open"]),
+            ("notes_tasks_total_due_done", totals["due_done"]),
+            ("notes_tasks_total_due_other", totals["due_other"]),
+            ("notes_tasks_total_bad_due", totals["bad_due"]),
+        ]
     rows = []
     for note in tasks_result.get("notes", []):
-        rows.append({"note": note["note"], "open": note["open"],
-                     "done": note["done"], "other": note["other"],
-                     "lines": line_ranges(note.get("lines", []))})
+        row = {"note": note["note"], "open": note["open"],
+               "done": note["done"], "other": note["other"],
+               "lines": line_ranges(note.get("lines", []))}
+        if with_due:
+            row["due"] = note.get("due")
+        rows.append(row)
     return {"totals": total_rows, "rows": rows}

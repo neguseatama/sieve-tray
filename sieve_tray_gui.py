@@ -140,6 +140,11 @@ import sieve_tray_diagrams as diagrams_model
 # canvas's preview payload and the embed figures.  The engine words
 # ride the engine's own returns and constants - Tray carries no copy.
 import sieve_tray_canvases as canvases_model
+# 2.50.0 (the calendar tab): the month box's choices, the calendar
+# call's arguments, the day-count rows and the save text.  Tray hands
+# the arguments to the engine's calendar_month and reshapes the return
+# - the grid, the counts and the saved bytes are the engine's own.
+import sieve_tray_calendar as calendar_model
 # v2.15.0 (the math render and the table of contents): the two
 # checkboxes' engine arguments, the math count rows and the browser
 # check folder.  The reason words ride the engine's own constant.
@@ -947,11 +952,12 @@ class NotesWorker(QObject):
                  view="links", fmt="svg", rules_text=None, order=None,
                  checks=(), require_keys=(), aliases=False, searches=False,
                  views=False, canvas_rel=None, canvas_lang="ja",
-                 graph_args=None):
+                 graph_args=None, due_month=None, calendar_args=None):
         super().__init__()
         self.vault = vault
         self.job = job                # "observe" | "graph" | "plan" |
-        #                 "canvases" | "canvas" | "graph_searches"
+        #                 "canvases" | "canvas" | "graph_searches" |
+        #                 "calendar_months" | "calendar" | "calendar_save"
         self.include_hidden_dirs = include_hidden_dirs
         self.view = view
         self.fmt = fmt
@@ -977,6 +983,12 @@ class NotesWorker(QObject):
         # assembly; the plain shape when every item rests at its
         # default) and the saved searches' listing job
         self.graph_args = graph_args
+        # 2.50.0: the tasks run's due month (None keeps the plain call
+        # - no argument rides, the 2.49.0 bytes stay) and the calendar
+        # jobs' arguments (the pure layer's assembly, the month's
+        # choices scan included)
+        self.due_month = due_month
+        self.calendar_args = calendar_args
 
     def run(self):
         try:
@@ -1011,9 +1023,16 @@ class NotesWorker(QObject):
                 self.progress.emit("tags")
                 # 2.12.0: the task counts (the text never leaves the
                 # engine; the result carries counts and lines only)
+                # 2.50.0: the due month rides only when the box carries
+                # one - an empty box hands no argument at all, so the
+                # plain run's call (and its counts) stay the 2.49.0
+                # plain run's own
+                task_kwargs = {
+                    "include_hidden_dirs": self.include_hidden_dirs}
+                if self.due_month:
+                    task_kwargs["due_month"] = self.due_month
                 tasks = sieve_notes.tasks_vault(
-                    self.vault,
-                    include_hidden_dirs=self.include_hidden_dirs)
+                    self.vault, **task_kwargs)
                 self.progress.emit("tasks")
                 self.finished.emit(("observe", {
                     "index": index,
@@ -1059,6 +1078,21 @@ class NotesWorker(QObject):
                 detail = canvases_model.canvas_detail(
                     self.vault, self.canvas_rel, lang=self.canvas_lang)
                 self.finished.emit(("canvas", detail))
+            elif self.job == "calendar_months":
+                # 2.50.0: the month box's choices (the engine's own
+                # walk through the pure layer; a read-only call)
+                result = calendar_model.month_choices(
+                    self.vault,
+                    include_hidden_dirs=self.include_hidden_dirs)
+                self.finished.emit(("calendar_months", result))
+            elif self.job in ("calendar", "calendar_save"):
+                # 2.50.0: the month calendar draw and the save's own
+                # format run (the engine's own grid and counts; the
+                # save writes nothing here - the bytes ride the
+                # page's fill, the worker stays disk-free)
+                result = sieve_notes.calendar_month(
+                    self.vault, **(self.calendar_args or {}))
+                self.finished.emit((self.job, result))
             else:
                 raise ValueError(f"unknown notes job: {self.job}")
         except Exception as e:
@@ -4236,7 +4270,8 @@ class NotesPage(QScrollArea):
         self.notes_progress.setVisible(False)
         layout.addWidget(self.notes_progress)
 
-        # -- the seven tabs (2.12.0 adds タスク, 2.45.0 adds キャンバス)
+        # -- the eight tabs (2.12.0 adds タスク, 2.45.0 adds キャンバス,
+        # 2.50.0 adds カレンダー)
         self.notes_tabs = QTabWidget()
         layout.addWidget(self.notes_tabs, stretch=1)
         self._build_overview_tab()
@@ -4246,11 +4281,24 @@ class NotesPage(QScrollArea):
         self._build_tags_tab()
         self._build_plan_tab()
         self._build_canvas_tab()
+        self._build_calendar_tab()
 
         self._notes_thread: QThread | None = None
         self._notes_worker: NotesWorker | None = None
         self._notes_graph_output_text = None
         self._notes_graph_error = None
+        # 2.50.0: the calendar tab's own state - the drawn svg bytes
+        # (the save's own format run re-reads the engine), the save's
+        # picked place, and the (vault, hidden) pair the month box's
+        # choices were served for (a stale pair rescans on the tab's
+        # own selection; the box never reads the clock)
+        self._calendar_output_text = None
+        self._calendar_save_path = None
+        self._calendar_months_key = None
+        self.notes_input_edit.textChanged.connect(
+            self._on_calendar_vault_changed)
+        self.notes_tabs.currentChanged.connect(
+            self._on_notes_tab_changed)
         self.setWidget(content)
 
     # ------------------------------------------------------------------
@@ -4349,9 +4397,29 @@ class NotesPage(QScrollArea):
     def _build_tasks_tab(self) -> None:
         """The タスク tab (2.12.0): the totals and the per-note counts
         of tasks_vault.  The table carries counts and line numbers
-        only - the task text never leaves the engine."""
+        only - the task text never leaves the engine.  2.50.0: the
+        期限の月 box - a month typed there rides the observe run's
+        tasks call (due_month), the totals gain the five due rows and
+        the note table gains the month's due column; the empty box
+        hands no argument, so the plain run stays the plain run."""
         tasks = QWidget()
         tasks_layout = QVBoxLayout(tasks)
+        due_row = QHBoxLayout()
+        due_row.addWidget(QLabel(self._("notes_tasks_due_label")))
+        self.notes_tasks_due_edit = QLineEdit()
+        self.notes_tasks_due_edit.setPlaceholderText(
+            self._("notes_tasks_due_placeholder"))
+        self.notes_tasks_due_edit.setToolTip(
+            self._("notes_tasks_due_tooltip"))
+        due_row.addWidget(self.notes_tasks_due_edit)
+        due_row.addStretch(1)
+        tasks_layout.addLayout(due_row)
+        self.notes_tasks_status = QLabel("")
+        self.notes_tasks_status.setWordWrap(True)
+        self.notes_tasks_status.setForegroundRole(
+            QPalette.ColorRole.PlaceholderText)
+        self.notes_tasks_status.setVisible(False)
+        tasks_layout.addWidget(self.notes_tasks_status)
         tasks_layout.addWidget(QLabel(self._("notes_tasks_totals_title")))
         self.notes_tasks_totals_table = self._make_pairs_table()
         tasks_layout.addWidget(self.notes_tasks_totals_table)
@@ -4722,6 +4790,128 @@ class NotesPage(QScrollArea):
             self._on_canvas_open)
         self.notes_tabs.addTab(canvas, self._("notes_canvas_tab"))
 
+    def _build_calendar_tab(self) -> None:
+        """The カレンダー tab (2.50.0): the engine's own month calendar
+        (``calendar_month``) drawn as the svg preview - the same color
+        pass the graph's preview rides - with the day counts under it
+        and the save that writes the engine's own output for the
+        chosen format (an existing file is never written).  Tray hands
+        the arguments over: the month box's choices ride the vault's
+        own dated months (the newest month fills the box - the clock
+        stays out of it), the week start rides the engine's own
+        ``CALENDAR_WEEK_STARTS`` at run time, and the due-task overlay
+        rides its checkbox (default off).  The box offers the vault's
+        months and takes a typed ``YYYY-MM`` as well; an empty box
+        draws nothing (the 「月を選んでください」 note stands beside
+        it)."""
+        calendar = QWidget()
+        calendar_layout = QVBoxLayout(calendar)
+        month_row = QHBoxLayout()
+        month_row.addWidget(QLabel(self._("notes_calendar_month_label")))
+        self.notes_calendar_month_combo = QComboBox()
+        self.notes_calendar_month_combo.setEditable(True)
+        self.notes_calendar_month_combo.setInsertPolicy(
+            QComboBox.InsertPolicy.NoInsert)
+        self.notes_calendar_month_combo.setPlaceholderText(
+            self._("notes_calendar_month_placeholder"))
+        self.notes_calendar_month_combo.setToolTip(
+            self._("notes_calendar_month_tooltip"))
+        month_row.addWidget(self.notes_calendar_month_combo)
+        month_row.addWidget(
+            QLabel(self._("notes_calendar_week_start_label")))
+        self.notes_calendar_week_combo = QComboBox()
+        # the words ride the engine's own constant - Tray carries no
+        # copy (NO-T09); the default is the engine call's own default
+        for word in sieve_notes.CALENDAR_WEEK_STARTS:
+            self.notes_calendar_week_combo.addItem(
+                self._("notes_calendar_week_start_" + word), word)
+        default_week = calendar_model.calendar_default_week_start()
+        found = self.notes_calendar_week_combo.findData(default_week)
+        self.notes_calendar_week_combo.setCurrentIndex(max(0, found))
+        self.notes_calendar_week_combo.setToolTip(
+            self._("notes_calendar_week_start_tooltip"))
+        month_row.addWidget(self.notes_calendar_week_combo)
+        self.notes_calendar_tasks_cb = QCheckBox(
+            self._("notes_calendar_overlay_cb"))
+        self.notes_calendar_tasks_cb.setToolTip(
+            self._("notes_calendar_overlay_tooltip"))
+        month_row.addWidget(self.notes_calendar_tasks_cb)
+        self.notes_calendar_draw_button = QPushButton(
+            self._("notes_calendar_draw"))
+        icons.attach(self.notes_calendar_draw_button, "run")
+        self.notes_calendar_draw_button.setToolTip(
+            self._("notes_calendar_draw_tooltip"))
+        self.notes_calendar_draw_button.clicked.connect(self.run_calendar)
+        month_row.addWidget(self.notes_calendar_draw_button)
+        month_row.addWidget(QLabel(self._("notes_calendar_format_label")))
+        self.notes_calendar_format_combo = QComboBox()
+        # the save's formats ride the engine's own constant at run
+        # time - Tray carries no copy
+        self.notes_calendar_format_combo.addItems(
+            list(sieve_notes.CALENDAR_FORMATS))
+        self.notes_calendar_format_combo.setToolTip(
+            self._("notes_calendar_save_tooltip"))
+        month_row.addWidget(self.notes_calendar_format_combo)
+        self.notes_calendar_save_button = QPushButton(
+            self._("notes_calendar_save"))
+        self.notes_calendar_save_button.setToolTip(
+            self._("notes_calendar_save_tooltip"))
+        self.notes_calendar_save_button.setEnabled(False)
+        self.notes_calendar_save_button.clicked.connect(self.save_calendar)
+        month_row.addWidget(self.notes_calendar_save_button)
+        month_row.addStretch(1)
+        calendar_layout.addLayout(month_row)
+
+        self.notes_calendar_pick_label = QLabel(
+            self._("notes_calendar_pick_month"))
+        self.notes_calendar_pick_label.setWordWrap(True)
+        self.notes_calendar_pick_label.setForegroundRole(
+            QPalette.ColorRole.PlaceholderText)
+        # the box starts empty (no vault, no month yet) - the note
+        # stands until a scan fills the box or says no month exists
+        self.notes_calendar_pick_label.setVisible(True)
+        calendar_layout.addWidget(self.notes_calendar_pick_label)
+
+        self.notes_calendar_status = QLabel("")
+        self.notes_calendar_status.setWordWrap(True)
+        self.notes_calendar_status.setForegroundRole(
+            QPalette.ColorRole.PlaceholderText)
+        self.notes_calendar_status.setVisible(False)
+        calendar_layout.addWidget(self.notes_calendar_status)
+
+        self.notes_calendar_stack = QStackedWidget()
+        self.notes_calendar_placeholder = QLabel(
+            self._("notes_calendar_placeholder"))
+        self.notes_calendar_placeholder.setAlignment(
+            Qt.AlignmentFlag.AlignCenter)
+        self.notes_calendar_placeholder.setForegroundRole(
+            QPalette.ColorRole.PlaceholderText)
+        self.notes_calendar_svg = QSvgWidget()
+        self.notes_calendar_stack.addWidget(
+            self.notes_calendar_placeholder)
+        self.notes_calendar_stack.addWidget(self.notes_calendar_svg)
+        self.notes_calendar_stack.setCurrentWidget(
+            self.notes_calendar_placeholder)
+        calendar_layout.addWidget(self.notes_calendar_stack, stretch=2)
+
+        self.notes_calendar_summary = QLabel("")
+        self.notes_calendar_summary.setVisible(False)
+        calendar_layout.addWidget(self.notes_calendar_summary)
+        self.notes_calendar_days_table = QTableWidget(0, 2)
+        self.notes_calendar_days_table.setHorizontalHeaderLabels([
+            self._("notes_calendar_col_day"),
+            self._("notes_calendar_col_count")])
+        self.notes_calendar_days_table.horizontalHeader()\
+            .setSectionResizeMode(QHeaderView.Stretch)
+        self.notes_calendar_days_table.setEditTriggers(
+            QTableWidget.NoEditTriggers)
+        self.notes_calendar_days_table.setSelectionBehavior(
+            QTableWidget.SelectRows)
+        calendar_layout.addWidget(self.notes_calendar_days_table,
+                                  stretch=1)
+        self._calendar_tab_widget = calendar
+        self.notes_tabs.addTab(calendar, self._("notes_calendar_tab"))
+
     # ------------------------------------------------------------------
     # the folder picker + the runs (outside the UI thread, the Cohort
     # page's pattern)
@@ -4803,6 +4993,12 @@ class NotesPage(QScrollArea):
         self.notes_canvas_run_button.setEnabled(not running)
         # 2.47.0: the searches' reload rides the same one-lane rule
         self.notes_search_reload_button.setEnabled(not running)
+        # 2.50.0: the calendar's draw and save ride it too (the save
+        # stays off until a run answers; the enabled state comes back
+        # with the fill)
+        self.notes_calendar_draw_button.setEnabled(not running)
+        self.notes_calendar_save_button.setEnabled(
+            not running and self._calendar_output_text is not None)
         self.notes_progress.setVisible(running)
 
     def run_observe(self):
@@ -4822,13 +5018,18 @@ class NotesPage(QScrollArea):
             part.strip() for part in
             self.notes_require_keys_edit.text().split(",")
             if part.strip())
+        # 2.50.0: the tasks run's due month - the box's text, or None
+        # when it rests empty (an empty box hands no argument at all;
+        # the plain run's call stays the 2.49.0 plain run's own)
+        due_month = self.notes_tasks_due_edit.text().strip() or None
         self._start_notes_worker(NotesWorker(
             Path(vault), "observe",
             include_hidden_dirs=self.notes_hidden_cb.isChecked(),
             checks=checks, require_keys=require_keys,
             aliases=self.notes_aliases_cb.isChecked(),
             searches=self.notes_searches_cb.isChecked(),
-            views=self.notes_views_cb.isChecked()))
+            views=self.notes_views_cb.isChecked(),
+            due_month=due_month))
 
     def run_graph(self):
         vault = self.notes_input_edit.text()
@@ -4876,6 +5077,105 @@ class NotesPage(QScrollArea):
             return
         self._start_notes_worker(NotesWorker(Path(vault), "canvases"))
 
+    # ------------------------------------------------------------------
+    # the calendar tab's runs (2.50.0): the month choices scan, the
+    # draw and the save's own format run - the same one-lane worker
+    # the other tabs ride, the engine's own calendar_month behind
+    # every one of them
+    # ------------------------------------------------------------------
+
+    def _on_notes_tab_changed(self, index=0):
+        """The calendar tab's own trigger (2.50.0): selecting the tab
+        scans the vault's months when the box's choices have gone
+        stale (a different vault, the hidden switch moved, or no scan
+        yet).  The scan is the same read-only worker lane; a run in
+        flight keeps it - the tab comes back to it on the next
+        selection."""
+        if self.notes_tabs.widget(index) is not \
+                getattr(self, "_calendar_tab_widget", None):
+            return
+        vault = self.notes_input_edit.text().strip()
+        if not vault:
+            return
+        key = (vault, self.notes_hidden_cb.isChecked())
+        if key == self._calendar_months_key:
+            return
+        try:
+            running = self._notes_thread is not None and \
+                self._notes_thread.isRunning()
+        except RuntimeError:
+            running = False
+        if running:
+            return
+        self._calendar_months_key = key
+        self._start_notes_worker(NotesWorker(
+            Path(vault), "calendar_months",
+            include_hidden_dirs=self.notes_hidden_cb.isChecked()))
+
+    def _on_calendar_vault_changed(self):
+        """The vault field changed (2.50.0): the month box's choices
+        belong to the old vault - the box empties, the
+        「月を選んでください」 note stands back up, and the next
+        selection of the calendar tab rescans."""
+        self._calendar_months_key = None
+        combo = self.notes_calendar_month_combo
+        combo.blockSignals(True)
+        combo.clear()
+        combo.blockSignals(False)
+        combo.lineEdit().setText("")
+        self._calendar_output_text = None
+        self.notes_calendar_save_button.setEnabled(False)
+        self.notes_calendar_pick_label.setVisible(True)
+
+    def run_calendar(self):
+        """The 描く click (2.50.0): the month box's text is the month
+        (an empty box draws nothing - the note beside it asks for a
+        month), the week start and the overlay ride their widgets, and
+        the arguments ride the pure layer's assembly - the plain shape
+        when every item rests at its default."""
+        vault = self.notes_input_edit.text()
+        month = self.notes_calendar_month_combo.currentText().strip()
+        if not vault or not month:
+            return
+        args = calendar_model.calendar_args(
+            month=month,
+            week_start=self.notes_calendar_week_combo.currentData(),
+            fmt="svg",
+            tasks=self.notes_calendar_tasks_cb.isChecked(),
+            include_hidden_dirs=self.notes_hidden_cb.isChecked(),
+            aliases=self.notes_aliases_cb.isChecked())
+        self._start_notes_worker(NotesWorker(
+            Path(vault), "calendar", calendar_args=args))
+
+    def save_calendar(self):
+        """The 保存 click (2.50.0): the place is picked first, then the
+        engine answers the chosen format outside the window, and the
+        fill writes the engine's own output_text byte for byte - an
+        existing place is never written (the compare page's own
+        never-overwrite practice)."""
+        if self._calendar_output_text is None:
+            return
+        vault = self.notes_input_edit.text()
+        month = self.notes_calendar_month_combo.currentText().strip()
+        if not vault or not month:
+            return
+        fmt = self.notes_calendar_format_combo.currentText()
+        path, _f = QFileDialog.getSaveFileName(
+            self, self._("notes_calendar_save"),
+            "calendar-%s.%s" % (month, fmt))
+        if not path:
+            return
+        self._calendar_save_path = path
+        args = calendar_model.calendar_args(
+            month=month,
+            week_start=self.notes_calendar_week_combo.currentData(),
+            fmt=fmt,
+            tasks=self.notes_calendar_tasks_cb.isChecked(),
+            include_hidden_dirs=self.notes_hidden_cb.isChecked(),
+            aliases=self.notes_aliases_cb.isChecked())
+        self._start_notes_worker(NotesWorker(
+            Path(vault), "calendar_save", calendar_args=args))
+
     def _on_notes_progress(self, step: str):
         # the engine's own command words, as-is
         self.notes_status_label.setText(step)
@@ -4900,6 +5200,12 @@ class NotesPage(QScrollArea):
             self._fill_canvases(result)
         elif job == "canvas":
             self._fill_canvas_detail(result)
+        elif job == "calendar_months":
+            self._fill_calendar_months(result)
+        elif job == "calendar":
+            self._fill_calendar(result)
+        elif job == "calendar_save":
+            self._fill_calendar_save(result)
 
     # ------------------------------------------------------------------
     # the fills (every value a verbatim piece of the engine's return)
@@ -4976,20 +5282,54 @@ class NotesPage(QScrollArea):
 
     def _fill_tasks(self, tasks_result: dict):
         """The タスク tab (2.12.0): the totals and the per-note rows of
-        tasks_vault through the model - counts and line numbers only."""
+        tasks_vault through the model - counts and line numbers only.
+        2.50.0: a run that carried the due month grows the five due
+        rows and the 期限 column (the model grows them only when the
+        return carries the due keys); an engine error dict (the due
+        month's bad_month among them) names the word and keeps the
+        tables empty - the parts do not fall."""
         tasks = notes_tasks_model(tasks_result)
         if tasks.get("error") is not None:
             self._fill_pairs_table(self.notes_tasks_totals_table, [])
             self.notes_tasks_table.setRowCount(0)
+            self.notes_tasks_table.setColumnCount(5)
+            self.notes_tasks_table.setHorizontalHeaderLabels(
+                [self._("notes_col_note")]
+                + [self._("notes_tasks_col_" + kind)
+                   for kind in sieve_notes.TASK_KINDS]
+                + [self._("notes_col_line")])
+            word = str((tasks["error"] or {}).get("error") or "")
+            named = None
+            if word in sieve_notes.CALENDAR_ERROR_WORDS:
+                named = self._("calendar_error_" + word)
+            self.notes_tasks_status.setText(
+                named if named is not None
+                else json.dumps(tasks["error"], ensure_ascii=False))
+            self.notes_tasks_status.setVisible(True)
             return
+        self.notes_tasks_status.setVisible(False)
         self._fill_pairs_table(self.notes_tasks_totals_table,
                                tasks["totals"])
         rows = tasks["rows"]
+        with_due = any(key == "notes_tasks_total_due"
+                       for key, _value in tasks["totals"])
+        headers = [self._("notes_col_note")] \
+            + [self._("notes_tasks_col_" + kind)
+               for kind in sieve_notes.TASK_KINDS]
+        if with_due:
+            headers.append(self._("notes_tasks_col_due"))
+        headers.append(self._("notes_col_line"))
         self.notes_tasks_table.setSortingEnabled(False)
+        self.notes_tasks_table.setColumnCount(len(headers))
+        self.notes_tasks_table.setHorizontalHeaderLabels(headers)
         self.notes_tasks_table.setRowCount(len(rows))
         for r, row in enumerate(rows):
             values = [row["note"], row["open"], row["done"],
-                      row["other"], row["lines"]]
+                      row["other"]]
+            if with_due:
+                values.append("" if row.get("due") is None
+                              else str(row["due"]))
+            values.append(row["lines"])
             for c, value in enumerate(values):
                 cell = QTableWidgetItem(str(value))
                 cell.setFlags(cell.flags() & ~Qt.ItemFlag.ItemIsEditable)
@@ -5156,12 +5496,19 @@ class NotesPage(QScrollArea):
     def refresh_appearance(self):
         """The appearance choice repaints the drawn svg (2.47.0): the
         same pass the editor's preview runs, on the engine's own bytes
-        (the raw text keeps its shape; the save writes it verbatim)."""
+        (the raw text keeps its shape; the save writes it verbatim).
+        2.50.0: the calendar's preview rides the same pass."""
         text = self._notes_graph_output_text
         if text is None or self.notes_fmt_combo.currentText() != "svg":
-            return
-        self.notes_svg_widget.load(QByteArray(
-            self._graph_display_text(text).encode("utf-8")))
+            pass
+        else:
+            self.notes_svg_widget.load(QByteArray(
+                self._graph_display_text(text).encode("utf-8")))
+        calendar_text = self._calendar_output_text
+        if calendar_text is not None:
+            self.notes_calendar_svg.load(QByteArray(
+                self._calendar_display_text(calendar_text)
+                .encode("utf-8")))
 
     def _fill_graph(self, result: dict):
         out = notes_graph_output(result)
@@ -5304,6 +5651,154 @@ class NotesPage(QScrollArea):
             svg, editor.PREVIEW_TEXT_COLORS["light"])
         self.notes_canvas_svg.load(QByteArray(colored.encode("utf-8")))
         self.notes_canvas_stack.setCurrentWidget(self.notes_canvas_svg)
+
+    # ------------------------------------------------------------------
+    # the calendar tab's fills (2.50.0): every value a verbatim piece
+    # of the engine's calendar_month return - the months and the
+    # default the choices scan read, the grid and the day counts the
+    # draw's return carries, the save the engine's own output_text
+    # ------------------------------------------------------------------
+
+    def _calendar_display_text(self, text: str) -> str:
+        """The svg text the screen draws (2.50.0): the same color pass
+        the graph's preview runs - the engine's own currentcolor words
+        swap for the scheme's text color (the save keeps the raw
+        bytes)."""
+        return diagrams_model.replace_current_color(
+            text, editor.preview_text_color(self._graph_scheme()))
+
+    def _calendar_named_error(self, error: dict):
+        """The named error's display text (2.50.0): the calendar's own
+        words carry their names in both languages (the engine's
+        CALENDAR_ERROR_WORDS - the 2.49.0 watch keeps the table
+        complete); a word with no name answers None and the verbatim
+        dict keeps the status line."""
+        word = str(error.get("error") or "")
+        if word in sieve_notes.CALENDAR_ERROR_WORDS:
+            return self._("calendar_error_" + word)
+        return None
+
+    def _fill_calendar_months(self, choices: dict):
+        """The month box's choices (2.50.0): the vault's own dated
+        months, newest first, the newest one in the box (the default -
+        never the clock's today); a vault without a dated note leaves
+        the box empty and stands the 「月を選んでください」 note up
+        (the request §2-1)."""
+        months = list(choices.get("months") or [])
+        default = choices.get("default")
+        combo = self.notes_calendar_month_combo
+        combo.blockSignals(True)
+        combo.clear()
+        for month in months:
+            combo.addItem(month)
+        combo.blockSignals(False)
+        if default is not None:
+            combo.lineEdit().setText(str(default))
+            self.notes_calendar_pick_label.setVisible(False)
+        else:
+            combo.lineEdit().setText("")
+            self.notes_calendar_pick_label.setVisible(True)
+
+    def _fill_calendar(self, result: dict):
+        """The draw's answer (2.50.0): the engine's own svg in the
+        preview (the color pass follows the light and the dark
+        scheme), the day counts under it straight from the return's
+        ``days`` (the overlay's column rides the return's own
+        ``tasks_total``), the summary line the engine's own totals.  An
+        engine error dict (bad_month among them) names its word, keeps
+        the placeholder and clears the day table - the parts do not
+        fall."""
+        self._calendar_output_text = None
+        self.notes_calendar_save_button.setEnabled(False)
+        self.notes_calendar_status.setVisible(False)
+        self.notes_calendar_summary.setVisible(False)
+        self.notes_calendar_days_table.setRowCount(0)
+        if result.get("error") is not None:
+            self.notes_calendar_stack.setCurrentWidget(
+                self.notes_calendar_placeholder)
+            named = self._calendar_named_error(result)
+            self.notes_calendar_status.setText(
+                named if named is not None
+                else json.dumps(result, ensure_ascii=False))
+            self.notes_calendar_status.setVisible(True)
+            return
+        text = result.get("output_text") or ""
+        self._calendar_output_text = text
+        self.notes_calendar_stack.setCurrentWidget(
+            self.notes_calendar_svg)
+        self.notes_calendar_svg.load(QByteArray(
+            self._calendar_display_text(text).encode("utf-8")))
+        overlay = "tasks_total" in result
+        headers = [self._("notes_calendar_col_day"),
+                   self._("notes_calendar_col_count")]
+        if overlay:
+            headers.append(self._("notes_calendar_col_tasks"))
+        self.notes_calendar_days_table.setColumnCount(len(headers))
+        self.notes_calendar_days_table.setHorizontalHeaderLabels(
+            headers)
+        rows = calendar_model.calendar_day_rows(
+            result.get("days") or [], overlay=overlay)
+        self.notes_calendar_days_table.setRowCount(len(rows))
+        for r, row in enumerate(rows):
+            values = [row["day"],
+                      "" if row["count"] is None else str(row["count"])]
+            if overlay:
+                values.append(
+                    "" if row["tasks"] is None else str(row["tasks"]))
+            for c, value in enumerate(values):
+                cell = QTableWidgetItem(str(value))
+                cell.setFlags(cell.flags()
+                              & ~Qt.ItemFlag.ItemIsEditable)
+                self.notes_calendar_days_table.setItem(r, c, cell)
+        summary = calendar_model.calendar_summary(result)
+        if "tasks_total" in summary:
+            self.notes_calendar_summary.setText(self._(
+                "notes_calendar_summary_tasks",
+                total=summary["total"],
+                tasks_total=summary["tasks_total"]))
+        else:
+            self.notes_calendar_summary.setText(self._(
+                "notes_calendar_summary", total=summary["total"]))
+        self.notes_calendar_summary.setVisible(True)
+        self.notes_calendar_save_button.setEnabled(True)
+
+    def _fill_calendar_save(self, result: dict):
+        """The save's answer (2.50.0): the engine's own output_text for
+        the chosen format, written byte for byte to the picked place -
+        unless the place exists (the never-overwrite practice; the
+        engine's own ``output_exists`` word names it) or the engine
+        refused the run (the word's own name, nothing written).  The
+        html's one-line note rides the saved wording (the request
+        §2-5: the html carries the notes' headings and links)."""
+        path = self._calendar_save_path
+        self._calendar_save_path = None
+        self.notes_calendar_status.setVisible(True)
+        if result.get("error") is not None:
+            named = self._calendar_named_error(result)
+            self.notes_calendar_status.setText(
+                named if named is not None
+                else json.dumps(result, ensure_ascii=False))
+            return
+        text = calendar_model.calendar_save_text(result)
+        if text is None or not path:
+            return
+        if Path(path).exists():
+            self.notes_calendar_status.setText(
+                self._("calendar_error_output_exists"))
+            return
+        try:
+            Path(path).write_bytes(text.encode("utf-8"))
+        except OSError:
+            self.notes_calendar_status.setText(
+                json.dumps(result, ensure_ascii=False))
+            return
+        fmt = self.notes_calendar_format_combo.currentText()
+        if fmt == "html":
+            self.notes_calendar_status.setText(self._(
+                "notes_calendar_saved_html", path=path))
+        else:
+            self.notes_calendar_status.setText(self._(
+                "notes_calendar_saved", path=path))
 
     def _fill_plan(self, result: dict):
         model = notes_plan_model(result)
