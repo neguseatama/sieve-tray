@@ -2823,6 +2823,8 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "editor_menu_insert_mindmap": "Mind map",
         "editor_menu_insert_timeline": "Timeline",
         "editor_menu_insert_class": "Class diagram",
+        "editor_menu_insert_journey": "Journey diagram",
+        "editor_menu_insert_quadrant": "Quadrant chart",
         "editor_menu_insert_canvas": "Canvas embed",
         "canvas_pick_title": "Pick a canvas",
         "canvas_pick_label": "The vault's .canvas files:",
@@ -2961,6 +2963,16 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                     "right",
         "diagram_notice_unsupported_syntax": "The lines the class lane "
                                              "does not draw stay out",
+        # the engine 0.39.0 words (the journey and the quadrant lanes
+        # join the same renderer - the screen names every word the two
+        # families carry)
+        "diagram_error_journey_none": "The journey carries no task",
+        "diagram_error_bad_score": "A task's score is not right",
+        "diagram_error_chart_none": "The chart carries no point",
+        "diagram_error_bad_axis": "The axis line's shape does not read",
+        "diagram_error_bad_point": "A point line's spelling is not right",
+        "diagram_error_point_out_of_range": "A point is outside the "
+                                            "chart's range",
         # the math reasons (the export's code-stayed formulas)
         "math_reason_unsupported_command": "a command without support",
         "math_reason_unsupported_environment": "an environment without "
@@ -5627,6 +5639,8 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "editor_menu_insert_mindmap": "マインドマップ",
         "editor_menu_insert_timeline": "年表",
         "editor_menu_insert_class": "クラス図",
+        "editor_menu_insert_journey": "ジャーニー図",
+        "editor_menu_insert_quadrant": "4象限図",
         "editor_menu_insert_canvas": "キャンバスの埋め込み",
         "canvas_pick_title": "キャンバスを選ぶ",
         "canvas_pick_label": "vault の .canvas:",
@@ -5748,6 +5762,14 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                     "正しくありません",
         "diagram_notice_unsupported_syntax": "描かないクラスの行は"
                                              "使っていません",
+        # エンジン 0.39.0 の語（ジャーニー図と 4 象限図の系が同じ描画に
+        # 加わる。画面は 2 つの語彙の全語に名前を持つ）
+        "diagram_error_journey_none": "ジャーニーの課題が 1 つもありません",
+        "diagram_error_bad_score": "課題の点数が正しくありません",
+        "diagram_error_chart_none": "点が 1 つもありません",
+        "diagram_error_bad_axis": "軸の行の形が読めません",
+        "diagram_error_bad_point": "点の行の書き方が正しくありません",
+        "diagram_error_point_out_of_range": "点の位置が範囲の外です",
         "math_reason_unsupported_command": "対応していないコマンド",
         "math_reason_unsupported_environment": "対応していない環境",
         "math_reason_unbalanced": "括弧が閉じていません",

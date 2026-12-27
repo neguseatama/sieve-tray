@@ -429,16 +429,39 @@ DIAGRAM_INSERT_BODIES = {
               "  +name\n  +speak()\n}\nclass Dog\n"
               "Animal <|-- Dog\n```",
     },
+    # 2.49.0: the two fences the engine 0.39.0 draws - the journey and
+    # the quadrant fence, the measured clean bodies (the journey rides
+    # one section, two tasks and two actors; the quadrant chart rides
+    # both axes, four quadrant names and two points)
+    "journey": {
+        "ja": "```mermaid\njourney\n  title 一日\n  section 朝\n"
+              "  起きる: 3: 私\n  食べる: 5: 私, 猫\n```",
+        "en": "```mermaid\njourney\n  title A day\n  section Morning\n"
+              "  Wake up: 3: me\n  Eat: 5: me, cat\n```",
+    },
+    "quadrant": {
+        "ja": "```mermaid\nquadrantChart\n  title 優先度\n"
+              "  x-axis 低 --> 高\n  y-axis 低 --> 高\n"
+              "  quadrant-1 拡大\n  quadrant-2 宣伝\n"
+              "  quadrant-3 見直し\n  quadrant-4 改善\n"
+              "  タスクA: [0.3, 0.6]\n  タスクB: [0.7, 0.4]\n```",
+        "en": "```mermaid\nquadrantChart\n  title Priority\n"
+              "  x-axis Low --> High\n  y-axis Low --> High\n"
+              "  quadrant-1 Grow\n  quadrant-2 Promote\n"
+              "  quadrant-3 Revisit\n  quadrant-4 Improve\n"
+              "  Task A: [0.3, 0.6]\n  Task B: [0.7, 0.4]\n```",
+    },
 }
 
 
 def diagram_insert_body(key, lang):
     """The fence one 挿入 menu entry (2.42.0) places at the caret: the
     state, the chart, the gantt, the ER and the class fence (2.46.0),
-    the screen's own language inside (the ER and the class fences
-    carry no words and ride both languages' bytes).  The buffer's own
-    undo groups the insert - one undo step takes the fence back out.
-    A key outside the preset raises."""
+    and the journey and the quadrant fence (2.49.0), the screen's own
+    language inside (the ER and the class fences carry no words and
+    ride both languages' bytes).  The buffer's own undo groups the
+    insert - one undo step takes the fence back out.  A key outside
+    the preset raises."""
     bodies = DIAGRAM_INSERT_BODIES.get(str(key))
     if bodies is None:
         raise ValueError("the insert fence must be one of the preset "
