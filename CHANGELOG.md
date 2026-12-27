@@ -1,5 +1,25 @@
 # Changelog
 
+## [2.48.0] - 2026-12-27
+
+### Added
+- The Export site page carries the per-page graph items: each exported
+  page can list the notes that link to it (the backlinks) and carry a
+  small figure of the notes around it (the neighborhood graph, with
+  the depth 1 to 3 answering the choice alone).
+- The Export site page carries the whole-site graph page (one
+  graph.html that draws all the site's notes, listed at the head of
+  the sitemap) and the graph's color choice (the tag and the folder
+  words the engine carries; it picks up when one of the graph items is
+  on, so the engine's own refusal stays off the screen).
+- The export's own notices show above the result with their names in
+  both languages (the engine's own EXPORT_SITE_NOTICE_WORDS).
+
+### Changed
+- The Sieve Notes floor moves to the published 0.38.0 (the export's
+  backlinks, the neighborhood graphs, the graph page and the graph
+  color).
+
 ## [2.47.0] - 2026-12-26
 
 ### Added
