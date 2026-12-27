@@ -1,6 +1,6 @@
 **English** | [日本語](https://github.com/neguseatama/sieve-tray/blob/main/README.ja.md)
 
-# Sieve Tray v2.48.0
+# Sieve Tray v2.49.0
 
 **A desktop app for everyday notes and for the checks you run before
 handing things over**
@@ -67,9 +67,11 @@ diagram wider than the pane scrolls sideways, and the line under a
 figure opens the list of the lines it did not draw and saves that
 figure's SVG. The ` ```chart ` fences (the bar, the line
 and the pie) and the pie, the Gantt, the ER, the state, the sequence,
-the mind map, the timeline and the class diagram forms draw as the
+the mind map, the timeline, the class diagram, the journey and the
+quadrant chart forms draw as the
 same pictures, and the insert menu carries the state, the chart, the
-Gantt, the ER, the sequence, the mind map, the timeline and the class
+Gantt, the ER, the sequence, the mind map, the timeline, the class,
+the journey and the quadrant
 fence next to the flowchart fence. The `$…$` formulas show as their own characters when the
 conversion reaches them (`α`, and friends). The insert menu places a
 diagram fence at the caret in one undo step, and the exports carry the

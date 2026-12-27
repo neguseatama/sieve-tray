@@ -333,7 +333,20 @@ requires-python = ">=3.10"
 # the nothing-selected site export byte-identical to the 0.37.0
 # engine's (the 2.47.0 screen's own answer) all reproduce on the
 # engine's own functions.
-dependencies = ["sieve-lens[pdf,html-css-full]>=0.26.0", "sieve-scope>=1.5.0", "sieve-referee>=1.8.0", "sieve-notes>=0.38.0", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"]
+# v2.49.0 (the journey and the quadrant lanes): sieve-notes>=0.39.0 -
+# the published 0.39.0 draws the user journeys (`journey`) and the
+# quadrant charts (`quadrantChart`) through render_mermaid and carries
+# the word tuples the screen reads (JOURNEY_ERROR_WORDS and
+# QUADRANT_ERROR_WORDS, both notices riding unsupported_syntax).
+# Measured in a fresh venv against the PyPI 0.39.0 wheel: the request's
+# journey fence answering sections 1 / tasks 2 / actors 2 and the
+# quadrant fence answering points 2 / quadrants 4, both clean (no
+# error, no notice) in both languages, the six new error words
+# (journey_none, bad_score, chart_none, bad_axis, bad_point,
+# point_out_of_range) reading back off the two tuples, and the
+# unsupported words (zenuml and friends) refusing as before all
+# reproduce on the engine's own functions.
+dependencies = ["sieve-lens[pdf,html-css-full]>=0.26.0", "sieve-scope>=1.5.0", "sieve-referee>=1.8.0", "sieve-notes>=0.39.0", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",

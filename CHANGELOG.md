@@ -1,5 +1,25 @@
 # Changelog
 
+## [2.49.0] - 2026-12-27
+
+### Added
+- The preview draws the journey and the quadrant chart fences (the
+  engine's own lanes), and the insert menu carries the journey and the
+  quadrant fence next to the class fence, in the screen's own language
+  (the journey rides one section, two tasks and two people; the
+  quadrant chart rides both axes, four quadrant names and two points).
+- The screen names the journey's and the quadrant chart's own error
+  words in both languages: the empty journey and the task scores, the
+  quadrant chart's axis lines, the points and their range.
+- The screen carries the names of the calendar tool words the engine
+  0.40.0 adds (the monthly calendar of the dated notes) in both
+  languages, so the vocabulary watch keeps covering the family the
+  engine added after the floor.
+
+### Changed
+- The Sieve Notes floor moves to the published 0.39.0 (the journey and
+  the quadrant chart lanes).
+
 ## [2.48.0] - 2026-12-27
 
 ### Added

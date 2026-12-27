@@ -1,9 +1,10 @@
 # 図と数式（`docs/diagrams-and-math.md`）
 
-Sieve Tray 2.46.0。この文書は、ノートのプレビューと書き出しにおける
+Sieve Tray 2.49.0。この文書は、ノートのプレビューと書き出しにおける
 mermaid の図（フローチャート・円グラフ・ガントチャート・ER 図・
 状態遷移図・シーケンス図・マインドマップ・年表。2.45.0 で 3 つ、
-クラス図。2.46.0 で 1 つ加わる）と
+クラス図。2.46.0 で 1 つ、ジャーニー図・4 象限図。2.49.0 で
+2 つ加わる）と
 グラフの囲み（` ```chart `。棒・折れ線・円）、`![[x.canvas]]` の
 埋め込み（2.45.0）、LaTeX の
 数式の扱い、画面の語とエンジン（Sieve Notes）の語の対応、実測の例を
@@ -83,12 +84,15 @@ mermaid の図（フローチャート・円グラフ・ガントチャート・
 
 対応している書き方は、`flowchart` と `graph`、`pie`、`gantt`、
 `erDiagram`、`stateDiagram-v2`、`sequenceDiagram`、`mindmap`、
-`timeline`、`classDiagram` の 10 の書き方（2.42.0 までは 6 つ。
+`timeline`、`classDiagram`、`journey`、`quadrantChart` の 12 の
+書き方（2.42.0 までは 6 つ。
 0.30.0 から `pie`、0.31.0 から `gantt`・`erDiagram`・
 `stateDiagram-v2`、0.34.0 から `sequenceDiagram`・`mindmap`・
-`timeline`、0.36.0 から `classDiagram`）。クラス図では、`note`・
+`timeline`、0.36.0 から `classDiagram`、0.39.0 から `journey`・
+`quadrantChart`）。クラス図では、`note`・
 `namespace`・`direction`・`click`・`cssClass`・`title` で始まる行は
-描かない（通知 `unsupported_syntax`）。グラフは ` ```chart ` の囲み（`type` は `bar`・
+描かない（通知 `unsupported_syntax`）。ジャーニー図と 4 象限図では、
+描かない行は同じ通知 `unsupported_syntax` が出る。グラフは ` ```chart ` の囲み（`type` は `bar`・
 `line`・`pie`）。対応外の形は
 四角に、対応外の線は実線の矢印に、グループは枠なしで描く。色・形・
 クリック・設定の行・ラベルのタグは使わない。対応していないキーは
@@ -221,6 +225,33 @@ mermaid の図（フローチャート・円グラフ・ガントチャート・
 | `too_large` | 図が大きすぎます |
 | 通知 `unsupported_syntax` | 描かないクラスの行は使っていません |
 
+エンジンのジャーニー図の誤りの語（`JOURNEY_ERROR_WORDS`。通知は
+`JOURNEY_NOTICE_WORDS`。2.49.0 から）と、画面の呼び名：
+
+| エンジンの語 | 画面の呼び名（ja） |
+|---|---|
+| `missing_header` | 先頭に図の種類（flowchart など）がありません |
+| `unsupported_diagram_type` | この種類の図には対応していません |
+| `journey_none` | ジャーニーの課題が 1 つもありません |
+| `bad_task` | 課題の行の書き方が正しくありません |
+| `bad_score` | 課題の点数が正しくありません |
+| `too_large` | 図が大きすぎます |
+| 通知 `unsupported_syntax` | 描かないクラスの行は使っていません |
+
+エンジンの 4 象限図の誤りの語（`QUADRANT_ERROR_WORDS`。通知は
+`QUADRANT_NOTICE_WORDS`。2.49.0 から）と、画面の呼び名：
+
+| エンジンの語 | 画面の呼び名（ja） |
+|---|---|
+| `missing_header` | 先頭に図の種類（flowchart など）がありません |
+| `unsupported_diagram_type` | この種類の図には対応していません |
+| `chart_none` | 点が 1 つもありません |
+| `bad_axis` | 軸の行の形が読めません |
+| `bad_point` | 点の行の書き方が正しくありません |
+| `point_out_of_range` | 点の位置が範囲の外です |
+| `too_large` | 図が大きすぎます |
+| 通知 `unsupported_syntax` | 描かないクラスの行は使っていません |
+
 ## 3. 数式の語彙（閉じた集合）
 
 エンジンの理由の語と、画面の呼び名：
@@ -299,6 +330,23 @@ mermaid の図（フローチャート・円グラフ・ガントチャート・
   `unsupported_diagram_type`・`class_none`・`bad_relation`・
   `bad_member`・`too_large`）と通知の語 1 つ
   （`unsupported_syntax`）に名前を持つ（ja・en）。
+- 2.49.0 のジャーニー図・4 象限図の実測（Sieve Notes 0.39.0）:
+  挿入メニューのジャーニー図の囲みの本文（`journey` ／ `title 一日` ／
+  `section 朝` ／ `起きる: 3: 私` ／ `食べる: 5: 私, 猫`）は、日英の
+  どちらでも誤り 0・通知 0・区画 1・課題 2・人 2、4 象限図の囲みの
+  本文（`quadrantChart` ／ `title 優先度` ／ `x-axis 低 --> 高` ／
+  `y-axis 低 --> 高` ／ 象限の名前 4 つ ／ 点 2 つ）は、誤り 0・
+  通知 0・点 2・象限 4（エンジンの `render_mermaid` の戻り値）。
+  プレビューは両方の囲みを図に描く（代替文は SVG の
+  `aria-label` そのもの。ジャーニー図は「ユーザージャーニー 一日」
+  （en の本文では "User journey A day"）、4 象限図は
+  「4象限図 優先度」（en では "Quadrant chart 優先度"））。
+  画面は 2 つの語彙の全語に名前を持つ（ja・en。上の表のとおり）。
+  誤りの例: 課題のない `journey` は `journey_none`（1 行目）、
+  `journey` ／ `section 朝` ／ `起きる: abc: 私` の読めない点数は
+  `bad_score`（3 行目）、`quadrantChart` の後ろのない `x-axis` の行は
+  `bad_axis`（2 行目）、両軸の 4 象限図の `タスクA: [1.5, 0.6]` は
+  `point_out_of_range`（5 行目）。
 - 2.45.0 のキャンバスの実測（Sieve Notes 0.35.0。`c.canvas`＋
   `a.md`＋`host.md`。倍率 1）: 一覧は 1 件で、行は
   `nodes=3 edges=1 files=2 missing=1 status=ok`（Sieve Notes の

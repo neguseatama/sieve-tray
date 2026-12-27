@@ -1900,6 +1900,21 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                    "into slides.",
         "slides_error_invalid_option": "The export request is not "
                                        "valid.",
+        # 2.49.0: the calendar tool words the engine 0.40.0 publishes
+        # (the monthly calendar of the dated notes).  The tray carries
+        # no calendar lane yet - the names ride the tool lanes' own
+        # prefix, so the vocabulary watch keeps covering the family the
+        # engine added after the floor.
+        "calendar_error_bad_month": "The month's spelling is not "
+                                    "right.",
+        "calendar_error_input_not_found": "The input vault is not "
+                                          "there.",
+        "calendar_error_not_a_directory": "The input path is not a "
+                                          "folder.",
+        "calendar_error_output_exists": "The output file already "
+                                        "exists.",
+        "calendar_error_invalid_option": "The calendar request is not "
+                                         "valid.",
         # 2.14.0 (the attachments page): the observation's words ride
         # the engine's own return values (the state words, the command
         # word); the keys below carry the page's own display strings
@@ -2823,6 +2838,8 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "editor_menu_insert_mindmap": "Mind map",
         "editor_menu_insert_timeline": "Timeline",
         "editor_menu_insert_class": "Class diagram",
+        "editor_menu_insert_journey": "Journey diagram",
+        "editor_menu_insert_quadrant": "Quadrant chart",
         "editor_menu_insert_canvas": "Canvas embed",
         "canvas_pick_title": "Pick a canvas",
         "canvas_pick_label": "The vault's .canvas files:",
@@ -2961,6 +2978,16 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                     "right",
         "diagram_notice_unsupported_syntax": "The lines the class lane "
                                              "does not draw stay out",
+        # the engine 0.39.0 words (the journey and the quadrant lanes
+        # join the same renderer - the screen names every word the two
+        # families carry)
+        "diagram_error_journey_none": "The journey carries no task",
+        "diagram_error_bad_score": "A task's score is not right",
+        "diagram_error_chart_none": "The chart carries no point",
+        "diagram_error_bad_axis": "The axis line's shape does not read",
+        "diagram_error_bad_point": "A point line's spelling is not right",
+        "diagram_error_point_out_of_range": "A point is outside the "
+                                            "chart's range",
         # the math reasons (the export's code-stayed formulas)
         "math_reason_unsupported_command": "a command without support",
         "math_reason_unsupported_environment": "an environment without "
@@ -4806,6 +4833,18 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "slides_error_empty_note": "ノートにスライドに分ける内容が"
                                    "ありません。",
         "slides_error_invalid_option": "書き出しの指定が正しくありません。",
+        # 2.49.0: エンジン 0.40.0 が出すカレンダー道具の語（日付のついた
+        # ノートの月間カレンダー）。tray はまだカレンダーのレーンを
+        # 持たない。名前は道具のレーンの接頭辞に乗り、語彙の試験は
+        # エンジンが床の後に加えた系を引き続き覆う。
+        "calendar_error_bad_month": "月の書き方が正しくありません。",
+        "calendar_error_input_not_found": "入力のボールトがありません。",
+        "calendar_error_not_a_directory": "入力のパスがフォルダでは"
+                                          "ありません。",
+        "calendar_error_output_exists": "出力先のファイルがすでに"
+                                        "あります。",
+        "calendar_error_invalid_option": "カレンダーの指定が正しく"
+                                         "ありません。",
         # 2.14.0 (the attachments page): the observation's words ride
         # the engine's own return values (the state words, the command
         # word); the keys below carry the page's own display strings
@@ -5627,6 +5666,8 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "editor_menu_insert_mindmap": "マインドマップ",
         "editor_menu_insert_timeline": "年表",
         "editor_menu_insert_class": "クラス図",
+        "editor_menu_insert_journey": "ジャーニー図",
+        "editor_menu_insert_quadrant": "4象限図",
         "editor_menu_insert_canvas": "キャンバスの埋め込み",
         "canvas_pick_title": "キャンバスを選ぶ",
         "canvas_pick_label": "vault の .canvas:",
@@ -5748,6 +5789,14 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                     "正しくありません",
         "diagram_notice_unsupported_syntax": "描かないクラスの行は"
                                              "使っていません",
+        # エンジン 0.39.0 の語（ジャーニー図と 4 象限図の系が同じ描画に
+        # 加わる。画面は 2 つの語彙の全語に名前を持つ）
+        "diagram_error_journey_none": "ジャーニーの課題が 1 つもありません",
+        "diagram_error_bad_score": "課題の点数が正しくありません",
+        "diagram_error_chart_none": "点が 1 つもありません",
+        "diagram_error_bad_axis": "軸の行の形が読めません",
+        "diagram_error_bad_point": "点の行の書き方が正しくありません",
+        "diagram_error_point_out_of_range": "点の位置が範囲の外です",
         "math_reason_unsupported_command": "対応していないコマンド",
         "math_reason_unsupported_environment": "対応していない環境",
         "math_reason_unbalanced": "括弧が閉じていません",

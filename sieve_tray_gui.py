@@ -15942,6 +15942,14 @@ class EditorPage(QScrollArea):
         self._act_insert_class = add_action(
             insert_menu, "editor_menu_insert_class",
             handler=self._insert_class_block)
+        # 2.49.0: the journey and the quadrant fences the engine 0.39.0
+        # draws join the menu (the same one-undo insert)
+        self._act_insert_journey = add_action(
+            insert_menu, "editor_menu_insert_journey",
+            handler=self._insert_journey_block)
+        self._act_insert_quadrant = add_action(
+            insert_menu, "editor_menu_insert_quadrant",
+            handler=self._insert_quadrant_block)
         insert_menu.addSeparator()
         self._act_insert_canvas = add_action(
             insert_menu, "editor_menu_insert_canvas",
@@ -17301,6 +17309,12 @@ class EditorPage(QScrollArea):
 
     def _insert_class_block(self):
         self._insert_diagram_fence("class")
+
+    def _insert_journey_block(self):
+        self._insert_diagram_fence("journey")
+
+    def _insert_quadrant_block(self):
+        self._insert_diagram_fence("quadrant")
 
     def _insert_canvas_embed(self):
         """The 挿入 menu's canvas embed (2.45.0): the vault's own
