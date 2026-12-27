@@ -113,6 +113,10 @@ from sieve_tray_notes import (
     notes_check_words,
     notes_finding_name_cell,
     notes_findings_model,
+    notes_graph_args,
+    notes_graph_color_words,
+    notes_graph_focus_choices,
+    notes_graph_legend_rows,
     notes_graph_output,
     notes_overview_note_rows,
     notes_overview_totals_rows,
@@ -942,11 +946,12 @@ class NotesWorker(QObject):
     def __init__(self, vault: Path, job: str, *, include_hidden_dirs=False,
                  view="links", fmt="svg", rules_text=None, order=None,
                  checks=(), require_keys=(), aliases=False, searches=False,
-                 views=False, canvas_rel=None, canvas_lang="ja"):
+                 views=False, canvas_rel=None, canvas_lang="ja",
+                 graph_args=None):
         super().__init__()
         self.vault = vault
         self.job = job                # "observe" | "graph" | "plan" |
-        #                 "canvases" | "canvas"
+        #                 "canvases" | "canvas" | "graph_searches"
         self.include_hidden_dirs = include_hidden_dirs
         self.view = view
         self.fmt = fmt
@@ -968,6 +973,10 @@ class NotesWorker(QObject):
         # nothing here writes to disk)
         self.canvas_rel = canvas_rel
         self.canvas_lang = canvas_lang
+        # 2.47.0: the graph call's own arguments (the pure layer's
+        # assembly; the plain shape when every item rests at its
+        # default) and the saved searches' listing job
+        self.graph_args = graph_args
 
     def run(self):
         try:
@@ -1012,11 +1021,20 @@ class NotesWorker(QObject):
                     "tags": tags,
                     "tasks": tasks}))
             elif self.job == "graph":
+                # 2.47.0: the arguments ride the page's own assembly
+                # (the pure layer's shape; the plain call when nothing
+                # is selected)
                 result = sieve_notes.graph_vault(
-                    self.vault, view=self.view, fmt=self.fmt,
-                    include_hidden_dirs=self.include_hidden_dirs,
-                    **alias_kwargs)
+                    self.vault, **(self.graph_args or {
+                        "view": self.view, "fmt": self.fmt,
+                        "include_hidden_dirs": self.include_hidden_dirs,
+                        **alias_kwargs}))
                 self.finished.emit(("graph", result))
+            elif self.job == "graph_searches":
+                # 2.47.0: the saved searches' listing (the find page's
+                # own lanes; a read-only call)
+                result = properties_model.search_listing(self.vault)
+                self.finished.emit(("graph_searches", result))
             elif self.job == "plan":
                 if self.rules_text is not None and self.order is None:
                     result = sieve_notes.plan_vault(
@@ -4385,6 +4403,84 @@ class NotesPage(QScrollArea):
         graph_row.addStretch(1)
         graph_layout.addLayout(graph_row)
 
+        # -- 2.47.0: the narrowing row.  The focus choice rides the
+        # vault's own note paths (the observe run fills the box; the
+        # overview's pick button puts the table's selection in), the
+        # depth rides the engine's own cap constant, and clearing the
+        # focus returns to the whole vault.
+        focus_row = QHBoxLayout()
+        focus_row.addWidget(QLabel(self._("notes_graph_focus_label")))
+        self.notes_focus_combo = QComboBox()
+        self.notes_focus_combo.addItem(
+            self._("notes_graph_focus_whole"), None)
+        self.notes_focus_combo.setToolTip(self._("notes_graph_focus_tooltip"))
+        self.notes_focus_combo.currentIndexChanged.connect(
+            self._on_graph_focus_changed)
+        focus_row.addWidget(self.notes_focus_combo, stretch=1)
+        self.notes_focus_pick_button = QPushButton(
+            self._("notes_graph_focus_pick"))
+        self.notes_focus_pick_button.setToolTip(
+            self._("notes_graph_focus_pick_tooltip"))
+        self.notes_focus_pick_button.clicked.connect(
+            self._on_graph_focus_pick)
+        focus_row.addWidget(self.notes_focus_pick_button)
+        focus_row.addWidget(QLabel(self._("notes_graph_depth_label")))
+        self.notes_depth_spin = QSpinBox()
+        # the cap rides the engine's own constant - Tray raises no cap
+        self.notes_depth_spin.setRange(
+            1, sieve_notes.GRAPH_FOCUS_DEPTH_MAX)
+        self.notes_depth_spin.setValue(1)
+        self.notes_depth_spin.setToolTip(self._("notes_graph_depth_tooltip"))
+        self.notes_depth_spin.setEnabled(False)
+        focus_row.addWidget(self.notes_depth_spin)
+        graph_layout.addLayout(focus_row)
+
+        # -- the filter row: the saved searches' names (the find page's
+        # own list, one reload entry), the empty choice is the default
+        filter_row = QHBoxLayout()
+        filter_row.addWidget(QLabel(self._("notes_graph_search_label")))
+        self.notes_search_combo = QComboBox()
+        self.notes_search_combo.addItem(
+            self._("notes_graph_search_none"), None)
+        self.notes_search_combo.setToolTip(
+            self._("notes_graph_search_tooltip"))
+        filter_row.addWidget(self.notes_search_combo, stretch=1)
+        self.notes_search_reload_button = QPushButton(
+            self._("notes_graph_search_reload"))
+        self.notes_search_reload_button.setToolTip(
+            self._("notes_graph_search_reload_tooltip"))
+        self.notes_search_reload_button.clicked.connect(
+            self._run_graph_searches)
+        filter_row.addWidget(self.notes_search_reload_button)
+        graph_layout.addLayout(filter_row)
+        self.notes_search_broken_label = QLabel("")
+        self.notes_search_broken_label.setWordWrap(True)
+        self.notes_search_broken_label.setForegroundRole(
+            QPalette.ColorRole.PlaceholderText)
+        self.notes_search_broken_label.setVisible(False)
+        graph_layout.addWidget(self.notes_search_broken_label)
+
+        # -- the color row: the engine's own color keys (the no-color
+        # word first) and the orphan mark; the mark answers the format
+        # (the theme and the mark ride the svg figure only)
+        color_row = QHBoxLayout()
+        color_row.addWidget(QLabel(self._("notes_graph_color_label")))
+        self.notes_color_combo = QComboBox()
+        for word in notes_graph_color_words():
+            self.notes_color_combo.addItem(
+                self._("notes_graph_color_" + word), word)
+        self.notes_color_combo.setToolTip(self._("notes_graph_color_tooltip"))
+        color_row.addWidget(self.notes_color_combo)
+        self.notes_orphans_cb = QCheckBox(self._("notes_graph_orphans"))
+        self.notes_orphans_cb.setToolTip(self._("notes_graph_orphans_tooltip"))
+        color_row.addWidget(self.notes_orphans_cb)
+        self.notes_graph_svg_only_label = QLabel(
+            self._("notes_graph_svg_only"))
+        self.notes_graph_svg_only_label.setVisible(False)
+        color_row.addWidget(self.notes_graph_svg_only_label, stretch=1)
+        graph_layout.addLayout(color_row)
+
+        self.notes_graph_body = QHBoxLayout()
         self.notes_graph_stack = QStackedWidget()
         self.notes_svg_widget = QSvgWidget()
         self.notes_graph_text = QPlainTextEdit()
@@ -4396,7 +4492,29 @@ class NotesPage(QScrollArea):
         self.notes_graph_stack.addWidget(self.notes_svg_widget)
         self.notes_graph_stack.addWidget(self.notes_graph_text)
         self.notes_graph_stack.setCurrentWidget(self.notes_svg_widget)
-        graph_layout.addWidget(self.notes_graph_stack, stretch=1)
+        self.notes_graph_body.addWidget(self.notes_graph_stack, stretch=1)
+        # -- the legend beside the result (the color runs only): the
+        # name, the color and the note count, the engine's own groups
+        self.notes_graph_legend_box = QWidget()
+        legend_layout = QVBoxLayout(self.notes_graph_legend_box)
+        legend_layout.setContentsMargins(0, 0, 0, 0)
+        legend_layout.addWidget(QLabel(self._("notes_graph_legend_title")))
+        self.notes_graph_legend_table = QTableWidget(0, 3)
+        self.notes_graph_legend_table.setHorizontalHeaderLabels([
+            self._("notes_graph_legend_name"),
+            self._("notes_graph_legend_color"),
+            self._("notes_graph_legend_count")])
+        self.notes_graph_legend_table.horizontalHeader()\
+            .setSectionResizeMode(QHeaderView.Stretch)
+        self.notes_graph_legend_table.setEditTriggers(
+            QTableWidget.NoEditTriggers)
+        self.notes_graph_legend_table.verticalHeader().setVisible(False)
+        legend_layout.addWidget(self.notes_graph_legend_table)
+        legend_layout.addStretch(1)
+        self.notes_graph_legend_box.setMaximumWidth(240)
+        self.notes_graph_legend_box.setVisible(False)
+        self.notes_graph_body.addWidget(self.notes_graph_legend_box)
+        graph_layout.addLayout(self.notes_graph_body)
         self.notes_tabs.addTab(graph, self._("notes_graph_tab"))
 
     def _build_tags_tab(self) -> None:
@@ -4683,6 +4801,8 @@ class NotesPage(QScrollArea):
         self.notes_draw_button.setEnabled(not running)
         self.notes_plan_run_button.setEnabled(not running)
         self.notes_canvas_run_button.setEnabled(not running)
+        # 2.47.0: the searches' reload rides the same one-lane rule
+        self.notes_search_reload_button.setEnabled(not running)
         self.notes_progress.setVisible(running)
 
     def run_observe(self):
@@ -4715,12 +4835,20 @@ class NotesPage(QScrollArea):
         if not vault:
             return
         self.notes_graph_save_button.setEnabled(False)
-        self._start_notes_worker(NotesWorker(
-            Path(vault), "graph",
-            include_hidden_dirs=self.notes_hidden_cb.isChecked(),
+        # 2.47.0: the arguments ride the pure layer's assembly (the
+        # plain call's shape when every item rests at its default)
+        graph_args = notes_graph_args(
             view=self.notes_view_combo.currentText(),
             fmt=self.notes_fmt_combo.currentText(),
-            aliases=self.notes_aliases_cb.isChecked()))
+            include_hidden_dirs=self.notes_hidden_cb.isChecked(),
+            aliases=self.notes_aliases_cb.isChecked(),
+            focus=self.notes_focus_combo.currentData(),
+            depth=self.notes_depth_spin.value(),
+            search=self.notes_search_combo.currentData(),
+            color_by=self.notes_color_combo.currentData(),
+            mark_orphans=self.notes_orphans_cb.isChecked())
+        self._start_notes_worker(NotesWorker(
+            Path(vault), "graph", graph_args=graph_args))
 
     def run_plan(self):
         vault = self.notes_input_edit.text()
@@ -4764,6 +4892,8 @@ class NotesPage(QScrollArea):
             self._fill_observe(result)
         elif job == "graph":
             self._fill_graph(result)
+        elif job == "graph_searches":
+            self._fill_graph_searches(result)
         elif job == "plan":
             self._fill_plan(result)
         elif job == "canvases":
@@ -4841,6 +4971,8 @@ class NotesPage(QScrollArea):
         self.notes_tags_table.setSortingEnabled(True)
         self._fill_pairs_table(self.notes_tag_totals_table, tags["totals"])
         self._fill_tasks(result["tasks"])
+        # 2.47.0: the focus box's choices ride the same observation
+        self._fill_focus_choices(index)
 
     def _fill_tasks(self, tasks_result: dict):
         """The タスク tab (2.12.0): the totals and the per-note rows of
@@ -4895,27 +5027,191 @@ class NotesPage(QScrollArea):
         self.notes_graph_stack.setCurrentWidget(
             self.notes_svg_widget if fmt == "svg"
             else self.notes_graph_text)
+        # 2.47.0: the theme and the orphan mark ride the svg figure
+        # only (the engine's own rule) - the text formats grey the
+        # mark out and name the reason beside it
+        svg_only = fmt != "svg"
+        self.notes_orphans_cb.setEnabled(not svg_only)
+        self.notes_graph_svg_only_label.setVisible(svg_only)
+
+    def _on_graph_focus_changed(self, _index=0):
+        # the depth rides the focus: no center, no depth (the engine
+        # answers invalid_option for a depth without a focus)
+        self.notes_depth_spin.setEnabled(
+            self.notes_focus_combo.currentData() is not None)
+
+    def _on_graph_focus_pick(self):
+        # the overview table's selection rides the focus box (the
+        # engine's own note path, the same words the table shows)
+        items = self.notes_note_table.selectedItems()
+        if not items:
+            return
+        path_item = self.notes_note_table.item(items[0].row(), 0)
+        if path_item is None:
+            return
+        found = self.notes_focus_combo.findData(path_item.text())
+        if found >= 0:
+            self.notes_focus_combo.setCurrentIndex(found)
+
+    def _fill_focus_choices(self, index_result: dict):
+        """The focus box's choices (2.47.0): the vault's own note paths
+        in the engine's own order.  A pick that still lists keeps its
+        place; a pick the new run dropped returns to the whole vault."""
+        combo = self.notes_focus_combo
+        current = combo.currentData()
+        combo.blockSignals(True)
+        combo.clear()
+        combo.addItem(self._("notes_graph_focus_whole"), None)
+        for path in notes_graph_focus_choices(index_result):
+            combo.addItem(path, path)
+        if current is not None:
+            found = combo.findData(current)
+            if found >= 0:
+                combo.setCurrentIndex(found)
+        combo.blockSignals(False)
+        self._on_graph_focus_changed()
+
+    def _run_graph_searches(self):
+        """The saved searches' listing (2.47.0): the find page's own
+        lanes on the worker thread (the reload's click; the same
+        one-lane rule the other runs carry)."""
+        vault = self.notes_input_edit.text()
+        if not vault:
+            return
+        self._start_notes_worker(NotesWorker(Path(vault),
+                                             "graph_searches"))
+
+    def _fill_graph_searches(self, listing: dict):
+        """The filter box's choices (2.47.0): the saved searches' own
+        names in the file's own order, the counts beside them (an
+        invalid search carries its reason's display name, the same
+        shape the find page's combo shows).  The current pick keeps
+        its place when the name still lists.  A broken definition
+        file names the engine's word and keeps the box alive."""
+        combo = self.notes_search_combo
+        current = combo.currentData()
+        combo.blockSignals(True)
+        combo.clear()
+        combo.addItem(self._("notes_graph_search_none"), None)
+        broken = None
+        error = listing.get("error")
+        if error is not None:
+            word = str((error or {}).get("word") or "")
+            broken = self._("notes_graph_search_broken",
+                            word=self._("search_error_" + word))
+        for row in listing.get("rows") or []:
+            if row.get("invalid"):
+                reason = str(row.get("reason") or "")
+                count_text = self._("search_reason_" + reason)
+            else:
+                count_text = str(row.get("count")
+                                 if row.get("count") is not None else 0)
+            combo.addItem("%s（%s）" % (row["name"], count_text),
+                          row["name"])
+        if current is not None:
+            found = combo.findData(current)
+            if found >= 0:
+                combo.setCurrentIndex(found)
+        combo.blockSignals(False)
+        self.notes_search_broken_label.setText(broken or "")
+        self.notes_search_broken_label.setVisible(broken is not None)
+
+    def _graph_error_text(self, error: dict):
+        """The named error's display text (2.47.0): the graph's own
+        words and the searches' words carry their names in both
+        languages; a word with no name answers None and the verbatim
+        dict keeps the text area (the too_many_nodes display stays)."""
+        word = str(error.get("error") or "")
+        if word in sieve_notes.GRAPH_ERROR_WORDS:
+            return self._("notes_graph_error_" + word)
+        if word in sieve_notes.SEARCH_ERROR_WORDS:
+            return self._("search_error_" + word)
+        return None
+
+    def _graph_scheme(self):
+        """The scheme word the display colors follow (the editor's own
+        practice: the stored appearance choice, the host's scheme when
+        nothing is stored)."""
+        appearance = self.storage.get_setting("appearance") \
+            if self.storage is not None else None
+        return editor.effective_scheme(appearance, self._system_scheme())
+
+    def _system_scheme(self):
+        """The host's own scheme word (light unless the platform says
+        dark - the read never raises)."""
+        try:
+            scheme = QGuiApplication.styleHints().colorScheme()
+        except Exception:
+            return "light"
+        return "dark" if scheme == Qt.ColorScheme.Dark else "light"
+
+    def _graph_display_text(self, text: str) -> str:
+        """The svg text the screen draws (2.47.0): the color pass the
+        diagram previews carry - the engine's own currentcolor words
+        swap for the scheme's text color.  A fixed-theme figure (the
+        plain run's bytes) carries none and keeps its bytes."""
+        return diagrams_model.replace_current_color(
+            text, editor.preview_text_color(self._graph_scheme()))
+
+    def refresh_appearance(self):
+        """The appearance choice repaints the drawn svg (2.47.0): the
+        same pass the editor's preview runs, on the engine's own bytes
+        (the raw text keeps its shape; the save writes it verbatim)."""
+        text = self._notes_graph_output_text
+        if text is None or self.notes_fmt_combo.currentText() != "svg":
+            return
+        self.notes_svg_widget.load(QByteArray(
+            self._graph_display_text(text).encode("utf-8")))
 
     def _fill_graph(self, result: dict):
         out = notes_graph_output(result)
         self._notes_graph_output_text = None
         self._notes_graph_error = None
+        self._fill_graph_legend([])
         if "error" in out:
-            # the engine error dict (too_many_nodes), as-is
+            # the named words carry their display names (the focus
+            # outside the vault, the empty filter, the searches'
+            # words); the unnamed engine dicts (too_many_nodes and
+            # friends) keep the verbatim display
             self._notes_graph_error = out["error"]
             self.notes_graph_stack.setCurrentWidget(self.notes_graph_text)
+            named = self._graph_error_text(out["error"])
             self.notes_graph_text.setPlainText(
-                json.dumps(out["error"], ensure_ascii=False, indent=2))
+                named if named is not None
+                else json.dumps(out["error"], ensure_ascii=False,
+                                indent=2))
             return
         text = out["output_text"] or ""
         self._notes_graph_output_text = text
+        self._fill_graph_legend(out.get("groups") or [])
         if self.notes_fmt_combo.currentText() == "svg":
             self.notes_graph_stack.setCurrentWidget(self.notes_svg_widget)
-            self.notes_svg_widget.load(QByteArray(text.encode("utf-8")))
+            self.notes_svg_widget.load(QByteArray(
+                self._graph_display_text(text).encode("utf-8")))
         else:
             self.notes_graph_stack.setCurrentWidget(self.notes_graph_text)
             self.notes_graph_text.setPlainText(text)
         self.notes_graph_save_button.setEnabled(True)
+
+    def _fill_graph_legend(self, groups):
+        """The legend beside the result (2.47.0): one colored row per
+        color group, the engine's own name, color and count verbatim;
+        the box rests hidden without a colored run."""
+        rows = notes_graph_legend_rows(groups)
+        table = self.notes_graph_legend_table
+        table.setRowCount(len(rows))
+        for r, (name, color, count) in enumerate(rows):
+            name_cell = QTableWidgetItem(name)
+            color_cell = QTableWidgetItem(color)
+            color_cell.setBackground(QColor(color))
+            count_cell = QTableWidgetItem(str(count))
+            for cell in (name_cell, color_cell, count_cell):
+                cell.setFlags(cell.flags()
+                              & ~Qt.ItemFlag.ItemIsEditable)
+            table.setItem(r, 0, name_cell)
+            table.setItem(r, 1, color_cell)
+            table.setItem(r, 2, count_cell)
+        self.notes_graph_legend_box.setVisible(bool(rows))
 
     def save_graph(self):
         if self._notes_graph_output_text is None:
@@ -22500,6 +22796,11 @@ class MainWindow(QMainWindow):
             icons.refresh_all()
             if hasattr(self, "editor_page"):
                 self.editor_page.refresh_appearance()
+            # 2.47.0: the notes page's drawn graph follows the choice
+            # the same way (the engine's own bytes, the color pass runs
+            # again)
+            if getattr(self, "notes_page", None) is not None:
+                self.notes_page.refresh_appearance()
 
     def open_about(self):
         AboutDialog(self.lang, self).exec()

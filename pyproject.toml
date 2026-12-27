@@ -303,7 +303,22 @@ requires-python = ">=3.10"
 # comments notice lines, the not_zip error word, and the class
 # template drawing clean (errors 0, notices 0, classes 2,
 # relations 1) all reproduce on the engines' own functions.
-dependencies = ["sieve-lens[pdf,html-css-full]>=0.26.0", "sieve-scope>=1.5.0", "sieve-referee>=1.8.0", "sieve-notes>=0.36.0", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"]
+# v2.47.0 (the graph's narrowing items): sieve-notes>=0.37.0 - the
+# published 0.37.0 carries the graph arguments the tab hands over
+# (the focus note with its depth cap GRAPH_FOCUS_DEPTH_MAX, the
+# saved search name, the color choice with its groups, the
+# currentcolor theme, the orphan marks) and the word tuples the
+# screen reads (GRAPH_ERROR_WORDS and GRAPH_COLOR_KEYS; the searches'
+# words name the filter's own errors).  Measured in a fresh venv
+# against the PyPI 0.37.0 wheel: the focus b.md depth 1 answering
+# nodes 3 / edges 3 / components 1, the center d.md nodes 1 / edges
+# 0, the x search nodes 1, the x-and-y pair answering graph_empty,
+# the missing focus focus_not_found, the missing search name
+# name_not_found, the tag groups x=#0072B2 and y=#E69F00 with one
+# note each, and the nothing-selected svg/dot/mermaid/json bytes
+# byte-identical to the 0.36.0 engine's (the 2.46.0 screen's own
+# answer) all reproduce on the engine's own functions.
+dependencies = ["sieve-lens[pdf,html-css-full]>=0.26.0", "sieve-scope>=1.5.0", "sieve-referee>=1.8.0", "sieve-notes>=0.37.0", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
