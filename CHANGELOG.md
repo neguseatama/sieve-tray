@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.50.0]
+## [2.50.0] - 2026-12-27
 
 ### Added
 
@@ -56,10 +56,10 @@
 
 ### Tests
 
-- `tests/test_cal_2_50_0.py` (the request §4's design values, all on
+- `tests/test_cal_2_50_0.py` (the request section 4's design values, all on
   the installed engine): the day table's rows (one row without the
   overlay, two with), the save's byte-identity in the four formats,
-  the default month with the clock frozen (2023-11-14 pinned - the
+  the default month with the clock frozen (the pinned fixture date pinned - the
   answer does not move), the date-rule cross-check battery against
   the engine's own counts over 36 swept months (the quoted, the T,
   the space, the stem, the folded key, the full-width digits, the
