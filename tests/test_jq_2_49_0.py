@@ -102,7 +102,7 @@ LANE_PREFIXES = {
     "MERMAID": "diagram", "GANTT": "diagram", "ER": "diagram",
     "CHART": "diagram", "SEQUENCE": "diagram", "MINDMAP": "diagram",
     "TIMELINE": "diagram", "CANVAS": "diagram", "CLASS": "diagram",
-    "JOURNEY": "diagram", "QUADRANT": "diagram",
+    "JOURNEY": "diagram", "QUADRANT": "diagram", "GIT": "diagram",
     "GRAPH": "notes_graph", "PACK": "pack", "RENAME": "rename",
     "SEARCH": "search", "VIEW": "view", "EXPORT_HTML": "export",
     "EXPORT_SITE": "export_site", "EXPORT_EPUB": "export_epub",
@@ -442,7 +442,7 @@ PREFIXES = {
     "MERMAID": "diagram", "GANTT": "diagram", "ER": "diagram",
     "CHART": "diagram", "SEQUENCE": "diagram", "MINDMAP": "diagram",
     "TIMELINE": "diagram", "CANVAS": "diagram", "CLASS": "diagram",
-    "JOURNEY": "diagram", "QUADRANT": "diagram",
+    "JOURNEY": "diagram", "QUADRANT": "diagram", "GIT": "diagram",
     "GRAPH": "notes_graph", "PACK": "pack", "RENAME": "rename",
     "SEARCH": "search", "VIEW": "view", "EXPORT_HTML": "export",
     "EXPORT_SITE": "export_site", "EXPORT_EPUB": "export_epub",
@@ -487,6 +487,7 @@ for key, fields in (("journey", ["sections", "tasks", "actors"]),
                          {f: result[f] for f in fields}])
 out["measured"] = measured
 out["menu_keys"] = sorted(editor.DIAGRAM_INSERT_BODIES)
+out["type_words"] = list(sieve_notes.MERMAID_DIAGRAM_TYPE_WORDS)
 out["refused"] = [[w, [e["word"] for e in sieve_notes.render_mermaid(
     w + "\n", "ja")["errors"]]]
     for w in sieve_notes.MERMAID_DIAGRAM_TYPE_WORDS]
@@ -517,7 +518,7 @@ def test_jq_t10_the_wheel_carries_the_two_lanes(jq_wheel_path):
         meta_name = [n for n in names
                      if n.endswith(".dist-info/METADATA")][0]
         meta = z.read(meta_name).decode("utf-8")
-    assert "sieve-notes>=0.39.0" in meta
+    assert "sieve-notes>=0.41.0" in meta
 
 
 def test_jq_t11_the_installed_wheel_answers_the_values(tmp_path,
@@ -551,7 +552,7 @@ def test_jq_t11_the_installed_wheel_answers_the_values(tmp_path,
         capture_output=True, encoding="utf-8", env=env, cwd=str(tmp_path))
     assert proc.returncode == 0, proc.stdout[-2000:] + proc.stderr[-2000:]
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
-    assert out["tray"] == "2.49.0"
+    assert out["tray"] == "2.50.0"
     assert out["engine"] == "0.39.0"
     # the walk: the engine's own constants, every word named
     assert "JOURNEY_ERROR_WORDS" in out["constants"]
@@ -579,6 +580,13 @@ def test_jq_t11_the_installed_wheel_answers_the_values(tmp_path,
         ["quadrant", "en", [], [],
          {"points": 2, "quadrants": 4}]]
     assert {"journey", "quadrant"} <= set(out["menu_keys"])
+    # the refused mermaid types, on the pinned engine's own list (the
+    # 0.39.0 list, read off the fresh folder - the host's engine moves
+    # on, the wheel answers the engine it pins)
+    assert out["type_words"] == [
+        "zenuml", "sankey", "xychart", "requirementDiagram",
+        "gitGraph", "block-beta", "flowchart-v2", "C4Context",
+        "C4Container"]
     assert out["refused"] == [
         [w, ["unsupported_diagram_type"]]
-        for w in sieve_notes.MERMAID_DIAGRAM_TYPE_WORDS]
+        for w in out["type_words"]]

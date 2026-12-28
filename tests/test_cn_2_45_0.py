@@ -329,8 +329,13 @@ def test_cn_t11_the_canvas_tab_answers_the_measured_values(tmp_path):
     def check():
         try:
             page = win.notes_page
-            out["tab"] = page.notes_tabs.tabText(
-                page.notes_tabs.count() - 1)
+            # the canvas tab stays, by its own title (2.50.0: the
+            # calendar tab joins after it, so the last tab is no
+            # longer this one)
+            tabs = page.notes_tabs
+            titles = [tabs.tabText(i) for i in range(tabs.count())]
+            out["tab"] = "キャンバス" if "キャンバス" in titles \
+                else None
             table = page.notes_canvas_table
             out["columns"] = table.columnCount()
             out["row"] = [table.item(0, c).text()
@@ -538,7 +543,7 @@ def test_cn_t14_the_wheel_carries_the_module_and_the_floor(cn_wheel_path):
         meta = next(n for n in z.namelist()
                     if n.endswith("METADATA"))
         text = z.read(meta).decode("utf-8")
-    assert "sieve-notes>=0.39.0" in text
+    assert "sieve-notes>=0.41.0" in text
 
 
 def test_cn_t15_the_installed_wheel_answers_the_values(tmp_path,

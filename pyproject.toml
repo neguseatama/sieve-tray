@@ -346,7 +346,24 @@ requires-python = ">=3.10"
 # point_out_of_range) reading back off the two tuples, and the
 # unsupported words (zenuml and friends) refusing as before all
 # reproduce on the engine's own functions.
-dependencies = ["sieve-lens[pdf,html-css-full]>=0.26.0", "sieve-scope>=1.5.0", "sieve-referee>=1.8.0", "sieve-notes>=0.39.0", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"]
+# v2.50.0 (the calendar tab): sieve-notes>=0.41.0 - the published
+# 0.41.0 carries the lanes the tab hands over (calendar_month: the
+# month grid of the dated notes with the week start, the four formats,
+# the languages, the aliases and the hidden-dir switch, the due-task
+# overlay; tasks_vault: the due_month narrowing with its five due
+# totals and the per-note due count) and the word tuple the screen
+# names (CALENDAR_ERROR_WORDS, named through the calendar_error_ keys
+# the 2.49.0 watch keeps complete).  Measured in a fresh venv against
+# the PyPI 0.41.0 wheel: the request's chapter-4 values all reproduce
+# on the engine's own functions (the tk3 calendar json with tasks=True
+# answering days [{day 30, count 1, tasks 2, open 1, done 1}, {day 31,
+# tasks 1, open 1}], total 1, tasks_total 3, weeks 5, and
+# tasks_vault(due_month='2026-12') answering due 3 / due_open 2 /
+# due_done 1 / due_other 0 / bad_due 1), the svg answers byte-identical
+# twice, and the plain tasks_vault call (no due month) stays
+# byte-identical to the 0.39.0 engine's.  Keeping the 0.39 floor would
+# pin two engine behaviors at once, so the floor follows the suite.
+dependencies = ["sieve-lens[pdf,html-css-full]>=0.26.0", "sieve-scope>=1.5.0", "sieve-referee>=1.8.0", "sieve-notes>=0.41.0", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -414,7 +431,12 @@ packages = ["sieve_crowd", "sieve_order", "samples", "manual"]
 # sieve_tray_canvases joins py-modules for 2.45.0 (the canvas lanes):
 # the pure layer calls the Sieve Notes canvas lanes, so the wheel
 # carries the module with the engine floor it needs.
-py-modules = ["sieve_tray", "sieve_tray_gui", "sieve_tray_viewer", "sieve_tray_storage", "sieve_tray_i18n", "sieve_tray_notes", "sieve_tray_pack", "sieve_tray_rename", "sieve_tray_editor", "sieve_tray_convert", "sieve_tray_export_site", "sieve_tray_export_slides", "sieve_tray_export_epub", "sieve_tray_export_html", "sieve_tray_attachments", "sieve_tray_selection", "sieve_tray_probe", "sieve_tray_pdf", "sieve_tray_scratch", "sieve_tray_ocr", "sieve_tray_manual", "sieve_tray_icons", "sieve_tray_help", "sieve_tray_compare", "sieve_tray_properties", "sieve_tray_diagrams", "sieve_tray_views", "sieve_tray_canvases", "sieve_redact", "sieve_canon"]
+# sieve_tray_calendar joins py-modules for 2.50.0 (the calendar tab):
+# the pure layer shapes the engine's own calendar_month returns into
+# the month box's choices, the call's arguments, the day counts and
+# the save text, so the wheel carries the module with the engine floor
+# it needs.
+py-modules = ["sieve_tray", "sieve_tray_gui", "sieve_tray_viewer", "sieve_tray_storage", "sieve_tray_i18n", "sieve_tray_notes", "sieve_tray_pack", "sieve_tray_rename", "sieve_tray_editor", "sieve_tray_convert", "sieve_tray_export_site", "sieve_tray_export_slides", "sieve_tray_export_epub", "sieve_tray_export_html", "sieve_tray_attachments", "sieve_tray_selection", "sieve_tray_probe", "sieve_tray_pdf", "sieve_tray_scratch", "sieve_tray_ocr", "sieve_tray_manual", "sieve_tray_icons", "sieve_tray_help", "sieve_tray_compare", "sieve_tray_properties", "sieve_tray_diagrams", "sieve_tray_views", "sieve_tray_canvases", "sieve_tray_calendar", "sieve_redact", "sieve_canon"]
 # v1.1.0: the vendored sieve_crowd may carry data files
 # (.json etc.) in a future vendor update (v1.2.0). Declaring the patterns
 # now keeps such files from silently dropping out of wheels/sdists; with

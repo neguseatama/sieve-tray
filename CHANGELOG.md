@@ -1,5 +1,102 @@
 # Changelog
 
+## [2.50.0] - 2026-12-27
+
+### Added
+
+- The Notes screen's **Calendar** tab (the eighth view): the engine's
+  own month calendar (`calendar_month`) drawn as the SVG preview - the
+  same color pass the other previews ride, so the figure follows the
+  light and the dark scheme - with the day-count table under it and
+  the engine's own totals in the summary line. The month box carries
+  the vault's own dated months, newest first, and fills with the
+  newest dated month to begin with - never the clock's today; a vault
+  without a dated note leaves the box empty and asks for a month
+  (月を選んでください). The week start rides the engine's own
+  `CALENDAR_WEEK_STARTS` at run time (Monday the default), the
+  due-task overlay rides its checkbox (off the default), and 描く
+  draws outside the window (the one-lane worker the other tabs ride).
+  The box's choices scan rides the engine's own walk
+  (`build_vault_index` - the inclusion set, the hidden-folder rule,
+  the caps, the skipped files) plus the engine's documented date rule
+  (the frontmatter `date` first, else a `YYYY-MM-DD` file stem; a
+  date that is not a real calendar day is no date); the engine
+  publishes no dated-months lane, so the scan mirrors the documented
+  rule and the tests cross-check it against the engine's own
+  `calendar_month` counts on the same vaults (the engine is the
+  oracle).
+- The calendar's save: the engine's own output for the chosen format
+  (SVG / Markdown / HTML / JSON, the engine's own `CALENDAR_FORMATS`
+  list at run time) written byte for byte to the picked place - an
+  existing place is never written, and the HTML's saved wording
+  carries the one-line note that the note headings and the links ride
+  the file.
+- The tasks tab's **期限の月**: a month typed there rides the observe
+  run's `tasks_vault(due_month=...)` call - the totals gain the five
+  due rows (期限が月内 / 未完 / 完了 / その他 / 読めなかった期限) and
+  the note table gains the 期限 column. The empty box hands no
+  argument at all, so the plain run's call (and its counts) stay
+  byte-identical to 2.49.0. An unreadable month names its word
+  (bad_month) and keeps the parts up.
+
+### Changed
+
+- The `sieve-notes` floor moves to the published 0.41.0 - the release
+  the tab reads (`calendar_month` with the week start, the four
+  formats, the languages, the aliases and the hidden-dir switch, the
+  due-task overlay; `tasks_vault` with the `due_month` narrowing).
+  Measured in a fresh venv against the PyPI wheel: the request's
+  design values reproduce on the engine's own functions (the tk3
+  calendar with the overlay answering the two day rows, the tasks due
+  month answering due 3 / due_open 2 / due_done 1 / due_other 0 /
+  bad_due 1, the SVG byte-identical twice). The GUI wheel tests'
+  version and floor pins follow 2.50.0 (the house's per-release
+  update); the manual's notes chapter grows the Calendar rows and the
+  README names the calendar and the due month.
+
+### Tests
+
+- `tests/test_cal_2_50_0.py` (the design values, all on
+  the installed engine): the day table's rows (one row without the
+  overlay, two with), the save's byte-identity in the four formats,
+  the default month with the clock frozen (a pinned date - the
+  answer does not move), the date-rule cross-check battery against
+  the engine's own counts over 36 swept months (the quoted, the T,
+  the space, the stem, the folded key, the full-width digits, the
+  invalid day, the empty value, the hidden folder), the plain-call
+  shape and the drawn-byte equality, the plain tasks run's byte-match
+  against the pinned 2.49.0 wheel answer, the due rows and the 期限
+  cell, the words (the five error names, the due words with no
+  期限切れ anywhere, the week-start names), the screen wiring (the
+  eighth tab, the fills, the named errors, the save and its refusal,
+  the HTML note) and the wheel (the module, the floor, the installed
+  answers against the pinned 0.41.0); `tests/test_notes_page_gui.py`
+  pins the notes tabs at the eight tabs (2.12.0 → 2.45.0 → 2.50.0).
+
+## [2.49.0]
+
+### Added
+
+- The journey and the quadrant lanes: the engine 0.39.0's six new
+  error words carry their display names in both languages (bad_axis
+  reading the axis line's shape, not its presence - a later engine
+  stops reading an omitted axis as an error), the insert menu carries
+  the journey and the quadrant fences (measuring clean in both
+  languages), and the vocabulary watch enumerates the engine's own
+  word tuples so every published error and notice word answers a
+  screen name in both languages (a family the table does not
+  classify fails the check).
+- The engine 0.40.0's calendar tool words carry their names ahead of
+  the calendar screen (the `calendar_error_` keys, the watch's own
+  family).
+
+### Changed
+
+- The `sieve-notes` floor moves to the published 0.39.0 (the journey
+  and the quadrant draw lanes and their word tuples).
+
+(Older sections live in the repository's full CHANGELOG.)
+
 ## [2.49.0] - 2026-12-27
 
 ### Added

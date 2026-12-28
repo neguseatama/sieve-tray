@@ -7,12 +7,12 @@ order: 19
 
 ## What it can do
 
-The notes folder (the vault) is observed without writing a byte to the disk. Seven views - Overview, Findings, Tasks, Link Graph, Tags, Tidy Plan and Canvas - read the vault as it stands.
+The notes folder (the vault) is observed without writing a byte to the disk. Eight views - Overview, Findings, Tasks, Link Graph, Tags, Tidy Plan, Canvas and Calendar - read the vault as it stands.
 
 ## How to use it
 
 1. Choose the vault folder (choosing a `.md` file makes its parent folder the target).
-2. Run the observation and the view tabs above switch between the seven views.
+2. Run the observation and the view tabs above switch between the eight views.
 3. A double click on a Findings or a Tasks row opens that row's note in [[editor]].
 4. As needed, tick "Markdown checks", "Resolve links through aliases (aliases)", "Look for unreferenced attachments" or "Look for notes with the same content".
 
@@ -20,7 +20,7 @@ The notes folder (the vault) is observed without writing a byte to the disk. Sev
 
 - Overview: the vault-wide counts - the notes, the links, the tags and more.
 - Findings: the points to tidy, such as broken links (a note that is not there, an ambiguous name, a missing heading), with the note and the line.
-- Tasks: the unfinished, the done and the other counts per note. The task bodies never come out.
+- Tasks: the unfinished, the done and the other counts per note. The task bodies never come out. Typing a due month (YYYY-MM) adds the month's due rows to the totals and the due column to the note table.
 - Link Graph: how the notes' links connect, drawn with a focus note
   and a depth, a saved search as the filter, the tag or folder colors
   with their legend beside the figure, and a dashed mark on the notes
@@ -28,6 +28,7 @@ The notes folder (the vault) is observed without writing a byte to the disk. Sev
 - Tags: the vault's tags with their counts.
 - Tidy Plan: the plan of the tidying candidates that the observation suggests.
 - Canvas: the vault's `.canvas` files with their path, nodes, edges, files, missing count and status. Opening a row draws that canvas (2.45.0). The original never changes.
+- Calendar: the vault's own month calendar. The month box carries the vault's dated months, the newest one first, the week start is Monday or Sunday, and "Overlay due tasks" draws the month's due tasks beside the dated notes. The day counts sit under the figure, and Save writes the engine's own output as SVG, Markdown, HTML or JSON to the place you pick (an existing file is never written).
 - Markdown checks: heading jumps, code fences without a language and frontmatter missing a required key join the findings.
 
 ## Tips

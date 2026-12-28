@@ -1,6 +1,6 @@
 **English** | [日本語](https://github.com/neguseatama/sieve-tray/blob/main/README.ja.md)
 
-# Sieve Tray v2.49.0
+# Sieve Tray v2.50.0
 
 **A desktop app for everyday notes and for the checks you run before
 handing things over**
@@ -9,7 +9,8 @@ Sieve Tray keeps your notes and gets your files ready to hand on, and
 everything runs on your machine:
 
 - **Write and view notes** — a notes folder of Markdown files, the
-  read-only browse of the links, the tasks and the tags, the export to
+  read-only browse of the links, the tasks, the tags and the month
+  calendar, the export to
   one HTML site or one electronic book, the slides, the attachments
   overview, and the materials you build from the notes for an AI with
   the reply checked against them.
@@ -96,7 +97,16 @@ the table as CSV, Markdown or HTML. The **Browse notes** page observes
 the same folder
 read-only:
 the findings name every broken link with its note and line, the tasks
-count their items per note, and nothing is written to disk. The link
+count their items per note — typing a due month (YYYY-MM) adds the
+month's due rows to the totals and the due column to the note table —
+and nothing is written to disk. The **Calendar** tab draws the
+vault's own month calendar: the month box carries the vault's dated
+months with the newest one chosen to begin with, the week start is
+Monday or Sunday, and ticking "Overlay due tasks" draws the month's
+due tasks beside the dated notes, with the day counts under the
+figure. The save writes the engine's own output as SVG, Markdown,
+HTML or JSON to the place you pick (an existing file is never
+written). The link
 graph narrows what it draws: a focus note with a depth (the notes
 around it), a saved search as the filter, the tag or folder colors
 with their legend beside the figure, and a dashed mark on the notes
