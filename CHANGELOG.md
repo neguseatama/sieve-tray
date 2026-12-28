@@ -1,5 +1,22 @@
 # Changelog
 
+## [2.51.0] - 2026-12-28
+
+### Added
+
+- The site export gains two calendar items (each off by default): the
+  monthly calendar onto the date pages, and the due tasks overlaid on
+  the calendar's days, with the line under the items naming why an
+  item cannot ride yet.
+- The write-notes screen's insert menu gains the git graph fence
+  (gitGraph), whose preset body draws clean in both languages.
+
+### Changed
+
+- The sieve-notes floor moves to 0.42.0, the release that draws the
+  git graphs; the six git error words carry their screen names in
+  both languages.
+
 ## [2.50.0] - 2026-12-27
 
 ### Added

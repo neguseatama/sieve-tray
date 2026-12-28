@@ -363,7 +363,25 @@ requires-python = ">=3.10"
 # twice, and the plain tasks_vault call (no due month) stays
 # byte-identical to the 0.39.0 engine's.  Keeping the 0.39 floor would
 # pin two engine behaviors at once, so the floor follows the suite.
-dependencies = ["sieve-lens[pdf,html-css-full]>=0.26.0", "sieve-scope>=1.5.0", "sieve-referee>=1.8.0", "sieve-notes>=0.41.0", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"]
+# v2.51.0 (the git words and the site's calendar items):
+# sieve-notes>=0.42.0 - the published 0.42.0 draws the git graphs
+# (gitGraph) through render_mermaid and carries the word tuples the
+# screen names (GIT_ERROR_WORDS and GIT_NOTICE_WORDS, named through
+# the diagram_error_ keys the 2.49.0 watch keeps complete), and its
+# export_vault answers the calendar and the calendar_tasks arguments
+# the site screen hands over (the arguments ride the published
+# 0.41.0 too, measured on both wheels: the three-item call answers
+# exit code 0 with dates/2026-12.html in the files, and the calendar
+# alone, the tasks alone and the tasks without the calendar all
+# answer invalid_option).  Measured in a fresh venv against the PyPI
+# 0.42.0 wheel: the request's design gitGraph fence answers commits 3
+# / branches 2 / merges 1 / tags 0 with no error and no notice in
+# both languages, the six git error words (git_none, bad_command,
+# bad_commit, unknown_branch, duplicate_branch, merge_self) reading
+# back off the tuple, and the same-argument calendar export answering
+# the measured files and manifest.  Keeping the 0.41 floor would pin
+# two engine behaviors at once, so the floor follows the suite.
+dependencies = ["sieve-lens[pdf,html-css-full]>=0.26.0", "sieve-scope>=1.5.0", "sieve-referee>=1.8.0", "sieve-notes>=0.42.0", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",

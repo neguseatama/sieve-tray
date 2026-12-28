@@ -313,7 +313,7 @@ FENCE_WORDS = (
     ("erDiagram", "er"), ("sequenceDiagram", "sequence"),
     ("mindmap", "mindmap"), ("timeline", "timeline"),
     ("classDiagram", "class"), ("journey", "journey"),
-    ("quadrantChart", "quadrant"),
+    ("quadrantChart", "quadrant"), ("gitGraph", "git"),
 )
 
 # one clean body per lane (the insert menu's own bodies, fence
@@ -339,6 +339,9 @@ FENCE_SAMPLES = {
                 "  quadrant-2 宣伝\n  quadrant-3 見直し\n"
                 "  quadrant-4 改善\n  タスクA: [0.3, 0.6]\n"
                 "  タスクB: [0.7, 0.4]",
+    "git": "gitGraph\n  commit id: \"初期\"\n  branch develop\n"
+           "  checkout develop\n  commit\n  checkout main\n"
+           "  merge develop",
 }
 
 # the lanes the insert menu carries no preset fence for, one line of
@@ -518,7 +521,7 @@ def test_jq_t10_the_wheel_carries_the_two_lanes(jq_wheel_path):
         meta_name = [n for n in names
                      if n.endswith(".dist-info/METADATA")][0]
         meta = z.read(meta_name).decode("utf-8")
-    assert "sieve-notes>=0.41.0" in meta
+    assert "sieve-notes>=0.42.0" in meta
 
 
 def test_jq_t11_the_installed_wheel_answers_the_values(tmp_path,
@@ -552,7 +555,7 @@ def test_jq_t11_the_installed_wheel_answers_the_values(tmp_path,
         capture_output=True, encoding="utf-8", env=env, cwd=str(tmp_path))
     assert proc.returncode == 0, proc.stdout[-2000:] + proc.stderr[-2000:]
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
-    assert out["tray"] == "2.50.0"
+    assert out["tray"] == "2.51.0"
     assert out["engine"] == "0.39.0"
     # the walk: the engine's own constants, every word named
     assert "JOURNEY_ERROR_WORDS" in out["constants"]

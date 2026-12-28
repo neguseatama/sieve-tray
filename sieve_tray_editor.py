@@ -451,17 +451,31 @@ DIAGRAM_INSERT_BODIES = {
               "  quadrant-3 Revisit\n  quadrant-4 Improve\n"
               "  Task A: [0.3, 0.6]\n  Task B: [0.7, 0.4]\n```",
     },
+    # 2.51.0: the git fence the engine 0.42.0 draws - the measured
+    # clean body (one commit on the main line, one branch with one
+    # commit of its own, one merge back: commits 3, branches 2,
+    # merges 1, tags 0, no error and no notice in either language)
+    "git": {
+        "ja": "```mermaid\ngitGraph\n"
+              "  commit id: \"初期\"\n  branch develop\n"
+              "  checkout develop\n  commit\n  checkout main\n"
+              "  merge develop\n```",
+        "en": "```mermaid\ngitGraph\n"
+              "  commit id: \"Start\"\n  branch develop\n"
+              "  checkout develop\n  commit\n  checkout main\n"
+              "  merge develop\n```",
+    },
 }
 
 
 def diagram_insert_body(key, lang):
     """The fence one 挿入 menu entry (2.42.0) places at the caret: the
     state, the chart, the gantt, the ER and the class fence (2.46.0),
-    and the journey and the quadrant fence (2.49.0), the screen's own
-    language inside (the ER and the class fences carry no words and
-    ride both languages' bytes).  The buffer's own undo groups the
-    insert - one undo step takes the fence back out.  A key outside
-    the preset raises."""
+    the journey and the quadrant fence (2.49.0), and the git fence
+    (2.51.0), the screen's own language inside (the ER and the class
+    fences carry no words and ride both languages' bytes).  The
+    buffer's own undo groups the insert - one undo step takes the
+    fence back out.  A key outside the preset raises."""
     bodies = DIAGRAM_INSERT_BODIES.get(str(key))
     if bodies is None:
         raise ValueError("the insert fence must be one of the preset "

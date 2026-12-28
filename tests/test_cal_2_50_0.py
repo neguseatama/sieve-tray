@@ -602,7 +602,7 @@ def test_cal_t11_the_wheel_carries_the_module_and_the_floor(
                  if n.endswith(".dist-info/METADATA")][0]
     with zipfile.ZipFile(cal_wheel_path) as z:
         meta = z.read(meta_name).decode("utf-8")
-    assert "sieve-notes>=0.41.0" in meta
+    assert "sieve-notes>=0.42.0" in meta
 
 
 def test_cal_t12_the_installed_wheel_answers_the_values(tmp_path,
@@ -636,7 +636,7 @@ def test_cal_t12_the_installed_wheel_answers_the_values(tmp_path,
         capture_output=True, encoding="utf-8", env=env, cwd=str(tmp_path))
     assert proc.returncode == 0, proc.stdout[-2000:] + proc.stderr[-2000:]
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
-    assert out["tray"] == "2.50.0"
+    assert out["tray"] == "2.51.0"
     assert out["engine"] == "0.41.0"
     # the month box's default: the vault's newest dated month
     assert out["choices"] == {"months": ["2026-12"],
