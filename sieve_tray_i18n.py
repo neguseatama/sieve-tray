@@ -1803,6 +1803,27 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                           "by tag or folder. It picks "
                                           "up when one of the graph "
                                           "items is on.",
+        # 2.51.0: the calendar items (the Sieve Notes 0.41.0 export
+        # additions): the monthly calendar rides the date-pages choice
+        # alone, and the due-task overlay rides the calendar choice
+        # alone - the two rule lines name the reason a disabled item
+        # cannot ride yet (the engine's own invalid_option, kept off
+        # the screen).
+        "export_site_calendar_cb": "Write the monthly calendar into "
+                                   "the date pages",
+        "export_site_calendar_tooltip": "The date pages carry a small "
+                                        "month grid of that month's "
+                                        "dated notes.",
+        "export_site_tasks_cb": "Overlay the due tasks",
+        "export_site_tasks_tooltip": "The calendar's days also carry "
+                                     "the tasks that fall due that "
+                                     "day.",
+        "export_site_calendar_rule": "The monthly calendar needs the "
+                                     "date pages choice - turn it on "
+                                     "first.",
+        "export_site_tasks_rule": "The due tasks need the monthly "
+                                  "calendar choice - turn it on "
+                                  "first.",
         "export_site_notice_graph_empty": "No notes to draw - "
                                           "graph.html was not written "
                                           "(graph_empty)",
@@ -2904,6 +2925,7 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "editor_menu_insert_class": "Class diagram",
         "editor_menu_insert_journey": "Journey diagram",
         "editor_menu_insert_quadrant": "Quadrant chart",
+        "editor_menu_insert_git": "Git graph",
         "editor_menu_insert_canvas": "Canvas embed",
         "canvas_pick_title": "Pick a canvas",
         "canvas_pick_label": "The vault's .canvas files:",
@@ -4819,6 +4841,21 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                           "色で分ける。リンク図を書く"
                                           "項目が一つオンのときだけ"
                                           "選べます。",
+        # 2.51.0（カレンダーの項目）: Sieve Notes 0.41.0 の書き出しの
+        # 追加項目。月間カレンダーは「日付のページ」がオンのときだけ、
+        # 期限のタスクは「月間カレンダー」がオンのときだけ選べる。
+        # 選べないときは、その理由が項目の下の 1 行に出る（エンジンの
+        # invalid_option を画面で作らせない）。
+        "export_site_calendar_cb": "月間カレンダーを日付のページに出す",
+        "export_site_calendar_tooltip": "日付のページに、その月のノートの"
+                                        "月間カレンダーを一枚載せます。",
+        "export_site_tasks_cb": "期限のタスクを重ねる",
+        "export_site_tasks_tooltip": "カレンダーの日に、その日に期限に"
+                                     "なるタスクを重ねて示します。",
+        "export_site_calendar_rule": "月間カレンダーは、日付のページが"
+                                     "オンのときだけ出せます。",
+        "export_site_tasks_rule": "期限のタスクは、月間カレンダーが"
+                                  "オンのときだけ重ねられます。",
         "export_site_notice_graph_empty": "ノートが 0 件のため "
                                           "graph.html は書かれません"
                                           "でした (graph_empty)",
@@ -5798,6 +5835,7 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "editor_menu_insert_class": "クラス図",
         "editor_menu_insert_journey": "ジャーニー図",
         "editor_menu_insert_quadrant": "4象限図",
+        "editor_menu_insert_git": "履歴図",
         "editor_menu_insert_canvas": "キャンバスの埋め込み",
         "canvas_pick_title": "キャンバスを選ぶ",
         "canvas_pick_label": "vault の .canvas:",

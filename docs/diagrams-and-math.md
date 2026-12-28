@@ -1,10 +1,10 @@
 # 図と数式（`docs/diagrams-and-math.md`）
 
-Sieve Tray 2.49.0。この文書は、ノートのプレビューと書き出しにおける
+Sieve Tray 2.51.0。この文書は、ノートのプレビューと書き出しにおける
 mermaid の図（フローチャート・円グラフ・ガントチャート・ER 図・
 状態遷移図・シーケンス図・マインドマップ・年表。2.45.0 で 3 つ、
 クラス図。2.46.0 で 1 つ、ジャーニー図・4 象限図。2.49.0 で
-2 つ加わる）と
+2 つ加わる。履歴図。2.51.0 で 1 つ加わる）と
 グラフの囲み（` ```chart `。棒・折れ線・円）、`![[x.canvas]]` の
 埋め込み（2.45.0）、LaTeX の
 数式の扱い、画面の語とエンジン（Sieve Notes）の語の対応、実測の例を
@@ -84,14 +84,16 @@ mermaid の図（フローチャート・円グラフ・ガントチャート・
 
 対応している書き方は、`flowchart` と `graph`、`pie`、`gantt`、
 `erDiagram`、`stateDiagram-v2`、`sequenceDiagram`、`mindmap`、
-`timeline`、`classDiagram`、`journey`、`quadrantChart` の 12 の
+`timeline`、`classDiagram`、`journey`、`quadrantChart`、`gitGraph`
+の 13 の
 書き方（2.42.0 までは 6 つ。
 0.30.0 から `pie`、0.31.0 から `gantt`・`erDiagram`・
 `stateDiagram-v2`、0.34.0 から `sequenceDiagram`・`mindmap`・
 `timeline`、0.36.0 から `classDiagram`、0.39.0 から `journey`・
-`quadrantChart`）。クラス図では、`note`・
+`quadrantChart`、0.42.0 から `gitGraph`）。クラス図では、`note`・
 `namespace`・`direction`・`click`・`cssClass`・`title` で始まる行は
-描かない（通知 `unsupported_syntax`）。ジャーニー図と 4 象限図では、
+描かない（通知 `unsupported_syntax`）。ジャーニー図と 4 象限図と
+履歴図では、
 描かない行は同じ通知 `unsupported_syntax` が出る。グラフは ` ```chart ` の囲み（`type` は `bar`・
 `line`・`pie`）。対応外の形は
 四角に、対応外の線は実線の矢印に、グループは枠なしで描く。色・形・
@@ -252,6 +254,20 @@ mermaid の図（フローチャート・円グラフ・ガントチャート・
 | `too_large` | 図が大きすぎます |
 | 通知 `unsupported_syntax` | 描かないクラスの行は使っていません |
 
+エンジンの履歴図の誤りの語（`GIT_ERROR_WORDS`。通知は
+`GIT_NOTICE_WORDS`。0.42.0 から）と、画面の呼び名：
+
+| エンジンの語 | 画面の呼び名（ja） |
+|---|---|
+| `git_none` | コミットが 1 つもありません |
+| `bad_command` | コマンドの行の書き方が正しくありません |
+| `bad_commit` | コミットの行の書き方が正しくありません |
+| `unknown_branch` | ないブランチを指しています |
+| `duplicate_branch` | 同じ名前のブランチが2 回あります |
+| `merge_self` | 自分自身をマージしようとしています |
+| `too_large` | 図が大きすぎます |
+| 通知 `unsupported_syntax` | 描かないクラスの行は使っていません |
+
 ## 3. 数式の語彙（閉じた集合）
 
 エンジンの理由の語と、画面の呼び名：
@@ -347,6 +363,19 @@ mermaid の図（フローチャート・円グラフ・ガントチャート・
   `bad_score`（3 行目）、`quadrantChart` の後ろのない `x-axis` の行は
   `bad_axis`（2 行目）、両軸の 4 象限図の `タスクA: [1.5, 0.6]` は
   `point_out_of_range`（5 行目）。
+- 2.51.0 の履歴図の実測（Sieve Notes 0.42.0）: 挿入メニューの履歴図の
+  囲みの本文（`gitGraph` ／ `commit id: "初期"` ／ `branch develop` ／
+  `checkout develop` ／ `commit` ／ `checkout main` ／
+  `merge develop`）は、日英のどちらでも誤り 0・通知 0・コミット 3・
+  ブランチ 2・マージ 1・タグ 0（エンジンの `render_mermaid` の
+  戻り値）。プレビューはこの囲みを図に描く。
+  誤りの例: `gitGraph` だけの囲みは `git_none`、
+  `checkout gone` のないブランチは `unknown_branch`、
+  同じ名前のブランチは `duplicate_branch`、自分自身へのマージは
+  `merge_self`、`commit extra` の行は `bad_commit`、
+  `pull origin main` のコマンドの行は `bad_command`。
+  画面は履歴図の誤りの語 7 つ（上の表のとおり）と通知の語 1 つに
+  名前を持つ（ja・en）。
 - 2.45.0 のキャンバスの実測（Sieve Notes 0.35.0。`c.canvas`＋
   `a.md`＋`host.md`。倍率 1）: 一覧は 1 件で、行は
   `nodes=3 edges=1 files=2 missing=1 status=ok`（Sieve Notes の

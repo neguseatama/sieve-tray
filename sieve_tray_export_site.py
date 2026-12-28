@@ -138,6 +138,27 @@ def graph_args(*, backlinks=False, local_graph=False, local_depth=None,
     return args
 
 
+def calendar_args(*, date_pages=False, calendar=False, calendar_tasks=False):
+    """The site export call's calendar arguments, the engine's own
+    names (the Sieve Notes 0.41.0 additions the 2.51.0 screen hands
+    over).
+
+    The nothing-selected run hands no argument at all - the same call
+    the 2.50.0 screen handed the engine, so the written bytes stay the
+    same.  The monthly calendar joins the date-pages choice alone (the
+    engine answers ``invalid_option`` for a calendar without one), and
+    the due-task overlay joins the calendar choice alone (the engine
+    answers ``invalid_option`` for the tasks without the calendar) -
+    the screen keeps both combinations from being assembled.  The words
+    ride the callers - Tray adds none."""
+    args = {}
+    if date_pages and calendar:
+        args["calendar"] = True
+        if calendar_tasks:
+            args["calendar_tasks"] = True
+    return args
+
+
 def result_rows(result, tr_fn=None):
     """The preview/summary rows: the totals (the pages, the
     attachments, the file count) and the manifest digest verbatim, then

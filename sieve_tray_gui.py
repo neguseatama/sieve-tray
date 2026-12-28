@@ -8752,6 +8752,28 @@ class ExportSitePage(QScrollArea):
             self._("export_site_graphcolor_tooltip"))
         params.addWidget(self.export_site_graphcolor_label, 10, 0)
         params.addWidget(self.export_site_graphcolor_combo, 10, 1, 1, 2)
+        # 2.51.0: the calendar items (the Sieve Notes 0.41.0 export
+        # additions): the monthly calendar rides the date-pages choice
+        # alone (the engine refuses a calendar without one), and the
+        # due-task overlay rides the calendar choice alone (the engine
+        # refuses the tasks without the calendar).  Both start off (the
+        # plain run's own bytes), ride the settings, and a changed
+        # choice voids the check like every other choice.  The line
+        # under the two items names the reason an item cannot ride yet.
+        self.export_site_calendar_cb = QCheckBox(
+            self._("export_site_calendar_cb"))
+        self.export_site_calendar_cb.setToolTip(
+            self._("export_site_calendar_tooltip"))
+        params.addWidget(self.export_site_calendar_cb, 11, 0, 1, 3)
+        self.export_site_tasks_cb = QCheckBox(
+            self._("export_site_tasks_cb"))
+        self.export_site_tasks_cb.setToolTip(
+            self._("export_site_tasks_tooltip"))
+        params.addWidget(self.export_site_tasks_cb, 11, 3, 1, 3)
+        self.export_site_calendar_hint_label = QLabel("")
+        self.export_site_calendar_hint_label.setWordWrap(True)
+        params.addWidget(self.export_site_calendar_hint_label,
+                         12, 0, 1, 7)
         self._restore_flag(self.export_site_backlinks_cb,
                            "export_site_backlinks")
         self._restore_flag(self.export_site_localgraph_cb,
@@ -8793,6 +8815,10 @@ class ExportSitePage(QScrollArea):
                            "export_site_tag_pages")
         self._restore_flag(self.export_site_date_pages_cb,
                            "export_site_date_pages")
+        self._restore_flag(self.export_site_calendar_cb,
+                           "export_site_calendar")
+        self._restore_flag(self.export_site_tasks_cb,
+                           "export_site_tasks")
         self._restore_flag(self.export_site_footnotes_cb,
                            "export_footnotes")
         self._restore_flag_on(self.export_site_diagrams_cb,
@@ -8880,6 +8906,16 @@ class ExportSitePage(QScrollArea):
                 (self.export_site_diagrams_cb, "export_site_diagrams")):
             cb.toggled.connect(self._invalidate_preview)
             cb.toggled.connect(lambda on, k=key: self._store_flag(k, on))
+        for cb, key in (
+                (self.export_site_calendar_cb, "export_site_calendar"),
+                (self.export_site_tasks_cb, "export_site_tasks")):
+            cb.toggled.connect(self._invalidate_preview)
+            cb.toggled.connect(lambda on, k=key: self._store_flag(k, on))
+        self.export_site_date_pages_cb.toggled.connect(
+            lambda _on: self._update_calendar_enabled())
+        self.export_site_calendar_cb.toggled.connect(
+            lambda _on: self._update_calendar_enabled())
+        self._update_calendar_enabled()
         self.export_site_theme_combo.currentIndexChanged.connect(
             self._invalidate_preview)
         self.export_site_theme_combo.currentIndexChanged.connect(
@@ -9356,6 +9392,29 @@ class ExportSitePage(QScrollArea):
         self.export_site_graphcolor_combo.setEnabled(
             local_on or self.export_site_graphpage_cb.isChecked())
 
+    def _update_calendar_enabled(self):
+        """The calendar items' own rule (the engine's own refusals,
+        kept off the screen): the monthly calendar rides the
+        date-pages choice alone (the engine refuses a calendar without
+        one), and the due-task overlay rides the calendar choice alone
+        (the engine refuses the tasks without the calendar) - the line
+        under the two items names the reason an item cannot ride yet,
+        and the line hides when both items can."""
+        dates_on = self.export_site_date_pages_cb.isChecked()
+        calendar_on = self.export_site_calendar_cb.isChecked()
+        self.export_site_calendar_cb.setEnabled(dates_on)
+        self.export_site_tasks_cb.setEnabled(dates_on and calendar_on)
+        if not dates_on:
+            reason = "export_site_calendar_rule"
+        elif not calendar_on:
+            reason = "export_site_tasks_rule"
+        else:
+            reason = None
+        self.export_site_calendar_hint_label.setText(
+            "" if reason is None else self._(reason))
+        self.export_site_calendar_hint_label.setVisible(
+            reason is not None)
+
     def _selection_args(self):
         """The selection the engine receives: the whole vault hands no
         roots (the engine's own default hop and direction); the roots
@@ -9418,6 +9477,10 @@ class ExportSitePage(QScrollArea):
             local_depth=self.export_site_localdepth_spin.value(),
             graph_page=self.export_site_graphpage_cb.isChecked(),
             graph_color=self.export_site_graphcolor_combo.currentData()))
+        extra.update(export_site_model.calendar_args(
+            date_pages=self.export_site_date_pages_cb.isChecked(),
+            calendar=self.export_site_calendar_cb.isChecked(),
+            calendar_tasks=self.export_site_tasks_cb.isChecked()))
         return extra
 
     def run_preview(self):
@@ -9695,10 +9758,17 @@ class ExportSitePage(QScrollArea):
                        self.export_site_localdepth_spin,
                        self.export_site_graphpage_cb,
                        self.export_site_graphcolor_label,
-                       self.export_site_graphcolor_combo):
+                       self.export_site_graphcolor_combo,
+                       # 2.51.0: the calendar items are the site lane's
+                       # own additions too - the book lane takes none
+                       # of them (the site's own rule puts them back
+                       # by the checkboxes' state)
+                       self.export_site_calendar_cb,
+                       self.export_site_tasks_cb):
             widget.setEnabled(not epub)
         if not epub:
             self._update_graph_enabled()
+            self._update_calendar_enabled()
         self.export_epub_title_label.setVisible(epub)
         self.export_epub_title_edit.setVisible(epub)
         self.export_epub_author_label.setVisible(epub)
@@ -16445,6 +16515,11 @@ class EditorPage(QScrollArea):
         self._act_insert_quadrant = add_action(
             insert_menu, "editor_menu_insert_quadrant",
             handler=self._insert_quadrant_block)
+        # 2.51.0: the git fence the engine 0.42.0 draws joins the menu
+        # (the same one-undo insert)
+        self._act_insert_git = add_action(
+            insert_menu, "editor_menu_insert_git",
+            handler=self._insert_git_block)
         insert_menu.addSeparator()
         self._act_insert_canvas = add_action(
             insert_menu, "editor_menu_insert_canvas",
@@ -17810,6 +17885,9 @@ class EditorPage(QScrollArea):
 
     def _insert_quadrant_block(self):
         self._insert_diagram_fence("quadrant")
+
+    def _insert_git_block(self):
+        self._insert_diagram_fence("git")
 
     def _insert_canvas_embed(self):
         """The 挿入 menu's canvas embed (2.45.0): the vault's own
