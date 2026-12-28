@@ -16,6 +16,15 @@
   `CALENDAR_WEEK_STARTS` at run time (Monday the default), the
   due-task overlay rides its checkbox (off the default), and 描く
   draws outside the window (the one-lane worker the other tabs ride).
+  The box's choices scan rides the engine's own walk
+  (`build_vault_index` - the inclusion set, the hidden-folder rule,
+  the caps, the skipped files) plus the engine's documented date rule
+  (the frontmatter `date` first, else a `YYYY-MM-DD` file stem; a
+  date that is not a real calendar day is no date); the engine
+  publishes no dated-months lane, so the scan mirrors the documented
+  rule and the tests cross-check it against the engine's own
+  `calendar_month` counts on the same vaults (the engine is the
+  oracle).
 - The calendar's save: the engine's own output for the chosen format
   (SVG / Markdown / HTML / JSON, the engine's own `CALENDAR_FORMATS`
   list at run time) written byte for byte to the picked place - an
@@ -29,15 +38,6 @@
   argument at all, so the plain run's call (and its counts) stay
   byte-identical to 2.49.0. An unreadable month names its word
   (bad_month) and keeps the parts up.
-- The month box's choices scan: the engine's own walk
-  (`build_vault_index` - the inclusion set, the hidden-folder rule,
-  the caps, the skipped files) plus the engine's documented date rule
-  (the frontmatter `date` first, else a `YYYY-MM-DD` file stem; a
-  date that is not a real calendar day is no date). The engine
-  publishes no dated-months lane, so the scan mirrors the documented
-  rule and the tests cross-check it against the engine's own
-  `calendar_month` counts on the same vaults (the engine is the
-  oracle).
 
 ### Changed
 
@@ -49,17 +49,17 @@
   design values reproduce on the engine's own functions (the tk3
   calendar with the overlay answering the two day rows, the tasks due
   month answering due 3 / due_open 2 / due_done 1 / due_other 0 /
-  bad_due 1, the SVG byte-identical twice).
-- The GUI wheel tests' version and floor pins follow 2.50.0 (the
-  house's per-release update); the manual's notes chapter grows the
-  Calendar rows and the README names the calendar and the due month.
+  bad_due 1, the SVG byte-identical twice). The GUI wheel tests'
+  version and floor pins follow 2.50.0 (the house's per-release
+  update); the manual's notes chapter grows the Calendar rows and the
+  README names the calendar and the due month.
 
 ### Tests
 
-- `tests/test_cal_2_50_0.py` (the request section 4's design values, all on
+- `tests/test_cal_2_50_0.py` (the design values, all on
   the installed engine): the day table's rows (one row without the
   overlay, two with), the save's byte-identity in the four formats,
-  the default month with the clock frozen (the pinned fixture date pinned - the
+  the default month with the clock frozen (a pinned date - the
   answer does not move), the date-rule cross-check battery against
   the engine's own counts over 36 swept months (the quoted, the T,
   the space, the stem, the folded key, the full-width digits, the
@@ -70,9 +70,8 @@
   期限切れ anywhere, the week-start names), the screen wiring (the
   eighth tab, the fills, the named errors, the save and its refusal,
   the HTML note) and the wheel (the module, the floor, the installed
-  answers against the pinned 0.41.0).
-- `tests/test_notes_page_gui.py`: the notes tabs pin grows to the
-  eight tabs (2.12.0 → 2.45.0 → 2.50.0).
+  answers against the pinned 0.41.0); `tests/test_notes_page_gui.py`
+  pins the notes tabs at the eight tabs (2.12.0 → 2.45.0 → 2.50.0).
 
 ## [2.49.0]
 

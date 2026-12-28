@@ -3052,6 +3052,18 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "diagram_error_bad_point": "A point line's spelling is not right",
         "diagram_error_point_out_of_range": "A point is outside the "
                                             "chart's range",
+        # the engine 0.42.0 words (the git lane joins the same renderer
+        # - the screen names every word the git family carries)
+        "diagram_error_git_none": "The git graph carries no commit",
+        "diagram_error_bad_command": "A command line's spelling is not "
+                                     "right",
+        "diagram_error_bad_commit": "A commit line's spelling is not "
+                                    "right",
+        "diagram_error_unknown_branch": "A command names a branch that "
+                                        "is not there",
+        "diagram_error_duplicate_branch": "Two branches carry the same "
+                                          "name",
+        "diagram_error_merge_self": "A branch merges itself",
         # the math reasons (the export's code-stayed formulas)
         "math_reason_unsupported_command": "a command without support",
         "math_reason_unsupported_environment": "an environment without "
@@ -5915,6 +5927,17 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "diagram_error_bad_axis": "軸の行の形が読めません",
         "diagram_error_bad_point": "点の行の書き方が正しくありません",
         "diagram_error_point_out_of_range": "点の位置が範囲の外です",
+        # エンジン 0.42.0 の語（Git の履歴図の系が同じ描画に加わる。
+        # 画面は Git の履歴図の語彙の全語に名前を持つ）
+        "diagram_error_git_none": "コミットが 1 つもありません",
+        "diagram_error_bad_command": "コマンドの行の書き方が"
+                                     "正しくありません",
+        "diagram_error_bad_commit": "コミットの行の書き方が"
+                                    "正しくありません",
+        "diagram_error_unknown_branch": "ないブランチを指しています",
+        "diagram_error_duplicate_branch": "同じ名前のブランチが"
+                                          "2 回あります",
+        "diagram_error_merge_self": "自分自身をマージしようとしています",
         "math_reason_unsupported_command": "対応していないコマンド",
         "math_reason_unsupported_environment": "対応していない環境",
         "math_reason_unbalanced": "括弧が閉じていません",
