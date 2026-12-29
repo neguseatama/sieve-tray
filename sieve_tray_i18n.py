@@ -849,6 +849,26 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                         "month draws that one.",
         "notes_calendar_pick_month": "Choose a month - the vault "
                                      "carries no dated note.",
+        # 2.52.0: the year display rides the same tab (the month keeps
+        # the default - the screen and the run stay the 2.51.0 ones)
+        "notes_calendar_period_label": "Period",
+        "notes_calendar_period_tooltip": "The period to draw - the "
+                                         "month keeps the 2.51.0 "
+                                         "screen, the year draws the "
+                                         "engine's yearly calendar.",
+        "notes_calendar_period_month": "Month",
+        "notes_calendar_period_year": "Year",
+        "notes_calendar_year_label": "Year",
+        "notes_calendar_year_tooltip": "The year to draw, as YYYY. "
+                                       "The vault's newest dated year "
+                                       "fills the box to begin with; "
+                                       "typing another year draws that "
+                                       "one.",
+        "notes_calendar_pick_year": "Choose a year - the vault "
+                                    "carries no dated note.",
+        "notes_calendar_year_placeholder": "YYYY",
+        "notes_calendar_summary_year": "total {total}, months with "
+                                       "notes {months}",
         "notes_calendar_week_start_label": "Week start",
         "notes_calendar_week_start_mon": "Monday",
         "notes_calendar_week_start_sun": "Sunday",
@@ -2000,6 +2020,10 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                         "exists.",
         "calendar_error_invalid_option": "The calendar request is not "
                                          "valid.",
+        # 2.52.0: the year the engine 0.43.0 draws joins the same lane
+        # (the yearly calendar's own word, named through the same
+        # prefix)
+        "calendar_error_bad_year": "The year's spelling is not right.",
         # 2.14.0 (the attachments page): the observation's words ride
         # the engine's own return values (the state words, the command
         # word); the keys below carry the page's own display strings
@@ -2926,6 +2950,8 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "editor_menu_insert_journey": "Journey diagram",
         "editor_menu_insert_quadrant": "Quadrant chart",
         "editor_menu_insert_git": "Git graph",
+        "editor_menu_insert_kanban": "Kanban",
+        "editor_menu_insert_sankey": "Flow (Sankey)",
         "editor_menu_insert_canvas": "Canvas embed",
         "canvas_pick_title": "Pick a canvas",
         "canvas_pick_label": "The vault's .canvas files:",
@@ -3086,6 +3112,22 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "diagram_error_duplicate_branch": "Two branches carry the same "
                                           "name",
         "diagram_error_merge_self": "A branch merges itself",
+        # 2.52.0: the kanban and sankey families the engine 0.44.0 and
+        # 0.45.0 draw (the names ride the diagram table's own prefix,
+        # so the vocabulary watch keeps covering the families)
+        "diagram_error_kanban_none": "The kanban board carries no "
+                                     "column",
+        "diagram_error_bad_column": "A column line's spelling is not "
+                                    "right",
+        "diagram_error_bad_card": "A card line's spelling is not right",
+        "diagram_error_bad_meta": "A card's meta tail is not right",
+        "diagram_error_sankey_none": "The sankey diagram carries no "
+                                     "flow",
+        "diagram_error_bad_row": "A flow row's spelling is not right",
+        "diagram_error_self_link": "A flow joins a node to itself",
+        "diagram_error_cycle": "The flows close a loop",
+        "diagram_error_duplicate_link": "The same flow is written "
+                                        "twice",
         # the math reasons (the export's code-stayed formulas)
         "math_reason_unsupported_command": "a command without support",
         "math_reason_unsupported_environment": "an environment without "
@@ -3991,6 +4033,24 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                         "別の月を書けばその月を描きます。",
         "notes_calendar_pick_month": "月を選んでください。この vault には"
                                      "日付のあるノートがありません。",
+        # 2.52.0：年の表示は同じタブに乗ります（既定は月。画面と動作は
+        # 2.51.0 のままです）。
+        "notes_calendar_period_label": "月か年",
+        "notes_calendar_period_tooltip": "描く期間を選びます。月は既定で"
+                                         "2.51.0 と同じ画面、年は"
+                                         "エンジンの年間カレンダーを"
+                                         "描きます。",
+        "notes_calendar_period_month": "月",
+        "notes_calendar_period_year": "年",
+        "notes_calendar_year_label": "年",
+        "notes_calendar_year_tooltip": "描く年を YYYY で入れます。最初は"
+                                       "vault の最も新しい年が入ります。"
+                                       "別の年を入れるとその年を描きます。",
+        "notes_calendar_pick_year": "年を選んでください。この vault には"
+                                    "日付のあるノートがありません。",
+        "notes_calendar_year_placeholder": "YYYY",
+        "notes_calendar_summary_year": "合計 {total}、ノートのある月 "
+                                       "{months}",
         "notes_calendar_week_start_label": "週の始まり",
         "notes_calendar_week_start_mon": "月曜",
         "notes_calendar_week_start_sun": "日曜",
@@ -5008,6 +5068,7 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "calendar_error_input_not_found": "入力のボールトがありません。",
         "calendar_error_not_a_directory": "入力のパスがフォルダでは"
                                           "ありません。",
+        "calendar_error_bad_year": "年の書き方が正しくありません。",
         "calendar_error_output_exists": "出力先のファイルがすでに"
                                         "あります。",
         "calendar_error_invalid_option": "カレンダーの指定が正しく"
@@ -5836,6 +5897,8 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "editor_menu_insert_journey": "ジャーニー図",
         "editor_menu_insert_quadrant": "4象限図",
         "editor_menu_insert_git": "履歴図",
+        "editor_menu_insert_kanban": "かんばん",
+        "editor_menu_insert_sankey": "流れ図",
         "editor_menu_insert_canvas": "キャンバスの埋め込み",
         "canvas_pick_title": "キャンバスを選ぶ",
         "canvas_pick_label": "vault の .canvas:",
@@ -5976,6 +6039,18 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "diagram_error_duplicate_branch": "同じ名前のブランチが"
                                           "2 回あります",
         "diagram_error_merge_self": "自分自身をマージしようとしています",
+        # エンジン 0.44.0・0.45.0 の語（かんばんとサンキーの系が同じ
+        # 描画に加わる。画面は両系の語彙の全語に名前を持つ）
+        "diagram_error_kanban_none": "列が 1 つもありません",
+        "diagram_error_bad_column": "列の行の書き方が正しくありません",
+        "diagram_error_bad_card": "カードの行の書き方が正しくありません",
+        "diagram_error_bad_meta": "カードのメタの書き方が"
+                                  "正しくありません",
+        "diagram_error_sankey_none": "流れが 1 つもありません",
+        "diagram_error_bad_row": "流れの行の書き方が正しくありません",
+        "diagram_error_self_link": "自分自身への流れがあります",
+        "diagram_error_cycle": "流れが輪になっています",
+        "diagram_error_duplicate_link": "同じ流れが 2 回あります",
         "math_reason_unsupported_command": "対応していないコマンド",
         "math_reason_unsupported_environment": "対応していない環境",
         "math_reason_unbalanced": "括弧が閉じていません",

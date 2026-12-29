@@ -131,6 +131,10 @@ HELP_INTENTS = (
     {"id": "read_notes", "page": "notes",
      "ja": "ノートを読みたい",
      "en": "Browse notes"},
+    # 2.52.0 (the calendar tab's year display)
+    {"id": "see_year_calendar", "page": "notes",
+     "ja": "vault の年間カレンダーを見たい",
+     "en": "See a vault's yearly calendar"},
     # 2.39.0 (the Compare Versions page)
     {"id": "compare_versions", "page": "compare_versions",
      "ja": "文書の新旧を比べたい",

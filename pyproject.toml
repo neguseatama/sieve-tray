@@ -363,6 +363,23 @@ requires-python = ">=3.10"
 # twice, and the plain tasks_vault call (no due month) stays
 # byte-identical to the 0.39.0 engine's.  Keeping the 0.39 floor would
 # pin two engine behaviors at once, so the floor follows the suite.
+# v2.52.0 (the year calendar and the kanban/sankey words):
+# sieve-notes>=0.45.0 - the published 0.45.0 draws the yearly calendar
+# (calendar_year: svg, md and json with the week start, the languages,
+# the aliases and the hidden-dir switch) beside the month grid, names
+# the kanban and sankey word families the screen displays
+# (KANBAN_ERROR_WORDS / SANKEY_ERROR_WORDS / *_NOTICE_WORDS, named
+# through the diagram_error_ keys the 2.49.0 watch keeps complete),
+# and its public tasks_kanban_cards / tasks_sankey_rows carry the row
+# data the flow features read.  Measured in a fresh venv against the
+# PyPI 0.45.0 wheel: the year call answers the design summary (total
+# 3, two months with notes) with bad_year naming the out-of-range
+# years, the vocabulary watch (the 2.49.0 one) enumerates the three
+# new families and answers no missing word once the names ride, and
+# the month grid, the tasks table and the site export stay
+# byte-identical to the 2.51.0 screen's own answers.  Keeping the
+# 0.42 floor would pin two engine behaviors at once, so the floor
+# follows the suite.
 # v2.51.0 (the git words and the site's calendar items):
 # sieve-notes>=0.42.0 - the published 0.42.0 draws the git graphs
 # (gitGraph) through render_mermaid and carries the word tuples the
@@ -381,7 +398,7 @@ requires-python = ">=3.10"
 # back off the tuple, and the same-argument calendar export answering
 # the measured files and manifest.  Keeping the 0.41 floor would pin
 # two engine behaviors at once, so the floor follows the suite.
-dependencies = ["sieve-lens[pdf,html-css-full]>=0.26.0", "sieve-scope>=1.5.0", "sieve-referee>=1.8.0", "sieve-notes>=0.42.0", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"]
+dependencies = ["sieve-lens[pdf,html-css-full]>=0.26.0", "sieve-scope>=1.5.0", "sieve-referee>=1.8.0", "sieve-notes>=0.45.0", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",

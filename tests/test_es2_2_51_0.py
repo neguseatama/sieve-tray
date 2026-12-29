@@ -1,4 +1,4 @@
-"""The 2.51.0 additions: the git lane's words and insert fence, and
+"""The 2.52.0 additions: the git lane's words and insert fence, and
 the site export's calendar items.
 
 The tests ride the installed engine's own values (the published 0.42.0
@@ -217,7 +217,9 @@ def test_es2_t04_the_menu_covers_the_git_lane():
     assert lanes - menu == INSERT_MENU_ALLOWLIST, lanes - menu
     # the menu's chart entry is the ```chart block kind - its own
     # fence, not a mermaid lane
-    assert menu - lanes == {"chart"}
+    # 2.52.0: the kanban and sankey fences join the menu beside the
+    # chart block kind
+    assert menu - lanes == {"chart", "kanban", "sankey"}
 
 
 def test_es2_t05_the_preview_draws_the_git_fence():
@@ -571,7 +573,9 @@ def test_es2_t13_the_wheel_carries_the_lanes_and_the_floor(es2_wheel_path):
         meta_name = [n for n in names
                      if n.endswith(".dist-info/METADATA")][0]
         meta = z.read(meta_name).decode("utf-8")
-    assert "sieve-notes>=0.42.0" in meta
+    # 2.52.0: the floor follows the suite (the year calendar and the
+    # kanban/sankey words ride the engine 0.45.0)
+    assert "sieve-notes>=0.45.0" in meta
 
 
 def test_es2_t14_the_installed_wheel_answers_the_values(tmp_path,
@@ -605,7 +609,7 @@ def test_es2_t14_the_installed_wheel_answers_the_values(tmp_path,
         capture_output=True, encoding="utf-8", env=env, cwd=str(tmp_path))
     assert proc.returncode == 0, proc.stdout[-2000:] + proc.stderr[-2000:]
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
-    assert out["tray"] == "2.51.0"
+    assert out["tray"] == "2.52.0"
     assert out["engine"] == "0.42.0"
     # the six words carry their names, both languages
     assert out["git_words"] == ["git_none", "bad_command", "bad_commit",

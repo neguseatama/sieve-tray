@@ -333,6 +333,9 @@ def test_cal_t08_the_calendar_error_words_carry_their_names():
     names = {
         "bad_month": ("月の書き方が正しくありません。",
                       "The month's spelling is not right."),
+        # 2.52.0: the yearly calendar's own word rides beside bad_month
+        "bad_year": ("年の書き方が正しくありません。",
+                     "The year's spelling is not right."),
         "input_not_found": ("入力のボールトがありません。",
                             "The input vault is not there."),
         "not_a_directory": ("入力のパスがフォルダではありません。",
@@ -343,7 +346,10 @@ def test_cal_t08_the_calendar_error_words_carry_their_names():
                            "The calendar request is not valid."),
     }
     # the engine's own tuple carries exactly the words named above
-    assert sieve_notes.CALENDAR_ERROR_WORDS == tuple(names)
+    # 2.52.0: the engine 0.43.0 adds the yearly calendar's word - the
+    # set grows to six and the name rides the same lane
+    assert sieve_notes.CALENDAR_ERROR_WORDS == \
+        tuple(names) + ("bad_year",)
     for word, (ja, en) in names.items():
         assert tr("ja", "calendar_error_" + word) == ja, word
         assert tr("en", "calendar_error_" + word) == en, word
@@ -602,7 +608,9 @@ def test_cal_t11_the_wheel_carries_the_module_and_the_floor(
                  if n.endswith(".dist-info/METADATA")][0]
     with zipfile.ZipFile(cal_wheel_path) as z:
         meta = z.read(meta_name).decode("utf-8")
-    assert "sieve-notes>=0.42.0" in meta
+    # 2.52.0: the floor follows the suite (the year calendar and the
+    # kanban/sankey words ride the engine 0.45.0)
+    assert "sieve-notes>=0.45.0" in meta
 
 
 def test_cal_t12_the_installed_wheel_answers_the_values(tmp_path,
@@ -636,7 +644,7 @@ def test_cal_t12_the_installed_wheel_answers_the_values(tmp_path,
         capture_output=True, encoding="utf-8", env=env, cwd=str(tmp_path))
     assert proc.returncode == 0, proc.stdout[-2000:] + proc.stderr[-2000:]
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
-    assert out["tray"] == "2.51.0"
+    assert out["tray"] == "2.52.0"
     assert out["engine"] == "0.41.0"
     # the month box's default: the vault's newest dated month
     assert out["choices"] == {"months": ["2026-12"],

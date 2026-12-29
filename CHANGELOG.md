@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.52.0] - 2026-12-29
+
+### Added
+
+- The calendar tab gains the year display: the 「月か年」 switch rides the row (the month keeps the default, so the 2.51.0 screen and run stay what they were), the year box carries the vault's own dated years newest first (the same walk the month scan runs fills both boxes), the draw hands the engine's own `calendar_year` call (svg, md and json - the formats the engine's year carries - the week start riding the engine's own default), the summary answers the total and the count of the months with notes, and the save writes the engine's own output the same never-overwrite way. A year the engine refuses (outside 1900-2999) names its word through the calendar table.
+- The 挿入 menu gains 「かんばん」 and 「流れ図」 (`Kanban`, `Flow (Sankey)`): the two fences join the eleven presets, the bodies ride the engine's own clean renders (the measured viewboxes), and the insert stays the one-undo step.
+- The screen names the ten error words the engine 0.43.0-0.45.0 added (`kanban_none`, `bad_column`, `bad_card`, `bad_meta`, `sankey_none`, `bad_row`, `self_link`, `cycle`, `duplicate_link`, and the yearly calendar's `bad_year`) in both languages, and the 2.49.0 vocabulary watch keeps covering the two new families through the diagram table's own prefix.
+- The manual gains the year calendar and the two fences (the notes and the diagrams chapters, both languages).
+
 ## [2.51.0] - 2026-12-28
 
 ### Added

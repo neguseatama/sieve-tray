@@ -952,7 +952,8 @@ class NotesWorker(QObject):
                  view="links", fmt="svg", rules_text=None, order=None,
                  checks=(), require_keys=(), aliases=False, searches=False,
                  views=False, canvas_rel=None, canvas_lang="ja",
-                 graph_args=None, due_month=None, calendar_args=None):
+                 graph_args=None, due_month=None, calendar_args=None,
+                 calendar_year_args=None):
         super().__init__()
         self.vault = vault
         self.job = job                # "observe" | "graph" | "plan" |
@@ -989,6 +990,9 @@ class NotesWorker(QObject):
         # choices scan included)
         self.due_month = due_month
         self.calendar_args = calendar_args
+        # 2.52.0: the year calendar jobs' arguments (the pure layer's
+        # assembly, the year's choices scan included)
+        self.calendar_year_args = calendar_year_args
 
     def run(self):
         try:
@@ -1080,10 +1084,18 @@ class NotesWorker(QObject):
                 self.finished.emit(("canvas", detail))
             elif self.job == "calendar_months":
                 # 2.50.0: the month box's choices (the engine's own
-                # walk through the pure layer; a read-only call)
-                result = calendar_model.month_choices(
+                # walk through the pure layer; a read-only call).
+                # 2.52.0: the year box's choices ride the same walk's
+                # own years (one pass serves both boxes)
+                choices = calendar_model.month_choices(
                     self.vault,
                     include_hidden_dirs=self.include_hidden_dirs)
+                years = calendar_model.year_choices(
+                    self.vault,
+                    include_hidden_dirs=self.include_hidden_dirs)
+                choices["years"] = years["years"]
+                choices["year_default"] = years["default"]
+                result = choices
                 self.finished.emit(("calendar_months", result))
             elif self.job in ("calendar", "calendar_save"):
                 # 2.50.0: the month calendar draw and the save's own
@@ -1092,6 +1104,13 @@ class NotesWorker(QObject):
                 # page's fill, the worker stays disk-free)
                 result = sieve_notes.calendar_month(
                     self.vault, **(self.calendar_args or {}))
+                self.finished.emit((self.job, result))
+            elif self.job in ("calendar_year", "calendar_year_save"):
+                # 2.52.0: the year calendar draw and the save's own
+                # format run (the same disk-free practice; the year
+                # hands the engine's own calendar_year call)
+                result = sieve_notes.calendar_year(
+                    self.vault, **(self.calendar_year_args or {}))
                 self.finished.emit((self.job, result))
             else:
                 raise ValueError(f"unknown notes job: {self.job}")
@@ -4807,6 +4826,18 @@ class NotesPage(QScrollArea):
         calendar = QWidget()
         calendar_layout = QVBoxLayout(calendar)
         month_row = QHBoxLayout()
+        # 2.52.0: the period switch rides first - the month keeps the
+        # default, so the 2.51.0 screen and run stay what they were
+        month_row.addWidget(QLabel(self._("notes_calendar_period_label")))
+        self.notes_calendar_period_combo = QComboBox()
+        for word in ("month", "year"):
+            self.notes_calendar_period_combo.addItem(
+                self._("notes_calendar_period_" + word), word)
+        self.notes_calendar_period_combo.setToolTip(
+            self._("notes_calendar_period_tooltip"))
+        self.notes_calendar_period_combo.currentIndexChanged.connect(
+            self._on_calendar_period_changed)
+        month_row.addWidget(self.notes_calendar_period_combo)
         month_row.addWidget(QLabel(self._("notes_calendar_month_label")))
         self.notes_calendar_month_combo = QComboBox()
         self.notes_calendar_month_combo.setEditable(True)
@@ -4817,6 +4848,18 @@ class NotesPage(QScrollArea):
         self.notes_calendar_month_combo.setToolTip(
             self._("notes_calendar_month_tooltip"))
         month_row.addWidget(self.notes_calendar_month_combo)
+        # the year box rides beside the month one (2.52.0) - the year
+        # choice turns it on and the month one off
+        self.notes_calendar_year_combo = QComboBox()
+        self.notes_calendar_year_combo.setEditable(True)
+        self.notes_calendar_year_combo.setInsertPolicy(
+            QComboBox.InsertPolicy.NoInsert)
+        self.notes_calendar_year_combo.setPlaceholderText(
+            self._("notes_calendar_year_placeholder"))
+        self.notes_calendar_year_combo.setToolTip(
+            self._("notes_calendar_year_tooltip"))
+        self.notes_calendar_year_combo.setEnabled(False)
+        month_row.addWidget(self.notes_calendar_year_combo)
         month_row.addWidget(
             QLabel(self._("notes_calendar_week_start_label")))
         self.notes_calendar_week_combo = QComboBox()
@@ -5116,26 +5159,86 @@ class NotesPage(QScrollArea):
         """The vault field changed (2.50.0): the month box's choices
         belong to the old vault - the box empties, the
         「月を選んでください」 note stands back up, and the next
-        selection of the calendar tab rescans."""
+        selection of the calendar tab rescans.  2.52.0: the year box
+        empties the same way."""
         self._calendar_months_key = None
         combo = self.notes_calendar_month_combo
         combo.blockSignals(True)
         combo.clear()
         combo.blockSignals(False)
         combo.lineEdit().setText("")
+        year_combo = self.notes_calendar_year_combo
+        year_combo.blockSignals(True)
+        year_combo.clear()
+        year_combo.blockSignals(False)
+        year_combo.lineEdit().setText("")
         self._calendar_output_text = None
         self.notes_calendar_save_button.setEnabled(False)
         self.notes_calendar_pick_label.setVisible(True)
+
+    def _on_calendar_period_changed(self, index):
+        """The period switch (2.52.0): the year turns the month box and
+        the overlay box off and the year box on, and swaps the save's
+        formats to the year's own three (the engine's own constant at
+        run time); the month keeps the 2.51.0 screen - every widget
+        comes back to its own state.  The drawn answer belongs to the
+        other period - the save stands down and the parts clear."""
+        year_period = self.notes_calendar_period_combo.currentData() \
+            == "year"
+        self.notes_calendar_month_combo.setEnabled(not year_period)
+        self.notes_calendar_tasks_cb.setEnabled(not year_period)
+        self.notes_calendar_year_combo.setEnabled(year_period)
+        fmt_combo = self.notes_calendar_format_combo
+        fmt_combo.blockSignals(True)
+        fmt_combo.clear()
+        fmt_combo.addItems(list(
+            sieve_notes.CALENDAR_YEAR_FORMATS if year_period
+            else sieve_notes.CALENDAR_FORMATS))
+        fmt_combo.blockSignals(False)
+        self.notes_calendar_pick_label.setText(self._(
+            "notes_calendar_pick_year" if year_period
+            else "notes_calendar_pick_month"))
+        self.notes_calendar_pick_label.setVisible(True)
+        self._calendar_output_text = None
+        self.notes_calendar_save_button.setEnabled(False)
+        self.notes_calendar_status.setVisible(False)
+        self.notes_calendar_summary.setVisible(False)
+        self.notes_calendar_days_table.setRowCount(0)
+        self.notes_calendar_stack.setCurrentWidget(
+            self.notes_calendar_placeholder)
 
     def run_calendar(self):
         """The 描く click (2.50.0): the month box's text is the month
         (an empty box draws nothing - the note beside it asks for a
         month), the week start and the overlay ride their widgets, and
         the arguments ride the pure layer's assembly - the plain shape
-        when every item rests at its default."""
+        when every item rests at its default.  2.52.0: the year period
+        hands the same call to the engine's ``calendar_year`` (the
+        year box's text is the year, the overlay box stays out - the
+        engine carries no year overlay)."""
         vault = self.notes_input_edit.text()
+        if not vault:
+            return
+        if self.notes_calendar_period_combo.currentData() == "year":
+            year_text = self.notes_calendar_year_combo.currentText()\
+                .strip()
+            if not year_text:
+                return
+            try:
+                year = int(year_text)
+            except ValueError:
+                year = year_text   # the engine names the word itself
+            args = calendar_model.calendar_year_args(
+                year=year,
+                week_start=self.notes_calendar_week_combo.currentData(),
+                fmt="svg",
+                include_hidden_dirs=self.notes_hidden_cb.isChecked(),
+                aliases=self.notes_aliases_cb.isChecked())
+            self._start_notes_worker(NotesWorker(
+                Path(vault), "calendar_year", calendar_year_args=args))
+            return
         month = self.notes_calendar_month_combo.currentText().strip()
-        if not vault or not month:
+        if not month:
             return
         args = calendar_model.calendar_args(
             month=month,
@@ -5152,14 +5255,43 @@ class NotesPage(QScrollArea):
         engine answers the chosen format outside the window, and the
         fill writes the engine's own output_text byte for byte - an
         existing place is never written (the compare page's own
-        never-overwrite practice)."""
+        never-overwrite practice).  2.52.0: the year period saves the
+        engine's ``calendar_year`` output the same way (the year's own
+        formats; the html the year does not carry rides no choice)."""
         if self._calendar_output_text is None:
             return
         vault = self.notes_input_edit.text()
-        month = self.notes_calendar_month_combo.currentText().strip()
-        if not vault or not month:
+        if not vault:
             return
         fmt = self.notes_calendar_format_combo.currentText()
+        if self.notes_calendar_period_combo.currentData() == "year":
+            year_text = self.notes_calendar_year_combo.currentText()\
+                .strip()
+            if not year_text:
+                return
+            try:
+                year = int(year_text)
+            except ValueError:
+                year = year_text
+            path, _f = QFileDialog.getSaveFileName(
+                self, self._("notes_calendar_save"),
+                "calendar-%s.%s" % (year, fmt))
+            if not path:
+                return
+            self._calendar_save_path = path
+            args = calendar_model.calendar_year_args(
+                year=year,
+                week_start=self.notes_calendar_week_combo.currentData(),
+                fmt=fmt,
+                include_hidden_dirs=self.notes_hidden_cb.isChecked(),
+                aliases=self.notes_aliases_cb.isChecked())
+            self._start_notes_worker(NotesWorker(
+                Path(vault), "calendar_year_save",
+                calendar_year_args=args))
+            return
+        month = self.notes_calendar_month_combo.currentText().strip()
+        if not month:
+            return
         path, _f = QFileDialog.getSaveFileName(
             self, self._("notes_calendar_save"),
             "calendar-%s.%s" % (month, fmt))
@@ -5205,6 +5337,10 @@ class NotesPage(QScrollArea):
         elif job == "calendar":
             self._fill_calendar(result)
         elif job == "calendar_save":
+            self._fill_calendar_save(result)
+        elif job == "calendar_year":
+            self._fill_calendar_year(result)
+        elif job == "calendar_year_save":
             self._fill_calendar_save(result)
 
     # ------------------------------------------------------------------
@@ -5698,6 +5834,57 @@ class NotesPage(QScrollArea):
         else:
             combo.lineEdit().setText("")
             self.notes_calendar_pick_label.setVisible(True)
+        # 2.52.0: the year box rides the same answer (the years, newest
+        # first, the newest one in the box - the box stays empty when
+        # no note carries a date)
+        years = list(choices.get("years") or [])
+        year_default = choices.get("year_default")
+        year_combo = self.notes_calendar_year_combo
+        year_combo.blockSignals(True)
+        year_combo.clear()
+        for year in years:
+            year_combo.addItem(str(year))
+        year_combo.blockSignals(False)
+        if year_default is not None:
+            year_combo.lineEdit().setText(str(year_default))
+        else:
+            year_combo.lineEdit().setText("")
+
+    def _fill_calendar_year(self, result: dict):
+        """The year draw's answer (2.52.0): the engine's own svg in the
+        preview (the color pass follows the light and the dark scheme)
+        and the summary line the engine's own totals (the total and the
+        count of the months that carry a dated note).  A year carries
+        no day table and no overlay (the engine's own year call draws
+        none), so the day table stays empty and the save wakes up.  An
+        engine error dict (bad_year among them) names its word, keeps
+        the placeholder and clears the table - the parts do not fall."""
+        self._calendar_output_text = None
+        self.notes_calendar_save_button.setEnabled(False)
+        self.notes_calendar_status.setVisible(False)
+        self.notes_calendar_summary.setVisible(False)
+        self.notes_calendar_days_table.setRowCount(0)
+        if result.get("error") is not None:
+            self.notes_calendar_stack.setCurrentWidget(
+                self.notes_calendar_placeholder)
+            named = self._calendar_named_error(result)
+            self.notes_calendar_status.setText(
+                named if named is not None
+                else json.dumps(result, ensure_ascii=False))
+            self.notes_calendar_status.setVisible(True)
+            return
+        text = result.get("output_text") or ""
+        self._calendar_output_text = text
+        self.notes_calendar_stack.setCurrentWidget(
+            self.notes_calendar_svg)
+        self.notes_calendar_svg.load(QByteArray(
+            self._calendar_display_text(text).encode("utf-8")))
+        summary = calendar_model.calendar_year_summary(result)
+        self.notes_calendar_summary.setText(self._(
+            "notes_calendar_summary_year", total=summary["total"],
+            months=summary["months"]))
+        self.notes_calendar_summary.setVisible(True)
+        self.notes_calendar_save_button.setEnabled(True)
 
     def _fill_calendar(self, result: dict):
         """The draw's answer (2.50.0): the engine's own svg in the
@@ -16520,6 +16707,14 @@ class EditorPage(QScrollArea):
         self._act_insert_git = add_action(
             insert_menu, "editor_menu_insert_git",
             handler=self._insert_git_block)
+        # 2.52.0: the kanban and sankey fences the engine 0.44.0 and
+        # 0.45.0 draw join the menu (the same one-undo insert)
+        self._act_insert_kanban = add_action(
+            insert_menu, "editor_menu_insert_kanban",
+            handler=self._insert_kanban_block)
+        self._act_insert_sankey = add_action(
+            insert_menu, "editor_menu_insert_sankey",
+            handler=self._insert_sankey_block)
         insert_menu.addSeparator()
         self._act_insert_canvas = add_action(
             insert_menu, "editor_menu_insert_canvas",
@@ -17888,6 +18083,12 @@ class EditorPage(QScrollArea):
 
     def _insert_git_block(self):
         self._insert_diagram_fence("git")
+
+    def _insert_kanban_block(self):
+        self._insert_diagram_fence("kanban")
+
+    def _insert_sankey_block(self):
+        self._insert_diagram_fence("sankey")
 
     def _insert_canvas_embed(self):
         """The 挿入 menu's canvas embed (2.45.0): the vault's own
