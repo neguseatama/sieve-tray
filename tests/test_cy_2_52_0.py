@@ -447,7 +447,13 @@ def test_cy_t14_the_installed_wheel_answers_the_values(tmp_path,
         capture_output=True, encoding="utf-8", env=env, cwd=str(tmp_path))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     vault = _dp_vault(tmp_path / "dp")
+    # the isolated interpreter (-I) ignores PYTHONIOENCODING, so the
+    # probe reconfigures its own streams to utf-8 first - the Windows
+    # console's default codec (cp1252) cannot carry the Japanese names
     probe = (
+        "import sys\n"
+        "sys.stdout.reconfigure(encoding='utf-8')\n"
+        "sys.stderr.reconfigure(encoding='utf-8')\n"
         "import sieve_notes as sn\n"
         "import sieve_tray_calendar as cm\n"
         "import sieve_tray_editor as ed\n"
