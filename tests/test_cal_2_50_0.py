@@ -347,9 +347,10 @@ def test_cal_t08_the_calendar_error_words_carry_their_names():
     }
     # the engine's own tuple carries exactly the words named above
     # 2.52.0: the engine 0.43.0 adds the yearly calendar's word - the
-    # set grows to six and the name rides the same lane
-    assert sieve_notes.CALENDAR_ERROR_WORDS == \
-        tuple(names) + ("bad_year",)
+    # set grows to six and the name rides the same lane (the word sits
+    # beside bad_month in the engine's own tuple, so the dict's own
+    # order reads the tuple back word for word)
+    assert sieve_notes.CALENDAR_ERROR_WORDS == tuple(names)
     for word, (ja, en) in names.items():
         assert tr("ja", "calendar_error_" + word) == ja, word
         assert tr("en", "calendar_error_" + word) == en, word
