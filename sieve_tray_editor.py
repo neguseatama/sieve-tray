@@ -465,15 +465,36 @@ DIAGRAM_INSERT_BODIES = {
               "  checkout develop\n  commit\n  checkout main\n"
               "  merge develop\n```",
     },
+    # 2.52.0: the kanban and sankey fences the engine 0.44.0 and
+    # 0.45.0 draw join the menu (the measured clean bodies; the two
+    # carry the request's own words and ride both languages' bytes)
+    "kanban": {
+        "ja": "```mermaid\nkanban\n"
+              "  todo[未着手]\n    a1[タスクの名前]\n"
+              "  doing[進行中]\n  done[完了]\n```",
+        "en": "```mermaid\nkanban\n"
+              "  todo[未着手]\n    a1[タスクの名前]\n"
+              "  doing[進行中]\n  done[完了]\n```",
+    },
+    "sankey": {
+        "ja": "```mermaid\nsankey-beta\n"
+              "予算,開発,60\n予算,運用,40\n"
+              "開発,画面,35\n開発,基盤,25\n```",
+        "en": "```mermaid\nsankey-beta\n"
+              "予算,開発,60\n予算,運用,40\n"
+              "開発,画面,35\n開発,基盤,25\n```",
+    },
 }
 
 
 def diagram_insert_body(key, lang):
     """The fence one 挿入 menu entry (2.42.0) places at the caret: the
     state, the chart, the gantt, the ER and the class fence (2.46.0),
-    the journey and the quadrant fence (2.49.0), and the git fence
-    (2.51.0), the screen's own language inside (the ER and the class
-    fences carry no words and ride both languages' bytes).  The
+    the journey and the quadrant fence (2.49.0), the git fence
+    (2.51.0), and the kanban and sankey fences (2.52.0), the screen's
+    own language inside (the ER, the class, the kanban and the sankey
+    fences carry no language split and ride both languages' bytes).
+    The
     buffer's own undo groups the insert - one undo step takes the
     fence back out.  A key outside the preset raises."""
     bodies = DIAGRAM_INSERT_BODIES.get(str(key))

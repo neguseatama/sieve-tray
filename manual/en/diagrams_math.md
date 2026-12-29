@@ -52,14 +52,16 @@ that canvas's figure in the preview (2.45.0; only a `.canvas` of the
 vault draws, an embed inside a longer paragraph keeps the file-name
 form).
 
-The insert menu carries twelve fences (2.41.0's "Diagram (flowchart)"
+The insert menu carries fourteen fences (2.41.0's "Diagram (flowchart)"
 plus 2.42.0's "State diagram", "Chart", "Gantt chart" and "ER
 diagram", plus 2.45.0's "Sequence diagram", "Mind map" and
 "Timeline", plus 2.46.0's "Class diagram", plus 2.49.0's "Journey
-diagram" and "Quadrant chart", plus 2.51.0's "Git graph"). Each places its fence at
+diagram" and "Quadrant chart", plus 2.51.0's "Git graph", plus
+2.52.0's "Kanban" and "Flow (Sankey)"). Each places its fence at
 the caret in one undo step, the screen's own language inside (the
-English screen carries `Draft`, `Count`, `Jan`, and friends; the class
-fence carries no words and rides the same bytes in both languages).
+English screen carries `Draft`, `Count`, `Jan`, and friends; the
+class, kanban and sankey fences ride the same bytes in both
+languages).
 The same menu's "Canvas embed" picks one
 of the vault's `.canvas` files and places the `![[name.canvas]]` line
 (2.45.0; only the vault's own `.canvas` files are the choices).

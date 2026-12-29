@@ -28,7 +28,7 @@ The notes folder (the vault) is observed without writing a byte to the disk. Eig
 - Tags: the vault's tags with their counts.
 - Tidy Plan: the plan of the tidying candidates that the observation suggests.
 - Canvas: the vault's `.canvas` files with their path, nodes, edges, files, missing count and status. Opening a row draws that canvas (2.45.0). The original never changes.
-- Calendar: the vault's own month calendar. The month box carries the vault's dated months, the newest one first, the week start is Monday or Sunday, and "Overlay due tasks" draws the month's due tasks beside the dated notes. The day counts sit under the figure, and Save writes the engine's own output as SVG, Markdown, HTML or JSON to the place you pick (an existing file is never written).
+- Calendar: the vault's own month calendar. The month box carries the vault's dated months, the newest one first, the week start is Monday or Sunday, and "Overlay due tasks" draws the month's due tasks beside the dated notes. The day counts sit under the figure, and Save writes the engine's own output as SVG, Markdown, HTML or JSON to the place you pick (an existing file is never written). 2.52.0: switching "Period" to "Year" draws the engine's yearly calendar. The year box carries the vault's dated years, the newest one first, and the summary under the figure answers the total and the count of the months with notes. Save writes the engine's own output as SVG, Markdown or JSON to the place you pick (an existing file is never written).
 - Markdown checks: heading jumps, code fences without a language and frontmatter missing a required key join the findings.
 
 ## Tips

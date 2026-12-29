@@ -108,6 +108,11 @@ LANE_PREFIXES = {
     "EXPORT_SITE": "export_site", "EXPORT_EPUB": "export_epub",
     "EXPORT_SLIDES": "slides",
     "CALENDAR": "calendar",
+    # 2.52.0: the kanban and sankey families the engine 0.44.0 and
+    # 0.45.0 draws join the diagram table (the 0.44.0 / 0.45.0 words
+    # ride the diagram_error_ keys like the other subsets)
+    "KANBAN": "diagram",
+    "SANKEY": "diagram",
 }
 
 
@@ -188,9 +193,13 @@ def test_jq_t12_the_engine_0_40_0_calendar_words_carry_their_names(
         tmp_path):
     if not hasattr(sieve_notes, "CALENDAR_ERROR_WORDS"):
         pytest.skip("the installed engine publishes no calendar words")
+    # 2.52.0: the engine 0.43.0 adds the yearly calendar's own word -
+    # the name rides the same lane, so the set grows to six words
     names = {
         "bad_month": ("月の書き方が正しくありません。",
                       "The month's spelling is not right."),
+        "bad_year": ("年の書き方が正しくありません。",
+                     "The year's spelling is not right."),
         "input_not_found": ("入力のボールトがありません。",
                             "The input vault is not there."),
         "not_a_directory": ("入力のパスがフォルダではありません。",
@@ -368,8 +377,9 @@ def test_jq_t07_the_insert_menu_covers_its_lanes():
     assert lanes - menu == INSERT_MENU_ALLOWLIST, lanes - menu
     # the menu's chart entry is the ```chart block kind - its own
     # fence, not a mermaid lane (the engine reads it through the chart
-    # block parser)
-    assert menu - lanes == {"chart"}
+    # block parser).  2.52.0: the kanban and sankey fences the engine
+    # 0.44.0 and 0.45.0 draws join the menu beside it
+    assert menu - lanes == {"chart", "kanban", "sankey"}
 
 
 def test_jq_t08_the_known_unsupported_words_stay_refused():
@@ -521,7 +531,9 @@ def test_jq_t10_the_wheel_carries_the_two_lanes(jq_wheel_path):
         meta_name = [n for n in names
                      if n.endswith(".dist-info/METADATA")][0]
         meta = z.read(meta_name).decode("utf-8")
-    assert "sieve-notes>=0.42.0" in meta
+    # 2.52.0: the floor follows the suite (the year calendar and the
+    # kanban/sankey words ride the engine 0.45.0)
+    assert "sieve-notes>=0.45.0" in meta
 
 
 def test_jq_t11_the_installed_wheel_answers_the_values(tmp_path,
@@ -555,7 +567,7 @@ def test_jq_t11_the_installed_wheel_answers_the_values(tmp_path,
         capture_output=True, encoding="utf-8", env=env, cwd=str(tmp_path))
     assert proc.returncode == 0, proc.stdout[-2000:] + proc.stderr[-2000:]
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
-    assert out["tray"] == "2.51.0"
+    assert out["tray"] == "2.52.0"
     assert out["engine"] == "0.39.0"
     # the walk: the engine's own constants, every word named
     assert "JOURNEY_ERROR_WORDS" in out["constants"]

@@ -235,6 +235,80 @@ def calendar_args(*, month, week_start, fmt, tasks,
 
 
 # ---------------------------------------------------------------------
+# 2.52.0: the vault's own years - the year box's choices and the
+# default (the same walk the month scan runs, mapped to the years)
+# ---------------------------------------------------------------------
+
+def year_choices(vault, *, include_hidden_dirs=False):
+    """The year box's choices: the vault's own dated years, newest
+    first, and the default - the newest year of the vault's dated
+    notes, or ``None`` when no note carries a date.  The walk is the
+    month scan's own (the same ``build_vault_index`` walk and the
+    same date rule), mapped to the years - one pass serves both
+    boxes."""
+    months = month_choices(vault,
+                           include_hidden_dirs=include_hidden_dirs)
+    years = sorted({m[:4] for m in months["months"]}, reverse=True)
+    return {"years": years,
+            "default": years[0] if years else None}
+
+
+# ---------------------------------------------------------------------
+# 2.52.0: the year call's arguments and the year's summary
+# ---------------------------------------------------------------------
+
+def calendar_year_default_week_start():
+    """The engine's own week-start default on the ``calendar_year``
+    call - Tray carries no copy."""
+    return inspect.signature(
+        sieve_notes.calendar_year).parameters["week_start"].default
+
+
+def calendar_year_default_fmt():
+    """The engine's own format default on the ``calendar_year`` call -
+    Tray carries no copy."""
+    return inspect.signature(
+        sieve_notes.calendar_year).parameters["fmt"].default
+
+
+def calendar_year_args(*, year, week_start, fmt,
+                       include_hidden_dirs=False, aliases=False,
+                       out_path=None):
+    """The ``calendar_year`` call's arguments, the engine's own names.
+
+    The plain call stays the plain call: the week start and the format
+    ride only when they leave the engine's own defaults (read off the
+    engine at call time), and the hidden-folder and alias switches
+    only when their boxes are on - an off box hands no argument at
+    all, so the drawn bytes stay the engine's own plain answer.
+    ``out_path`` joins only on a save (the engine writes its own
+    output there; an existing file is never overwritten).  The year
+    rides always - the engine carries no default for it.  The words
+    ride the callers - Tray adds none."""
+    args = {"year": year}
+    if week_start != calendar_year_default_week_start():
+        args["week_start"] = week_start
+    if fmt != calendar_year_default_fmt():
+        args["fmt"] = fmt
+    if include_hidden_dirs:
+        args["include_hidden_dirs"] = True
+    if aliases:
+        args["aliases"] = True
+    if out_path is not None:
+        args["out_path"] = out_path
+    return args
+
+
+def calendar_year_summary(result):
+    """The year's summary line's numbers, verbatim: the engine's
+    ``total`` and the count of the months that carry a dated note
+    (the engine's own ``months`` rows, each with its ``total``)."""
+    return {"total": result.get("total"),
+            "months": sum(1 for month in result.get("months") or []
+                          if month.get("total"))}
+
+
+# ---------------------------------------------------------------------
 # the day-count rows and the save text: the engine's return reshaped
 # ---------------------------------------------------------------------
 

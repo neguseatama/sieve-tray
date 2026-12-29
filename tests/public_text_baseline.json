@@ -25,6 +25,7 @@
   "tests/test_cohort_m2_gui.py": 32,
   "tests/test_crowd_storage.py": 1,
   "tests/test_crowd_ui.py": 1,
+  "tests/test_cy_2_52_0.py": 3,
   "tests/test_gate_m1_core.py": 9,
   "tests/test_gate_m1_env.py": 9,
   "tests/test_gate_m1_pack.py": 3,
