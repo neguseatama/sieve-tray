@@ -829,7 +829,9 @@ def test_eb_t15_appearance(tmp_path):
 
 def test_eb_t16_page_defs_and_i18n():
     from sieve_tray_gui import PAGE_DEFS
-    assert len(PAGE_DEFS) == 38
+    # 2.53.0: the seventh group (grp_memory) and its page join between
+    # the records group's last page (probe) and the history group
+    assert len(PAGE_DEFS) == 40
     keys = [d["key"] for d in PAGE_DEFS]
     assert keys == ["start", "grp_before_ai", "gate", "crowd", "mask",
                     "doc", "grp_compare", "cohort", "text", "code",
@@ -840,6 +842,7 @@ def test_eb_t16_page_defs_and_i18n():
                     "reply_check", "export_site", "slides", "attachments",
                     "scratch",
                     "grp_records", "manifest", "draw", "probe",
+                    "grp_memory", "memory",
                     "grp_history", "history", "sanitize_history", "manual",
                     "help"]
     from sieve_tray_i18n import tr
@@ -921,7 +924,8 @@ def test_eb_t17_wheel_smoke(tmp_path):
     py = venv_dir / ("bin/python" if sys.platform != "win32"
                      else "Scripts/python.exe")
     proc = subprocess.run(
-        [str(py), "-m", "pip", "install", "--no-deps", str(wheels[0])],
+        [str(py), "-m", "pip", "install", "--no-deps", str(wheels[0]),
+         "sieve-recall==0.3.0"],
         capture_output=True, text=True,
         env=dict(os.environ, PYTHONPATH=""))
     assert proc.returncode == 0, proc.stdout + proc.stderr
@@ -938,7 +942,7 @@ def test_eb_t17_wheel_smoke(tmp_path):
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
     # 2.31.0: the page-images-and-OCR page joins the sidebar
-    assert out["rows"] == 38
+    assert out["rows"] == 40  # 2.53.0: the seventh group's two rows
     for key in ("has_current_line", "has_invisible", "has_bracket_jump",
                 "has_list_continue", "has_auto_bracket",
                 "has_enc_button", "has_newline_button"):

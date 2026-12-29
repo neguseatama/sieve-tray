@@ -14,6 +14,8 @@ import os
 
 import pytest
 
+import sieve_tray
+
 from pathlib import Path
 
 
@@ -69,7 +71,7 @@ def test_t02_receipt_frame_and_last_write(tmp_path):
     assert receipt["receipt_version"] == 1
     assert receipt["kind"] == "sieve-manifest"
     assert receipt["tool"] == {"name": "sieve-tray",
-                               "version": "2.52.0"}
+                               "version": sieve_tray.__version__}
     assert receipt["settings"]["against"] is None
     assert _digest_ok(receipt)
     handoff = out / "handoff"

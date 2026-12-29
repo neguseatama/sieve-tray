@@ -20,6 +20,8 @@ from pathlib import Path
 
 import pytest
 
+import sieve_tray
+
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtWidgets import QApplication  # noqa: E402
@@ -327,11 +329,11 @@ def test_tp_t11_words_closed_set():
 
 def test_tp_t12_registration_and_docs():
     import sieve_tray_gui as gui
-    assert len(gui.PAGE_DEFS) == 38
+    assert len(gui.PAGE_DEFS) == 40
     pages = [d for d in gui.PAGE_DEFS if d["kind"] == "page"]
     heads = [d for d in gui.PAGE_DEFS if d["kind"] == "head"]
     # 2.30.0: the scratch page joins after attachments (27 pages)
-    assert len(pages) == 32 and len(heads) == 6
+    assert len(pages) == 33 and len(heads) == 7
     keys = [d["key"] for d in gui.PAGE_DEFS]
     assert keys[keys.index("normalize") + 1] == "pdf"
     # 2.31.0: the page-images-and-OCR page joins after the tidy-PDF
@@ -362,7 +364,7 @@ def test_tp_t12_registration_and_docs():
     # the page-registry wording stays in step with the table
     registry = (REPO_ROOT / "docs" / "page-registry.md").read_text(
         encoding="utf-8")
-    assert "38 行（ページ 32 + 見出し 6）" in registry
+    assert "40 行（ページ 33 + 見出し 7）" in registry
     assert "`pdf` は `grp_tidy` の見出しの下" in registry
     for lang in ("en", "ja"):
         assert tr(lang, "pdf_tab") != "pdf_tab"
@@ -667,7 +669,8 @@ def test_tp_t17_wheel_smoke(tmp_path):
     py = venv_dir / ("bin/python" if sys.platform != "win32"
                      else "Scripts/python.exe")
     proc = subprocess.run(
-        [str(py), "-m", "pip", "install", "--no-deps", str(wheels[0])],
+        [str(py), "-m", "pip", "install", "--no-deps", str(wheels[0]),
+         "sieve-recall==0.3.0"],
         capture_output=True, text=True,
         env=dict(os.environ, PYTHONPATH=""))
     assert proc.returncode == 0, proc.stdout + proc.stderr
@@ -691,4 +694,4 @@ def test_tp_t17_wheel_smoke(tmp_path):
     # the installed wheel's own Requires-Dist carries the new floor
     # (the packaging canonical order, the sieve-probe line's shape)
     assert out["requires"] == ["sieve-notes>=0.45.0", "pypdf<8,>=6.10.0"]
-    assert out["version"] == "2.52.0"
+    assert out["version"] == sieve_tray.__version__

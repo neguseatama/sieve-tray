@@ -551,7 +551,7 @@ def test_sl_t05_registration_i18n_public_text():
     # the sidebar carries the slides page between export_site and
     # attachments
     keys = [d["key"] for d in gui.PAGE_DEFS]
-    assert len(keys) == 38
+    assert len(keys) == 40  # 2.53.0: the two rows join
     assert keys.index("slides") == keys.index("export_site") + 1
     assert keys.index("attachments") == keys.index("slides") + 1
 
@@ -578,8 +578,8 @@ def test_sl_t05_registration_i18n_public_text():
     assert "2.16.0（スライドのページ）" in registry
 
     # the version in the README and the CHANGELOG
-    assert "v2.52.0" in (REPO_ROOT / "README.md").read_text(encoding="utf-8")
-    assert "v2.52.0" in (REPO_ROOT / "README.ja.md").read_text(encoding="utf-8")
+    assert "v2.53.0" in (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "v2.53.0" in (REPO_ROOT / "README.ja.md").read_text(encoding="utf-8")
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert "## [2.19.0]" in changelog
 
@@ -643,7 +643,8 @@ def test_sl_t06_wheel_new_page(tmp_path):
     py = venv_dir / ("bin/python" if sys.platform != "win32"
                      else "Scripts/python.exe")
     proc = subprocess.run(
-        [str(py), "-m", "pip", "install", "--no-deps", str(wheels[0])],
+        [str(py), "-m", "pip", "install", "--no-deps", str(wheels[0]),
+         "sieve-recall==0.3.0"],
         capture_output=True, text=True,
         env=dict(os.environ, PYTHONPATH=""))
     assert proc.returncode == 0, proc.stdout + proc.stderr
@@ -656,7 +657,7 @@ def test_sl_t06_wheel_new_page(tmp_path):
         env=dict(os.environ, PYTHONPATH=str(staging)))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
-    assert out["rows"] == 38
+    assert out["rows"] == 40
     assert out["has_slides"] is True
     assert out["slides_page"] is True
     assert out["slides_browser_button"] is True

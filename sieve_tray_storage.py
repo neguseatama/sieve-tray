@@ -104,6 +104,15 @@ DEFAULT_SETTINGS = {
     # modifier-vocab file. Empty string = use the bundled default
     # (DEFAULT_MODIFIER_VOCAB_PATH in sieve_tray.py).
     "audit_modifier_vocab_path": "",
+    # 2.53.0 (the Session & Memory page): where the memory database
+    # lives and where the drift audit's notes folder is.  Empty string
+    # = the engine's own default (sieve_recall.DEFAULT_DB_PATH) and no
+    # audit folder yet - the two places are remembered on the page's
+    # own picks, and neither the defaults nor the reads of the four
+    # older keys change a byte (the settings table carries no new rows
+    # until the page's own fields are saved).
+    "memory_db_path": "",
+    "memory_root": "",
 }
 
 

@@ -2,7 +2,7 @@
 title: マニュアル
 page: manual
 summary: この画面の使い方。章の一覧・検索・画面からの呼び出し。
-order: 31
+order: 32
 ---
 
 ## 何ができるか

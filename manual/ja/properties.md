@@ -2,7 +2,7 @@
 title: プロパティ（frontmatter）
 page: 
 summary: ノートの先頭のメタデータ（frontmatter）を、画面で型に合わせて編集し、フォルダ全体で一括管理します。
-order: 34
+order: 35
 ---
 
 ## 何ができるか

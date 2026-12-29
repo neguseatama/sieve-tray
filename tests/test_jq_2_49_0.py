@@ -554,7 +554,8 @@ def test_jq_t11_the_installed_wheel_answers_the_values(tmp_path,
     proc = subprocess.run(
         [py, "-m", "pip", "install", "--no-cache-dir", "--no-deps",
          "--quiet", "sieve-notes==0.39.0", "sieve-lens>=0.26.0",
-         "sieve-scope>=1.5.0", "sieve-referee>=1.8.0"],
+         "sieve-scope>=1.5.0", "sieve-referee>=1.8.0",
+         "sieve-recall==0.3.0"],
         capture_output=True, encoding="utf-8", env=env, cwd=str(tmp_path))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     proc = subprocess.run(
@@ -567,7 +568,7 @@ def test_jq_t11_the_installed_wheel_answers_the_values(tmp_path,
         capture_output=True, encoding="utf-8", env=env, cwd=str(tmp_path))
     assert proc.returncode == 0, proc.stdout[-2000:] + proc.stderr[-2000:]
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
-    assert out["tray"] == "2.52.0"
+    assert out["tray"] == sieve_tray.__version__
     assert out["engine"] == "0.39.0"
     # the walk: the engine's own constants, every word named
     assert "JOURNEY_ERROR_WORDS" in out["constants"]

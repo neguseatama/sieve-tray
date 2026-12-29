@@ -50,8 +50,13 @@ ALL_KEYS = ("start", "gate", "crowd", "mask", "doc", "cohort", "text",
             "pdf", "ocr",
             "editor", "notes", "explore_notes", "pack", "reply_check",
             "export_site", "slides", "attachments", "scratch",
-            "manifest", "draw", "probe", "history", "sanitize_history",
+            "manifest", "draw", "probe",
+            # 2.53.0: the seventh group's page joins between the
+            # records group's last page and the history page
+            "memory", "history", "sanitize_history",
             "manual", "help")
+# 2.53.0: the Session & Memory page joins after the probe page
+MEMORY_KEYS = ("memory",)
 # 2.9.0: the masking page joins between crowd and doc
 MASK_KEYS = ("mask",)
 # 2.13.0: the export page joins after the reply check
@@ -77,6 +82,7 @@ SCRATCH_KEYS = ("scratch",)
 assert sorted(ALL_KEYS) == sorted(EXISTING_KEYS + NEW_KEYS + CANON_KEYS
                                   + COMPARE_KEYS
                                   + EDITOR_KEYS + NOTES_KEYS + EXPLORE_KEYS + MASK_KEYS
+                                  + MEMORY_KEYS
                                   + PACK_KEYS + EXPORT_SITE_KEYS
                                   + SLIDES_KEYS + ATTACHMENTS_KEYS
                                   + PROBE_KEYS + PDF_KEYS + OCR_KEYS

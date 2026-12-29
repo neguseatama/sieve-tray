@@ -728,7 +728,8 @@ def test_fw_wheel_serves_the_new_lanes(fw_wheel_path, tmp_path):
     py = venv_dir / "bin" if sys.platform != "win32" else venv_dir / "Scripts"
     py = py / ("python.exe" if sys.platform == "win32" else "python")
     install = subprocess.run(
-        [str(py), "-m", "pip", "install", "--no-deps", str(fw_wheel_path)],
+        [str(py), "-m", "pip", "install", "--no-deps", str(fw_wheel_path),
+         "sieve-recall==0.3.0"],
         capture_output=True, encoding="utf-8",
         env=dict(os.environ, PYTHONIOENCODING="utf-8",
                  PYTHONUTF8="1"))

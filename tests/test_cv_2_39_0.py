@@ -335,8 +335,10 @@ def test_cv_t13_the_registration_ties_the_screen_together():
     en = {c["chapter_id"]: c for c in manual.load_chapters(EN_DIR)}
     assert ja["compare_versions"]["page"] == "compare_versions"
     assert en["compare_versions"]["page"] == "compare_versions"
-    assert ja["compare_versions"]["order"] == 33
-    assert en["compare_versions"]["order"] == 33
+    # 2.53.0: the Session & Memory chapter rides at 29, the chapters
+    # behind the history chapter shift by one (compare_versions 34)
+    assert ja["compare_versions"]["order"] == 34
+    assert en["compare_versions"]["order"] == 34
 
 
 def test_cv_t14_the_questions_reach_the_chapter_first():
@@ -641,7 +643,7 @@ def test_cv_t19_installed_wheel_answers_the_measured_values(cv_wheel_path,
     # the wheel rides --no-deps, so the engine floor installs beside it
     proc = subprocess.run(
         [str(py), "-m", "pip", "install", "--no-cache-dir",
-         "sieve-referee==1.8.0"],
+         "sieve-referee==1.8.0", "sieve-recall==0.3.0"],
         capture_output=True, encoding="utf-8", env=env, cwd=str(tmp_path))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     proc = subprocess.run(
@@ -649,7 +651,7 @@ def test_cv_t19_installed_wheel_answers_the_measured_values(cv_wheel_path,
         capture_output=True, encoding="utf-8", env=env, cwd=str(tmp_path))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
-    assert out["version"] == "2.52.0"
+    assert out["version"] == sieve_tray.__version__
     assert (out["replaced"], out["added"], out["removed"], out["moved"],
             out["unchanged"]) == (2, 1, 0, 0, 2)
     assert out["number_changed"] == 1

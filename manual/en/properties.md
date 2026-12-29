@@ -2,7 +2,7 @@
 title: Properties (frontmatter)
 page: 
 summary: The note's leading metadata (frontmatter) edited with typed inputs, and the vault-wide bulk management.
-order: 34
+order: 35
 ---
 
 ## What it can do

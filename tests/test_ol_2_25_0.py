@@ -648,9 +648,9 @@ def test_ol_t10_default_bytes_identical(tmp_path):
 
 def test_ol_t11_page_defs_version_and_i18n():
     import sieve_tray
-    assert sieve_tray.__version__ == "2.52.0"
+    assert sieve_tray.__version__ == "2.53.0"
     from sieve_tray_gui import PAGE_DEFS
-    assert len(PAGE_DEFS) == 38
+    assert len(PAGE_DEFS) == 40
     keys = [d["key"] for d in PAGE_DEFS]
     assert keys == ["start", "grp_before_ai", "gate", "crowd", "mask",
                     "doc", "grp_compare", "cohort", "text", "code",
@@ -661,6 +661,7 @@ def test_ol_t11_page_defs_version_and_i18n():
                     "reply_check", "export_site", "slides", "attachments",
                     "scratch",
                     "grp_records", "manifest", "draw", "probe",
+                    "grp_memory", "memory",
                     "grp_history", "history", "sanitize_history", "manual",
                     "help"]
     from sieve_tray_i18n import STRINGS, tr
@@ -740,7 +741,8 @@ def test_ol_t12_wheel_smoke(tmp_path):
     py = venv_dir / ("bin/python" if sys.platform != "win32"
                      else "Scripts/python.exe")
     proc = subprocess.run(
-        [str(py), "-m", "pip", "install", "--no-deps", str(wheels[0])],
+        [str(py), "-m", "pip", "install", "--no-deps", str(wheels[0]),
+         "sieve-recall==0.3.0"],
         capture_output=True, text=True,
         env=dict(os.environ, PYTHONPATH=""))
     assert proc.returncode == 0, proc.stdout + proc.stderr
@@ -756,7 +758,7 @@ def test_ol_t12_wheel_smoke(tmp_path):
         env=dict(os.environ, PYTHONPATH=str(staging)))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
-    assert out["rows"] == 38
+    assert out["rows"] == 40
     for key in ("has_outline", "has_fold_all", "has_expand_all",
                 "has_split", "has_unsplit", "has_split_editor",
                 "has_sync_check", "has_line_ops"):

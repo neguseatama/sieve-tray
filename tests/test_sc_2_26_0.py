@@ -505,9 +505,9 @@ def test_sc_t06_word_completion_gui(tmp_path):
 
 def test_sc_t07_page_defs_version_and_i18n():
     import sieve_tray
-    assert sieve_tray.__version__ == "2.52.0"
+    assert sieve_tray.__version__ == "2.53.0"
     from sieve_tray_gui import PAGE_DEFS
-    assert len(PAGE_DEFS) == 38
+    assert len(PAGE_DEFS) == 40
     from sieve_tray_i18n import STRINGS, tr
     # the ja and the en sets carry exactly the same keys (no missing,
     # no extra)
@@ -601,7 +601,8 @@ def test_sc_t08_wheel_smoke(tmp_path):
     py = venv_dir / ("bin/python" if sys.platform != "win32"
                      else "Scripts/python.exe")
     proc = subprocess.run(
-        [str(py), "-m", "pip", "install", "--no-deps", str(wheels[0])],
+        [str(py), "-m", "pip", "install", "--no-deps", str(wheels[0]),
+         "sieve-recall==0.3.0"],
         capture_output=True, text=True,
         env=dict(os.environ, PYTHONPATH=""))
     assert proc.returncode == 0, proc.stdout + proc.stderr
@@ -617,7 +618,7 @@ def test_sc_t08_wheel_smoke(tmp_path):
         env=dict(os.environ, PYTHONPATH=str(staging)))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
-    assert out["rows"] == 38
+    assert out["rows"] == 40
     for key in ("has_bookmark_toggle", "has_bookmark_next",
                 "has_bookmark_prev", "has_snippets", "has_word_complete"):
         assert out[key] is True, key

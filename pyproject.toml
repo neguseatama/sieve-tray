@@ -398,7 +398,21 @@ requires-python = ">=3.10"
 # back off the tuple, and the same-argument calendar export answering
 # the measured files and manifest.  Keeping the 0.41 floor would pin
 # two engine behaviors at once, so the floor follows the suite.
-dependencies = ["sieve-lens[pdf,html-css-full]>=0.26.0", "sieve-scope>=1.5.0", "sieve-referee>=1.8.0", "sieve-notes>=0.45.0", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8"]
+# 2.53.0 (the Session & Memory page): sieve-recall>=0.3.0,<1 joins the
+# dependencies - the page reads the memory database only through the
+# engine's own public functions (list_decisions, get_decision,
+# list_checkpoints, resume_session, render_resume_md, audit_drift,
+# stats, check_db, backup_db, export_markdown, confirm_decision,
+# confirm_checkpoint, confirm_all_proposed, forget_decision,
+# forget_checkpoint, set_checkpoint_status, list_entities), the closed
+# vocabularies (ERROR_WORDS, REVIEW_STATES, DECISION_CATEGORIES,
+# DRIFT_STATES, CHECKPOINT_STATUSES) and DEFAULT_DB_PATH ride the
+# engine's module, and Tray carries no copy of any of them.  The
+# published 0.3.0 wheel is the measured start: every function and word
+# the page names reads back off it, and the ceiling <1 keeps the
+# schema-1 database reading inside the version the page was measured
+# against.
+dependencies = ["sieve-lens[pdf,html-css-full]>=0.26.0", "sieve-scope>=1.5.0", "sieve-referee>=1.8.0", "sieve-notes>=0.45.0", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8", "sieve-recall>=0.3.0,<1"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -471,7 +485,13 @@ packages = ["sieve_crowd", "sieve_order", "samples", "manual"]
 # the month box's choices, the call's arguments, the day counts and
 # the save text, so the wheel carries the module with the engine floor
 # it needs.
-py-modules = ["sieve_tray", "sieve_tray_gui", "sieve_tray_viewer", "sieve_tray_storage", "sieve_tray_i18n", "sieve_tray_notes", "sieve_tray_pack", "sieve_tray_rename", "sieve_tray_editor", "sieve_tray_convert", "sieve_tray_export_site", "sieve_tray_export_slides", "sieve_tray_export_epub", "sieve_tray_export_html", "sieve_tray_attachments", "sieve_tray_selection", "sieve_tray_probe", "sieve_tray_pdf", "sieve_tray_scratch", "sieve_tray_ocr", "sieve_tray_manual", "sieve_tray_icons", "sieve_tray_help", "sieve_tray_compare", "sieve_tray_properties", "sieve_tray_diagrams", "sieve_tray_views", "sieve_tray_canvases", "sieve_tray_calendar", "sieve_redact", "sieve_canon"]
+# sieve_tray_memory joins py-modules for 2.53.0 (the Session & Memory
+# page): the pure layer shapes the engine's own returns into the
+# decision rows, the detail pairs, the audit counts and the stats rows,
+# resolves the memory database's place against the settings, and reads
+# the word names off the engine's own vocabularies, so the wheel
+# carries the module with the engine floor it needs.
+py-modules = ["sieve_tray", "sieve_tray_gui", "sieve_tray_viewer", "sieve_tray_storage", "sieve_tray_i18n", "sieve_tray_notes", "sieve_tray_pack", "sieve_tray_rename", "sieve_tray_editor", "sieve_tray_convert", "sieve_tray_export_site", "sieve_tray_export_slides", "sieve_tray_export_epub", "sieve_tray_export_html", "sieve_tray_attachments", "sieve_tray_selection", "sieve_tray_probe", "sieve_tray_pdf", "sieve_tray_scratch", "sieve_tray_ocr", "sieve_tray_manual", "sieve_tray_icons", "sieve_tray_help", "sieve_tray_compare", "sieve_tray_properties", "sieve_tray_diagrams", "sieve_tray_views", "sieve_tray_canvases", "sieve_tray_calendar", "sieve_tray_memory", "sieve_redact", "sieve_canon"]
 # v1.1.0: the vendored sieve_crowd may carry data files
 # (.json etc.) in a future vendor update (v1.2.0). Declaring the patterns
 # now keeps such files from silently dropping out of wheels/sdists; with

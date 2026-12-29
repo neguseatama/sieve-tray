@@ -510,8 +510,8 @@ def test_ex_t04_registration_i18n_public_text():
     # the registry document agrees with the table
     registry = (REPO_ROOT / "docs" / "page-registry.md") \
         .read_text(encoding="utf-8")
-    assert "Sieve Tray 2.52.0" in registry
-    assert "38 行（ページ 32 + 見出し 6）" in registry
+    assert "Sieve Tray 2.53.0" in registry
+    assert "40 行（ページ 33 + 見出し 7）" in registry
     assert "`attachments` は `grp_notes` の見出しの下、\n`export_site` の後" \
         in registry
 
@@ -571,7 +571,8 @@ def test_ex_t05_wheel_new_screens(tmp_path):
     py = venv_dir / ("bin/python" if sys.platform != "win32"
                      else "Scripts/python.exe")
     proc = subprocess.run(
-        [str(py), "-m", "pip", "install", "--no-deps", str(wheels[0])],
+        [str(py), "-m", "pip", "install", "--no-deps", str(wheels[0]),
+         "sieve-recall==0.3.0"],
         capture_output=True, text=True,
         env=dict(os.environ, PYTHONPATH=""))
     assert proc.returncode == 0, proc.stdout + proc.stderr
@@ -586,7 +587,7 @@ def test_ex_t05_wheel_new_screens(tmp_path):
         env=dict(os.environ, PYTHONPATH=str(staging)))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
-    assert out["rows"] == 38
+    assert out["rows"] == 40
     assert out["attachments_row"] is True
     assert out["attachments_page"] is True
     assert out["attachments_table"] is True

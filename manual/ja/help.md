@@ -2,7 +2,7 @@
 title: ヘルプ
 page: help
 summary: やりたいことのカードと質問の文で、画面とマニュアルの節を探す。
-order: 32
+order: 33
 ---
 
 ## 何ができるか

@@ -2,7 +2,7 @@
 title: Help
 page: help
 summary: Purpose cards and a typed question lead to the screens and the manual's sections.
-order: 32
+order: 33
 ---
 
 ## What it can do

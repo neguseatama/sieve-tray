@@ -2,7 +2,7 @@
 title: Explore notes
 page: explore_notes
 summary: The vault under five tabs - the files, the properties, the tags, the saved searches and the note tables. The properties change in bulk.
-order: 35
+order: 36
 ---
 
 ## What it can do

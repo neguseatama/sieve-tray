@@ -1,0 +1,247 @@
+"""
+sieve_tray_memory.py - the pure part of the 2.53.0 Session & Memory
+page.
+
+The page shows the memory database the AI clients write through MCP:
+``sieve-recall`` is the engine, and every number and every text the
+page shows is a verbatim piece of an engine return - this module only
+reshapes the returns into the screen's parts.  It computes no count of
+its own, adds no word to the engine's closed vocabularies, and carries
+no copy of any engine constant: the review, category, drift, status
+and error words ride the engine's own ``REVIEW_STATES``,
+``DECISION_CATEGORIES``, ``DRIFT_STATES``, ``CHECKPOINT_STATUSES`` and
+``ERROR_WORDS``, read at run time, and the word names live in the i18n
+layer under the ``memory_review_<word>`` / ``memory_category_<word>`` /
+``memory_drift_<word>`` / ``memory_status_<word>`` /
+``memory_error_<word>`` keys.
+
+One piece touches the file system on its own: the existence check.
+The engine's ``_connect`` creates a missing database file (and its
+parent folder) the first time any read or write entry runs - the 2.53.0
+request pins the page to open without creating either, so the page
+asks ``memory_db_ready`` first and shows the empty-state guidance
+instead of calling the engine when the file is not there.  Nothing
+else in this module reads or writes a path.
+
+The layer imports no Qt, so the row builders are testable without a
+QApplication.  The record bodies (a summary, a reason) never pass
+through a log, a history table or an exception message here: the
+builders carry the engine's values untouched and the page shows them
+in its own widgets only.
+"""
+
+from pathlib import Path
+
+import sieve_recall
+
+
+# ---------------------------------------------------------------------
+# the memory file's place: the settings and the existence check
+# ---------------------------------------------------------------------
+
+def _setting(settings, key):
+    """One setting's text value, from the Storage or a plain mapping.
+
+    The two readers the page meets are the storage's ``get_setting``
+    and a dict's ``get``; both answer the empty string when the key is
+    unknown, which is the shape the callers rely on.
+    """
+    reader = getattr(settings, "get_setting", None)
+    if reader is not None:
+        return reader(key) or ""
+    getter = getattr(settings, "get", None)
+    if getter is not None:
+        return getter(key, "") or ""
+    raise TypeError("settings must carry get_setting or get")
+
+
+def memory_db_path(settings):
+    """The memory database's place, from the settings.
+
+    An empty ``memory_db_path`` setting answers the engine's own
+    default (``sieve_recall.DEFAULT_DB_PATH``, the hyphenated
+    ``~/.sieve-tray/memory.db`` the request names); a non-empty one
+    answers that path, expanded.  Pure: nothing is created, nothing is
+    read from disk.
+    """
+    value = _setting(settings, "memory_db_path")
+    if not value:
+        return sieve_recall.DEFAULT_DB_PATH
+    return Path(value).expanduser()
+
+
+def memory_db_ready(path):
+    """Whether the memory database file exists right now.
+
+    The page calls this before every engine entry: the engine's own
+    connect creates a missing file and its parent folder, so the
+    existence check is the page's one guard - with the file absent the
+    page shows the guidance and calls nothing.  Pure: a ``Path.is_file``
+    look, no creation.
+    """
+    return Path(path).is_file()
+
+
+# ---------------------------------------------------------------------
+# the list tab: the call's arguments and the table rows
+# ---------------------------------------------------------------------
+
+def decisions_args(entity=None, review=None, category=None, query=None,
+                   include_superseded=False, offset=0):
+    """The keyword arguments one ``list_decisions`` call carries.
+
+    The house style: an argument at its default stays out, so the
+    default call is ``{}`` and the engine's own defaults ride - the
+    50-per-page paging is the engine's own ``limit``.  Only the values
+    the screen actually narrows by enter the mapping; an empty query
+    and a zero offset stay out like the untouched filters.
+    """
+    args = {}
+    if entity:
+        args["entity"] = entity
+    if review:
+        args["review"] = review
+    if category:
+        args["category"] = category
+    if query:
+        args["query"] = query
+    if include_superseded:
+        args["include_superseded"] = True
+    if offset:
+        args["offset"] = offset
+    return args
+
+
+def decisions_model(result):
+    """The decision table's rows, one per engine item, in engine order.
+
+    The columns ride the request's order - id, entity, category,
+    summary, review, drift, source_client - and every value is the
+    engine's own: the summary and the reason pass through untouched
+    (newlines, headings and all; the table cell keeps the string the
+    engine answered).  The row order is the engine's own ``items``
+    order (the descending id), never re-sorted here.
+    """
+    rows = []
+    for item in result.get("items") or []:
+        rows.append(
+            {
+                "id": item["id"],
+                "entity": item["entity"],
+                "category": item["category"],
+                "summary": item["summary"],
+                "review": item["review"],
+                "drift_status": item["drift_status"],
+                "source_client": item["source_client"],
+            }
+        )
+    return rows
+
+
+def detail_model(result):
+    """One decision's detail pairs, in the screen's order.
+
+    Each pair is (i18n key, engine value); the engine's values pass
+    through untouched, the two link lists included - the supersession
+    chain and the checkpoint ids stay the engine's own lists.  The
+    detail view reads nothing the engine did not answer.
+    """
+    return [
+        ("memory_detail_id", result.get("id")),
+        ("memory_detail_entity", result.get("entity")),
+        ("memory_detail_category", result.get("category")),
+        ("memory_detail_summary", result.get("summary")),
+        ("memory_detail_reason", result.get("reason")),
+        ("memory_detail_review", result.get("review")),
+        ("memory_detail_drift", result.get("drift_status")),
+        ("memory_detail_note", result.get("note_rel_path")),
+        ("memory_detail_supersedes", result.get("supersedes_id")),
+        ("memory_detail_superseded_by", result.get("superseded_by")),
+        ("memory_detail_chain", result.get("chain")),
+        ("memory_detail_checkpoints", result.get("checkpoints")),
+        ("memory_detail_source", result.get("source_client")),
+        ("memory_detail_created", result.get("created_at")),
+    ]
+
+
+# ---------------------------------------------------------------------
+# the audit tab and the manage tab: the counts and the rows
+# ---------------------------------------------------------------------
+
+def audit_model(result):
+    """The drift audit's three parts, the engine's own numbers.
+
+    ``counts`` rides the engine's own ``DRIFT_STATES`` order with the
+    ``memory_drift_<word>`` keys, ``records`` is the engine's own
+    total, and ``items`` is the engine's own non-unlinked table (the
+    engine already leaves the unlinked records out) as the row tuples
+    the screen shows - (kind, id, entity, drift_status).  The kind
+    words stay the engine's own two words.
+    """
+    counts = result.get("counts") or {}
+    count_rows = [
+        (f"memory_drift_{state}", counts.get(state))
+        for state in sieve_recall.DRIFT_STATES
+    ]
+    item_rows = [
+        (item.get("kind"), item.get("id"), item.get("entity"),
+         item.get("drift_status"))
+        for item in result.get("items") or []
+    ]
+    return {
+        "counts": count_rows,
+        "records": result.get("records"),
+        "items": item_rows,
+    }
+
+
+def stats_rows(result):
+    """The manage tab's count rows, the engine's own numbers in order.
+
+    The order follows the engine's own vocabularies: the decisions
+    total, the review states, the categories, the checkpoints total,
+    the checkpoint statuses, the projects count.  Every row is
+    (i18n key, engine value) and no count is computed here.
+    """
+    decisions = result.get("decisions") or {}
+    review = decisions.get("review") or {}
+    category = decisions.get("category") or {}
+    checkpoints = result.get("checkpoints") or {}
+    status = checkpoints.get("status") or {}
+    rows = [("memory_stats_decisions_total", decisions.get("total"))]
+    rows.extend(
+        (f"memory_review_{state}", review.get(state))
+        for state in sieve_recall.REVIEW_STATES
+    )
+    rows.extend(
+        (f"memory_category_{name}", category.get(name))
+        for name in sieve_recall.DECISION_CATEGORIES
+    )
+    rows.append(("memory_stats_checkpoints_total",
+                 checkpoints.get("total")))
+    rows.extend(
+        (f"memory_status_{name}", status.get(name))
+        for name in sieve_recall.CHECKPOINT_STATUSES
+    )
+    rows.append(("memory_stats_entities", result.get("entities")))
+    return rows
+
+
+# ---------------------------------------------------------------------
+# the handoff tab: the engine's own markdown, byte for byte
+# ---------------------------------------------------------------------
+
+def handoff_text(db, entity, session_label=None, *, root=None,
+                 lang="ja"):
+    """The paste-ready handoff text, the engine's own bytes.
+
+    ``resume_session`` answers the open checkpoint and its active
+    decisions and ``render_resume_md`` shapes the answer; this module
+    hands the markdown back untouched - no heading, no line, no notice
+    added, the same string the engine's own call would answer.  The
+    language rides the engine's own two; the caller picked the file
+    exists before calling (the engine's connect would create one).
+    """
+    result = sieve_recall.resume_session(
+        db, entity, session_label, root=root)
+    return sieve_recall.render_resume_md(result, lang)
