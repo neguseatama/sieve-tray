@@ -455,6 +455,16 @@ def test_me_t12_the_tabs_follow_the_fixed_data(tmp_path, f_data):
             tr("ja", "memory_col_source")]
         assert table.item(0, 1).text() == "lib"
         assert table.item(1, 4).text() == "confirmed"
+        # the drift column reads the notes through the remembered audit
+        # root: with it, #2 answers modified (the engine's own words)
+        win.storage.set_setting("memory_root", str(vault))
+        page.refresh_decisions()
+        # the row order rides the descending id: 6, 5, 3, 2, 1 - the
+        # linked note sits on the id 2 row
+        assert table.item(3, 5).text() == "modified"
+        win.storage.set_setting("memory_root", "")
+        page.refresh_decisions()
+        assert table.item(3, 5).text() == "unverified"
         # the checkpoints ride below: two rows, the engine's own values
         cp = page._checkpoint_table
         assert cp.rowCount() == 2
