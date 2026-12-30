@@ -532,13 +532,16 @@ def test_pr_t11_answers_never_reach_output(tmp_path):
 
 def test_pr_t12_registration_and_docs():
     import sieve_tray_gui as gui
-    assert len(gui.PAGE_DEFS) == 38
+    assert len(gui.PAGE_DEFS) == 40
     pages = [d for d in gui.PAGE_DEFS if d["kind"] == "page"]
     heads = [d for d in gui.PAGE_DEFS if d["kind"] == "head"]
-    assert len(pages) == 32 and len(heads) == 6
+    assert len(pages) == 33 and len(heads) == 7
     keys = [d["key"] for d in gui.PAGE_DEFS]
     assert keys[keys.index("draw") + 1] == "probe"
-    assert keys[keys.index("probe") + 1] == "grp_history"
+    # 2.53.0: the seventh group joins between probe and history
+    assert keys[keys.index("probe") + 1] == "grp_memory"
+    assert keys[keys.index("grp_memory") + 1] == "memory"
+    assert keys[keys.index("memory") + 1] == "grp_history"
     d = next(d for d in gui.PAGE_DEFS if d["key"] == "probe")
     assert d["name_key"] == "probe_tab" and d["tip_key"] == "probe_tip"
     assert d["folder_input"] is False
@@ -560,7 +563,7 @@ def test_pr_t12_registration_and_docs():
     # the page-registry wording stays in step with the table
     registry = (REPO_ROOT / "docs" / "page-registry.md").read_text(
         encoding="utf-8")
-    assert "38 行（ページ 32 + 見出し 6）" in registry
+    assert "40 行（ページ 33 + 見出し 7）" in registry
     assert "`probe` は `grp_records` の見出しの下" in registry
     for lang in ("en", "ja"):
         assert tr(lang, "probe_tab") != "probe_tab"
@@ -864,7 +867,8 @@ def test_pr_t18_wheel_ride(tmp_path):
     py = venv_dir / ("bin/python" if sys.platform != "win32"
                      else "Scripts/python.exe")
     proc = subprocess.run(
-        [str(py), "-m", "pip", "install", "--no-deps", str(wheels[0])],
+        [str(py), "-m", "pip", "install", "--no-deps", str(wheels[0]),
+         "sieve-recall==0.3.0"],
         capture_output=True, text=True,
         env=dict(os.environ, PYTHONPATH=""))
     assert proc.returncode == 0, proc.stdout + proc.stderr
@@ -879,7 +883,7 @@ def test_pr_t18_wheel_ride(tmp_path):
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
     assert out["probe_version"] == "0.6.0"
-    assert out["rows"] == 38
+    assert out["rows"] == 40
     assert out["has_probe"] is True
     assert out["probe_page"] is True
     assert out["compare_button"] is True

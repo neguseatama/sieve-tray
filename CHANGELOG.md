@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.53.0] - 2026-12-29
+
+### Added
+
+- The navigation gains the seventh group 「AI の記憶」 (`AI Memory`) and its page 「セッションと記憶」 (`Session & Memory`): one screen over the memory database the AI clients write through MCP. The page carries four tabs (一覧 `List`, 引き継ぎ `Handoff`, 点検 `Drift audit`, 管理 `Manage`), every value it shows is a verbatim piece of a sieve-recall public return, and every operation calls the engine with actor="human": confirming the selected decisions, confirming all proposed of a project filtered by its name (the dialog asks first), deleting the selected decisions and checkpoints, and closing or opening the checkpoints. The decisions list pages 50 at a time; picking a row shows the reason, the supersession chain, the checkpoints it sits in and the linked notes with their drift.
+- The handoff tab shows the engine's own paste-ready text for the picked project (and an optional session name), taken out with Copy or Save; the save writes one new `.md` and never overwrites an existing file.
+- The drift audit tab picks the notes folder (the pick is remembered) and shows the engine's own audit: the five states' counts and the table of the records other than unlinked.
+- The manage tab carries the memory file's place (the pick is remembered; an empty place reads the engine's own default), the engine's counts, the file's check, the backup into one new file and the Markdown export into one new folder, with the include-proposed choice.
+- Opening the page while the memory file is away shows the guidance and creates nothing - neither the file nor its folder. The engine's own connect would create both, so the page asks for the file's existence before every engine call.
+- The engine's words carry their names in both languages, read at run time off the engine's own vocabularies: the error words, the review states, the categories, the drift states and the checkpoint statuses.
+- The manual gains the セッションと記憶 chapter in both languages, and the wheel adds `sieve-recall>=0.3.0,<1` to its dependencies.
+
 ## [2.52.0] - 2026-12-29
 
 ### Added

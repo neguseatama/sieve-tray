@@ -2,7 +2,7 @@
 title: Diagrams and math
 page:
 summary: See the mermaid diagrams, the chart fences and the LaTeX formulas of a note as pictures and characters in the preview, and carry the diagrams into the exports.
-order: 36
+order: 37
 ---
 
 ## What it can do (diagrams, flowcharts, mermaid, charts, formulas, LaTeX)

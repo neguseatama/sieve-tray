@@ -2,7 +2,7 @@
 title: Masking History
 page: sanitize_history
 summary: Reads the record of every masking run again.
-order: 30
+order: 31
 ---
 
 ## What it can do

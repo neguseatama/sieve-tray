@@ -40,6 +40,8 @@ from pathlib import Path
 
 import pytest
 
+import sieve_tray
+
 import sieve_notes
 import sieve_tray_export_epub as epub_model
 import sieve_tray_export_html as export_html_model
@@ -664,7 +666,7 @@ def test_hc_t12_wheel_smoke(tmp_path):
     assert out["exts"] == ["png", "jpg", "jpeg", "gif"]
     # the installed wheel's own Requires-Dist carries the new floor
     assert out["requires"] == ["sieve-notes>=0.45.0"]
-    assert out["version"] == "2.52.0"
+    assert out["version"] == sieve_tray.__version__
 
 
 # ---------------------------------------------------------------------------

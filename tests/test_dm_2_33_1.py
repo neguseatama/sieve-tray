@@ -234,11 +234,12 @@ def test_dm_t12_wheel_bundles_every_language_subdirectory(dm_wheel_path):
                 and n.endswith(".md"))
     en = sorted(n for n in names if n.startswith("manual/en/")
                 and n.endswith(".md"))
-    assert len(ja) == 36
+    # 2.53.0: the Session & Memory chapter joins (37 chapters)
+    assert len(ja) == 37
     assert "manual/ja/introduction.md" in ja
     # every language subdirectory rides the same pattern, no
     # per-language list; the English chapters number 33 since 2.39.0
-    assert len(en) == 36
+    assert len(en) == 37
     assert "manual/en/introduction.md" in en
 
 
@@ -286,7 +287,7 @@ def test_dm_t13_installed_wheel_answers_self_check_ok(dm_wheel_path,
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
     assert out["en_language"] == "en"
-    assert out["en_count"] == 36
+    assert out["en_count"] == 37
     assert out["missing"] == []
     # the installed console script answers the same check (the
     # sieve-tray entry point rides main's dispatch lane)

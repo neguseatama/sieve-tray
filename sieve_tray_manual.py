@@ -46,7 +46,10 @@ PAGE_KEYS = (
     "clean", "normalize", "pdf", "ocr", "editor", "notes",
     "explore_notes", "pack",
     "reply_check", "export_site", "slides", "attachments", "scratch",
-    "manifest", "draw", "probe", "history", "sanitize_history",
+    "manifest", "draw", "probe",
+    # 2.53.0: the Session & Memory page rides between the records
+    # group's last page and the history group
+    "memory", "history", "sanitize_history",
     "manual", "help",
 )
 

@@ -647,6 +647,228 @@ STRINGS: Dict[str, Dict[str, str]] = {
                            "verifiable draws.",
         "grp_history_tab": "View History",
         "grp_history_tip": "Pages that review the records of past runs.",
+        # 2.53.0 (the Session & Memory page): the seventh group and its
+        # page.  The engine's words (review, category, drift, status,
+        # error) are named at run time through the memory_* keys below -
+        # the completeness test reads the engine's own vocabularies and
+        # fails on a missing name, an empty name or a name that is the
+        # word itself.
+        "grp_memory_tab": "AI Memory",
+        "grp_memory_tip": "Pages that look at the memory the AI clients "
+                          "leave behind.",
+        "memory_tab": "Session & Memory",
+        "memory_tip": "Looks over, confirms and hands on the decisions "
+                      "the AI clients recorded.",
+        "memory_desc": "Reads the memory the AI clients wrote through "
+                       "MCP and works on it as the person: look over the "
+                       "decisions, confirm them, hand a session on, audit "
+                       "the notes, back the file up.",
+        "memory_db_missing_title": "The memory file is not here yet.",
+        "memory_db_missing_body": "Nothing is created by opening this "
+                                  "page. The AI clients write the memory "
+                                  "first, through MCP with --memory-db; "
+                                  "once the file exists, this page shows "
+                                  "the decisions, the checkpoints, the "
+                                  "handoff text, the drift audit and the "
+                                  "backup.",
+        "memory_db_missing_place": "The place this page looks at: {path}",
+        "memory_list_tab": "List",
+        "memory_entity_all": "All projects",
+        "memory_review_all": "All review states",
+        "memory_category_all": "All categories",
+        "memory_search_placeholder": "Search in summary and reason",
+        "memory_superseded_cb": "Show superseded too",
+        "memory_refresh": "Refresh",
+        "memory_decisions_caption": "Decisions ({n} per page)",
+        "memory_col_id": "id",
+        "memory_col_entity": "Project",
+        "memory_col_category": "Category",
+        "memory_col_summary": "Summary",
+        "memory_col_review": "Review",
+        "memory_col_drift": "Drift",
+        "memory_col_source": "Written by",
+        "memory_page_prev": "Previous",
+        "memory_page_next": "Next",
+        "memory_page_status": "{shown} of {total}",
+        "memory_confirm_selected": "Confirm",
+        "memory_confirm_all": "Confirm all proposed in this filter",
+        "memory_delete_selected": "Delete",
+        "memory_confirm_dialog_title": "Confirm the decisions",
+        "memory_confirm_dialog_text": "Set the selected {n} decisions "
+                                      "to confirmed?",
+        "memory_confirm_all_dialog_title": "Confirm all proposed",
+        "memory_confirm_all_dialog_text": "Set every proposed decision "
+                                          "of {entity} to confirmed?",
+        "memory_delete_dialog_title": "Delete the decisions",
+        "memory_delete_dialog_text": "Delete the selected {n} decisions? "
+                                     "The checkpoints keep, the links "
+                                     "go.",
+        "memory_checkpoint_confirm": "Confirm",
+        "memory_checkpoint_close": "Close",
+        "memory_checkpoint_open": "Open",
+        "memory_checkpoint_delete": "Delete",
+        "memory_checkpoints_caption": "Checkpoints",
+        "memory_cp_col_id": "id",
+        "memory_cp_col_entity": "Project",
+        "memory_cp_col_label": "Session",
+        "memory_cp_col_status": "Status",
+        "memory_cp_col_review": "Review",
+        "memory_cp_col_state": "Reached",
+        "memory_cp_col_next": "Next",
+        "memory_detail_title": "Decision #{id}",
+        "memory_detail_id": "id",
+        "memory_detail_supersedes": "Supersedes",
+        "memory_detail_superseded_by": "Superseded by",
+        "memory_detail_reason": "Reason",
+        "memory_detail_chain": "Supersession chain",
+        "memory_detail_checkpoints": "Included checkpoints",
+        "memory_detail_note": "Linked note",
+        "memory_detail_drift": "Drift",
+        "memory_detail_source": "Written by",
+        "memory_detail_created": "Recorded at",
+        "memory_detail_review": "Review",
+        "memory_detail_entity": "Project",
+        "memory_detail_category": "Category",
+        "memory_detail_summary": "Summary",
+        "memory_detail_close": "Close",
+        "memory_handoff_tab": "Handoff",
+        "memory_handoff_desc": "Shapes the open checkpoint and its "
+                               "decisions into the paste-ready text the "
+                               "engine writes, for the next session.",
+        "memory_handoff_entity": "Project",
+        "memory_handoff_session": "Session label (optional)",
+        "memory_handoff_session_latest": "(the newest open)",
+        "memory_handoff_show": "Show",
+        "memory_handoff_copy": "Copy",
+        "memory_handoff_save": "Save",
+        "memory_handoff_save_tip": "Saves as a new .md; an existing "
+                                   "file is never overwritten.",
+        "memory_handoff_empty": "No open checkpoint for this project.",
+        "memory_handoff_copied": "Copied to the clipboard.",
+        "memory_handoff_saved": "Saved to {path}.",
+        "memory_handoff_exists": "That file already exists; nothing was "
+                                 "written.",
+        "memory_handoff_save_title": "Where the handoff text goes",
+        "memory_audit_tab": "Drift audit",
+        "memory_audit_desc": "Compares the notes the records point at "
+                             "with the folder you pick, through the "
+                             "engine's own audit.",
+        "memory_audit_root": "Notes folder",
+        "memory_audit_pick": "Pick...",
+        "memory_audit_run": "Audit",
+        "memory_audit_counts_caption": "The five states",
+        "memory_audit_col_state": "State",
+        "memory_audit_col_count": "Count",
+        "memory_audit_records_caption": "The records other than unlinked",
+        "memory_audit_col_kind": "Kind",
+        "memory_audit_col_id": "id",
+        "memory_audit_col_entity": "Project",
+        "memory_audit_col_drift": "Drift",
+        "memory_admin_tab": "Manage",
+        "memory_admin_db": "Memory file",
+        "memory_admin_db_pick": "Pick...",
+        "memory_admin_db_note": "Empty = the engine's own default "
+                                "(~/.sieve-tray/memory.db). The pick is "
+                                "remembered.",
+        "memory_admin_refresh": "Refresh",
+        "memory_stats_title": "Counts",
+        "memory_stats_col_word": "What",
+        "memory_stats_col_count": "Count",
+        "memory_stats_decisions_total": "Decisions (total)",
+        "memory_stats_checkpoints_total": "Checkpoints (total)",
+        "memory_stats_entities": "Projects",
+        "memory_check_title": "Check",
+        "memory_check_run": "Check",
+        "memory_check_col_integrity": "Integrity",
+        "memory_check_col_version": "Schema",
+        "memory_check_col_decisions": "Decisions",
+        "memory_check_col_checkpoints": "Checkpoints",
+        "memory_backup_run": "Back up",
+        "memory_backup_tip": "Copies the file into one new file you "
+                             "pick; the source is only read.",
+        "memory_backup_done": "Backed up (integrity {integrity}; "
+                              "decisions {d}, checkpoints {c}).",
+        "memory_backup_title": "Where the backup goes",
+        "memory_export_run": "Export Markdown",
+        "memory_export_proposed_cb": "Include proposed",
+        "memory_export_tip": "Writes into one new folder you pick; a "
+                             "folder with content is refused.",
+        "memory_export_done": "Exported {d} decisions and {c} "
+                              "checkpoints into {n} files.",
+        "memory_export_title": "Where the Markdown goes",
+        "memory_done_confirm": "Confirmed {n} decisions.",
+        "memory_done_confirm_all": "Confirmed every proposed decision of "
+                                   "{entity}.",
+        "memory_done_delete": "Deleted {n} decisions.",
+        "memory_done_cp_confirm": "Confirmed checkpoint #{id}.",
+        "memory_done_cp_status": "Checkpoint #{id} is now {status}.",
+        "memory_done_cp_delete": "Deleted checkpoint #{id}.",
+        # 2.53.0: the engine's own words, named at run time (the keys
+        # spell the word; the values name it in this language).  The
+        # completeness test walks the engine's ERROR_WORDS,
+        # REVIEW_STATES, DECISION_CATEGORIES, DRIFT_STATES and
+        # CHECKPOINT_STATUSES and fails on a missing or empty name or
+        # on a name that is the word itself.
+        "memory_error_invalid_category": "The category is not one of "
+                                         "the engine's five words.",
+        "memory_error_invalid_review": "The review state is not one of "
+                                       "the engine's two words.",
+        "memory_error_invalid_status": "The checkpoint status is not "
+                                       "open or closed.",
+        "memory_error_invalid_entity": "The project name does not "
+                                       "follow the engine's name rule.",
+        "memory_error_invalid_actor": "The actor is neither the person "
+                                      "nor the AI client.",
+        "memory_error_empty_text": "A required text is empty.",
+        "memory_error_too_long": "A text is longer than the engine's "
+                                 "limit.",
+        "memory_error_path_not_allowed": "That place is not allowed "
+                                         "(the memory file itself or "
+                                         "its folder, for example).",
+        "memory_error_target_not_found": "The target record is not in "
+                                         "the memory file.",
+        "memory_error_receipt_not_found": "The receipt the record "
+                                          "points at is not there.",
+        "memory_error_invalid_digest": "The digest does not follow the "
+                                       "engine's digest shape.",
+        "memory_error_supersede_conflict": "That record is already "
+                                           "replaced by another one.",
+        "memory_error_human_only": "Only the person may do this; the AI "
+                                   "client may not.",
+        "memory_error_db_inside_root": "The memory file must not sit "
+                                       "inside the notes folder.",
+        "memory_error_db_unusable": "The memory file cannot be read as "
+                                    "a database.",
+        "memory_error_db_version_unsupported": "The memory file's "
+                                               "schema is newer than "
+                                               "this engine reads.",
+        "memory_error_not_found": "The record the screen asked for is "
+                                  "not there.",
+        "memory_error_out_exists": "The destination already exists, so "
+                                   "nothing was written.",
+        "memory_error_invalid_dump": "The dump file does not follow the "
+                                     "engine's dump shape.",
+        "memory_error_dump_version_unsupported": "The dump file's "
+                                                 "version is newer than "
+                                                 "this engine reads.",
+        "memory_error_entity_exists": "That project name already holds "
+                                      "records.",
+        "memory_error_confirm_mismatch": "The confirmation does not name "
+                                         "the project being removed.",
+        "memory_review_proposed": "Proposed",
+        "memory_review_confirmed": "Confirmed",
+        "memory_category_goal": "Goal",
+        "memory_category_context": "Context",
+        "memory_category_implementation": "Implementation",
+        "memory_category_caveat": "Caveat",
+        "memory_category_learning": "Learning",
+        "memory_drift_fresh": "Fresh",
+        "memory_drift_modified": "Modified",
+        "memory_drift_missing": "Missing",
+        "memory_drift_unlinked": "Unlinked",
+        "memory_drift_unverified": "Unverified",
+        "memory_status_open": "Open",
+        "memory_status_closed": "Closed",
         "gate_tip": "Tidies a folder's contents into a form that is "
                     "ready to hand to someone else.",
         "crowd_tip": "Replaces the information that can identify a person "
@@ -3829,6 +4051,226 @@ STRINGS: Dict[str, Dict[str, str]] = {
                            "画面のまとまりです。",
         "grp_history_tab": "履歴を見る",
         "grp_history_tip": "過去の処理の記録を見直す画面のまとまりです。",
+        # 2.53.0 (the Session & Memory page): the seventh group and its
+        # page.  The engine's words (review, category, drift, status,
+        # error) are named at run time through the memory_* keys below -
+        # the completeness test reads the engine's own vocabularies and
+        # fails on a missing name, an empty name or a name that is the
+        # word itself.
+        "grp_memory_tab": "AI の記憶",
+        "grp_memory_tip": "AI のクライアントが残した記憶を見る画面の"
+                          "まとまりです。",
+        "memory_tab": "セッションと記憶",
+        "memory_tip": "AI が記録した判断を見渡し、確認し、次のセッションへ"
+                      "引き継ぎます。",
+        "memory_desc": "AI のクライアントが MCP で書き込んだ記憶を読み、"
+                       "人の操作として扱います。判断を見渡して確認し、"
+                       "セッションを引き継ぎ、ノートの変更を点検し、"
+                       "バックアップを取ります。",
+        "memory_db_missing_title": "記憶のファイルがまだありません。",
+        "memory_db_missing_body": "このページを開いただけでは、ファイルも"
+                                  "フォルダも作りません。先に AI の"
+                                  "クライアントが、MCP の --memory-db で"
+                                  "書き込みます。ファイルができれば、この"
+                                  "ページに判断・到達点・引き継ぎの文・"
+                                  "変更検知・バックアップが現れます。",
+        "memory_db_missing_place": "このページが見る場所: {path}",
+        "memory_list_tab": "一覧",
+        "memory_entity_all": "すべてのプロジェクト",
+        "memory_review_all": "すべての確認の状態",
+        "memory_category_all": "すべてのカテゴリ",
+        "memory_search_placeholder": "要約と理由を検索",
+        "memory_superseded_cb": "置き換え済みも見る",
+        "memory_refresh": "更新",
+        "memory_decisions_caption": "判断（{n} 件ずつ）",
+        "memory_col_id": "id",
+        "memory_col_entity": "プロジェクト",
+        "memory_col_category": "カテゴリ",
+        "memory_col_summary": "要約",
+        "memory_col_review": "確認の状態",
+        "memory_col_drift": "変更検知",
+        "memory_col_source": "書き込んだクライアント",
+        "memory_page_prev": "前へ",
+        "memory_page_next": "次へ",
+        "memory_page_status": "{total} 件中 {shown} 件",
+        "memory_confirm_selected": "確認する",
+        "memory_confirm_all": "この絞り込みの提案中をすべて確認",
+        "memory_delete_selected": "削除",
+        "memory_confirm_dialog_title": "判断を確認する",
+        "memory_confirm_dialog_text": "選んだ {n} 件の判断を確認済みに"
+                                      "しますか？",
+        "memory_confirm_all_dialog_title": "提案中をすべて確認する",
+        "memory_confirm_all_dialog_text": "{entity} の提案中の判断を"
+                                          "すべて確認済みにしますか？",
+        "memory_delete_dialog_title": "判断を削除する",
+        "memory_delete_dialog_text": "選んだ {n} 件の判断を削除しますか？"
+                                     "チェックポイントは残り、結びつきは"
+                                     "外れます。",
+        "memory_checkpoint_confirm": "確認",
+        "memory_checkpoint_close": "閉じる",
+        "memory_checkpoint_open": "開く",
+        "memory_checkpoint_delete": "削除",
+        "memory_checkpoints_caption": "チェックポイント",
+        "memory_cp_col_id": "id",
+        "memory_cp_col_entity": "プロジェクト",
+        "memory_cp_col_label": "セッション",
+        "memory_cp_col_status": "状態",
+        "memory_cp_col_review": "確認",
+        "memory_cp_col_state": "現在地",
+        "memory_cp_col_next": "次",
+        "memory_detail_title": "判断 #{id}",
+        "memory_detail_id": "id",
+        "memory_detail_supersedes": "置き換えた判断",
+        "memory_detail_superseded_by": "置き換えられた判断",
+        "memory_detail_reason": "理由",
+        "memory_detail_chain": "置き換えの連なり",
+        "memory_detail_checkpoints": "含むチェックポイント",
+        "memory_detail_note": "紐づけたノート",
+        "memory_detail_drift": "変更検知",
+        "memory_detail_source": "書き込んだクライアント",
+        "memory_detail_created": "記録した時刻",
+        "memory_detail_review": "確認の状態",
+        "memory_detail_entity": "プロジェクト",
+        "memory_detail_category": "カテゴリ",
+        "memory_detail_summary": "要約",
+        "memory_detail_close": "閉じる",
+        "memory_handoff_tab": "引き継ぎ",
+        "memory_handoff_desc": "開いたままの到達点とその判断を、エンジンが"
+                               "書く持ち運べる文の形にして、次のセッションへ"
+                               "渡せます。",
+        "memory_handoff_entity": "プロジェクト",
+        "memory_handoff_session": "セッション名（任意）",
+        "memory_handoff_session_latest": "（最新のオープン）",
+        "memory_handoff_show": "表示",
+        "memory_handoff_copy": "コピー",
+        "memory_handoff_save": "保存",
+        "memory_handoff_save_tip": "新しい .md に保存します。既存の"
+                                   "ファイルは上書きしません。",
+        "memory_handoff_empty": "このプロジェクトの、開いたままの到達点は"
+                                "ありません。",
+        "memory_handoff_copied": "クリップボードにコピーしました。",
+        "memory_handoff_saved": "{path} に保存しました。",
+        "memory_handoff_exists": "同名のファイルがあるため保存しません"
+                                 "でした。",
+        "memory_handoff_save_title": "引き継ぎの文の保存先",
+        "memory_audit_tab": "点検",
+        "memory_audit_desc": "記録が指すノートと、選んだフォルダを、"
+                             "エンジンの点検で比べます。",
+        "memory_audit_root": "ノートのフォルダ",
+        "memory_audit_pick": "選ぶ...",
+        "memory_audit_run": "点検する",
+        "memory_audit_counts_caption": "5 つの状態の件数",
+        "memory_audit_col_state": "状態",
+        "memory_audit_col_count": "件数",
+        "memory_audit_records_caption": "unlinked 以外の記録",
+        "memory_audit_col_kind": "種類",
+        "memory_audit_col_id": "id",
+        "memory_audit_col_entity": "プロジェクト",
+        "memory_audit_col_drift": "変更検知",
+        "memory_admin_tab": "管理",
+        "memory_admin_db": "記憶のファイル",
+        "memory_admin_db_pick": "選ぶ...",
+        "memory_admin_db_note": "空なら既定の場所（~/.sieve-tray/"
+                                "memory.db）。選ぶと覚えます。",
+        "memory_admin_refresh": "更新",
+        "memory_stats_title": "集計",
+        "memory_stats_col_word": "項目",
+        "memory_stats_col_count": "件数",
+        "memory_stats_decisions_total": "判断（合計）",
+        "memory_stats_checkpoints_total": "チェックポイント（合計）",
+        "memory_stats_entities": "プロジェクト数",
+        "memory_check_title": "点検",
+        "memory_check_run": "点検する",
+        "memory_check_col_integrity": "整合性",
+        "memory_check_col_version": "形式",
+        "memory_check_col_decisions": "判断",
+        "memory_check_col_checkpoints": "チェックポイント",
+        "memory_backup_run": "バックアップ",
+        "memory_backup_tip": "選んだ新しいファイルに複写します。元の"
+                             "ファイルは読むだけです。",
+        "memory_backup_done": "保存しました（整合性 {integrity}、判断 {d} "
+                              "件、チェックポイント {c} 件）。",
+        "memory_backup_title": "バックアップの保存先",
+        "memory_export_run": "Markdown に書き出す",
+        "memory_export_proposed_cb": "提案中も含める",
+        "memory_export_tip": "選んだ新しいフォルダに書き出します。中身の"
+                             "ある既存フォルダは拒まれます。",
+        "memory_export_done": "判断 {d} 件・チェックポイント {c} 件を {n} "
+                              "個のファイルに書き出しました。",
+        "memory_export_title": "Markdown の書き出し先",
+        "memory_done_confirm": "{n} 件の判断を確認済みにしました。",
+        "memory_done_confirm_all": "{entity} の提案中の判断をすべて"
+                                   "確認済みにしました。",
+        "memory_done_delete": "{n} 件の判断を削除しました。",
+        "memory_done_cp_confirm": "チェックポイント #{id} を確認済みに"
+                                  "しました。",
+        "memory_done_cp_status": "チェックポイント #{id} を {status} に"
+                                 "しました。",
+        "memory_done_cp_delete": "チェックポイント #{id} を削除しました。",
+        # 2.53.0: the engine's own words, named at run time (the keys
+        # spell the word; the values name it in this language).  The
+        # completeness test walks the engine's ERROR_WORDS,
+        # REVIEW_STATES, DECISION_CATEGORIES, DRIFT_STATES and
+        # CHECKPOINT_STATUSES and fails on a missing or empty name or
+        # on a name that is the word itself.
+        "memory_error_invalid_category": "カテゴリが、エンジンの 5 語の"
+                                         "どれでもありません。",
+        "memory_error_invalid_review": "確認の状態が、エンジンの 2 語の"
+                                       "どれでもありません。",
+        "memory_error_invalid_status": "チェックポイントの状態が open でも"
+                                       " closed でもありません。",
+        "memory_error_invalid_entity": "プロジェクト名が、エンジンの名前の"
+                                       "規則に従っていません。",
+        "memory_error_invalid_actor": "操作の主体が、人でも AI の"
+                                      "クライアントでもありません。",
+        "memory_error_empty_text": "必須の文が空です。",
+        "memory_error_too_long": "文が、エンジンの上限より長いです。",
+        "memory_error_path_not_allowed": "その場所は指定できません"
+                                         "（記憶のファイル自身やその隣"
+                                         "など）。",
+        "memory_error_target_not_found": "対象の記録が、記憶の中に"
+                                         "ありません。",
+        "memory_error_receipt_not_found": "記録が指すレシートが"
+                                          "ありません。",
+        "memory_error_invalid_digest": "ダイジェストの形が、エンジンの"
+                                       "規則に従っていません。",
+        "memory_error_supersede_conflict": "その記録は、すでに別の記録に"
+                                           "置き換えられています。",
+        "memory_error_human_only": "この操作は人だけが行えます。AI の"
+                                   "クライアントは行えません。",
+        "memory_error_db_inside_root": "記憶のファイルは、ノートの"
+                                       "フォルダの中に置けません。",
+        "memory_error_db_unusable": "記憶のファイルを、データベースとして"
+                                    "読めません。",
+        "memory_error_db_version_unsupported": "記憶のファイルの形式が、"
+                                               "このエンジンが読めるものより"
+                                               "新しいです。",
+        "memory_error_not_found": "画面が求めた記録がありません。",
+        "memory_error_out_exists": "保存先がすでにあるため、何も"
+                                   "書きませんでした。",
+        "memory_error_invalid_dump": "ダンプファイルの形が、エンジンの"
+                                     "規則に従っていません。",
+        "memory_error_dump_version_unsupported": "ダンプファイルの形式が、"
+                                                 "このエンジンが読めるものより"
+                                                 "新しいです。",
+        "memory_error_entity_exists": "そのプロジェクト名には、すでに"
+                                      "記録があります。",
+        "memory_error_confirm_mismatch": "確認のための名前が、消す相手の"
+                                         "プロジェクト名と一致しません。",
+        "memory_review_proposed": "提案中",
+        "memory_review_confirmed": "確認済み",
+        "memory_category_goal": "目的",
+        "memory_category_context": "文脈",
+        "memory_category_implementation": "実装",
+        "memory_category_caveat": "注意",
+        "memory_category_learning": "学び",
+        "memory_drift_fresh": "そのまま",
+        "memory_drift_modified": "書き換え済み",
+        "memory_drift_missing": "見つからない",
+        "memory_drift_unlinked": "結びつきなし",
+        "memory_drift_unverified": "未確認",
+        "memory_status_open": "開いたまま",
+        "memory_status_closed": "閉じた",
         "gate_tip": "フォルダの中身を、人に渡してよい形に整えて書き出します。",
         "crowd_tip": "表の中の、個人を特定できる情報を、置き換えて"
                      "分からなくします。",

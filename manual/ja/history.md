@@ -2,7 +2,7 @@
 title: 履歴
 page: history
 summary: 走らせた観察の記録を、ローカルのデータベースから読み直す。
-order: 29
+order: 30
 ---
 
 ## 何ができるか

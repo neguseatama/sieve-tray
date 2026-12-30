@@ -415,9 +415,9 @@ def test_np_t13_the_purpose_cards_and_the_chapters():
         chapters = {c["chapter_id"]: c for c in
                     manual.load_chapters(directory)}
         assert chapters["explore_notes"]["page"] == "explore_notes"
-        assert chapters["explore_notes"]["order"] == 35
+        assert chapters["explore_notes"]["order"] == 36
         assert chapters["properties"]["page"] in ("", None)
-        assert chapters["properties"]["order"] == 34
+        assert chapters["properties"]["order"] == 35
 
 
 def test_np_t14_the_screen_words_are_complete_and_pinned():
@@ -815,7 +815,7 @@ import sieve_tray
 import sieve_tray_properties as props
 import sieve_notes
 
-assert sieve_tray.__version__ == "2.52.0"
+assert sieve_tray.__version__ == "2.53.0"
 assert sieve_notes.NOTES_VERSION == 1
 
 n1 = "\n".join([
@@ -882,7 +882,7 @@ def test_np_t25_the_installed_wheel_answers_the_design_values(
     # the wheel rides --no-deps, so the engine floor installs beside it
     proc = subprocess.run(
         [str(py), "-m", "pip", "install", "--no-cache-dir",
-         "sieve-notes==0.27.0"],
+         "sieve-notes==0.27.0", "sieve-recall==0.3.0"],
         capture_output=True, encoding="utf-8", env=env, cwd=str(tmp_path))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     proc = subprocess.run(
@@ -890,7 +890,7 @@ def test_np_t25_the_installed_wheel_answers_the_design_values(
         capture_output=True, encoding="utf-8", env=env, cwd=str(tmp_path))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
-    assert out["version"] == "2.52.0"
+    assert out["version"] == sieve_tray.__version__
     assert out["keys"] == ["title", "tags", "draft", "priority", "due",
                            "aliases", "meta", "note"]
     assert out["types"] == ["string", "list", "boolean", "number",

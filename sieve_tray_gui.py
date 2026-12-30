@@ -145,6 +145,14 @@ import sieve_tray_canvases as canvases_model
 # the arguments to the engine's calendar_month and reshapes the return
 # - the grid, the counts and the saved bytes are the engine's own.
 import sieve_tray_calendar as calendar_model
+# 2.53.0 (the Session & Memory page): the pure layer that turns the
+# sieve-recall returns into the decision rows, the detail pairs, the
+# audit counts and the stats rows, and resolves the memory file's
+# place.  The engine (sieve-recall) is imported here too - every
+# engine call rides the page's own existence check first, so opening
+# the page never creates the file or its folder.
+import sieve_tray_memory as memory_model
+import sieve_recall
 # v2.15.0 (the math render and the table of contents): the two
 # checkboxes' engine arguments, the math count rows and the browser
 # check folder.  The reason words ride the engine's own constant.
@@ -502,6 +510,18 @@ PAGE_DEFS = (
      "tip_key": "probe_tip",
      "folder_input": False,
      "file_exts": frozenset({".json"}), "file_delivers": False},
+    # 2.53.0 (the Session & Memory page): the seventh group and its one
+    # page - the person's screen over the memory database the AI
+    # clients write through MCP.  The page has no input lane of its own
+    # (the draw / history / manual shape: the page never joins the
+    # drop candidates); the reads and the person's operations ride the
+    # engine's own public functions with actor="human", and the page
+    # asks for the file's existence before any engine call, so opening
+    # it never creates the file or its folder.
+    {"kind": "head", "key": "grp_memory", "name_key": "grp_memory_tab",
+     "tip_key": "grp_memory_tip"},
+    {"kind": "page", "key": "memory", "icon": "memory", "name_key": "memory_tab",
+     "tip_key": "memory_tip"},
     {"kind": "head", "key": "grp_history", "name_key": "grp_history_tab",
      "tip_key": "grp_history_tip"},
     {"kind": "page", "key": "history", "icon": "history", "name_key": "history_tab",
@@ -11545,6 +11565,921 @@ class ProbePage(QScrollArea):
         if running:
             self._probe_thread.quit()
             self._probe_thread.wait(5000)
+
+
+class MemoryPage(QScrollArea):
+    """The 2.53.0 Session & Memory page: the person's one screen over
+    the memory database the AI clients write through MCP.  Four tabs
+    (the list, the handoff, the drift audit, the manage panel); every
+    value is a verbatim piece of a sieve-recall public return, and
+    every human operation calls the engine with ``actor="human"``
+    (the person-only operations are the engine's own rule).
+
+    The one guard: the engine's connect creates a missing database
+    file (and its parent folder), and the request pins the page to
+    open without creating either.  Every entry into the engine rides
+    ``_require_db()`` - the file's existence is asked first, an absent
+    file shows the guidance pane (what the page can do once the AI
+    clients wrote the memory, and where it looks) and no engine call
+    happens.  The same check answers the ``showEvent`` - the page
+    flips to the guidance while the file is away and back to the tabs
+    when it is there.
+
+    The record bodies (a summary, a reason) stay inside this page's
+    own widgets: no log, no history row, no exception message carries
+    them.  The engine's error words are named through the
+    ``memory_error_<word>`` keys; an unknown word (a future engine's)
+    falls back to the word itself - the closed words ride the engine's
+    module, Tray carries no copy."""
+
+    MEMORY_PAGE_SIZE = 50  # the engine's own list_decisions default
+
+    def __init__(self, lang: str, storage, parent=None):
+        super().__init__(parent)
+        self.lang = lang
+        self.storage = storage
+        self._ = lambda key, **kw: tr(lang, key, **kw)
+        self._offset = 0
+        self._total = 0
+        self._entities_loaded = False
+        self.setFrameShape(QScrollArea.Shape.NoFrame)
+        self.setWidgetResizable(True)
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
+
+        self._stack = QStackedWidget(self)
+        self._stack.addWidget(self._build_guidance())
+        self._stack.addWidget(self._build_work())
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(self._stack)
+        self.setWidget(self._stack)
+        self._apply_presence()
+
+    # ------------------------------------------------------------------
+    # the file's presence: the one guard before every engine call
+    # ------------------------------------------------------------------
+
+    def _db_path(self):
+        return memory_model.memory_db_path(self.storage)
+
+    def _memory_ready(self):
+        return memory_model.memory_db_ready(self._db_path())
+
+    def _require_db(self):
+        """The engine entry's gate: ``True`` (and the page on the work
+        pane) when the file exists, ``False`` after flipping to the
+        guidance when it does not.  No engine call happens on
+        ``False`` - the engine's own connect would create the file."""
+        if self._memory_ready():
+            return True
+        self._apply_presence()
+        return False
+
+    def _apply_presence(self):
+        """Flip the stack to the guidance or the work pane, and carry
+        the place text under the guidance's title.  Pure reads only -
+        the existence check never creates anything."""
+        place = self._db_path()
+        self._guidance_place.setText(
+            self._("memory_db_missing_place", path=str(place)))
+        self._stack.setCurrentIndex(0 if not self._memory_ready() else 1)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._apply_presence()
+        if self._memory_ready():
+            self.refresh_entities()
+            if self._entity_combo.count() > 0 and not self._entities_loaded:
+                self._entities_loaded = True
+                self.refresh_decisions()
+                self.refresh_checkpoints()
+                self.refresh_stats()
+
+    # ------------------------------------------------------------------
+    # the guidance pane (the file is not there yet)
+    # ------------------------------------------------------------------
+
+    def _build_guidance(self):
+        pane = QWidget()
+        layout = QVBoxLayout(pane)
+        self._guidance_title = QLabel(self._("memory_db_missing_title"))
+        self._guidance_title.setWordWrap(True)
+        font = self._guidance_title.font()
+        font.setBold(True)
+        self._guidance_title.setFont(font)
+        self._guidance_body = QLabel(self._("memory_db_missing_body"))
+        self._guidance_body.setWordWrap(True)
+        self._guidance_place = QLabel("")
+        self._guidance_place.setWordWrap(True)
+        layout.addWidget(self._guidance_title)
+        layout.addWidget(self._guidance_body)
+        layout.addWidget(self._guidance_place)
+        layout.addStretch(1)
+        return pane
+
+    # ------------------------------------------------------------------
+    # the work pane: the four tabs
+    # ------------------------------------------------------------------
+
+    def _build_work(self):
+        self.tabs = QTabWidget()
+        self.tabs.addTab(self._build_list_tab(), self._("memory_list_tab"))
+        self.tabs.addTab(self._build_handoff_tab(),
+                         self._("memory_handoff_tab"))
+        self.tabs.addTab(self._build_audit_tab(), self._("memory_audit_tab"))
+        self.tabs.addTab(self._build_admin_tab(), self._("memory_admin_tab"))
+        pane = QWidget()
+        layout = QVBoxLayout(pane)
+        layout.addWidget(self.tabs)
+        return pane
+
+    def _make_table(self, headers):
+        table = QTableWidget(0, len(headers))
+        table.setHorizontalHeaderLabels(headers)
+        table.horizontalHeader().setSectionResizeMode(
+            QHeaderView.ResizeToContents)
+        table.setEditTriggers(QTableWidget.NoEditTriggers)
+        table.setSelectionBehavior(QTableWidget.SelectRows)
+        return table
+
+    def _error_name(self, word):
+        """The engine word's own guide sentence; an unknown word (a
+        future engine's new one) falls back to the word itself."""
+        key = f"memory_error_{word}"
+        name = self._(key)
+        return word if name == key else name
+
+    def _show_error(self, word):
+        self._status.setText(self._error_name(word))
+
+    def _show_done(self, text):
+        self._status.setText(text)
+
+    # ------------------------------------------------------------------
+    # the list tab
+    # ------------------------------------------------------------------
+
+    def _build_list_tab(self):
+        pane = QWidget()
+        layout = QVBoxLayout(pane)
+
+        self._status = QLabel("")
+        self._status.setWordWrap(True)
+
+        # -- the filter row: the entity box, the review box, the
+        # category box, the query field, the superseded check
+        filters = QGridLayout()
+        self._entity_combo = QComboBox()
+        self._entity_combo.addItem(self._("memory_entity_all"), userData="")
+        self._entity_combo.setToolTip(self._("memory_col_entity"))
+        self._review_combo = QComboBox()
+        self._review_combo.addItem(self._("memory_review_all"), userData="")
+        for word in sieve_recall.REVIEW_STATES:
+            self._review_combo.addItem(
+                self._(f"memory_review_{word}"), userData=word)
+        self._category_combo = QComboBox()
+        self._category_combo.addItem(self._("memory_category_all"),
+                                     userData="")
+        for name in sieve_recall.DECISION_CATEGORIES:
+            self._category_combo.addItem(
+                self._(f"memory_category_{name}"), userData=name)
+        self._search_edit = QLineEdit()
+        self._search_edit.setPlaceholderText(
+            self._("memory_search_placeholder"))
+        self._superseded_cb = QCheckBox(self._("memory_superseded_cb"))
+        self._refresh_btn = QPushButton(self._("memory_refresh"))
+        self._refresh_btn.clicked.connect(self.refresh_all)
+        filters.addWidget(QLabel(self._("memory_col_entity")), 0, 0)
+        filters.addWidget(self._entity_combo, 0, 1)
+        filters.addWidget(QLabel(self._("memory_col_review")), 0, 2)
+        filters.addWidget(self._review_combo, 0, 3)
+        filters.addWidget(QLabel(self._("memory_col_category")), 1, 0)
+        filters.addWidget(self._category_combo, 1, 1)
+        filters.addWidget(self._search_edit, 1, 2)
+        filters.addWidget(self._superseded_cb, 1, 3)
+        filters.addWidget(self._refresh_btn, 0, 4)
+        layout.addLayout(filters)
+
+        # -- the decisions table: the request's seven columns, the
+        # engine's own order (the descending id)
+        self._decision_table = self._make_table([
+            self._("memory_col_id"), self._("memory_col_entity"),
+            self._("memory_col_category"), self._("memory_col_summary"),
+            self._("memory_col_review"), self._("memory_col_drift"),
+            self._("memory_col_source")])
+        self._decision_table.setSelectionMode(
+            QAbstractItemView.SelectionMode.ExtendedSelection)
+        self._decision_table.itemSelectionChanged.connect(
+            self._fill_detail)
+        layout.addWidget(self._decision_table, stretch=2)
+
+        # -- the paging row: 50 per page is the engine's own default
+        page_row = QHBoxLayout()
+        self._page_prev_btn = QPushButton(self._("memory_page_prev"))
+        self._page_prev_btn.clicked.connect(self._page_prev)
+        self._page_next_btn = QPushButton(self._("memory_page_next"))
+        self._page_next_btn.clicked.connect(self._page_next)
+        self._page_label = QLabel("")
+        page_row.addWidget(self._page_prev_btn)
+        page_row.addWidget(self._page_next_btn)
+        page_row.addWidget(self._page_label, stretch=1)
+        layout.addLayout(page_row)
+
+        # -- the person's operations: the confirm, the confirm-all
+        # (an entity filter only) and the delete
+        action_row = QHBoxLayout()
+        self._confirm_btn = QPushButton(self._("memory_confirm_selected"))
+        self._confirm_btn.clicked.connect(self.confirm_selected)
+        self._confirm_all_btn = QPushButton(self._("memory_confirm_all"))
+        self._confirm_all_btn.clicked.connect(self.confirm_all_proposed)
+        self._delete_btn = QPushButton(self._("memory_delete_selected"))
+        self._delete_btn.clicked.connect(self.delete_selected)
+        action_row.addWidget(self._confirm_btn)
+        action_row.addWidget(self._confirm_all_btn)
+        action_row.addWidget(self._delete_btn)
+        action_row.addWidget(self._status, stretch=1)
+        layout.addLayout(action_row)
+
+        # -- the detail pane: the selected decision's own pairs, the
+        # engine's values verbatim (a multi-line summary keeps its
+        # newlines; the pane adds none)
+        self._detail_form = QFormLayout()
+        self._detail_labels = {}
+        for key, _value in memory_model.detail_model({}):
+            label = QLabel("")
+            label.setWordWrap(True)
+            label.setTextInteractionFlags(
+                QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
+            self._detail_labels[key] = label
+            self._detail_form.addRow(QLabel(self._(key)), label)
+        detail_box = QGroupBox(self._("memory_detail_title", id="-"))
+        detail_box.setLayout(self._detail_form)
+        self._detail_box = detail_box
+        layout.addWidget(detail_box, stretch=1)
+
+        # -- the checkpoints table and its person's operations
+        self._checkpoint_caption = QLabel(
+            self._("memory_checkpoints_caption"))
+        layout.addWidget(self._checkpoint_caption)
+        self._checkpoint_table = self._make_table([
+            self._("memory_cp_col_id"), self._("memory_cp_col_entity"),
+            self._("memory_cp_col_label"), self._("memory_cp_col_status"),
+            self._("memory_cp_col_review"), self._("memory_cp_col_state"),
+            self._("memory_cp_col_next")])
+        self._checkpoint_table.setSelectionMode(
+            QAbstractItemView.SelectionMode.ExtendedSelection)
+        layout.addWidget(self._checkpoint_table, stretch=1)
+        cp_row = QHBoxLayout()
+        self._cp_confirm_btn = QPushButton(
+            self._("memory_checkpoint_confirm"))
+        self._cp_confirm_btn.clicked.connect(self.confirm_checkpoint)
+        self._cp_close_btn = QPushButton(self._("memory_checkpoint_close"))
+        self._cp_close_btn.clicked.connect(self.close_checkpoint)
+        self._cp_open_btn = QPushButton(self._("memory_checkpoint_open"))
+        self._cp_open_btn.clicked.connect(self.open_checkpoint)
+        self._cp_delete_btn = QPushButton(
+            self._("memory_checkpoint_delete"))
+        self._cp_delete_btn.clicked.connect(self.delete_checkpoint)
+        for btn in (self._cp_confirm_btn, self._cp_close_btn,
+                    self._cp_open_btn, self._cp_delete_btn):
+            cp_row.addWidget(btn)
+        cp_row.addStretch(1)
+        layout.addLayout(cp_row)
+        return pane
+
+    # -- the engine reads ------------------------------------------------
+
+    def refresh_entities(self):
+        """Fill the two entity boxes from the engine's own list."""
+        if not self._require_db():
+            return
+        try:
+            result = sieve_recall.list_entities(self._db_path())
+        except sieve_recall.RecallError as exc:
+            self._show_error(str(exc))
+            return
+        entities = [row["entity"] for row in result.get("entities") or []]
+        for combo, all_key in ((self._entity_combo, "memory_entity_all"),
+                               (self._handoff_entity_combo,
+                                "memory_handoff_entity")):
+            current = combo.currentData()
+            combo.blockSignals(True)
+            combo.clear()
+            combo.addItem(self._(all_key), userData="")
+            for name in entities:
+                combo.addItem(name, userData=name)
+            kept = combo.findData(current)
+            combo.setCurrentIndex(max(0, kept))
+            combo.blockSignals(False)
+        self._refresh_handoff_sessions()
+
+    def _current_filters(self):
+        """The screen's own filter state as the engine call's
+        arguments (the pure layer's ``decisions_args``)."""
+        return memory_model.decisions_args(
+            entity=self._entity_combo.currentData() or None,
+            review=self._review_combo.currentData() or None,
+            category=self._category_combo.currentData() or None,
+            query=self._search_edit.text().strip() or None,
+            include_superseded=self._superseded_cb.isChecked(),
+            offset=self._offset,
+        )
+
+    def refresh_decisions(self):
+        if not self._require_db():
+            return
+        # the drift column reads the notes through the remembered audit
+        # root (the same root the drift audit tab hands the engine)
+        root = self.storage.get_setting("memory_root") or None
+        try:
+            result = sieve_recall.list_decisions(
+                self._db_path(), root=root, **self._current_filters())
+        except sieve_recall.RecallError as exc:
+            self._show_error(str(exc))
+            return
+        self._total = result.get("total") or 0
+        rows = memory_model.decisions_model(result)
+        table = self._decision_table
+        table.setRowCount(len(rows))
+        for r, row in enumerate(rows):
+            values = (str(row["id"]), row["entity"], row["category"],
+                      row["summary"], row["review"], row["drift_status"],
+                      row["source_client"])
+            for c, value in enumerate(values):
+                table.setItem(r, c, QTableWidgetItem(str(value)))
+        shown = len(rows)
+        self._page_label.setText(self._("memory_page_status",
+                                        total=self._total, shown=shown))
+        self._page_prev_btn.setEnabled(self._offset > 0)
+        self._page_next_btn.setEnabled(
+            self._offset + self.MEMORY_PAGE_SIZE < self._total)
+        self._confirm_all_btn.setEnabled(
+            bool(self._entity_combo.currentData()))
+
+    def _page_prev(self):
+        self._offset = max(0, self._offset - self.MEMORY_PAGE_SIZE)
+        self.refresh_decisions()
+
+    def _page_next(self):
+        if self._offset + self.MEMORY_PAGE_SIZE < self._total:
+            self._offset += self.MEMORY_PAGE_SIZE
+        self.refresh_decisions()
+
+    def refresh_checkpoints(self):
+        if not self._require_db():
+            return
+        try:
+            result = sieve_recall.list_checkpoints(self._db_path())
+        except sieve_recall.RecallError as exc:
+            self._show_error(str(exc))
+            return
+        rows = result.get("checkpoints") or []
+        table = self._checkpoint_table
+        table.setRowCount(len(rows))
+        for r, row in enumerate(rows):
+            values = (str(row["id"]), row["entity"],
+                      row["session_label"], row["status"], row["review"],
+                      row["current_state"], row["next_action"])
+            for c, value in enumerate(values):
+                table.setItem(r, c, QTableWidgetItem(str(value)))
+
+    def refresh_stats(self):
+        if not self._require_db():
+            return
+        try:
+            result = sieve_recall.stats(self._db_path())
+        except sieve_recall.RecallError as exc:
+            self._show_error(str(exc))
+            return
+        rows = memory_model.stats_rows(result)
+        table = self._stats_table
+        table.setRowCount(len(rows))
+        for r, (key, value) in enumerate(rows):
+            word = QTableWidgetItem(self._(key))
+            count = QTableWidgetItem(
+                "" if value is None else str(value))
+            word.setFlags(word.flags() & ~Qt.ItemFlag.ItemIsEditable)
+            count.setFlags(count.flags() & ~Qt.ItemFlag.ItemIsEditable)
+            table.setItem(r, 0, word)
+            table.setItem(r, 1, count)
+
+    def refresh_all(self):
+        self._offset = 0
+        self.refresh_entities()
+        self.refresh_decisions()
+        self.refresh_checkpoints()
+        self.refresh_stats()
+        self.refresh_check()
+
+    # -- the person's operations on the decisions ------------------------
+
+    def _selected_ids(self, table):
+        rows = sorted({index.row() for index in
+                       table.selectionModel().selectedRows()})
+        ids = []
+        for row in rows:
+            item = table.item(row, 0)
+            if item is not None:
+                try:
+                    ids.append(int(item.text()))
+                except ValueError:
+                    continue
+        return ids
+
+    def _ask(self, title_key, text):
+        """The confirm dialog the person's destructive operations
+        carry; ``False`` answers No and nothing changes."""
+        box = QMessageBox(self)
+        box.setWindowTitle(self._(title_key))
+        box.setText(text)
+        box.setStandardButtons(QMessageBox.StandardButton.Yes
+                               | QMessageBox.StandardButton.No)
+        box.setDefaultButton(QMessageBox.StandardButton.No)
+        return box.exec() == QMessageBox.StandardButton.Yes
+
+    def confirm_selected(self):
+        if not self._require_db():
+            return
+        ids = self._selected_ids(self._decision_table)
+        if not ids:
+            return
+        if not self._ask("memory_confirm_dialog_title",
+                         self._("memory_confirm_dialog_text", n=len(ids))):
+            return
+        done = 0
+        for decision_id in ids:
+            try:
+                sieve_recall.confirm_decision(
+                    self._db_path(), decision_id, actor="human")
+            except sieve_recall.RecallError as exc:
+                self._show_error(str(exc))
+                break
+            done += 1
+        self._show_done(self._("memory_done_confirm", n=done))
+        self.refresh_decisions()
+        self.refresh_checkpoints()
+        self.refresh_stats()
+
+    def confirm_all_proposed(self):
+        if not self._require_db():
+            return
+        entity = self._entity_combo.currentData()
+        if not entity:
+            return
+        if not self._ask("memory_confirm_all_dialog_title",
+                         self._("memory_confirm_all_dialog_text",
+                                entity=entity)):
+            return
+        try:
+            result = sieve_recall.confirm_all_proposed(
+                self._db_path(), entity=entity, actor="human")
+        except sieve_recall.RecallError as exc:
+            self._show_error(str(exc))
+            return
+        self._show_done(self._("memory_done_confirm_all",
+                               entity=entity))
+        self.refresh_decisions()
+        self.refresh_checkpoints()
+        self.refresh_stats()
+
+    def delete_selected(self):
+        if not self._require_db():
+            return
+        ids = self._selected_ids(self._decision_table)
+        if not ids:
+            return
+        if not self._ask("memory_delete_dialog_title",
+                         self._("memory_delete_dialog_text", n=len(ids))):
+            return
+        done = 0
+        for decision_id in ids:
+            try:
+                sieve_recall.forget_decision(
+                    self._db_path(), decision_id, actor="human")
+            except sieve_recall.RecallError as exc:
+                self._show_error(str(exc))
+                break
+            done += 1
+        self._show_done(self._("memory_done_delete", n=done))
+        self.refresh_decisions()
+        self.refresh_checkpoints()
+        self.refresh_stats()
+
+    def _fill_detail(self):
+        """The selected row's detail pairs, the engine's values
+        verbatim; a body keeps its own newlines and headings."""
+        ids = self._selected_ids(self._decision_table)
+        if len(ids) != 1:
+            self._detail_box.setTitle(self._("memory_detail_title",
+                                             id="-"))
+            for label in self._detail_labels.values():
+                label.setText("")
+            return
+        decision_id = ids[0]
+        if not self._require_db():
+            return
+        try:
+            result = sieve_recall.get_decision(self._db_path(),
+                                               decision_id)
+        except sieve_recall.RecallError as exc:
+            self._show_error(str(exc))
+            return
+        self._detail_box.setTitle(self._("memory_detail_title",
+                                         id=decision_id))
+        for key, value in memory_model.detail_model(result):
+            label = self._detail_labels.get(key)
+            if label is None:
+                continue
+            label.setText("" if value is None else str(value))
+
+    # -- the person's operations on the checkpoints ----------------------
+
+    def confirm_checkpoint(self):
+        if not self._require_db():
+            return
+        for checkpoint_id in self._selected_ids(self._checkpoint_table):
+            try:
+                sieve_recall.confirm_checkpoint(
+                    self._db_path(), checkpoint_id, actor="human")
+            except sieve_recall.RecallError as exc:
+                self._show_error(str(exc))
+                break
+            self._show_done(self._("memory_done_cp_confirm",
+                                   id=checkpoint_id))
+        self.refresh_checkpoints()
+        self.refresh_stats()
+
+    def close_checkpoint(self):
+        self._set_checkpoint_status("closed")
+
+    def open_checkpoint(self):
+        self._set_checkpoint_status("open")
+
+    def _set_checkpoint_status(self, status):
+        if not self._require_db():
+            return
+        for checkpoint_id in self._selected_ids(self._checkpoint_table):
+            try:
+                sieve_recall.set_checkpoint_status(
+                    self._db_path(), checkpoint_id, status, actor="human")
+            except sieve_recall.RecallError as exc:
+                self._show_error(str(exc))
+                break
+            self._show_done(self._("memory_done_cp_status",
+                                   id=checkpoint_id,
+                                   status=self._(f"memory_status_{status}")))
+        self.refresh_checkpoints()
+        self.refresh_stats()
+
+    def delete_checkpoint(self):
+        if not self._require_db():
+            return
+        ids = self._selected_ids(self._checkpoint_table)
+        if not ids:
+            return
+        if not self._ask("memory_delete_dialog_title",
+                         self._("memory_delete_dialog_text", n=len(ids))):
+            return
+        done = None
+        for checkpoint_id in ids:
+            try:
+                sieve_recall.forget_checkpoint(
+                    self._db_path(), checkpoint_id, actor="human")
+            except sieve_recall.RecallError as exc:
+                self._show_error(str(exc))
+                break
+            done = checkpoint_id
+        if done is not None:
+            self._show_done(self._("memory_done_cp_delete", id=done))
+        self.refresh_checkpoints()
+        self.refresh_stats()
+
+    # ------------------------------------------------------------------
+    # the handoff tab
+    # ------------------------------------------------------------------
+
+    def _build_handoff_tab(self):
+        pane = QWidget()
+        layout = QVBoxLayout(pane)
+        desc = QLabel(self._("memory_handoff_desc"))
+        desc.setWordWrap(True)
+        layout.addWidget(desc)
+
+        grid = QGridLayout()
+        grid.addWidget(QLabel(self._("memory_handoff_entity")), 0, 0)
+        self._handoff_entity_combo = QComboBox()
+        self._handoff_entity_combo.addItem(
+            self._("memory_entity_all"), userData="")
+        grid.addWidget(self._handoff_entity_combo, 0, 1)
+        self._handoff_entity_combo.currentIndexChanged.connect(
+            self._refresh_handoff_sessions)
+        grid.addWidget(QLabel(self._("memory_handoff_session")), 0, 2)
+        self._handoff_session_combo = QComboBox()
+        self._handoff_session_combo.addItem(
+            self._("memory_handoff_session_latest"), userData="")
+        grid.addWidget(self._handoff_session_combo, 0, 3)
+        self._handoff_show_btn = QPushButton(self._("memory_handoff_show"))
+        self._handoff_show_btn.clicked.connect(self.show_handoff)
+        grid.addWidget(self._handoff_show_btn, 0, 4)
+        layout.addLayout(grid)
+
+        self._handoff_view = QTextBrowser()
+        self._handoff_view.setReadOnly(True)
+        layout.addWidget(self._handoff_view, stretch=1)
+
+        row = QHBoxLayout()
+        self._handoff_copy_btn = QPushButton(self._("memory_handoff_copy"))
+        self._handoff_copy_btn.clicked.connect(self.copy_handoff)
+        self._handoff_save_btn = QPushButton(self._("memory_handoff_save"))
+        self._handoff_save_btn.setToolTip(self._("memory_handoff_save_tip"))
+        self._handoff_save_btn.clicked.connect(self.save_handoff)
+        row.addWidget(self._handoff_copy_btn)
+        row.addWidget(self._handoff_save_btn)
+        row.addWidget(self._status, stretch=1)
+        layout.addLayout(row)
+        return pane
+
+    def _refresh_handoff_sessions(self):
+        """The session box rides the chosen entity: the engine's own
+        open checkpoints, newest first, plus the (newest open) empty
+        choice."""
+        self._handoff_session_combo.blockSignals(True)
+        self._handoff_session_combo.clear()
+        self._handoff_session_combo.addItem(
+            self._("memory_handoff_session_latest"), userData="")
+        entity = self._handoff_entity_combo.currentData()
+        self._handoff_session_combo.setEnabled(bool(entity))
+        if entity and self._memory_ready():
+            try:
+                result = sieve_recall.list_checkpoints(
+                    self._db_path(), entity=entity, status="open")
+                labels = []
+                for row in result.get("checkpoints") or []:
+                    label = row.get("session_label")
+                    if label and label not in labels:
+                        labels.append(label)
+                for label in labels:
+                    self._handoff_session_combo.addItem(label,
+                                                        userData=label)
+            except sieve_recall.RecallError:
+                pass  # the session box stays with the empty choice
+        self._handoff_session_combo.blockSignals(False)
+
+    def show_handoff(self):
+        if not self._require_db():
+            return
+        entity = self._handoff_entity_combo.currentData()
+        if not entity:
+            self._handoff_view.setPlainText("")
+            self._status.setText(self._("memory_handoff_empty"))
+            return
+        label = self._handoff_session_combo.currentData() or None
+        root = self.storage.get_setting("memory_root") or None
+        try:
+            text = memory_model.handoff_text(
+                self._db_path(), entity, label,
+                root=root, lang=self.lang)
+        except sieve_recall.RecallError as exc:
+            self._show_error(str(exc))
+            return
+        self._handoff_view.setPlainText(text)
+        self._status.setText("")
+
+    def copy_handoff(self):
+        text = self._handoff_view.toPlainText()
+        if not text:
+            return
+        QGuiApplication.clipboard().setText(text)
+        self._status.setText(self._("memory_handoff_copied"))
+
+    def save_handoff(self):
+        """The handoff text into a new .md; an existing file is never
+        overwritten - the pick answers, the page checks, and an
+        existing target refuses with its own guide word."""
+        text = self._handoff_view.toPlainText()
+        if not text:
+            return
+        entity = self._handoff_entity_combo.currentData() or "session"
+        path, _filter = QFileDialog.getSaveFileName(
+            self, self._("memory_handoff_save_title"),
+            f"{entity}.md", "Markdown (*.md);;All files (*)")
+        if not path:
+            return
+        target = Path(path).expanduser()
+        if target.suffix.lower() != ".md":
+            target = target.with_suffix(".md")
+        if target.exists():
+            self._status.setText(self._("memory_handoff_exists"))
+            return
+        target.write_bytes(text.encode("utf-8"))
+        self._status.setText(self._("memory_handoff_saved",
+                                    path=str(target)))
+
+    # ------------------------------------------------------------------
+    # the audit tab
+    # ------------------------------------------------------------------
+
+    def _build_audit_tab(self):
+        pane = QWidget()
+        layout = QVBoxLayout(pane)
+        desc = QLabel(self._("memory_audit_desc"))
+        desc.setWordWrap(True)
+        layout.addWidget(desc)
+
+        row = QHBoxLayout()
+        row.addWidget(QLabel(self._("memory_audit_root")))
+        self._audit_root_edit = QLineEdit()
+        self._audit_root_edit.setPlaceholderText(
+            self._("memory_audit_root"))
+        row.addWidget(self._audit_root_edit, stretch=1)
+        self._audit_pick_btn = QPushButton(self._("memory_audit_pick"))
+        self._audit_pick_btn.clicked.connect(self.pick_audit_root)
+        row.addWidget(self._audit_pick_btn)
+        self._audit_run_btn = QPushButton(self._("memory_audit_run"))
+        self._audit_run_btn.clicked.connect(self.run_audit)
+        row.addWidget(self._audit_run_btn)
+        layout.addLayout(row)
+
+        self._audit_counts_caption = QLabel(
+            self._("memory_audit_counts_caption"))
+        layout.addWidget(self._audit_counts_caption)
+        self._audit_counts_table = self._make_table([
+            self._("memory_audit_col_state"),
+            self._("memory_audit_col_count")])
+        layout.addWidget(self._audit_counts_table)
+
+        self._audit_records_caption = QLabel(
+            self._("memory_audit_records_caption"))
+        layout.addWidget(self._audit_records_caption)
+        self._audit_records_table = self._make_table([
+            self._("memory_audit_col_kind"), self._("memory_audit_col_id"),
+            self._("memory_audit_col_entity"),
+            self._("memory_audit_col_drift")])
+        layout.addWidget(self._audit_records_table, stretch=1)
+        return pane
+
+    def pick_audit_root(self):
+        path = QFileDialog.getExistingDirectory(
+            self, self._("memory_audit_root"),
+            self._audit_root_edit.text() or str(Path.home()))
+        if path:
+            self._audit_root_edit.setText(path)
+            self.storage.set_setting("memory_root", str(path))
+
+    def run_audit(self):
+        if not self._require_db():
+            return
+        root = self._audit_root_edit.text().strip() or None
+        try:
+            result = sieve_recall.audit_drift(self._db_path(), root=root)
+        except sieve_recall.RecallError as exc:
+            self._show_error(str(exc))
+            return
+        model = memory_model.audit_model(result)
+        counts = model["counts"]
+        table = self._audit_counts_table
+        table.setRowCount(len(counts))
+        for r, (key, value) in enumerate(counts):
+            word = QTableWidgetItem(self._(key))
+            count = QTableWidgetItem("" if value is None else str(value))
+            word.setFlags(word.flags() & ~Qt.ItemFlag.ItemIsEditable)
+            count.setFlags(count.flags() & ~Qt.ItemFlag.ItemIsEditable)
+            table.setItem(r, 0, word)
+            table.setItem(r, 1, count)
+        items = model["items"]
+        table = self._audit_records_table
+        table.setRowCount(len(items))
+        for r, (kind, item_id, entity, drift) in enumerate(items):
+            for c, value in enumerate((kind, str(item_id), entity, drift)):
+                table.setItem(r, c, QTableWidgetItem(str(value)))
+
+    # ------------------------------------------------------------------
+    # the manage tab
+    # ------------------------------------------------------------------
+
+    def _build_admin_tab(self):
+        pane = QWidget()
+        layout = QVBoxLayout(pane)
+
+        db_row = QHBoxLayout()
+        db_row.addWidget(QLabel(self._("memory_admin_db")))
+        self._db_edit = QLineEdit()
+        self._db_edit.setPlaceholderText(self._("memory_admin_db_note"))
+        db_row.addWidget(self._db_edit, stretch=1)
+        self._db_pick_btn = QPushButton(self._("memory_admin_db_pick"))
+        self._db_pick_btn.clicked.connect(self.pick_db)
+        db_row.addWidget(self._db_pick_btn)
+        self._refresh_btn2 = QPushButton(self._("memory_admin_refresh"))
+        self._refresh_btn2.clicked.connect(self.refresh_all)
+        db_row.addWidget(self._refresh_btn2)
+        layout.addLayout(db_row)
+
+        self._stats_caption = QLabel(self._("memory_stats_title"))
+        layout.addWidget(self._stats_caption)
+        self._stats_table = self._make_table([
+            self._("memory_stats_col_word"),
+            self._("memory_stats_col_count")])
+        layout.addWidget(self._stats_table)
+
+        check_row = QHBoxLayout()
+        self._check_caption = QLabel(self._("memory_check_title"))
+        self._check_run_btn = QPushButton(self._("memory_check_run"))
+        self._check_run_btn.clicked.connect(self.refresh_check)
+        check_row.addWidget(self._check_caption)
+        check_row.addWidget(self._check_run_btn)
+        check_row.addStretch(1)
+        layout.addLayout(check_row)
+        self._check_table = self._make_table([
+            self._("memory_check_col_integrity"),
+            self._("memory_check_col_version"),
+            self._("memory_check_col_decisions"),
+            self._("memory_check_col_checkpoints")])
+        layout.addWidget(self._check_table)
+
+        export_row = QHBoxLayout()
+        self._backup_btn = QPushButton(self._("memory_backup_run"))
+        self._backup_btn.setToolTip(self._("memory_backup_tip"))
+        self._backup_btn.clicked.connect(self.run_backup)
+        self._export_btn = QPushButton(self._("memory_export_run"))
+        self._export_btn.setToolTip(self._("memory_export_tip"))
+        self._export_btn.clicked.connect(self.run_export)
+        self._export_proposed_cb = QCheckBox(
+            self._("memory_export_proposed_cb"))
+        export_row.addWidget(self._backup_btn)
+        export_row.addWidget(self._export_btn)
+        export_row.addWidget(self._export_proposed_cb)
+        export_row.addStretch(1)
+        layout.addLayout(export_row)
+        return pane
+
+    def pick_db(self):
+        path, _filter = QFileDialog.getOpenFileName(
+            self, self._("memory_admin_db"), str(Path.home()),
+            "Databases (*.db);;All files (*)")
+        if path:
+            self._db_edit.setText(path)
+            self.storage.set_setting("memory_db_path", str(path))
+            self._apply_presence()
+
+    def _sync_db_edit(self):
+        """The manage tab's field shows the place the page looks at
+        (the empty setting reads the engine's own default)."""
+        self._db_edit.setText(str(self._db_path()))
+
+    def refresh_check(self):
+        if not self._require_db():
+            return
+        try:
+            result = sieve_recall.check_db(self._db_path())
+        except sieve_recall.RecallError as exc:
+            self._show_error(str(exc))
+            return
+        table = self._check_table
+        table.setRowCount(1)
+        for c, value in enumerate((result.get("integrity"),
+                                   str(result.get("user_version")),
+                                   str(result.get("decisions")),
+                                   str(result.get("checkpoints")))):
+            table.setItem(0, c, QTableWidgetItem(str(value)))
+
+    def run_backup(self):
+        if not self._require_db():
+            return
+        path, _filter = QFileDialog.getSaveFileName(
+            self, self._("memory_backup_title"),
+            "memory-backup.db", "Databases (*.db);;All files (*)")
+        if not path:
+            return
+        try:
+            result = sieve_recall.backup_db(self._db_path(), path)
+        except sieve_recall.RecallError as exc:
+            self._show_error(str(exc))
+            return
+        self._show_done(self._("memory_backup_done",
+                               integrity=result.get("integrity"),
+                               d=result.get("decisions"),
+                               c=result.get("checkpoints")))
+        self.refresh_check()
+
+    def run_export(self):
+        if not self._require_db():
+            return
+        path = QFileDialog.getExistingDirectory(
+            self, self._("memory_export_title"), str(Path.home()))
+        if not path:
+            return
+        try:
+            result = sieve_recall.export_markdown(
+                self._db_path(), path,
+                include_proposed=self._export_proposed_cb.isChecked(),
+                lang=self.lang)
+        except sieve_recall.RecallError as exc:
+            self._show_error(str(exc))
+            return
+        self._show_done(self._("memory_export_done",
+                               d=result.get("decisions"),
+                               c=result.get("checkpoints"),
+                               n=len(result.get("files") or [])))
 
 
 class PdfWorker(QObject):
@@ -22807,6 +23742,17 @@ class MainWindow(QMainWindow):
         # values verbatim.
         self.probe_page = ProbePage(self.lang)
         self._register_page("probe", self.probe_page)
+
+        # 2.53.0 (the Session & Memory page): the person's screen over
+        # the memory database.  The reads and the person's operations
+        # ride the engine's own public functions in this process (the
+        # local database answers in milliseconds), every one of them
+        # behind the page's own existence check, and every human
+        # operation carries actor="human" - the engine's own rule for
+        # the person-only lanes.  Opening the page without the file
+        # shows the guidance and creates nothing.
+        self.memory_page = MemoryPage(self.lang, self.storage)
+        self._register_page("memory", self.memory_page)
 
         # 2.29.0 (the Tidy PDF page): the split, the merge and the
         # rotate of PDF files into the picked folder.  The operation

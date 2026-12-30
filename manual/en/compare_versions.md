@@ -2,7 +2,7 @@
 title: Compare Versions
 page: compare_versions
 summary: Line up two versions of a document and tag every changed sentence by its kind.
-order: 33
+order: 34
 ---
 
 ## What it can do

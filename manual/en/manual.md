@@ -2,7 +2,7 @@
 title: Manual
 page: manual
 summary: How to use this screen: the chapter list, the search and the call from a screen.
-order: 31
+order: 32
 ---
 
 ## What it can do

@@ -2,7 +2,7 @@
 title: マスキング履歴
 page: sanitize_history
 summary: マスキングの実行ごとの記録を読み直す。
-order: 30
+order: 31
 ---
 
 ## 何ができるか

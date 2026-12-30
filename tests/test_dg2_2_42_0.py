@@ -469,7 +469,7 @@ def test_dg2_t14_the_chapter_carries_the_new_kinds():
     for chapters in (ja, en):
         chapter = chapters["diagrams_math"]
         assert chapter["page"] == ""
-        assert chapter["order"] == 36
+        assert chapter["order"] == 37
     assert ja["diagrams_math"]["title"] == "図と数式"
     assert en["diagrams_math"]["title"] == "Diagrams and math"
     # the chapter names the new kinds (the questions reach it)

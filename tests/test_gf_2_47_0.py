@@ -609,7 +609,7 @@ def test_gf_t15_the_installed_wheel_answers_the_values(tmp_path,
         capture_output=True, encoding="utf-8", env=env, cwd=str(tmp_path))
     assert proc.returncode == 0, proc.stdout[-2000:] + proc.stderr[-2000:]
     out = json.loads(proc.stdout[proc.stdout.index("{"):])
-    assert out["tray"] == "2.52.0"
+    assert out["tray"] == sieve_tray.__version__
     assert out["engine"] == "0.37.0"
     assert out["plain_bytes"] is True
     assert out["focus_counts"] == [3, 3, 1]

@@ -30,7 +30,7 @@ _SVG_HEAD = (
 )
 
 # The closed vocabulary: name -> the SVG body (the drawing itself).
-# 30 page names (one per selectable sidebar page) and 7 action names
+# 31 page names (one per selectable sidebar page) and 7 action names
 # (open / save / run / delete / search / stop / preview).
 ICON_PATHS = {
     # -- pages ---------------------------------------------------------
@@ -115,6 +115,12 @@ ICON_PATHS = {
     "manual": '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>'
               '<path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15'
               'A2.5 2.5 0 0 1 6.5 2z"/>',
+    # 2.53.0 (the Session & Memory page): the stored memory as the
+    # three-disk stack - the records pile up one layer at a time, the
+    # way the engine's decisions and checkpoints do.
+    "memory": '<ellipse cx="12" cy="5" rx="8" ry="3"/>'
+              '<path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/>'
+              '<path d="M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"/>',
     # -- actions -------------------------------------------------------
     "open": '<path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10'
             'a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6z"/>',

@@ -2,7 +2,7 @@
 title: 版の比較
 page: compare_versions
 summary: 文書の新旧 2 つの版を並べ、変わった文に種類のタグを付ける。
-order: 33
+order: 34
 ---
 
 ## 何ができるか

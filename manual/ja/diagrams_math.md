@@ -2,7 +2,7 @@
 title: 図と数式
 page:
 summary: ノートの中の mermaid の図・グラフの囲みと LaTeX の数式を、プレビューで絵と文字にして見る。書き出しにも図を入れられる。
-order: 36
+order: 37
 ---
 
 ## 何ができるか（図・フローチャート・mermaid・グラフ・数式・LaTeX）
