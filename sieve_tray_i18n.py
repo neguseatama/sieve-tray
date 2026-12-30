@@ -846,6 +846,15 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                   "not there.",
         "memory_error_out_exists": "The destination already exists, so "
                                    "nothing was written.",
+        "memory_error_invalid_dump": "The dump file does not follow the "
+                                     "engine's dump shape.",
+        "memory_error_dump_version_unsupported": "The dump file's "
+                                                 "version is newer than "
+                                                 "this engine reads.",
+        "memory_error_entity_exists": "That project name already holds "
+                                      "records.",
+        "memory_error_confirm_mismatch": "The confirmation does not name "
+                                         "the project being removed.",
         "memory_review_proposed": "Proposed",
         "memory_review_confirmed": "Confirmed",
         "memory_category_goal": "Goal",
@@ -4239,6 +4248,15 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "memory_error_not_found": "画面が求めた記録がありません。",
         "memory_error_out_exists": "保存先がすでにあるため、何も"
                                    "書きませんでした。",
+        "memory_error_invalid_dump": "ダンプファイルの形が、エンジンの"
+                                     "規則に従っていません。",
+        "memory_error_dump_version_unsupported": "ダンプファイルの形式が、"
+                                                 "このエンジンが読めるものより"
+                                                 "新しいです。",
+        "memory_error_entity_exists": "そのプロジェクト名には、すでに"
+                                      "記録があります。",
+        "memory_error_confirm_mismatch": "確認のための名前が、消す相手の"
+                                         "プロジェクト名と一致しません。",
         "memory_review_proposed": "提案中",
         "memory_review_confirmed": "確認済み",
         "memory_category_goal": "目的",

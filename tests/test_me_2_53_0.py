@@ -982,35 +982,51 @@ print(json.dumps(out, ensure_ascii=False))
 '''
 
 
+def _venv_python(venv_dir):
+    """The fresh venv's own interpreter, the venv module's own layout
+    (Scripts on Windows, bin elsewhere)."""
+    if os.name == "nt":
+        return str(venv_dir / "Scripts" / "python.exe")
+    return str(venv_dir / "bin" / "python")
+
+
 def test_me_t23_the_installed_wheel_answers_the_values(tmp_path,
                                                        me_wheel_path):
     venv_dir = tmp_path / "me-venv"
     builder = venv.EnvBuilder(with_pip=True)
     builder.create(str(venv_dir))
-    py = str(venv_dir / "bin" / "python")
+    py = _venv_python(venv_dir)
     env = dict(os.environ)
     env["PIP_DISABLE_PIP_VERSION_CHECK"] = "1"
+    # the children speak UTF-8 on every OS (a Windows pipe rides the
+    # legacy codepage otherwise) and the reads never refuse a byte:
+    # the outputs feed messages and skips, not the asserted values
     env["PYTHONIOENCODING"] = "utf-8"
+    env["PYTHONUTF8"] = "1"
     proc = subprocess.run(
         [py, "-m", "pip", "install", "--no-cache-dir", "--quiet",
          "--no-deps", "wheel", "setuptools"],
-        capture_output=True, encoding="utf-8", env=env, cwd=str(tmp_path))
+        capture_output=True, encoding="utf-8", errors="replace",
+        env=env, cwd=str(tmp_path))
     if proc.returncode != 0:
         pytest.skip("pip install of the build tools unavailable")
     proc = subprocess.run(
         [py, "-m", "pip", "install", "--no-cache-dir", "--no-deps",
          "--quiet", "sieve-recall==0.3.0"],
-        capture_output=True, encoding="utf-8", env=env, cwd=str(tmp_path))
+        capture_output=True, encoding="utf-8", errors="replace",
+        env=env, cwd=str(tmp_path))
     if proc.returncode != 0:
         pytest.skip("engine wheel unavailable")
     proc = subprocess.run(
         [py, "-m", "pip", "install", "--no-cache-dir", "--no-deps",
          "--quiet", str(me_wheel_path)],
-        capture_output=True, encoding="utf-8", env=env, cwd=str(tmp_path))
+        capture_output=True, encoding="utf-8", errors="replace",
+        env=env, cwd=str(tmp_path))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     run = subprocess.run(
         [py, "-I", "-X", "utf8", "-c", ME_PROBE],
-        capture_output=True, encoding="utf-8", env=env, cwd=str(tmp_path))
+        capture_output=True, encoding="utf-8", errors="replace",
+        env=env, cwd=str(tmp_path))
     assert run.returncode == 0, \
         run.stdout[-2000:] + run.stderr[-2000:]
     out = json.loads(run.stdout.strip())
@@ -1036,13 +1052,18 @@ def test_me_t24_the_install_order_refuses_the_older_engine(tmp_path,
     venv_dir = tmp_path / "me-order-venv"
     builder = venv.EnvBuilder(with_pip=True)
     builder.create(str(venv_dir))
-    py = str(venv_dir / "bin" / "python")
+    py = _venv_python(venv_dir)
     env = dict(os.environ)
     env["PIP_DISABLE_PIP_VERSION_CHECK"] = "1"
+    # the children speak UTF-8 on every OS (a Windows pipe rides the
+    # legacy codepage otherwise) and the reads never refuse a byte
+    env["PYTHONIOENCODING"] = "utf-8"
+    env["PYTHONUTF8"] = "1"
     proc = subprocess.run(
         [py, "-m", "pip", "install", "--no-cache-dir", "--quiet",
          "wheel", "setuptools"],
-        capture_output=True, encoding="utf-8", env=env, cwd=str(tmp_path))
+        capture_output=True, encoding="utf-8", errors="replace",
+        env=env, cwd=str(tmp_path))
     if proc.returncode != 0:
         pytest.skip("pip install of the build tools unavailable")
     # the tray wheel's other floors ride first; the engine's floor is
@@ -1054,18 +1075,21 @@ def test_me_t24_the_install_order_refuses_the_older_engine(tmp_path,
          "sieve-scope>=1.5.0", "sieve-referee>=1.8.0",
          "sieve-notes>=0.45.0", "sieve-probe>=0.6.0,<1",
          "pypdf>=6.10.0,<8"],
-        capture_output=True, encoding="utf-8", env=env, cwd=str(tmp_path))
+        capture_output=True, encoding="utf-8", errors="replace",
+        env=env, cwd=str(tmp_path))
     if other.returncode != 0:
         pytest.skip("the wheel dependencies are unavailable")
     older = subprocess.run(
         [py, "-m", "pip", "download", "--no-deps", "--quiet",
          "--dest", str(tmp_path), "sieve-recall==0.2.0"],
-        capture_output=True, encoding="utf-8", env=env, cwd=str(tmp_path))
+        capture_output=True, encoding="utf-8", errors="replace",
+        env=env, cwd=str(tmp_path))
     if older.returncode != 0:
         pytest.skip("the older engine wheel is unavailable")
     inst = subprocess.run(
         [py, "-m", "pip", "install", "--no-index",
          "--find-links", str(tmp_path), str(me_wheel_path)],
-        capture_output=True, encoding="utf-8", env=env, cwd=str(tmp_path))
+        capture_output=True, encoding="utf-8", errors="replace",
+        env=env, cwd=str(tmp_path))
     assert inst.returncode != 0
     assert "sieve-recall" in inst.stderr
