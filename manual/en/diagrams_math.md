@@ -16,7 +16,10 @@ as the same pictures. Since 2.45.0 the sequence diagram, the mind map
 and the timeline forms draw as the same pictures too. Since 2.46.0 the
 class diagram draws as the same picture, and since 2.49.0 the journey
 and the quadrant chart draw as the same pictures too. Since 2.51.0 the
-git graph (`gitGraph`) draws as the same picture too. The
+git graph (`gitGraph`) draws as the same picture too. Since 2.52.0 the
+kanban and the flow (Sankey) diagrams draw as the same pictures, and
+since 2.54.0 the XY chart (`xychart-beta`) draws as the same picture
+too. The
 text color follows the preview's own scheme (light / dark), and
 switching the scheme redraws the diagrams. The image's size follows the
 screen's scale; a diagram wider than the pane scrolls sideways (nothing
@@ -52,15 +55,16 @@ that canvas's figure in the preview (2.45.0; only a `.canvas` of the
 vault draws, an embed inside a longer paragraph keeps the file-name
 form).
 
-The insert menu carries fourteen fences (2.41.0's "Diagram (flowchart)"
+The insert menu carries fifteen fences (2.41.0's "Diagram (flowchart)"
 plus 2.42.0's "State diagram", "Chart", "Gantt chart" and "ER
 diagram", plus 2.45.0's "Sequence diagram", "Mind map" and
 "Timeline", plus 2.46.0's "Class diagram", plus 2.49.0's "Journey
 diagram" and "Quadrant chart", plus 2.51.0's "Git graph", plus
-2.52.0's "Kanban" and "Flow (Sankey)"). Each places its fence at
+2.52.0's "Kanban" and "Flow (Sankey)", plus 2.54.0's "XY chart").
+Each places its fence at
 the caret in one undo step, the screen's own language inside (the
 English screen carries `Draft`, `Count`, `Jan`, and friends; the
-class, kanban and sankey fences ride the same bytes in both
+class, kanban, sankey and XY chart fences ride the same bytes in both
 languages).
 The same menu's "Canvas embed" picks one
 of the vault's `.canvas` files and places the `![[name.canvas]]` line
@@ -122,4 +126,5 @@ and no diagram code.
 - The subset is the engine's own closed vocabulary; the diagram types
   outside it join when the engine carries them (2.46.0's arrival is
   the class diagram, 2.49.0's the journey and the quadrant chart,
-  2.51.0's the git graph).
+  2.51.0's the git graph, 2.52.0's the kanban and the flow diagram,
+  2.54.0's the XY chart).

@@ -113,6 +113,10 @@ LANE_PREFIXES = {
     # ride the diagram_error_ keys like the other subsets)
     "KANBAN": "diagram",
     "SANKEY": "diagram",
+    # 2.54.0: the XY chart family the engine 0.46.0 draws joins the
+    # diagram table (the four error words ride the diagram_error_
+    # keys like the other subsets)
+    "XYCHART": "diagram",
 }
 
 
@@ -379,7 +383,9 @@ def test_jq_t07_the_insert_menu_covers_its_lanes():
     # fence, not a mermaid lane (the engine reads it through the chart
     # block parser).  2.52.0: the kanban and sankey fences the engine
     # 0.44.0 and 0.45.0 draws join the menu beside it
-    assert menu - lanes == {"chart", "kanban", "sankey"}
+    # 2.54.0: the XY chart fence joins beside them
+    assert menu - lanes == {"chart", "kanban", "sankey",
+                            "xychart"}
 
 
 def test_jq_t08_the_known_unsupported_words_stay_refused():
@@ -533,7 +539,7 @@ def test_jq_t10_the_wheel_carries_the_two_lanes(jq_wheel_path):
         meta = z.read(meta_name).decode("utf-8")
     # 2.52.0: the floor follows the suite (the year calendar and the
     # kanban/sankey words ride the engine 0.45.0)
-    assert "sieve-notes>=0.45.0" in meta
+    assert "sieve-notes>=0.46.0" in meta
 
 
 def test_jq_t11_the_installed_wheel_answers_the_values(tmp_path,

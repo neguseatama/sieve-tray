@@ -815,7 +815,7 @@ import sieve_tray
 import sieve_tray_properties as props
 import sieve_notes
 
-assert sieve_tray.__version__ == "2.53.0"
+assert sieve_tray.__version__ == "2.54.0"
 assert sieve_notes.NOTES_VERSION == 1
 
 n1 = "\n".join([

@@ -13,7 +13,9 @@ and error words ride the engine's own ``REVIEW_STATES``,
 ``ERROR_WORDS``, read at run time, and the word names live in the i18n
 layer under the ``memory_review_<word>`` / ``memory_category_<word>`` /
 ``memory_drift_<word>`` / ``memory_status_<word>`` /
-``memory_error_<word>`` keys.
+``memory_error_<word>`` keys.  2.54.0 adds the doctor's own five kinds
+(``DOCTOR_KINDS``) under the ``memory_doctor_<kind>`` keys, the same
+run-time read.
 
 One piece touches the file system on its own: the existence check.
 The engine's ``_connect`` creates a missing database file (and its
@@ -228,11 +230,110 @@ def stats_rows(result):
 
 
 # ---------------------------------------------------------------------
+# 2.54.0: the doctor's rows and the manage operations' summaries
+# ---------------------------------------------------------------------
+
+def doctor_model(result):
+    """The diagnosis table's rows, one per engine finding, in the
+    engine's own order.
+
+    The kind column rides the name keys - ``memory_doctor_<kind>`` with
+    the kind words spelled from the engine's own ``DOCTOR_KINDS``, the
+    same run-time read the other vocabularies ride.  Every other field
+    of a finding (the entity, the count, the ids, the record word and
+    the id) passes through untouched, so the screen shows the engine's
+    own values whatever the kind carries; the row also keeps the
+    engine's own ``kind`` word beside the key.  Nothing is computed
+    here.
+    """
+    rows = []
+    for finding in result.get("findings") or []:
+        row = {"key": "memory_doctor_%s" % (finding.get("kind"),)}
+        row.update(finding)
+        rows.append(row)
+    return rows
+
+
+def dump_summary(result):
+    """The dump's own rows, the engine's values verbatim.
+
+    The order follows the engine's answer: the status word, the two
+    counts, the dump file's sha256.  The screen reads the values out of
+    the rows and shows them in its own sentence; no count is computed
+    here.
+    """
+    return [
+        ("memory_dump_status", result.get("status")),
+        ("memory_dump_decisions", result.get("decisions")),
+        ("memory_dump_checkpoints", result.get("checkpoints")),
+        ("memory_dump_sha256", result.get("sha256")),
+    ]
+
+
+def import_summary(result):
+    """The import's own rows, the engine's values verbatim.
+
+    The added and the skipped counts ride the engine's own two
+    sub-mappings untouched, and the redaction count is the engine's own
+    number (the masks the engine's write path applied, never Tray's).
+    """
+    added = result.get("added") or {}
+    skipped = result.get("skipped") or {}
+    return [
+        ("memory_import_status", result.get("status")),
+        ("memory_import_added_decisions", added.get("decisions")),
+        ("memory_import_added_checkpoints", added.get("checkpoints")),
+        ("memory_import_skipped_decisions", skipped.get("decisions")),
+        ("memory_import_skipped_checkpoints", skipped.get("checkpoints")),
+        ("memory_import_redactions", result.get("redaction_count")),
+    ]
+
+
+def prune_summary(result):
+    """The prune's own rows, the dry run's or the apply's own values.
+
+    The two counts and the two id lists ride the engine's answer
+    untouched (the ids stay the engine's own ascending list), and the
+    status word says which run answered - the dry run first, the apply
+    only after the dialog's Yes.
+    """
+    decisions = result.get("decisions") or {}
+    checkpoints = result.get("checkpoints") or {}
+    return [
+        ("memory_prune_status", result.get("status")),
+        ("memory_prune_decisions", decisions.get("count")),
+        ("memory_prune_decision_ids",
+         list(decisions.get("ids") or [])),
+        ("memory_prune_checkpoints", checkpoints.get("count")),
+        ("memory_prune_checkpoint_ids",
+         list(checkpoints.get("ids") or [])),
+    ]
+
+
+def rename_summary(result):
+    """The rename's own rows, the engine's values verbatim."""
+    return [
+        ("memory_rename_status", result.get("status")),
+        ("memory_rename_decisions", result.get("decisions")),
+        ("memory_rename_checkpoints", result.get("checkpoints")),
+    ]
+
+
+def forget_summary(result):
+    """The removal's own rows, the engine's values verbatim."""
+    return [
+        ("memory_forget_status", result.get("status")),
+        ("memory_forget_decisions", result.get("decisions")),
+        ("memory_forget_checkpoints", result.get("checkpoints")),
+    ]
+
+
+# ---------------------------------------------------------------------
 # the handoff tab: the engine's own markdown, byte for byte
 # ---------------------------------------------------------------------
 
 def handoff_text(db, entity, session_label=None, *, root=None,
-                 lang="ja"):
+                 lang="ja", history=0):
     """The paste-ready handoff text, the engine's own bytes.
 
     ``resume_session`` answers the open checkpoint and its active
@@ -241,7 +342,11 @@ def handoff_text(db, entity, session_label=None, *, root=None,
     added, the same string the engine's own call would answer.  The
     language rides the engine's own two; the caller picked the file
     exists before calling (the engine's connect would create one).
+    2.54.0 hands the engine the history count too: ``0`` (the default)
+    is the engine's own default answer, and a count up to 10 folds
+    that many past sessions into the engine's own text - the folding
+    is the engine's, never Tray's.
     """
     result = sieve_recall.resume_session(
-        db, entity, session_label, root=root)
+        db, entity, session_label, root=root, history=history)
     return sieve_recall.render_resume_md(result, lang)

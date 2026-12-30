@@ -412,7 +412,20 @@ requires-python = ">=3.10"
 # the page names reads back off it, and the ceiling <1 keeps the
 # schema-1 database reading inside the version the page was measured
 # against.
-dependencies = ["sieve-lens[pdf,html-css-full]>=0.26.0", "sieve-scope>=1.5.0", "sieve-referee>=1.8.0", "sieve-notes>=0.45.0", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8", "sieve-recall>=0.3.0,<1"]
+# 2.54.0 (the memory's own management, the tasks texts and the XY
+# chart): sieve-notes>=0.46.0 and sieve-recall>=0.5.0 - the tasks tab
+# reads the notes text functions the 0.46.0 engine publishes
+# (tasks_kanban_text, tasks_sankey_text, the XY chart's own words
+# riding XYCHART_ERROR_WORDS / XYCHART_NOTICE_WORDS / XYCHART_LIMIT_VALUE /
+# XYCHART_MAX_DECIMALS), the memory page reads the 0.5.0 engine's own
+# management entries (doctor_db, dump_db, import_dump, rename_entity,
+# forget_entity, prune_db and resume_session's history count, with
+# DOCTOR_KINDS joining the read vocabularies and invalid_history /
+# invalid_date joining ERROR_WORDS), and Tray carries no copy of any
+# of them.  The published 0.46.0 and 0.5.0 wheels are the measured
+# start, and the ceiling <1 keeps the schema-1 reading inside the
+# versions the page was measured against.
+dependencies = ["sieve-lens[pdf,html-css-full]>=0.26.0", "sieve-scope>=1.5.0", "sieve-referee>=1.8.0", "sieve-notes>=0.46.0", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8", "sieve-recall>=0.5.0,<1"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",

@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.54.0] - 2026-12-30
+
+### Added
+
+- The Session & Memory page's manage tab carries the memory's own management, every operation the person's own (`actor="human"`), with the irreversible ones behind their own dialogs (a No changes nothing): the dump of every record into one new JSON file (`dump_db`), the import of a dump with the keep-the-review-states choice off by default (`import_dump`, the answer showing the added and the skipped counts and the mask count), renaming a project (`rename_entity`), deleting one after the dialog asks the project's name typed back (`forget_entity`; a mismatched name answers `confirm_mismatch` and removes nothing), and pruning the replaced decisions and the closed checkpoints that predate a date (`prune_db`; the dry run's counts and ids show first, the dialog's Yes applies). An import, a rename, a removal or a prune refreshes the list and the counts.
+- The drift audit tab gains the diagnosis: the engine's own `doctor_db` walk (the notes folder riding the audit's own box when it holds one) with the findings in a table - the finding's name through the `memory_doctor_<kind>` keys, the project, and the count, the ids or the record's id the engine answered.
+- The handoff tab gains the 履歴 (`History`) count (0-10, the default 0): the engine's `resume_session(..., history=N)` folds that many past sessions into its own text, and 0 keeps the 2.53.0 bytes.
+- The tasks tab gains the kanban and the flow texts: the 「かんばんのテキスト」「流れ図のテキスト」 buttons run the notes engine's own `tasks_kanban_text` / `tasks_sankey_text` (the display is their bytes, the same string the CLI standard output carries, the screen's language inside), the copy and the save take the text out, and the save wraps the text in the ` ```mermaid ` fence into one new `.md` (an existing file is never overwritten, the notes themselves are only read). A vault without the tasks names the engine's own word (`kanban_none` / `sankey_none`), and the truncated flag names its own notice.
+- The 挿入 menu gains 「XY グラフ」 (`XY chart`): the `xychart-beta` fence joins after the flow fence, the measured clean body drawing with no error and no notice at the pinned viewBox `0 0 208 296`, the one-undo insert.
+
+### Changed
+
+- The dependency floors move to `sieve-notes>=0.46.0` and `sieve-recall>=0.5.0,<1`, and this release names the engines' new words in both languages: the notes 0.46.0 XY chart's four error words (`missing_x_axis`, `missing_series`, `bad_range`, `value_out_of_range` through the diagram table) and the recall 0.5.0 additions (`invalid_history` and `invalid_date` beside the error words, and the doctor's five kinds as the `memory_doctor_<kind>` keys), with the vocabulary watch's lane table carrying the XY chart family and the completeness walk covering `DOCTOR_KINDS` and `XYCHART_*`; the pure layer (`sieve_tray_memory`) gains the doctor's row builder and the five operations' summaries, every value the engine's own, and `handoff_text` hands the history count through.
+- The manual gains the memory chapter's management (both languages), the tasks tab's two texts, and the XY chart in the diagrams chapter's insert list; `scripts/release_vocab_check.py` joins the release (one empty environment with the latest public engines and the built wheel, walking every word the engines carry; an environment without the network skips it).
+
 ## [2.53.0] - 2026-12-29
 
 ### Added

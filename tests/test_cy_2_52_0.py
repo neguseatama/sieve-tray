@@ -126,8 +126,10 @@ def test_cy_t02_the_vocabulary_watch_answers_no_missing_word():
 
 def test_cy_t03_the_insert_bodies_draw_clean():
     keys = list(editor.DIAGRAM_INSERT_BODIES.keys())
-    assert keys[-2:] == ["kanban", "sankey"], keys
-    assert len(keys) == 13, keys
+    # 2.54.0: the XY chart fence joins after the sankey fence (14
+    # bodies now; the XY chart's own body rides test_mg_2_54_0)
+    assert keys[-3:] == ["kanban", "sankey", "xychart"], keys
+    assert len(keys) == 14, keys
     for key, viewbox in (("kanban", "0 0 724 136"),
                          ("sankey", "0 0 480 164")):
         for lang in ("ja", "en"):
@@ -414,8 +416,8 @@ def test_cy_t13_the_wheel_carries_the_module_and_the_floor(
                  if n.endswith(".dist-info/METADATA")][0]
     with zipfile.ZipFile(cy_wheel_path) as z:
         meta = z.read(meta_name).decode("utf-8")
-    assert "sieve-notes>=0.45.0" in meta
-    assert sieve_tray.__version__ == "2.53.0"
+    assert "sieve-notes>=0.46.0" in meta
+    assert sieve_tray.__version__ == "2.54.0"
 
 
 def test_cy_t14_the_installed_wheel_answers_the_values(tmp_path,
@@ -436,9 +438,9 @@ def test_cy_t14_the_installed_wheel_answers_the_values(tmp_path,
         pytest.skip("pip install of the build tools unavailable")
     proc = subprocess.run(
         [py, "-m", "pip", "install", "--no-cache-dir", "--no-deps",
-         "--quiet", "sieve-notes==0.45.0", "sieve-lens>=0.26.0",
+         "--quiet", "sieve-notes==0.46.0", "sieve-lens>=0.26.0",
          "sieve-scope>=1.5.0", "sieve-referee>=1.8.0",
-         "sieve-recall==0.3.0"],
+         "sieve-recall==0.5.0"],
         capture_output=True, encoding="utf-8", env=env, cwd=str(tmp_path))
     if proc.returncode != 0:
         pytest.skip("engine wheel unavailable")

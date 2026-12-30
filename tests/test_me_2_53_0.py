@@ -1,8 +1,9 @@
 """The 2.53.0 Session & Memory page: the request's pure layer, the
 word names, the screen and the byte-consistency.
 
-The engine is the published sieve-recall 0.3.0 wheel (the measured
-start): the fixed data F (the request's measured data - app with five
+The engine is the published sieve-recall wheel (0.5.0 since the
+2.54.0 floor - the measured start; the handoff bytes are the
+engine's own render): the fixed data F (the request's measured data - app with five
 # decisions, #4
 superseded by #5, #2 carrying n.md, lib with the AI's #6, the two
 checkpoints holding decisions 1, 2, 3, 5, and n.md rewritten) answers
@@ -279,6 +280,10 @@ def test_me_t08_the_word_names_cover_the_engine_vocabularies():
         ([f"memory_status_{word}" for word in
           sieve_recall.CHECKPOINT_STATUSES],
          sieve_recall.CHECKPOINT_STATUSES),
+        # 2.54.0: the doctor's own five kinds join the walk (the keys
+        # spell the engine's DOCTOR_KINDS)
+        ([f"memory_doctor_{kind}" for kind in sieve_recall.DOCTOR_KINDS],
+         sieve_recall.DOCTOR_KINDS),
     )
     for keys, words in vocab:
         assert len(keys) == len(set(words))
@@ -849,7 +854,7 @@ def test_me_t21_the_2_52_0_answers_stay_byte_identical(legacy_tree):
     assert new["words"]["memory_tab"] == {
         "en": "Session & Memory", "ja": "セッションと記憶"}
     assert old["version"] == "2.52.0"
-    assert new["version"] == "2.53.0"
+    assert new["version"] == "2.54.0"
 
 
 # ---------------------------------------------------------------------------
@@ -867,7 +872,7 @@ def me_wheel_path(tmp_path_factory):
         capture_output=True, encoding="utf-8")
     if proc.returncode != 0:
         pytest.skip("wheel build unavailable")
-    wheels = sorted(work.glob("sieve_tray-2.53.0-*.whl"))
+    wheels = sorted(work.glob("sieve_tray-2.54.0-*.whl"))
     if not wheels:
         pytest.skip("wheel not produced")
     return wheels[0]
@@ -881,8 +886,8 @@ def test_me_t22_the_wheel_carries_the_module_and_the_floor(me_wheel_path):
     meta_name = [n for n in names if n.endswith(".dist-info/METADATA")][0]
     with zipfile.ZipFile(me_wheel_path) as z:
         meta = z.read(meta_name).decode("utf-8")
-    assert "Requires-Dist: sieve-recall<1,>=0.3.0" in meta
-    assert sieve_tray.__version__ == "2.53.0"
+    assert "Requires-Dist: sieve-recall<1,>=0.5.0" in meta
+    assert sieve_tray.__version__ == "2.54.0"
 
 
 ME_PROBE = r'''
@@ -894,7 +899,7 @@ import sieve_tray_i18n as i18n
 import sieve_tray_memory as mm
 import sieve_tray_storage as st
 out = {"version": sieve_tray.__version__}
-assert sieve_tray.__version__ == "2.53.0"
+assert sieve_tray.__version__ == "2.54.0"
 
 # the pure layer's house shape, from the installed wheel
 assert mm.decisions_args() == {}
@@ -1012,7 +1017,7 @@ def test_me_t23_the_installed_wheel_answers_the_values(tmp_path,
         pytest.skip("pip install of the build tools unavailable")
     proc = subprocess.run(
         [py, "-m", "pip", "install", "--no-cache-dir", "--no-deps",
-         "--quiet", "sieve-recall==0.3.0"],
+         "--quiet", "sieve-recall==0.5.0"],
         capture_output=True, encoding="utf-8", errors="replace",
         env=env, cwd=str(tmp_path))
     if proc.returncode != 0:
@@ -1035,7 +1040,7 @@ def test_me_t23_the_installed_wheel_answers_the_values(tmp_path,
                            "review", "drift_status", "source_client"]
     assert out["cp2"] == [1, 2, 3, 5]
     assert out["stats"] == {"proposed": 2, "confirmed": 4}
-    assert out["handoff_sha_len"] == 887
+    assert out["handoff_sha_len"] == 887  # the bytes, the engine's own
     assert out["defaults"] == {"memory_db_path": "", "memory_root": ""}
     assert out["names"]["error_human_only"] == [
         "この操作は人だけが行えます。AI のクライアントは行えません。",
@@ -1044,7 +1049,7 @@ def test_me_t23_the_installed_wheel_answers_the_values(tmp_path,
     assert out["names"]["drift_modified"] == ["書き換え済み", "Modified"]
     assert out["names"]["status_open"] == ["開いたまま", "Open"]
     assert out["names"]["category_caveat"] == ["注意", "Caveat"]
-    assert len([k for k in out["names"] if k.startswith("error_")]) == 18
+    assert len([k for k in out["names"] if k.startswith("error_")]) == 24
 
 
 def test_me_t24_the_install_order_refuses_the_older_engine(tmp_path,
@@ -1073,7 +1078,7 @@ def test_me_t24_the_install_order_refuses_the_older_engine(tmp_path,
         [py, "-m", "pip", "install", "--no-cache-dir", "--no-deps",
          "--quiet", "sieve-lens[pdf,html-css-full]>=0.26.0",
          "sieve-scope>=1.5.0", "sieve-referee>=1.8.0",
-         "sieve-notes>=0.45.0", "sieve-probe>=0.6.0,<1",
+         "sieve-notes>=0.46.0", "sieve-probe>=0.6.0,<1",
          "pypdf>=6.10.0,<8"],
         capture_output=True, encoding="utf-8", errors="replace",
         env=env, cwd=str(tmp_path))

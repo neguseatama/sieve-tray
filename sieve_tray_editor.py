@@ -484,6 +484,18 @@ DIAGRAM_INSERT_BODIES = {
               "予算,開発,60\n予算,運用,40\n"
               "開発,画面,35\n開発,基盤,25\n```",
     },
+    # 2.54.0: the XY chart fence the engine 0.46.0 draws joins the
+    # menu (the measured clean body - no error and no notice in either
+    # language, the pinned viewBox `0 0 208 296`; the natural words
+    # inside ride one body, so both languages carry the same bytes)
+    "xychart": {
+        "ja": "```mermaid\nxychart-beta\n  title \"売上\"\n"
+              "  x-axis [1月, 2月, 3月]\n  y-axis \"件\" 0 --> 10\n"
+              "  bar [3, 5, 2]\n  line [1, 2, 4]\n```",
+        "en": "```mermaid\nxychart-beta\n  title \"売上\"\n"
+              "  x-axis [1月, 2月, 3月]\n  y-axis \"件\" 0 --> 10\n"
+              "  bar [3, 5, 2]\n  line [1, 2, 4]\n```",
+    },
 }
 
 
@@ -491,10 +503,10 @@ def diagram_insert_body(key, lang):
     """The fence one 挿入 menu entry (2.42.0) places at the caret: the
     state, the chart, the gantt, the ER and the class fence (2.46.0),
     the journey and the quadrant fence (2.49.0), the git fence
-    (2.51.0), and the kanban and sankey fences (2.52.0), the screen's
-    own language inside (the ER, the class, the kanban and the sankey
-    fences carry no language split and ride both languages' bytes).
-    The
+    (2.51.0), the kanban and sankey fences (2.52.0), and the XY chart
+    fence (2.54.0), the screen's own language inside (the ER, the
+    class, the kanban, the sankey and the XY chart fences carry no
+    language split and ride both languages' bytes).  The
     buffer's own undo groups the insert - one undo step takes the
     fence back out.  A key outside the preset raises."""
     bodies = DIAGRAM_INSERT_BODIES.get(str(key))

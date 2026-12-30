@@ -4477,7 +4477,124 @@ class NotesPage(QScrollArea):
         tasks_layout.addWidget(self.notes_tasks_table, stretch=1)
         self.notes_tasks_table.itemDoubleClicked.connect(
             self._on_task_open)
+        # 2.54.0: the kanban and flow texts - the engine's own public
+        # text functions (tasks_kanban_text / tasks_sankey_text); the
+        # display is their bytes, and the copy and the save take the
+        # text out (the save wraps it in the mermaid fence)
+        text_row = QHBoxLayout()
+        self.notes_tasks_kanban_btn = QPushButton(
+            self._("notes_tasks_kanban_btn"))
+        self.notes_tasks_kanban_btn.clicked.connect(
+            self.run_tasks_kanban_text)
+        self.notes_tasks_flow_btn = QPushButton(
+            self._("notes_tasks_flow_btn"))
+        self.notes_tasks_flow_btn.clicked.connect(
+            self.run_tasks_flow_text)
+        self.notes_tasks_text_copy_btn = QPushButton(
+            self._("notes_tasks_text_copy"))
+        self.notes_tasks_text_copy_btn.clicked.connect(
+            self.copy_tasks_text)
+        self.notes_tasks_text_save_btn = QPushButton(
+            self._("notes_tasks_text_save"))
+        self.notes_tasks_text_save_btn.setToolTip(
+            self._("notes_tasks_text_save_tip"))
+        self.notes_tasks_text_save_btn.clicked.connect(
+            self.save_tasks_text)
+        for btn in (self.notes_tasks_kanban_btn,
+                    self.notes_tasks_flow_btn,
+                    self.notes_tasks_text_copy_btn,
+                    self.notes_tasks_text_save_btn):
+            text_row.addWidget(btn)
+        text_row.addStretch(1)
+        tasks_layout.addLayout(text_row)
+        self.notes_tasks_text_view = QPlainTextEdit()
+        self.notes_tasks_text_view.setReadOnly(True)
+        self.notes_tasks_text_view.setFont(
+            QFontDatabase.systemFont(QFontDatabase.FixedFont))
+        self.notes_tasks_text_view.setPlaceholderText(
+            self._("notes_tasks_text_placeholder"))
+        tasks_layout.addWidget(self.notes_tasks_text_view, stretch=1)
         self.notes_tabs.addTab(tasks, self._("notes_tasks_tab"))
+
+    def _tasks_text(self, kind):
+        """The engine's own kanban or flow text (2.54.0): the public
+        text function's ``text`` straight into the view - Tray adds and
+        rewrites nothing, so the display is the CLI standard output's
+        own bytes.  A vault without the tasks names the engine's own
+        word (``kanban_none`` / ``sankey_none`` through the diagram
+        table); the truncated flag names the cut."""
+        vault = self.notes_input_edit.text()
+        if not vault:
+            return
+        func = (sieve_notes.tasks_kanban_text if kind == "kanban"
+                else sieve_notes.tasks_sankey_text)
+        result = func(vault, lang=self.lang)
+        if result.get("error") is not None:
+            self.notes_tasks_text_view.setPlainText("")
+            word = str(result["error"])
+            # the diagram table's own words (kanban_none, sankey_none
+            # and their families) carry their names; anything else (a
+            # vault word like input_not_found) keeps the json form the
+            # tab already shows
+            known = (word in sieve_notes.KANBAN_ERROR_WORDS
+                     or word in sieve_notes.SANKEY_ERROR_WORDS)
+            named = diagrams_model.error_name(self.lang, word) \
+                if known else None
+            self.notes_tasks_status.setText(
+                named if named is not None else json.dumps(
+                    result, ensure_ascii=False))
+            self.notes_tasks_status.setVisible(True)
+            return
+        self.notes_tasks_text_view.setPlainText(result.get("text") or "")
+        if result.get("truncated"):
+            self.notes_tasks_status.setText(
+                self._("notes_tasks_text_truncated"))
+            self.notes_tasks_status.setVisible(True)
+        else:
+            self.notes_tasks_status.setVisible(False)
+
+    def run_tasks_kanban_text(self):
+        self._tasks_text("kanban")
+
+    def run_tasks_flow_text(self):
+        self._tasks_text("sankey")
+
+    def copy_tasks_text(self):
+        text = self.notes_tasks_text_view.toPlainText()
+        if not text:
+            return
+        QGuiApplication.clipboard().setText(text)
+        self.notes_tasks_status.setText(
+            self._("notes_tasks_text_copied"))
+        self.notes_tasks_status.setVisible(True)
+
+    def save_tasks_text(self):
+        """The tasks text into one new .md, wrapped in the mermaid
+        fence; an existing file is never overwritten and the notes
+        themselves are only read."""
+        text = self.notes_tasks_text_view.toPlainText()
+        if not text:
+            return
+        path, _filter = QFileDialog.getSaveFileName(
+            self, self._("notes_tasks_text_save_title"), "tasks.md",
+            "Markdown (*.md);;All files (*)")
+        if not path:
+            return
+        target = Path(path).expanduser()
+        if target.suffix.lower() != ".md":
+            target = target.with_suffix(".md")
+        if target.exists():
+            self.notes_tasks_status.setText(
+                self._("notes_tasks_text_exists"))
+            self.notes_tasks_status.setVisible(True)
+            return
+        if not text.endswith("\n"):
+            text = text + "\n"
+        target.write_bytes(
+            ("```mermaid\n" + text + "```" + "\n").encode("utf-8"))
+        self.notes_tasks_status.setText(
+            self._("notes_tasks_text_saved", path=str(target)))
+        self.notes_tasks_status.setVisible(True)
 
     def _build_graph_tab(self) -> None:
         graph = QWidget()
@@ -11602,6 +11719,7 @@ class MemoryPage(QScrollArea):
         self._offset = 0
         self._total = 0
         self._entities_loaded = False
+        self._prune_trial = None  # 2.54.0: the dry run's own answer
         self.setFrameShape(QScrollArea.Shape.NoFrame)
         self.setWidgetResizable(True)
         self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
@@ -11866,6 +11984,18 @@ class MemoryPage(QScrollArea):
             combo.blockSignals(True)
             combo.clear()
             combo.addItem(self._(all_key), userData="")
+            for name in entities:
+                combo.addItem(name, userData=name)
+            kept = combo.findData(current)
+            combo.setCurrentIndex(max(0, kept))
+            combo.blockSignals(False)
+        # 2.54.0: the rename and the removal boxes carry the real
+        # entities only (no empty choice - the operations answer
+        # nothing while the box is empty)
+        for combo in (self._rename_old_combo, self._forget_combo):
+            current = combo.currentData()
+            combo.blockSignals(True)
+            combo.clear()
             for name in entities:
                 combo.addItem(name, userData=name)
             kept = combo.findData(current)
@@ -12178,9 +12308,19 @@ class MemoryPage(QScrollArea):
         self._handoff_session_combo.addItem(
             self._("memory_handoff_session_latest"), userData="")
         grid.addWidget(self._handoff_session_combo, 0, 3)
+        # 2.54.0: the history count (0-10, the default 0 keeps the
+        # 2.53.0 text) - the engine folds that many past sessions into
+        # its own text, Tray folds none
+        grid.addWidget(QLabel(self._("memory_handoff_history")), 0, 4)
+        self._handoff_history_spin = QSpinBox()
+        self._handoff_history_spin.setRange(0, 10)
+        self._handoff_history_spin.setValue(0)
+        self._handoff_history_spin.setToolTip(
+            self._("memory_handoff_history_tip"))
+        grid.addWidget(self._handoff_history_spin, 0, 5)
         self._handoff_show_btn = QPushButton(self._("memory_handoff_show"))
         self._handoff_show_btn.clicked.connect(self.show_handoff)
-        grid.addWidget(self._handoff_show_btn, 0, 4)
+        grid.addWidget(self._handoff_show_btn, 0, 6)
         layout.addLayout(grid)
 
         self._handoff_view = QTextBrowser()
@@ -12238,7 +12378,8 @@ class MemoryPage(QScrollArea):
         try:
             text = memory_model.handoff_text(
                 self._db_path(), entity, label,
-                root=root, lang=self.lang)
+                root=root, lang=self.lang,
+                history=self._handoff_history_spin.value())
         except sieve_recall.RecallError as exc:
             self._show_error(str(exc))
             return
@@ -12316,6 +12457,23 @@ class MemoryPage(QScrollArea):
             self._("memory_audit_col_entity"),
             self._("memory_audit_col_drift")])
         layout.addWidget(self._audit_records_table, stretch=1)
+
+        # 2.54.0: the diagnosis section - the engine's own doctor walk
+        # (the notes folder rides the audit's own box, so the change
+        # detection joins when the box holds one)
+        doctor_row = QHBoxLayout()
+        self._doctor_caption = QLabel(self._("memory_doctor_title"))
+        self._doctor_run_btn = QPushButton(self._("memory_doctor_run"))
+        self._doctor_run_btn.clicked.connect(self.run_doctor)
+        doctor_row.addWidget(self._doctor_caption)
+        doctor_row.addWidget(self._doctor_run_btn)
+        doctor_row.addStretch(1)
+        layout.addLayout(doctor_row)
+        self._doctor_table = self._make_table([
+            self._("memory_doctor_col_kind"),
+            self._("memory_doctor_col_entity"),
+            self._("memory_doctor_col_detail")])
+        layout.addWidget(self._doctor_table)
         return pane
 
     def pick_audit_root(self):
@@ -12352,6 +12510,44 @@ class MemoryPage(QScrollArea):
         for r, (kind, item_id, entity, drift) in enumerate(items):
             for c, value in enumerate((kind, str(item_id), entity, drift)):
                 table.setItem(r, c, QTableWidgetItem(str(value)))
+
+    def run_doctor(self):
+        """The diagnosis (2.54.0): the engine's own doctor walk, the
+        notes folder riding when the audit's own box holds one.  The
+        rows are the pure layer's (the kind's name key first, the
+        engine's own fields after); the detail cell shows the count,
+        the ids or the record's id exactly as the engine answered."""
+        if not self._require_db():
+            return
+        root = self._audit_root_edit.text().strip() or None
+        try:
+            result = sieve_recall.doctor_db(self._db_path(), root=root)
+        except sieve_recall.RecallError as exc:
+            self._show_error(str(exc))
+            return
+        rows = memory_model.doctor_model(result)
+        table = self._doctor_table
+        table.setRowCount(len(rows))
+        for r, row in enumerate(rows):
+            kind = QTableWidgetItem(self._(row["key"]))
+            entity = QTableWidgetItem(str(row.get("entity") or ""))
+            count = row.get("count")
+            ids = row.get("ids")
+            record = row.get("record")
+            finding_id = row.get("id")
+            if count is not None:
+                detail = str(count)
+            elif ids is not None:
+                detail = ", ".join(str(one) for one in ids)
+            elif finding_id is not None:
+                detail = "%s #%s" % (record, finding_id)
+            else:
+                detail = ""
+            table.setItem(r, 0, kind)
+            table.setItem(r, 1, entity)
+            table.setItem(r, 2, QTableWidgetItem(detail))
+        if not rows:
+            self._status.setText(self._("memory_doctor_done"))
 
     # ------------------------------------------------------------------
     # the manage tab
@@ -12410,6 +12606,71 @@ class MemoryPage(QScrollArea):
         export_row.addWidget(self._export_proposed_cb)
         export_row.addStretch(1)
         layout.addLayout(export_row)
+
+        # 2.54.0: the memory's own management - the dump, the import
+        # (the dialog first, the review choice off by default), the
+        # rename, the removal (the typed confirmation) and the prune
+        # (the dry run's answer first, the dialog's Yes then applies)
+        dump_row = QHBoxLayout()
+        self._dump_btn = QPushButton(self._("memory_dump_run"))
+        self._dump_btn.setToolTip(self._("memory_dump_tip"))
+        self._dump_btn.clicked.connect(self.run_dump)
+        dump_row.addWidget(self._dump_btn)
+        self._import_btn = QPushButton(self._("memory_import_run"))
+        self._import_btn.clicked.connect(self.run_import)
+        self._import_keep_review_cb = QCheckBox(
+            self._("memory_import_keep_review_cb"))
+        self._import_keep_review_cb.setToolTip(
+            self._("memory_import_keep_review_tip"))
+        dump_row.addWidget(self._import_btn)
+        dump_row.addWidget(self._import_keep_review_cb)
+        dump_row.addStretch(1)
+        layout.addLayout(dump_row)
+
+        rename_row = QHBoxLayout()
+        rename_row.addWidget(QLabel(self._("memory_rename_old")))
+        self._rename_old_combo = QComboBox()
+        rename_row.addWidget(self._rename_old_combo, stretch=1)
+        rename_row.addWidget(QLabel(self._("memory_rename_new")))
+        self._rename_new_edit = QLineEdit()
+        rename_row.addWidget(self._rename_new_edit, stretch=1)
+        self._rename_btn = QPushButton(self._("memory_rename_run"))
+        self._rename_btn.clicked.connect(self.run_rename)
+        rename_row.addWidget(self._rename_btn)
+        layout.addLayout(rename_row)
+
+        forget_row = QHBoxLayout()
+        self._forget_combo = QComboBox()
+        forget_row.addWidget(self._forget_combo, stretch=1)
+        self._forget_btn = QPushButton(self._("memory_forget_run"))
+        self._forget_btn.clicked.connect(self.run_forget)
+        forget_row.addWidget(self._forget_btn)
+        layout.addLayout(forget_row)
+
+        prune_row = QHBoxLayout()
+        prune_row.addWidget(QLabel(self._("memory_prune_date")))
+        self._prune_date_edit = QLineEdit()
+        self._prune_date_edit.setPlaceholderText(
+            self._("memory_prune_date_placeholder"))
+        prune_row.addWidget(self._prune_date_edit)
+        self._prune_run_btn = QPushButton(self._("memory_prune_run"))
+        self._prune_run_btn.clicked.connect(self.run_prune_trial)
+        prune_row.addWidget(self._prune_run_btn)
+        self._prune_apply_btn = QPushButton(self._("memory_prune_apply"))
+        self._prune_apply_btn.setEnabled(False)
+        self._prune_apply_btn.clicked.connect(self.run_prune_apply)
+        prune_row.addWidget(self._prune_apply_btn)
+        prune_row.addStretch(1)
+        layout.addLayout(prune_row)
+        self._prune_caption = QLabel(self._("memory_prune_caption"))
+        self._prune_caption.setVisible(False)
+        layout.addWidget(self._prune_caption)
+        self._prune_table = self._make_table([
+            self._("memory_prune_col_kind"),
+            self._("memory_prune_col_count"),
+            self._("memory_prune_col_ids")])
+        self._prune_table.setVisible(False)
+        layout.addWidget(self._prune_table)
         return pane
 
     def pick_db(self):
@@ -12480,6 +12741,175 @@ class MemoryPage(QScrollArea):
                                d=result.get("decisions"),
                                c=result.get("checkpoints"),
                                n=len(result.get("files") or [])))
+
+    # -- 2.54.0: the memory's own management (the person's operations;
+    # the irreversible ones ride their own dialog and a No changes
+    # nothing)
+
+    def run_dump(self):
+        if not self._require_db():
+            return
+        path, _filter = QFileDialog.getSaveFileName(
+            self, self._("memory_dump_title"), "memory-dump.json",
+            "JSON (*.json);;All files (*)")
+        if not path:
+            return
+        target = Path(path).expanduser()
+        if target.suffix.lower() != ".json":
+            target = target.with_suffix(".json")
+        if target.exists():
+            self._show_error("out_exists")
+            return
+        try:
+            result = sieve_recall.dump_db(self._db_path(), str(target))
+        except sieve_recall.RecallError as exc:
+            self._show_error(str(exc))
+            return
+        values = dict(memory_model.dump_summary(result))
+        self._show_done(self._("memory_dump_done",
+                               d=values["memory_dump_decisions"],
+                               c=values["memory_dump_checkpoints"],
+                               path=str(target)))
+
+    def run_import(self):
+        if not self._require_db():
+            return
+        path, _filter = QFileDialog.getOpenFileName(
+            self, self._("memory_import_title"), str(Path.home()),
+            "JSON (*.json);;All files (*)")
+        if not path:
+            return
+        # the dialog first: the import adds records, so a No writes
+        # nothing (the bytes below never move)
+        if not self._ask("memory_import_dialog_title",
+                         self._("memory_import_dialog_text")):
+            return
+        try:
+            result = sieve_recall.import_dump(
+                self._db_path(), path, actor="human",
+                keep_review=self._import_keep_review_cb.isChecked())
+        except sieve_recall.RecallError as exc:
+            self._show_error(str(exc))
+            return
+        values = dict(memory_model.import_summary(result))
+        self._show_done(self._(
+            "memory_import_done",
+            ad=values["memory_import_added_decisions"],
+            ac=values["memory_import_added_checkpoints"],
+            sd=values["memory_import_skipped_decisions"],
+            sc=values["memory_import_skipped_checkpoints"],
+            r=values["memory_import_redactions"]))
+        self.refresh_all()
+
+    def run_rename(self):
+        if not self._require_db():
+            return
+        old = self._rename_old_combo.currentData()
+        new = self._rename_new_edit.text().strip()
+        if not old or not new:
+            return
+        try:
+            result = sieve_recall.rename_entity(
+                self._db_path(), old, new, actor="human")
+        except sieve_recall.RecallError as exc:
+            self._show_error(str(exc))
+            return
+        values = dict(memory_model.rename_summary(result))
+        self._show_done(self._("memory_rename_done", old=old, new=new,
+                               d=values["memory_rename_decisions"],
+                               c=values["memory_rename_checkpoints"]))
+        self._rename_new_edit.setText("")
+        self.refresh_all()
+
+    def run_forget(self):
+        if not self._require_db():
+            return
+        entity = self._forget_combo.currentData()
+        if not entity:
+            return
+        from PySide6.QtWidgets import QInputDialog
+        typed, ok = QInputDialog.getText(
+            self, self._("memory_forget_dialog_title"),
+            self._("memory_forget_dialog_text", entity=entity))
+        if not ok or not typed.strip():
+            return
+        try:
+            result = sieve_recall.forget_entity(
+                self._db_path(), entity, actor="human",
+                confirm=typed.strip())
+        except sieve_recall.RecallError as exc:
+            self._show_error(str(exc))
+            return
+        values = dict(memory_model.forget_summary(result))
+        self._show_done(self._("memory_forget_done", entity=entity,
+                               d=values["memory_forget_decisions"],
+                               c=values["memory_forget_checkpoints"]))
+        self.refresh_all()
+
+    def run_prune_trial(self):
+        if not self._require_db():
+            return
+        before = self._prune_date_edit.text().strip()
+        if not before:
+            return
+        try:
+            result = sieve_recall.prune_db(self._db_path(), before=before,
+                                           actor="human")
+        except sieve_recall.RecallError as exc:
+            self._show_error(str(exc))
+            return
+        self._prune_trial = result
+        values = dict(memory_model.prune_summary(result))
+        table = self._prune_table
+        self._prune_caption.setVisible(True)
+        table.setVisible(True)
+        table.setRowCount(2)
+        kinds = (("memory_prune_kind_decisions",
+                  values["memory_prune_decisions"],
+                  values["memory_prune_decision_ids"]),
+                 ("memory_prune_kind_checkpoints",
+                  values["memory_prune_checkpoints"],
+                  values["memory_prune_checkpoint_ids"]))
+        for r, (key, count, ids) in enumerate(kinds):
+            table.setItem(r, 0, QTableWidgetItem(self._(key)))
+            table.setItem(r, 1, QTableWidgetItem(str(count)))
+            table.setItem(r, 2,
+                          QTableWidgetItem(", ".join(str(one)
+                                                     for one in ids)))
+        empty = not values["memory_prune_decisions"] \
+            and not values["memory_prune_checkpoints"]
+        self._prune_apply_btn.setEnabled(not empty)
+        self._status.setText(self._("memory_prune_trial_empty")
+                             if empty else "")
+
+    def run_prune_apply(self):
+        if not self._require_db():
+            return
+        if self._prune_trial is None:
+            return
+        trial = dict(memory_model.prune_summary(self._prune_trial))
+        d = trial["memory_prune_decisions"]
+        c = trial["memory_prune_checkpoints"]
+        if not d and not c:
+            return
+        # the dialog's Yes applies; a No leaves every byte as it was
+        if not self._ask("memory_prune_dialog_title",
+                         self._("memory_prune_dialog_text", d=d, c=c)):
+            return
+        before = self._prune_date_edit.text().strip()
+        try:
+            result = sieve_recall.prune_db(self._db_path(), before=before,
+                                           actor="human", apply=True)
+        except sieve_recall.RecallError as exc:
+            self._show_error(str(exc))
+            return
+        values = dict(memory_model.prune_summary(result))
+        self._show_done(self._("memory_prune_done",
+                               d=values["memory_prune_decisions"],
+                               c=values["memory_prune_checkpoints"]))
+        self._prune_trial = None
+        self._prune_apply_btn.setEnabled(False)
+        self.refresh_all()
 
 
 class PdfWorker(QObject):
@@ -17650,6 +18080,11 @@ class EditorPage(QScrollArea):
         self._act_insert_sankey = add_action(
             insert_menu, "editor_menu_insert_sankey",
             handler=self._insert_sankey_block)
+        # 2.54.0: the XY chart fence the engine 0.46.0 draws joins the
+        # menu (the same one-undo insert)
+        self._act_insert_xychart = add_action(
+            insert_menu, "editor_menu_insert_xychart",
+            handler=self._insert_xychart_block)
         insert_menu.addSeparator()
         self._act_insert_canvas = add_action(
             insert_menu, "editor_menu_insert_canvas",
@@ -19024,6 +19459,9 @@ class EditorPage(QScrollArea):
 
     def _insert_sankey_block(self):
         self._insert_diagram_fence("sankey")
+
+    def _insert_xychart_block(self):
+        self._insert_diagram_fence("xychart")
 
     def _insert_canvas_embed(self):
         """The 挿入 menu's canvas embed (2.45.0): the vault's own

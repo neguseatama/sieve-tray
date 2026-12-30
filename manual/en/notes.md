@@ -20,7 +20,7 @@ The notes folder (the vault) is observed without writing a byte to the disk. Eig
 
 - Overview: the vault-wide counts - the notes, the links, the tags and more.
 - Findings: the points to tidy, such as broken links (a note that is not there, an ambiguous name, a missing heading), with the note and the line.
-- Tasks: the unfinished, the done and the other counts per note. The task bodies never come out. Typing a due month (YYYY-MM) adds the month's due rows to the totals and the due column to the note table.
+- Tasks: the unfinished, the done and the other counts per note. The task bodies never come out. Typing a due month (YYYY-MM) adds the month's due rows to the totals and the due column to the note table. Since 2.54.0 the "Kanban text" and "Flow text" buttons answer the tasks' board text and flow text in the engine's own shape (the display is the engine's bytes); "Copy" and "Save" take them out, and the save wraps the text in a ` ```mermaid ` fence into one new `.md` (an existing file is never overwritten, and the notes themselves are only read).
 - Link Graph: how the notes' links connect, drawn with a focus note
   and a depth, a saved search as the filter, the tag or folder colors
   with their legend beside the figure, and a dashed mark on the notes

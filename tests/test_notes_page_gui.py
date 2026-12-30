@@ -745,7 +745,7 @@ def test_no_t10_drop_and_navigation(tmp_path):
 
 def test_no_t11_release_pack():
     pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert '"sieve-notes>=0.45.0"' in pyproject
+    assert '"sieve-notes>=0.46.0"' in pyproject
     assert '"sieve_tray_notes"' in pyproject
     assert '"sieve_tray_editor"' in pyproject
     assert '"sieve_tray_rename"' in pyproject
@@ -759,12 +759,12 @@ def test_no_t11_release_pack():
     assert '"sieve_tray_attachments"' in pyproject
     registry = (REPO_ROOT / "docs" / "page-registry.md").read_text(
         encoding="utf-8")
-    assert "Sieve Tray 2.53.0" in registry
+    assert "Sieve Tray 2.54.0" in registry
     assert "40 行（ページ 33 + 見出し 7）" in registry
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert "## [2.10.0]" in changelog
     for name in ("README.md", "README.ja.md"):
-        assert "# Sieve Tray v2.53.0" in \
+        assert "# Sieve Tray v2.54.0" in \
             (REPO_ROOT / name).read_text(encoding="utf-8")
 
 
@@ -845,7 +845,12 @@ ENGINE_CONSTANTS = {"FINDING_KINDS", "LINK_STATES", "LINK_TYPES",
                     "CALENDAR_ERROR_WORDS",
                     # 2.52.0: the year display reads the year formats
                     # beside the month's
-                    "CALENDAR_YEAR_FORMATS"}
+                    "CALENDAR_YEAR_FORMATS",
+                    # 2.54.0: the tasks tab's kanban and flow texts
+                    # read the text functions and name the engine's
+                    # words through the two families' own tables
+                    "tasks_kanban_text", "tasks_sankey_text",
+                    "KANBAN_ERROR_WORDS", "SANKEY_ERROR_WORDS"}
 MUTATORS = {"open", "remove", "unlink", "mkdir", "makedirs", "rmdir",
             "rmtree", "rename", "replace", "move", "copy", "copytree",
             "touch", "write_bytes", "write_text"}

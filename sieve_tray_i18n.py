@@ -803,6 +803,78 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "memory_done_cp_confirm": "Confirmed checkpoint #{id}.",
         "memory_done_cp_status": "Checkpoint #{id} is now {status}.",
         "memory_done_cp_delete": "Deleted checkpoint #{id}.",
+        # 2.54.0: the doctor's five finding kinds (the keys spell the
+        # engine's DOCTOR_KINDS, the completeness test walks them),
+        # the handoff's history count, and the manage tab's own
+        # operations with their dialogs and answers
+        "memory_doctor_proposed_backlog": "Proposed records are piling "
+                                          "up",
+        "memory_doctor_open_checkpoints": "Too many open checkpoints",
+        "memory_doctor_duplicate_decision": "Decisions carry the same "
+                                            "text",
+        "memory_doctor_note_modified": "A linked note has changed",
+        "memory_doctor_note_missing": "A linked note is not there",
+        "memory_handoff_history": "History",
+        "memory_handoff_history_tip": "How many past sessions the "
+                                      "engine folds into the text "
+                                      "(0-10).",
+        "memory_doctor_title": "Diagnosis",
+        "memory_doctor_run": "Diagnose",
+        "memory_doctor_caption": "What the diagnosis found",
+        "memory_doctor_col_kind": "Finding",
+        "memory_doctor_col_entity": "Project",
+        "memory_doctor_col_detail": "Count / id",
+        "memory_doctor_done": "Nothing was found; the memory reads "
+                              "healthy.",
+        "memory_dump_run": "Export all records",
+        "memory_dump_tip": "Writes one new JSON dump file you pick; an "
+                           "existing file is never overwritten.",
+        "memory_dump_title": "Where the dump goes",
+        "memory_dump_done": "Dumped {d} decisions and {c} checkpoints "
+                            "into {path}.",
+        "memory_import_run": "Import dump...",
+        "memory_import_title": "Which dump to import",
+        "memory_import_keep_review_cb": "Keep the review states",
+        "memory_import_keep_review_tip": "Imports the records that came "
+                                         "from elsewhere as already "
+                                         "reviewed.",
+        "memory_import_dialog_title": "Import the dump",
+        "memory_import_dialog_text": "This takes every record of the "
+                                     "dump into this memory file.",
+        "memory_import_done": "Added {ad} decisions and {ac} "
+                              "checkpoints ({sd} decisions and {sc} "
+                              "checkpoints skipped; {r} masks "
+                              "applied).",
+        "memory_rename_run": "Rename project",
+        "memory_rename_old": "From",
+        "memory_rename_new": "To",
+        "memory_rename_done": "Renamed {old} to {new} ({d} decisions, "
+                              "{c} checkpoints).",
+        "memory_forget_run": "Delete project",
+        "memory_forget_dialog_title": "Delete the project",
+        "memory_forget_dialog_text": "This removes every record of "
+                                     "{entity}. Type the project's "
+                                     "name to confirm.",
+        "memory_forget_done": "Deleted {entity} ({d} decisions, {c} "
+                              "checkpoints).",
+        "memory_prune_date": "Before",
+        "memory_prune_date_placeholder": "YYYY-MM-DD",
+        "memory_prune_run": "Dry run",
+        "memory_prune_apply": "Prune",
+        "memory_prune_caption": "What the dry run would remove",
+        "memory_prune_col_kind": "Kind",
+        "memory_prune_col_count": "Count",
+        "memory_prune_col_ids": "ids",
+        "memory_prune_kind_decisions": "Replaced decisions",
+        "memory_prune_kind_checkpoints": "Closed checkpoints",
+        "memory_prune_dialog_title": "Prune the old records",
+        "memory_prune_dialog_text": "This removes the {d} decisions "
+                                    "and the {c} checkpoints the dry "
+                                    "run found.",
+        "memory_prune_done": "Pruned {d} decisions and {c} "
+                             "checkpoints.",
+        "memory_prune_trial_empty": "The dry run found nothing to "
+                                    "remove.",
         # 2.53.0: the engine's own words, named at run time (the keys
         # spell the word; the values name it in this language).  The
         # completeness test walks the engine's ERROR_WORDS,
@@ -855,6 +927,10 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                       "records.",
         "memory_error_confirm_mismatch": "The confirmation does not name "
                                          "the project being removed.",
+        "memory_error_invalid_history": "The history count is outside "
+                                        "the engine's 0-10 range.",
+        "memory_error_invalid_date": "The date does not follow the "
+                                     "engine's YYYY-MM-DD form.",
         "memory_review_proposed": "Proposed",
         "memory_review_confirmed": "Confirmed",
         "memory_category_goal": "Goal",
@@ -1216,6 +1292,27 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "notes_tasks_total_due_other": "Due in the month (other)",
         "notes_tasks_total_bad_due": "Unreadable due dates",
         "notes_tasks_col_due": "Due",
+        # 2.54.0: the tasks tab's kanban and flow texts (the engine's
+        # own public text functions; the display is their bytes)
+        "notes_tasks_kanban_btn": "Kanban text",
+        "notes_tasks_flow_btn": "Flow text",
+        "notes_tasks_text_copy": "Copy",
+        "notes_tasks_text_save": "Save...",
+        "notes_tasks_text_save_tip": "Saves the text as one new .md, "
+                                     "wrapped in a ```mermaid fence; an "
+                                     "existing file is never "
+                                     "overwritten.",
+        "notes_tasks_text_save_title": "Where the text goes",
+        "notes_tasks_text_copied": "Copied to the clipboard.",
+        "notes_tasks_text_saved": "Saved to {path}.",
+        "notes_tasks_text_exists": "That file already exists; nothing "
+                                   "was written.",
+        "notes_tasks_text_truncated": "The output was longer than the "
+                                      "engine's limit; the text is "
+                                      "cut.",
+        "notes_tasks_text_placeholder": "Pick a button to fill this "
+                                        "area with the board's or the "
+                                        "flow's text.",
         "notes_plan_total_notes": "Notes",
         "notes_plan_col_path": "Note",
         "notes_plan_col_state": "State",
@@ -3174,6 +3271,7 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "editor_menu_insert_git": "Git graph",
         "editor_menu_insert_kanban": "Kanban",
         "editor_menu_insert_sankey": "Flow (Sankey)",
+        "editor_menu_insert_xychart": "XY chart",
         "editor_menu_insert_canvas": "Canvas embed",
         "canvas_pick_title": "Pick a canvas",
         "canvas_pick_label": "The vault's .canvas files:",
@@ -3350,6 +3448,16 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "diagram_error_cycle": "The flows close a loop",
         "diagram_error_duplicate_link": "The same flow is written "
                                         "twice",
+        # 2.54.0: the XY chart family the engine 0.46.0 draws (the
+        # names ride the diagram table's own prefix, so the vocabulary
+        # watch keeps covering the family)
+        "diagram_error_missing_x_axis": "The chart carries no x-axis "
+                                        "line",
+        "diagram_error_missing_series": "The chart carries no bar or "
+                                        "line",
+        "diagram_error_bad_range": "The y-axis range does not read",
+        "diagram_error_value_out_of_range": "A value is outside the "
+                                            "y-axis range",
         # the math reasons (the export's code-stayed formulas)
         "math_reason_unsupported_command": "a command without support",
         "math_reason_unsupported_environment": "an environment without "
@@ -4207,6 +4315,72 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "memory_done_cp_status": "チェックポイント #{id} を {status} に"
                                  "しました。",
         "memory_done_cp_delete": "チェックポイント #{id} を削除しました。",
+        # 2.54.0: 診断の 5 種類（キーはエンジンの DOCTOR_KINDS の綴り。
+        # 完全性の試験が語彙をたどる）、引き継ぎの履歴の数、管理の
+        # タブの操作の文とダイアログ
+        "memory_doctor_proposed_backlog": "提案中の記録がたまっています",
+        "memory_doctor_open_checkpoints": "開いたままの到達点が"
+                                          "多すぎます",
+        "memory_doctor_duplicate_decision": "同じ文の判断が"
+                                            "重複しています",
+        "memory_doctor_note_modified": "紐づけたノートが"
+                                       "書き変わっています",
+        "memory_doctor_note_missing": "紐づけたノートがありません",
+        "memory_handoff_history": "履歴",
+        "memory_handoff_history_tip": "本文に折り込む過去のセッションの"
+                                      "数（0〜10）。",
+        "memory_doctor_title": "診断",
+        "memory_doctor_run": "診断する",
+        "memory_doctor_caption": "診断が見つけたこと",
+        "memory_doctor_col_kind": "種類",
+        "memory_doctor_col_entity": "プロジェクト",
+        "memory_doctor_col_detail": "件数・id",
+        "memory_doctor_done": "見つかったことはありません。",
+        "memory_dump_run": "全記録を書き出す",
+        "memory_dump_tip": "選んだ場所に新しいダンプファイルを 1 つ"
+                           "書きます。既存のファイルは上書きしません。",
+        "memory_dump_title": "ダンプの書き出し先",
+        "memory_dump_done": "{path} に判断 {d} 件と到達点 {c} 件を"
+                            "書き出しました。",
+        "memory_import_run": "取り込む...",
+        "memory_import_title": "取り込むダンプファイル",
+        "memory_import_keep_review_cb": "元の確認の状態を保つ",
+        "memory_import_keep_review_tip": "別の場所から来た記録を、"
+                                         "確認済みのまま取り込みます。",
+        "memory_import_dialog_title": "ダンプの取り込み",
+        "memory_import_dialog_text": "ダンプの記録をすべて、この記憶の"
+                                     "ファイルに取り込みます。",
+        "memory_import_done": "判断 {ad} 件と到達点 {ac} 件を追加しました"
+                              "（スキップ：判断 {sd} 件・到達点 {sc} 件。"
+                              "マスク {r} 件）。",
+        "memory_rename_run": "プロジェクト名を変える",
+        "memory_rename_old": "変わる前",
+        "memory_rename_new": "変わった後",
+        "memory_rename_done": "{old} を {new} に変えました"
+                              "（判断 {d} 件・到達点 {c} 件）。",
+        "memory_forget_run": "プロジェクトを削除する",
+        "memory_forget_dialog_title": "プロジェクトを削除",
+        "memory_forget_dialog_text": "{entity} の記録をすべて削除します。"
+                                     "確認のために、プロジェクトの名前を"
+                                     "入力してください。",
+        "memory_forget_done": "{entity} を削除しました"
+                              "（判断 {d} 件・到達点 {c} 件）。",
+        "memory_prune_date": "この日より前",
+        "memory_prune_date_placeholder": "YYYY-MM-DD",
+        "memory_prune_run": "試走する",
+        "memory_prune_apply": "実行する",
+        "memory_prune_caption": "試走が見つけた削除の候補",
+        "memory_prune_col_kind": "種類",
+        "memory_prune_col_count": "件数",
+        "memory_prune_col_ids": "id",
+        "memory_prune_kind_decisions": "置き換えられた判断",
+        "memory_prune_kind_checkpoints": "閉じた到達点",
+        "memory_prune_dialog_title": "古い記録を整理",
+        "memory_prune_dialog_text": "試走が見つけた判断 {d} 件と"
+                                    "到達点 {c} 件を削除します。",
+        "memory_prune_done": "判断 {d} 件と到達点 {c} 件を整理しました。",
+        "memory_prune_trial_empty": "試走が見つけた削除の候補は"
+                                    "ありません。",
         # 2.53.0: the engine's own words, named at run time (the keys
         # spell the word; the values name it in this language).  The
         # completeness test walks the engine's ERROR_WORDS,
@@ -4257,6 +4431,10 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                       "記録があります。",
         "memory_error_confirm_mismatch": "確認のための名前が、消す相手の"
                                          "プロジェクト名と一致しません。",
+        "memory_error_invalid_history": "履歴の数が、エンジンの 0〜10 の"
+                                        "範囲の外です。",
+        "memory_error_invalid_date": "日付が、エンジンの YYYY-MM-DD の"
+                                     "形に従っていません。",
         "memory_review_proposed": "提案中",
         "memory_review_confirmed": "確認済み",
         "memory_category_goal": "目的",
@@ -4597,6 +4775,24 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "notes_tasks_total_due_other": "期限が月内（その他）",
         "notes_tasks_total_bad_due": "読めなかった期限",
         "notes_tasks_col_due": "期限",
+        # 2.54.0: タスクのタブのかんばんと流れ図のテキスト（エンジンの
+        # 公開関数が返す文字列を、そのまま表示する）
+        "notes_tasks_kanban_btn": "かんばんのテキスト",
+        "notes_tasks_flow_btn": "流れ図のテキスト",
+        "notes_tasks_text_copy": "コピー",
+        "notes_tasks_text_save": "保存...",
+        "notes_tasks_text_save_tip": "```mermaid の囲みで包んで、"
+                                     "新しい .md に 1 つ保存します。"
+                                     "既存のファイルは上書きしません。",
+        "notes_tasks_text_save_title": "保存先",
+        "notes_tasks_text_copied": "クリップボードにコピーしました。",
+        "notes_tasks_text_saved": "{path} に保存しました。",
+        "notes_tasks_text_exists": "保存先がすでにあるため、何も"
+                                   "書きませんでした。",
+        "notes_tasks_text_truncated": "出力がエンジンの上限を超えたため、"
+                                      "文字を切り詰めています。",
+        "notes_tasks_text_placeholder": "ボタンを選ぶと、ここに板や流れの"
+                                        "文が入ります。",
         "notes_plan_total_notes": "ノート数",
         "notes_plan_col_path": "ノート",
         "notes_plan_col_state": "状態",
@@ -6341,6 +6537,7 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "editor_menu_insert_git": "履歴図",
         "editor_menu_insert_kanban": "かんばん",
         "editor_menu_insert_sankey": "流れ図",
+        "editor_menu_insert_xychart": "XY グラフ",
         "editor_menu_insert_canvas": "キャンバスの埋め込み",
         "canvas_pick_title": "キャンバスを選ぶ",
         "canvas_pick_label": "vault の .canvas:",
@@ -6493,6 +6690,12 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "diagram_error_self_link": "自分自身への流れがあります",
         "diagram_error_cycle": "流れが輪になっています",
         "diagram_error_duplicate_link": "同じ流れが 2 回あります",
+        # エンジン 0.46.0 の語（XY グラフの系が同じ描画に加わる。画面は
+        # XY グラフの語彙の全語に名前を持つ）
+        "diagram_error_missing_x_axis": "x 軸の行がありません",
+        "diagram_error_missing_series": "棒も折れ線もありません",
+        "diagram_error_bad_range": "y 軸の範囲の形が読めません",
+        "diagram_error_value_out_of_range": "値が y 軸の範囲の外です",
         "math_reason_unsupported_command": "対応していないコマンド",
         "math_reason_unsupported_environment": "対応していない環境",
         "math_reason_unbalanced": "括弧が閉じていません",
