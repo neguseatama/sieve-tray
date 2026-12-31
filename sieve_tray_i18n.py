@@ -875,6 +875,44 @@ STRINGS: Dict[str, Dict[str, str]] = {
                              "checkpoints.",
         "memory_prune_trial_empty": "The dry run found nothing to "
                                     "remove.",
+        # 2.55.0: the diagram tab - the engine's own text, byte for
+        # byte, the draw through the figures' own preview part, and
+        # the copy and the save the handoff tab rides
+        "memory_diagram_tab": "Diagram",
+        "memory_diagram_desc": "One project's records as Mermaid text "
+                               "- the engine's own answer, byte for "
+                               "byte. The draw renders it the way the "
+                               "note figures render. This reads the "
+                               "memory and writes nothing.",
+        "memory_diagram_entity": "Project",
+        "memory_diagram_kind": "Kind",
+        "memory_diagram_kind_flow": "Flow diagram",
+        "memory_diagram_kind_timeline": "Timeline",
+        "memory_diagram_confirmed": "Confirmed only",
+        "memory_diagram_limit": "Record cap",
+        "memory_diagram_limit_tip": "The newest records each side "
+                                    "takes (1 to 100; the engine's "
+                                    "default is 40).",
+        "memory_diagram_show": "Diagram text",
+        "memory_diagram_draw": "Draw it",
+        "memory_diagram_copy": "Copy",
+        "memory_diagram_decisions": "Decisions",
+        "memory_diagram_checkpoints": "Checkpoints",
+        "memory_diagram_edges": "Edges",
+        "memory_diagram_dates": "Dates",
+        "memory_diagram_truncated": "The record cap cut records; the "
+                                    "newest ride the diagram.",
+        "memory_diagram_pick_project": "Pick a project first.",
+        "memory_diagram_copied": "The diagram text is on the "
+                                 "clipboard.",
+        "memory_diagram_save": "Save...",
+        "memory_diagram_save_tip": "Writes one new .md file wrapped in "
+                                   "the mermaid fence; an existing "
+                                   "file is never overwritten.",
+        "memory_diagram_save_title": "Where the diagram text goes",
+        "memory_diagram_exists": "That file exists; nothing was "
+                                 "overwritten.",
+        "memory_diagram_saved": "Saved into {path}.",
         # 2.53.0: the engine's own words, named at run time (the keys
         # spell the word; the values name it in this language).  The
         # completeness test walks the engine's ERROR_WORDS,
@@ -3272,6 +3310,10 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "editor_menu_insert_kanban": "Kanban",
         "editor_menu_insert_sankey": "Flow (Sankey)",
         "editor_menu_insert_xychart": "XY chart",
+        # 2.55.0: the packet and the block fences the engine
+        # 0.47.0 draws join the menu
+        "editor_menu_insert_packet": "Packet diagram",
+        "editor_menu_insert_block": "Block diagram",
         "editor_menu_insert_canvas": "Canvas embed",
         "canvas_pick_title": "Pick a canvas",
         "canvas_pick_label": "The vault's .canvas files:",
@@ -3458,6 +3500,27 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "diagram_error_bad_range": "The y-axis range does not read",
         "diagram_error_value_out_of_range": "A value is outside the "
                                             "y-axis range",
+        # 2.55.0: the packet and the block families the engine 0.47.0
+        # draws (the names ride the diagram table's own prefix, so the
+        # vocabulary watch keeps covering the two families)
+        "diagram_error_missing_field": "The packet carries no field",
+        "diagram_error_bad_field": "A field line's spelling is not "
+                                   "right",
+        "diagram_error_not_contiguous": "The fields leave a gap or "
+                                        "overlap, or do not start at "
+                                        "bit 0",
+        "diagram_error_missing_block": "The block diagram carries no "
+                                       "block",
+        "diagram_error_bad_block": "A block's spelling is not right, "
+                                   "or an id repeats",
+        "diagram_error_bad_columns": "The columns line is not a count "
+                                     "of 1 to 12, repeats, or rides "
+                                     "after a block",
+        "diagram_error_bad_span": "A span is below 1 or above the "
+                                  "column count",
+        "diagram_notice_label_wide": "A field's label is wider than "
+                                     "its fragment allows (the field "
+                                     "still draws)",
         # the math reasons (the export's code-stayed formulas)
         "math_reason_unsupported_command": "a command without support",
         "math_reason_unsupported_environment": "an environment without "
@@ -4381,6 +4444,43 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "memory_prune_done": "判断 {d} 件と到達点 {c} 件を整理しました。",
         "memory_prune_trial_empty": "試走が見つけた削除の候補は"
                                     "ありません。",
+        # 2.55.0: 図のタブ（エンジンの答えをバイト一致で表示し、描画は
+        # 図の表示と同じ部品を使う。コピーと保存は引き継ぎタブの流儀）
+        "memory_diagram_tab": "図",
+        "memory_diagram_desc": "選んだプロジェクトの記録を Mermaid の"
+                               "テキストで見ます。エンジンの答えをそのまま"
+                               "（バイト一致で）表示し、描画は図の表示と"
+                               "同じ部品を使います。この操作は記憶を"
+                               "読むだけで、書きません。",
+        "memory_diagram_entity": "プロジェクト",
+        "memory_diagram_kind": "種類",
+        "memory_diagram_kind_flow": "流れ図",
+        "memory_diagram_kind_timeline": "年表",
+        "memory_diagram_confirmed": "確認済みだけ",
+        "memory_diagram_limit": "件数の上限",
+        "memory_diagram_limit_tip": "それぞれの新しいほうから取る件数"
+                                    "（1〜100。初期値はエンジンの既定 "
+                                    "40）。",
+        "memory_diagram_show": "図のテキスト",
+        "memory_diagram_draw": "描いて見る",
+        "memory_diagram_copy": "コピー",
+        "memory_diagram_decisions": "判断",
+        "memory_diagram_checkpoints": "チェックポイント",
+        "memory_diagram_edges": "線",
+        "memory_diagram_dates": "日付",
+        "memory_diagram_truncated": "件数の上限を超えた記録があり、"
+                                    "新しいほうから表示しています。",
+        "memory_diagram_pick_project": "先にプロジェクトを"
+                                       "選んでください。",
+        "memory_diagram_copied": "図のテキストをコピーしました。",
+        "memory_diagram_save": "保存...",
+        "memory_diagram_save_tip": "mermaid の囲みで包んで新しい .md "
+                                   "ファイル 1 つに保存します。既存の"
+                                   "ファイルは上書きしません。",
+        "memory_diagram_save_title": "図のテキストの保存先",
+        "memory_diagram_exists": "そのファイルは既にあります。上書きして"
+                                 "いません。",
+        "memory_diagram_saved": "{path} に保存しました。",
         # 2.53.0: the engine's own words, named at run time (the keys
         # spell the word; the values name it in this language).  The
         # completeness test walks the engine's ERROR_WORDS,
@@ -6538,6 +6638,10 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "editor_menu_insert_kanban": "かんばん",
         "editor_menu_insert_sankey": "流れ図",
         "editor_menu_insert_xychart": "XY グラフ",
+        # 2.55.0: エンジン 0.47.0 が描くパケット図とブロック図の囲みが
+        # メニューに加わる
+        "editor_menu_insert_packet": "パケット図",
+        "editor_menu_insert_block": "ブロック図",
         "editor_menu_insert_canvas": "キャンバスの埋め込み",
         "canvas_pick_title": "キャンバスを選ぶ",
         "canvas_pick_label": "vault の .canvas:",
@@ -6696,6 +6800,22 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "diagram_error_missing_series": "棒も折れ線もありません",
         "diagram_error_bad_range": "y 軸の範囲の形が読めません",
         "diagram_error_value_out_of_range": "値が y 軸の範囲の外です",
+        # エンジン 0.47.0 の語（パケット図とブロック図の系が同じ描画に
+        # 加わる。画面は 2 つの系の語彙の全語に名前を持つ）
+        "diagram_error_missing_field": "パケットの欄が 1 つもありません",
+        "diagram_error_bad_field": "欄の行の書き方が正しくありません",
+        "diagram_error_not_contiguous": "欄がビット 0 から始まらないか、"
+                                        "隙間や重なりがあります",
+        "diagram_error_missing_block": "ブロックが 1 つもありません",
+        "diagram_error_bad_block": "ブロックの書き方が正しくないか、"
+                                   "id が重複しています",
+        "diagram_error_bad_columns": "columns の行が 1〜12 の整数で"
+                                     "ないか、2 回目か、ブロックの"
+                                     "後ろにあります",
+        "diagram_error_bad_span": "幅が 1 未満か、columns より"
+                                  "大きいです",
+        "diagram_notice_label_wide": "欄のラベルが枠より広いため、"
+                                     "欄は描かれます",
         "math_reason_unsupported_command": "対応していないコマンド",
         "math_reason_unsupported_environment": "対応していない環境",
         "math_reason_unbalanced": "括弧が閉じていません",

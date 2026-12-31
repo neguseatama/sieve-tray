@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.55.0] - 2026-12-31
+
+### Added
+
+- The Session & Memory page gains the 図 (`Diagram`) tab: one project's records as Mermaid text, the engine's own `render_diagram_text` answer shown byte for byte (the flow and the timeline kinds, the confirmed-only filter off by default and the record cap of 1 to 100 riding the engine's own constants read at run time), the counts line carrying the engine's own values (the decisions, the checkpoints, the edges or the dates, and the truncated flag naming its own notice), and a project without records naming the engine's own word while the database stays untouched.
+- The tab's 「描いて見る」 (`Draw it`) renders the same text through the notes engine's own `render_mermaid` in the preview part the note figures already render through (no new display part), the render's error and notice words naming themselves through the diagram table beside the cut's notice; 「コピー」 and 「保存」 ride the handoff tab's own flow, the save wrapping the text in the ` ```mermaid ` fence into one new `.md` (an existing file is never overwritten, the memory is only read, and the record bodies stay out of the logs, the history and the exception messages).
+- The 挿入 menu gains 「パケット図」 (`Packet diagram`) and 「ブロック図」 (`Block diagram`): the `packet-beta` and `block-beta` fences join after the XY chart fence, the measured clean bodies drawing with no error and no notice (the packet at the pinned viewBox `0 0 572 120` in both languages, the block at `0 0 244 136` in Japanese and `0 0 328 136` in English, where the word "Process" makes the unit width).
+- This release names the notes 0.47.0 packet and block families in both languages through the diagram table (`missing_field`, `bad_field`, `not_contiguous`, `missing_block`, `bad_block`, `bad_columns`, `bad_span` and the `label_wide` notice beside the shared `too_large` and `unsupported_syntax`), the vocabulary watch's lane table and the release's own vocabulary check carrying the two families.
+- The manual gains the diagram tab in the Session & Memory chapter and the two fences in the diagrams chapter (both languages).
+
 ## [2.54.0] - 2026-12-30
 
 ### Added

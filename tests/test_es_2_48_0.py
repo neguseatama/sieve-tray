@@ -502,7 +502,7 @@ def test_es_t13_the_wheel_carries_the_site_lanes(es_wheel_path):
         meta_name = [n for n in names
                      if n.endswith(".dist-info/METADATA")][0]
         meta = z.read(meta_name).decode("utf-8")
-    assert "sieve-notes>=0.46.0" in meta
+    assert "sieve-notes>=0.47.0" in meta
 
 
 def test_es_t14_the_installed_wheel_answers_the_values(tmp_path,

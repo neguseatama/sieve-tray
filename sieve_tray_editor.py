@@ -496,6 +496,28 @@ DIAGRAM_INSERT_BODIES = {
               "  x-axis [1月, 2月, 3月]\n  y-axis \"件\" 0 --> 10\n"
               "  bar [3, 5, 2]\n  line [1, 2, 4]\n```",
     },
+    # 2.55.0: the packet and block fences the engine 0.47.0 draws join
+    # the menu (the measured clean bodies - no error and no notice in
+    # either language; the packet rides the pinned viewBox
+    # `0 0 572 120` in both languages, the block rides `0 0 244 136`
+    # in Japanese and `0 0 328 136` in English, where the word
+    # "Process" makes the unit width)
+    "packet": {
+        "ja": "```mermaid\npacket-beta\n  title 通信の形式\n"
+              "  0-15: \"送信元ポート\"\n  16-31: \"宛先ポート\"\n"
+              "  32-63: \"シーケンス番号\"\n```",
+        "en": "```mermaid\npacket-beta\n  title Packet format\n"
+              "  0-15: \"Source port\"\n  16-31: \"Destination port\"\n"
+              "  32-63: \"Sequence number\"\n```",
+    },
+    "block": {
+        "ja": "```mermaid\nblock-beta\n  columns 3\n"
+              "  a[\"入力\"] b[\"処理\"] c[\"出力\"]\n"
+              "  d[\"保存\"]:3\n```",
+        "en": "```mermaid\nblock-beta\n  columns 3\n"
+              "  a[\"Input\"] b[\"Process\"] c[\"Output\"]\n"
+              "  d[\"Store\"]:3\n```",
+    },
 }
 
 
@@ -503,12 +525,13 @@ def diagram_insert_body(key, lang):
     """The fence one 挿入 menu entry (2.42.0) places at the caret: the
     state, the chart, the gantt, the ER and the class fence (2.46.0),
     the journey and the quadrant fence (2.49.0), the git fence
-    (2.51.0), the kanban and sankey fences (2.52.0), and the XY chart
-    fence (2.54.0), the screen's own language inside (the ER, the
-    class, the kanban, the sankey and the XY chart fences carry no
-    language split and ride both languages' bytes).  The
-    buffer's own undo groups the insert - one undo step takes the
-    fence back out.  A key outside the preset raises."""
+    (2.51.0), the kanban and sankey fences (2.52.0), the XY chart
+    fence (2.54.0), and the packet and block fences (2.55.0), the
+    screen's own language inside (the ER, the class, the kanban, the
+    sankey and the XY chart fences carry no language split and ride
+    both languages' bytes).  The buffer's own undo groups the insert -
+    one undo step takes the fence back out.  A key outside the preset
+    raises."""
     bodies = DIAGRAM_INSERT_BODIES.get(str(key))
     if bodies is None:
         raise ValueError("the insert fence must be one of the preset "

@@ -1142,9 +1142,9 @@ class TR3_T18_DependencyFloorsStayPublished(unittest.TestCase):
         self.assertEqual(
             proj["dependencies"],
             ["sieve-lens[pdf,html-css-full]>=0.26.0", "sieve-scope>=1.5.0",
-             "sieve-referee>=1.8.0", "sieve-notes>=0.46.0",
+             "sieve-referee>=1.8.0", "sieve-notes>=0.47.0",
              "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8",
-             "sieve-recall>=0.5.0,<1"])
+             "sieve-recall>=0.6.0,<1"])
         gui = proj["optional-dependencies"]["gui"]
         self.assertIn("Pillow>=10.0", gui)
 
@@ -1156,7 +1156,7 @@ class TR3_T19_Version140(unittest.TestCase):
     referee 1.6.0)."""
 
     def test_version_is_140(self):
-        self.assertEqual(sieve_tray.__version__, "2.54.0")
+        self.assertEqual(sieve_tray.__version__, "2.55.0")
 
     def test_changelog_has_140(self):
         text = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")

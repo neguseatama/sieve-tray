@@ -11720,6 +11720,10 @@ class MemoryPage(QScrollArea):
         self._total = 0
         self._entities_loaded = False
         self._prune_trial = None  # 2.54.0: the dry run's own answer
+        # 2.55.0: the diagram tab's shown text and its cut flag (the
+        # draw names the cut beside the render's own words)
+        self._diagram_text = ""
+        self._diagram_truncated = False
         self.setFrameShape(QScrollArea.Shape.NoFrame)
         self.setWidgetResizable(True)
         self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
@@ -11806,6 +11810,10 @@ class MemoryPage(QScrollArea):
                          self._("memory_handoff_tab"))
         self.tabs.addTab(self._build_audit_tab(), self._("memory_audit_tab"))
         self.tabs.addTab(self._build_admin_tab(), self._("memory_admin_tab"))
+        # 2.55.0: the diagram tab joins last - the engine's own text
+        # and the draw over it
+        self.tabs.addTab(self._build_diagram_tab(),
+                         self._("memory_diagram_tab"))
         pane = QWidget()
         layout = QVBoxLayout(pane)
         layout.addWidget(self.tabs)
@@ -11991,8 +11999,10 @@ class MemoryPage(QScrollArea):
             combo.blockSignals(False)
         # 2.54.0: the rename and the removal boxes carry the real
         # entities only (no empty choice - the operations answer
-        # nothing while the box is empty)
-        for combo in (self._rename_old_combo, self._forget_combo):
+        # nothing while the box is empty).  2.55.0: the diagram box
+        # rides with them (the diagram answers one project's records)
+        for combo in (self._rename_old_combo, self._forget_combo,
+                      self._diagram_entity_combo):
             current = combo.currentData()
             combo.blockSignals(True)
             combo.clear()
@@ -12414,6 +12424,189 @@ class MemoryPage(QScrollArea):
             return
         target.write_bytes(text.encode("utf-8"))
         self._status.setText(self._("memory_handoff_saved",
+                                    path=str(target)))
+
+    # ------------------------------------------------------------------
+    # 2.55.0: the diagram tab (the engine's own text, the draw over it)
+    # ------------------------------------------------------------------
+
+    def _build_diagram_tab(self):
+        pane = QWidget()
+        layout = QVBoxLayout(pane)
+        desc = QLabel(self._("memory_diagram_desc"))
+        desc.setWordWrap(True)
+        layout.addWidget(desc)
+
+        grid = QGridLayout()
+        grid.addWidget(QLabel(self._("memory_diagram_entity")), 0, 0)
+        self._diagram_entity_combo = QComboBox()
+        grid.addWidget(self._diagram_entity_combo, 0, 1)
+        grid.addWidget(QLabel(self._("memory_diagram_kind")), 0, 2)
+        self._diagram_kind_combo = QComboBox()
+        self._diagram_kind_combo.addItem(
+            self._("memory_diagram_kind_flow"), userData="flow")
+        self._diagram_kind_combo.addItem(
+            self._("memory_diagram_kind_timeline"), userData="timeline")
+        grid.addWidget(self._diagram_kind_combo, 0, 3)
+        self._diagram_confirmed_cb = QCheckBox(
+            self._("memory_diagram_confirmed"))
+        grid.addWidget(self._diagram_confirmed_cb, 0, 4)
+        grid.addWidget(QLabel(self._("memory_diagram_limit")), 0, 5)
+        self._diagram_limit_spin = QSpinBox()
+        # the caps ride the engine's own constants, read at run time -
+        # Tray writes no copy of them (an engine older than the floor
+        # keeps the window building: the tab's own call answers at use
+        # time, and the box stays at the widget's defaults until then)
+        limit_max = getattr(sieve_recall, "DIAGRAM_LIMIT_MAX", None)
+        if limit_max:
+            self._diagram_limit_spin.setRange(1, int(limit_max))
+            self._diagram_limit_spin.setValue(
+                int(getattr(sieve_recall, "DIAGRAM_DEFAULT_LIMIT",
+                            limit_max)))
+        self._diagram_limit_spin.setToolTip(
+            self._("memory_diagram_limit_tip"))
+        grid.addWidget(self._diagram_limit_spin, 0, 6)
+        self._diagram_show_btn = QPushButton(self._("memory_diagram_show"))
+        self._diagram_show_btn.clicked.connect(self.show_diagram)
+        grid.addWidget(self._diagram_show_btn, 0, 7)
+        self._diagram_draw_btn = QPushButton(self._("memory_diagram_draw"))
+        self._diagram_draw_btn.clicked.connect(self.draw_diagram)
+        grid.addWidget(self._diagram_draw_btn, 0, 8)
+        layout.addLayout(grid)
+
+        # the two surfaces: the engine's own text (byte for byte) and
+        # the draw (the note figures' own preview part, the same one
+        # the editor and the manual ride)
+        self._diagram_stack = QStackedWidget()
+        self._diagram_view = QTextBrowser()
+        self._diagram_view.setReadOnly(True)
+        self._diagram_stack.addWidget(self._diagram_view)
+        self._diagram_preview = _PreviewPane(self._, title_key=None,
+                                             show_buttons=False)
+        self._diagram_stack.addWidget(self._diagram_preview)
+        layout.addWidget(self._diagram_stack, stretch=1)
+
+        self._diagram_counts_label = QLabel("")
+        self._diagram_counts_label.setWordWrap(True)
+        layout.addWidget(self._diagram_counts_label)
+
+        row = QHBoxLayout()
+        self._diagram_copy_btn = QPushButton(
+            self._("memory_diagram_copy"))
+        self._diagram_copy_btn.clicked.connect(self.copy_diagram)
+        self._diagram_save_btn = QPushButton(self._("memory_diagram_save"))
+        self._diagram_save_btn.setToolTip(
+            self._("memory_diagram_save_tip"))
+        self._diagram_save_btn.clicked.connect(self.save_diagram)
+        row.addWidget(self._diagram_copy_btn)
+        row.addWidget(self._diagram_save_btn)
+        row.addWidget(self._status, stretch=1)
+        layout.addLayout(row)
+        return pane
+
+    def show_diagram(self):
+        """The engine's own diagram text, byte for byte: the pure
+        layer shapes the call, the engine shapes every line, and the
+        counts line carries the engine's own numbers only."""
+        if not self._require_db():
+            return
+        entity = self._diagram_entity_combo.currentData()
+        if not entity:
+            self._diagram_view.setPlainText("")
+            self._diagram_counts_label.setText("")
+            self._diagram_text = ""
+            self._diagram_truncated = False
+            self._status.setText(self._("memory_diagram_pick_project"))
+            return
+        kind = self._diagram_kind_combo.currentData() or "flow"
+        args = memory_model.diagram_args(
+            entity, kind,
+            confirmed_only=self._diagram_confirmed_cb.isChecked(),
+            limit=self._diagram_limit_spin.value())
+        try:
+            result = sieve_recall.render_diagram_text(
+                self._db_path(), **args)
+        except sieve_recall.RecallError as exc:
+            self._show_error(str(exc))
+            return
+        self._diagram_text = result["text"]
+        self._diagram_truncated = bool(result.get("truncated"))
+        self._diagram_view.setPlainText(result["text"])
+        self._diagram_stack.setCurrentIndex(0)
+        parts = []
+        for key, value in memory_model.diagram_summary(result):
+            if key == "memory_diagram_truncated":
+                continue
+            parts.append("%s %s" % (self._(key), value))
+        self._diagram_counts_label.setText(" · ".join(parts))
+        if self._diagram_truncated:
+            self._status.setText(self._("memory_diagram_truncated"))
+        else:
+            self._status.setText("")
+
+    def draw_diagram(self):
+        """The same text through the engine's own renderer, shown in
+        the note figures' own preview part.  The render's words name
+        themselves through the diagram table; the cut's notice rides
+        beside them when the text carries one."""
+        text = self._diagram_view.toPlainText()
+        if not text:
+            self._status.setText(self._("memory_diagram_pick_project"))
+            return
+        figure, record, svg = diagrams_model.preview_figure(
+            1, {"kind": "mermaid", "body": text, "start": 1}, self.lang)
+        if figure is None:
+            word = str((record or {}).get("word") or "")
+            self._status.setText(
+                diagrams_model.error_name(self.lang, word))
+            return
+        self._diagram_stack.setCurrentIndex(1)
+        self._diagram_preview.set_result({
+            "html": figure,
+            "links": [],
+            "diagrams": [record],
+            "images": {record["name"]: svg},
+            "math_notes": [],
+        })
+        notes = []
+        if self._diagram_truncated:
+            notes.append(self._("memory_diagram_truncated"))
+        for notice in (record or {}).get("notices") or []:
+            notes.append(
+                diagrams_model.notice_name(self.lang, notice["kind"]))
+        self._status.setText(" ".join(notes))
+
+    def copy_diagram(self):
+        text = self._diagram_view.toPlainText()
+        if not text:
+            return
+        QGuiApplication.clipboard().setText(text)
+        self._status.setText(self._("memory_diagram_copied"))
+
+    def save_diagram(self):
+        """The diagram text into one new .md, wrapped in the mermaid
+        fence; an existing file is never overwritten and the memory is
+        only read (the tasks text's own flow)."""
+        text = self._diagram_view.toPlainText()
+        if not text:
+            return
+        entity = self._diagram_entity_combo.currentData() or "diagram"
+        path, _filter = QFileDialog.getSaveFileName(
+            self, self._("memory_diagram_save_title"),
+            f"{entity}.md", "Markdown (*.md);;All files (*)")
+        if not path:
+            return
+        target = Path(path).expanduser()
+        if target.suffix.lower() != ".md":
+            target = target.with_suffix(".md")
+        if target.exists():
+            self._status.setText(self._("memory_diagram_exists"))
+            return
+        if not text.endswith("\n"):
+            text = text + "\n"
+        target.write_bytes(
+            ("```mermaid\n" + text + "```" + "\n").encode("utf-8"))
+        self._status.setText(self._("memory_diagram_saved",
                                     path=str(target)))
 
     # ------------------------------------------------------------------
@@ -18085,6 +18278,14 @@ class EditorPage(QScrollArea):
         self._act_insert_xychart = add_action(
             insert_menu, "editor_menu_insert_xychart",
             handler=self._insert_xychart_block)
+        # 2.55.0: the packet and block fences the engine 0.47.0 draws
+        # join the menu (the same one-undo insert)
+        self._act_insert_packet = add_action(
+            insert_menu, "editor_menu_insert_packet",
+            handler=self._insert_packet_block)
+        self._act_insert_block = add_action(
+            insert_menu, "editor_menu_insert_block",
+            handler=self._insert_block_block)
         insert_menu.addSeparator()
         self._act_insert_canvas = add_action(
             insert_menu, "editor_menu_insert_canvas",
@@ -19462,6 +19663,14 @@ class EditorPage(QScrollArea):
 
     def _insert_xychart_block(self):
         self._insert_diagram_fence("xychart")
+
+    # 2.55.0: the packet and block fences the engine 0.47.0 draws
+    # join the menu (the same one-undo insert)
+    def _insert_packet_block(self):
+        self._insert_diagram_fence("packet")
+
+    def _insert_block_block(self):
+        self._insert_diagram_fence("block")
 
     def _insert_canvas_embed(self):
         """The 挿入 menu's canvas embed (2.45.0): the vault's own

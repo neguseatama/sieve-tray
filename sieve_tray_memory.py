@@ -30,6 +30,14 @@ QApplication.  The record bodies (a summary, a reason) never pass
 through a log, a history table or an exception message here: the
 builders carry the engine's values untouched and the page shows them
 in its own widgets only.
+
+2.55.0 adds the diagram tab's two pieces: ``diagram_args`` shapes the
+keyword arguments one ``render_diagram_text`` call carries (the same
+house style - an argument at its default stays out), and
+``diagram_summary`` turns the engine's own answer into the count rows
+the screen shows on one line (the ``memory_diagram_<part>`` keys, the
+values the engine answered).  The diagram text itself rides the
+engine's ``text`` field untouched - Tray shapes no line of it.
 """
 
 from pathlib import Path
@@ -326,6 +334,51 @@ def forget_summary(result):
         ("memory_forget_decisions", result.get("decisions")),
         ("memory_forget_checkpoints", result.get("checkpoints")),
     ]
+
+
+# ---------------------------------------------------------------------
+# 2.55.0: the diagram tab's call and the count rows
+# ---------------------------------------------------------------------
+
+def diagram_args(entity, kind, confirmed_only=False, limit=40):
+    """The keyword arguments one ``render_diagram_text`` call carries.
+
+    The house style: an argument at its default stays out, so the
+    plain call carries the project and the kind only - the engine's
+    own defaults ride (the confirmed-only filter off, the cap of 40).
+    Only the values the screen actually narrows by enter the mapping:
+    the confirmed-only flag joins when it is on, the cap joins when it
+    leaves the engine's default.  The kind stays the engine's own two
+    words (``flow`` / ``timeline``); the caller picks one of the two
+    choices the screen offers.
+    """
+    args = {"entity": entity, "kind": kind}
+    if confirmed_only:
+        args["confirmed_only"] = True
+    if limit != 40:
+        args["limit"] = limit
+    return args
+
+
+def diagram_summary(result):
+    """The diagram's count rows, the engine's values verbatim.
+
+    The order follows the engine's answer: the decisions, the
+    checkpoints, then the edges of a flow or the dates of a timeline,
+    and the truncated flag.  Every row is (i18n key, engine value) -
+    the ``memory_diagram_<part>`` keys - and no count is computed
+    here; the screen reads the rows and shows them on its one line.
+    """
+    rows = [
+        ("memory_diagram_decisions", result.get("decisions")),
+        ("memory_diagram_checkpoints", result.get("checkpoints")),
+    ]
+    if "edges" in result:
+        rows.append(("memory_diagram_edges", result.get("edges")))
+    else:
+        rows.append(("memory_diagram_dates", result.get("dates")))
+    rows.append(("memory_diagram_truncated", result.get("truncated")))
+    return rows
 
 
 # ---------------------------------------------------------------------

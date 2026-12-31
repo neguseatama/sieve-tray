@@ -425,7 +425,15 @@ requires-python = ">=3.10"
 # of them.  The published 0.46.0 and 0.5.0 wheels are the measured
 # start, and the ceiling <1 keeps the schema-1 reading inside the
 # versions the page was measured against.
-dependencies = ["sieve-lens[pdf,html-css-full]>=0.26.0", "sieve-scope>=1.5.0", "sieve-referee>=1.8.0", "sieve-notes>=0.46.0", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8", "sieve-recall>=0.5.0,<1"]
+# 2.55.0 (the memory's own diagrams and the two new fences):
+# sieve-notes>=0.47.0 and sieve-recall>=0.6.0 - the diagram tab reads
+# the 0.6.0 engine's render_diagram_text and its DIAGRAM_LIMIT_MAX /
+# DIAGRAM_DEFAULT_LIMIT at run time (Tray carries no copy of them),
+# the draw rides the 0.47.0 engine's packet and block renderers, the
+# packet and the block word families join the named vocabularies, and
+# Tray carries no copy of any of them.  The published 0.47.0 and 0.6.0
+# wheels are the measured start.
+dependencies = ["sieve-lens[pdf,html-css-full]>=0.26.0", "sieve-scope>=1.5.0", "sieve-referee>=1.8.0", "sieve-notes>=0.47.0", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8", "sieve-recall>=0.6.0,<1"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",

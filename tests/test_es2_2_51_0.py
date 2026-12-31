@@ -221,7 +221,7 @@ def test_es2_t04_the_menu_covers_the_git_lane():
     # chart block kind
     # 2.54.0: the XY chart fence joins beside them
     assert menu - lanes == {"chart", "kanban", "sankey",
-                            "xychart"}
+                            "xychart", "packet", "block"}
 
 
 def test_es2_t05_the_preview_draws_the_git_fence():
@@ -577,7 +577,7 @@ def test_es2_t13_the_wheel_carries_the_lanes_and_the_floor(es2_wheel_path):
         meta = z.read(meta_name).decode("utf-8")
     # 2.52.0: the floor follows the suite (the year calendar and the
     # kanban/sankey words ride the engine 0.45.0)
-    assert "sieve-notes>=0.46.0" in meta
+    assert "sieve-notes>=0.47.0" in meta
 
 
 def test_es2_t14_the_installed_wheel_answers_the_values(tmp_path,
