@@ -445,9 +445,12 @@ def test_me_t12_the_tabs_follow_the_fixed_data(tmp_path, f_data):
         _set_memory_db(win, db)
         page.showEvent(_show_event())
         assert page._stack.currentIndex() == 1  # the work pane
+        # 2.55.0: the diagram tab joins the four (the four ride their
+        # own places, the new one rides last)
         assert [page.tabs.tabText(i) for i in range(page.tabs.count())] \
             == [tr("ja", "memory_list_tab"), tr("ja", "memory_handoff_tab"),
-                tr("ja", "memory_audit_tab"), tr("ja", "memory_admin_tab")]
+                tr("ja", "memory_audit_tab"), tr("ja", "memory_admin_tab"),
+                tr("ja", "memory_diagram_tab")]
         table = page._decision_table
         assert table.rowCount() == 5
         assert [int(table.item(r, 0).text()) for r in range(5)] == \
@@ -854,7 +857,7 @@ def test_me_t21_the_2_52_0_answers_stay_byte_identical(legacy_tree):
     assert new["words"]["memory_tab"] == {
         "en": "Session & Memory", "ja": "セッションと記憶"}
     assert old["version"] == "2.52.0"
-    assert new["version"] == "2.54.0"
+    assert new["version"] == "2.55.0"
 
 
 # ---------------------------------------------------------------------------
@@ -872,7 +875,7 @@ def me_wheel_path(tmp_path_factory):
         capture_output=True, encoding="utf-8")
     if proc.returncode != 0:
         pytest.skip("wheel build unavailable")
-    wheels = sorted(work.glob("sieve_tray-2.54.0-*.whl"))
+    wheels = sorted(work.glob("sieve_tray-2.55.0-*.whl"))
     if not wheels:
         pytest.skip("wheel not produced")
     return wheels[0]
@@ -886,8 +889,8 @@ def test_me_t22_the_wheel_carries_the_module_and_the_floor(me_wheel_path):
     meta_name = [n for n in names if n.endswith(".dist-info/METADATA")][0]
     with zipfile.ZipFile(me_wheel_path) as z:
         meta = z.read(meta_name).decode("utf-8")
-    assert "Requires-Dist: sieve-recall<1,>=0.5.0" in meta
-    assert sieve_tray.__version__ == "2.54.0"
+    assert "Requires-Dist: sieve-recall<1,>=0.6.0" in meta
+    assert sieve_tray.__version__ == "2.55.0"
 
 
 ME_PROBE = r'''
@@ -899,7 +902,7 @@ import sieve_tray_i18n as i18n
 import sieve_tray_memory as mm
 import sieve_tray_storage as st
 out = {"version": sieve_tray.__version__}
-assert sieve_tray.__version__ == "2.54.0"
+assert sieve_tray.__version__ == "2.55.0"
 
 # the pure layer's house shape, from the installed wheel
 assert mm.decisions_args() == {}
@@ -1017,7 +1020,7 @@ def test_me_t23_the_installed_wheel_answers_the_values(tmp_path,
         pytest.skip("pip install of the build tools unavailable")
     proc = subprocess.run(
         [py, "-m", "pip", "install", "--no-cache-dir", "--no-deps",
-         "--quiet", "sieve-recall==0.5.0"],
+         "--quiet", "sieve-recall==0.6.0"],
         capture_output=True, encoding="utf-8", errors="replace",
         env=env, cwd=str(tmp_path))
     if proc.returncode != 0:
@@ -1078,7 +1081,7 @@ def test_me_t24_the_install_order_refuses_the_older_engine(tmp_path,
         [py, "-m", "pip", "install", "--no-cache-dir", "--no-deps",
          "--quiet", "sieve-lens[pdf,html-css-full]>=0.26.0",
          "sieve-scope>=1.5.0", "sieve-referee>=1.8.0",
-         "sieve-notes>=0.46.0", "sieve-probe>=0.6.0,<1",
+         "sieve-notes>=0.47.0", "sieve-probe>=0.6.0,<1",
          "pypdf>=6.10.0,<8"],
         capture_output=True, encoding="utf-8", errors="replace",
         env=env, cwd=str(tmp_path))

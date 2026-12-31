@@ -516,23 +516,23 @@ def test_mw_t08_screenshots_and_readme_head():
 def test_mw_t09_release_surface():
     import sieve_tray
     from tools.check_public_text import scan_repository
-    assert sieve_tray.__version__ == "2.54.0"
+    assert sieve_tray.__version__ == "2.55.0"
     pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert '"sieve-notes>=0.46.0"' in pyproject
+    assert '"sieve-notes>=0.47.0"' in pyproject
     assert 'version = { attr = "sieve_tray.__version__" }' in pyproject
     for name in ("README.md", "README.ja.md"):
         text = (REPO_ROOT / name).read_text(encoding="utf-8")
         assert text.startswith("**") or "# Sieve Tray v2.38.1" in text
-        assert "# Sieve Tray v2.54.0" in text, name
+        assert "# Sieve Tray v2.55.0" in text, name
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert changelog.startswith("# Changelog\n\n## [2.54.0] - 2026-12-30")
+    assert changelog.startswith("# Changelog\n\n## [2.55.0] - 2026-12-31")
     section = changelog.split("## [2.9.0] - 2026-12-07", 1)[1] \
         .split("\n## [", 1)[0]
     items = [ln for ln in section.splitlines() if ln.startswith("- ")]
     assert 3 <= len(items) <= 5, items
     registry = (REPO_ROOT / "docs" / "page-registry.md") \
         .read_text(encoding="utf-8")
-    assert "Sieve Tray 2.54.0" in registry
+    assert "Sieve Tray 2.55.0" in registry
     assert "40 行（ページ 33 + 見出し 7）" in registry
     editor_doc = (REPO_ROOT / "docs" / "editor-page.md") \
         .read_text(encoding="utf-8")
