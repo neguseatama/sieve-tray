@@ -577,7 +577,7 @@ def test_es2_t13_the_wheel_carries_the_lanes_and_the_floor(es2_wheel_path):
         meta = z.read(meta_name).decode("utf-8")
     # 2.52.0: the floor follows the suite (the year calendar and the
     # kanban/sankey words ride the engine 0.45.0)
-    assert "sieve-notes>=0.47.0" in meta
+    assert "sieve-notes>=0.48.0" in meta
 
 
 def test_es2_t14_the_installed_wheel_answers_the_values(tmp_path,

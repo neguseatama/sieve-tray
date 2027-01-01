@@ -853,7 +853,7 @@ def test_mg_t21_the_2_53_0_answers_stay_byte_identical(legacy_tree):
         assert new["words"].get(key) == value, key
     assert set(old["words"]) <= set(new["words"])
     assert old["version"] == "2.53.0"
-    assert new["version"] == "2.55.0"
+    assert new["version"] == "2.56.0"
 
 
 # ---------------------------------------------------------------------------
@@ -870,7 +870,7 @@ def mg_wheel_path(tmp_path_factory):
         capture_output=True, encoding="utf-8", errors="replace")
     if proc.returncode != 0:
         pytest.skip("wheel build unavailable")
-    wheels = sorted(work.glob("sieve_tray-2.55.0-*.whl"))
+    wheels = sorted(work.glob("sieve_tray-2.56.0-*.whl"))
     if not wheels:
         pytest.skip("wheel not produced")
     return wheels[0]
@@ -886,9 +886,9 @@ def test_mg_t22_the_wheel_carries_the_module_and_the_floors(
     meta_name = [n for n in names if n.endswith(".dist-info/METADATA")][0]
     with zipfile.ZipFile(mg_wheel_path) as z:
         meta = z.read(meta_name).decode("utf-8")
-    assert "Requires-Dist: sieve-notes>=0.47.0" in meta
-    assert "Requires-Dist: sieve-recall<1,>=0.6.0" in meta
-    assert sieve_tray.__version__ == "2.55.0"
+    assert "Requires-Dist: sieve-notes>=0.48.0" in meta
+    assert "Requires-Dist: sieve-recall<1,>=0.8.0" in meta
+    assert sieve_tray.__version__ == "2.56.0"
 
 
 MG_WHEEL_PROBE = r'''
@@ -901,7 +901,7 @@ import sieve_tray_i18n as i18n
 import sieve_tray_memory as mm
 import sieve_tray_editor as ed
 out = {"version": sieve_tray.__version__}
-assert sieve_tray.__version__ == "2.55.0"
+assert sieve_tray.__version__ == "2.56.0"
 
 # the pure layer's house shape, from the installed wheel
 assert mm.decisions_args() == {}
@@ -1057,7 +1057,7 @@ def test_mg_t23_the_installed_wheel_answers_the_values(mg_wheel_venv):
         capture_output=True, encoding="utf-8", errors="replace", env=env)
     assert proc.returncode == 0, proc.stdout[-2000:] + proc.stderr[-2000:]
     data = json.loads(proc.stdout.strip())
-    assert data["version"] == "2.55.0"
+    assert data["version"] == "2.56.0"
     assert data["flow"] == TK3_FLOW
 
 

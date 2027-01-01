@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.56.0] - 2027-01-01
+
+### Added
+
+- The Session & Memory page gains the 現状 (`Overview`) tab: one row per project with the engine's own counts (`overview_db` verbatim - the decisions, the proposed, the open checkpoints, the latest checkpoint's session label and its next action), a picked row handing the project to the existing list filter and the handoff box, the truncated cap naming its own notice, and the memory file's absence answering the same word the other tabs answer while nothing is created.
+- The page gains the 変更 (`Changes`) tab: what moved since a date or a checkpoint, shown as the engine's own `render_changes_md` markdown byte for byte beside the count line (`changes_summary`'s decisions, checkpoints and truncated), the count cap riding the engine's own constants, the copy and the save taking the text out (one new `.md`; an existing file is never overwritten; the memory is only read), and a vault answer naming the engine's own words (`invalid_date`, `target_not_found`) while `(no changes)` keeps the engine's own bytes.
+- The handoff tab gains the 文字数の上限 (`Text cap`) box: empty keeps the uncapped bytes, a value hands the engine's own `render_resume_md(..., budget=...)` through (100 to 20000, the engine's own constants read at run time), the display, the copy and the save riding the capped bytes, and a cap the engine's required parts cannot fit naming `too_long`.
+- The tasks tab gains 予定（ガント） and 予定（年表） (`Schedule (gantt)` / `Schedule (timeline)`): the notes engine's own `tasks_gantt_text` / `tasks_timeline_text` shown byte for byte in the same view, copy and save flow as the board and the flow texts, a vault without due tasks naming the engine's own `gantt_none` / `timeline_none` (both riding the diagram table beside the board's and the flow's own `*_none` words), and the truncated flag naming its own notice.
+- The diagram tab's figure caption save row now works (one new `.svg` written with the engine's own `render_mermaid` bytes; an existing file is never overwritten), and the Sankey lane's names follow the engine's own word (サンキー図 / `Sankey diagram` in the 挿入 menu, サンキー図のテキスト / `Sankey text` in the tasks tab; the saved keys and the settings stay untouched).
+
+### Changed
+
+- The dependency floors move to `sieve-notes>=0.48.0` and `sieve-recall>=0.8.0,<1`, the overview, the changes and the schedule lanes carrying the engines' own values and bytes with Tray carrying no copy of any constant.
+
 ## [2.55.0] - 2026-12-31
 
 ### Added

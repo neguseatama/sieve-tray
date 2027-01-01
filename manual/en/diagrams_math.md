@@ -17,7 +17,7 @@ and the timeline forms draw as the same pictures too. Since 2.46.0 the
 class diagram draws as the same picture, and since 2.49.0 the journey
 and the quadrant chart draw as the same pictures too. Since 2.51.0 the
 git graph (`gitGraph`) draws as the same picture too. Since 2.52.0 the
-kanban and the flow (Sankey) diagrams draw as the same pictures, and
+kanban and the Sankey diagrams draw as the same pictures, and
 since 2.54.0 the XY chart (`xychart-beta`) draws as the same picture
 too, and since 2.55.0 the packet diagram (`packet-beta`) and the block
 diagram (`block-beta`) draw as the same pictures. The
@@ -128,5 +128,5 @@ and no diagram code.
 - The subset is the engine's own closed vocabulary; the diagram types
   outside it join when the engine carries them (2.46.0's arrival is
   the class diagram, 2.49.0's the journey and the quadrant chart,
-  2.51.0's the git graph, 2.52.0's the kanban and the flow diagram,
+  2.51.0's the git graph, 2.52.0's the kanban and the Sankey diagram,
   2.54.0's the XY chart, 2.55.0's the packet and the block diagrams).

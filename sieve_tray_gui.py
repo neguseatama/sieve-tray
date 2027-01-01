@@ -4490,6 +4490,16 @@ class NotesPage(QScrollArea):
             self._("notes_tasks_flow_btn"))
         self.notes_tasks_flow_btn.clicked.connect(
             self.run_tasks_flow_text)
+        # 2.56.0: the schedule texts (the gantt and the timeline) join
+        # beside them
+        self.notes_tasks_gantt_btn = QPushButton(
+            self._("notes_tasks_gantt_btn"))
+        self.notes_tasks_gantt_btn.clicked.connect(
+            self.run_tasks_gantt_text)
+        self.notes_tasks_timeline_btn = QPushButton(
+            self._("notes_tasks_timeline_btn"))
+        self.notes_tasks_timeline_btn.clicked.connect(
+            self.run_tasks_timeline_text)
         self.notes_tasks_text_copy_btn = QPushButton(
             self._("notes_tasks_text_copy"))
         self.notes_tasks_text_copy_btn.clicked.connect(
@@ -4502,6 +4512,8 @@ class NotesPage(QScrollArea):
             self.save_tasks_text)
         for btn in (self.notes_tasks_kanban_btn,
                     self.notes_tasks_flow_btn,
+                    self.notes_tasks_gantt_btn,
+                    self.notes_tasks_timeline_btn,
                     self.notes_tasks_text_copy_btn,
                     self.notes_tasks_text_save_btn):
             text_row.addWidget(btn)
@@ -4526,8 +4538,10 @@ class NotesPage(QScrollArea):
         vault = self.notes_input_edit.text()
         if not vault:
             return
-        func = (sieve_notes.tasks_kanban_text if kind == "kanban"
-                else sieve_notes.tasks_sankey_text)
+        func = {"kanban": sieve_notes.tasks_kanban_text,
+                "sankey": sieve_notes.tasks_sankey_text,
+                "gantt": sieve_notes.tasks_gantt_text,
+                "timeline": sieve_notes.tasks_timeline_text}[kind]
         result = func(vault, lang=self.lang)
         if result.get("error") is not None:
             self.notes_tasks_text_view.setPlainText("")
@@ -4537,7 +4551,9 @@ class NotesPage(QScrollArea):
             # vault word like input_not_found) keeps the json form the
             # tab already shows
             known = (word in sieve_notes.KANBAN_ERROR_WORDS
-                     or word in sieve_notes.SANKEY_ERROR_WORDS)
+                     or word in sieve_notes.SANKEY_ERROR_WORDS
+                     or word in sieve_notes.GANTT_ERROR_WORDS
+                     or word in sieve_notes.TIMELINE_ERROR_WORDS)
             named = diagrams_model.error_name(self.lang, word) \
                 if known else None
             self.notes_tasks_status.setText(
@@ -4558,6 +4574,15 @@ class NotesPage(QScrollArea):
 
     def run_tasks_flow_text(self):
         self._tasks_text("sankey")
+
+    # 2.56.0: the schedule texts (the gantt and the timeline) ride the
+    # same handler and the same view, copy and save as the board and
+    # the flow texts
+    def run_tasks_gantt_text(self):
+        self._tasks_text("gantt")
+
+    def run_tasks_timeline_text(self):
+        self._tasks_text("timeline")
 
     def copy_tasks_text(self):
         text = self.notes_tasks_text_view.toPlainText()
@@ -11814,6 +11839,12 @@ class MemoryPage(QScrollArea):
         # and the draw over it
         self.tabs.addTab(self._build_diagram_tab(),
                          self._("memory_diagram_tab"))
+        # 2.56.0: the overview and the changes tabs join last (the
+        # existing tab order and the default tab stay where they were)
+        self.tabs.addTab(self._build_overview_tab(),
+                         self._("memory_overview_tab"))
+        self.tabs.addTab(self._build_changes_tab(),
+                         self._("memory_changes_tab"))
         pane = QWidget()
         layout = QVBoxLayout(pane)
         layout.addWidget(self.tabs)
@@ -12012,6 +12043,19 @@ class MemoryPage(QScrollArea):
             combo.setCurrentIndex(max(0, kept))
             combo.blockSignals(False)
         self._refresh_handoff_sessions()
+        # 2.56.0: the changes box rides the entities too (the leading
+        # all choice stays; the checkpoint box follows the pick)
+        changes_current = self._changes_entity_combo.currentData()
+        self._changes_entity_combo.blockSignals(True)
+        self._changes_entity_combo.clear()
+        self._changes_entity_combo.addItem(
+            self._("memory_changes_entity_all"), userData="")
+        for name in entities:
+            self._changes_entity_combo.addItem(name, userData=name)
+        kept = self._changes_entity_combo.findData(changes_current)
+        self._changes_entity_combo.setCurrentIndex(max(0, kept))
+        self._changes_entity_combo.blockSignals(False)
+        self._refresh_changes_checkpoint()
 
     def _current_filters(self):
         """The screen's own filter state as the engine call's
@@ -12328,9 +12372,20 @@ class MemoryPage(QScrollArea):
         self._handoff_history_spin.setToolTip(
             self._("memory_handoff_history_tip"))
         grid.addWidget(self._handoff_history_spin, 0, 5)
+        # 2.56.0: the text length cap (empty = no cap; a value hands
+        # the engine's own budget through, 100 to 20000)
+        grid.addWidget(QLabel(self._("memory_handoff_budget")), 0, 6)
+        self._handoff_budget_edit = QLineEdit()
+        self._handoff_budget_edit.setPlaceholderText(
+            self._("memory_handoff_budget").replace("文字数の上限", "")
+            if self.lang == "ja" else "")
+        self._handoff_budget_edit.setToolTip(
+            self._("memory_handoff_budget_tip"))
+        self._handoff_budget_edit.setMaximumWidth(90)
+        grid.addWidget(self._handoff_budget_edit, 0, 7)
         self._handoff_show_btn = QPushButton(self._("memory_handoff_show"))
         self._handoff_show_btn.clicked.connect(self.show_handoff)
-        grid.addWidget(self._handoff_show_btn, 0, 6)
+        grid.addWidget(self._handoff_show_btn, 0, 8)
         layout.addLayout(grid)
 
         self._handoff_view = QTextBrowser()
@@ -12385,16 +12440,45 @@ class MemoryPage(QScrollArea):
             return
         label = self._handoff_session_combo.currentData() or None
         root = self.storage.get_setting("memory_root") or None
+        budget = self._handoff_budget()
+        if budget == "too_long":
+            self._status.setText(self._("memory_handoff_budget_too_long"))
+            return
         try:
             text = memory_model.handoff_text(
                 self._db_path(), entity, label,
                 root=root, lang=self.lang,
-                history=self._handoff_history_spin.value())
+                history=self._handoff_history_spin.value(),
+                budget=budget)
         except sieve_recall.RecallError as exc:
             self._show_error(str(exc))
             return
+        except ValueError:
+            # the engine's own budget range guard (100 to 20000); the
+            # box's guard already keeps the box inside, so this rides
+            # only for a hand-typed value the box cannot clamp
+            self._show_error("invalid_option")
+            return
         self._handoff_view.setPlainText(text)
         self._status.setText("")
+
+    def _handoff_budget(self):
+        """The budget box's value: ``None`` when the box is empty (no
+        cap - the 2.55.0 bytes), the box's integer when it carries one,
+        and the ``too_long`` word when the value rides outside the
+        engine's own 100-20000 range (the caller names it)."""
+        text = self._handoff_budget_edit.text().strip()
+        if not text:
+            return None
+        try:
+            value = int(text)
+        except ValueError:
+            return "too_long"
+        minimum = int(getattr(sieve_recall, "RESUME_BUDGET_MIN", 100))
+        maximum = int(getattr(sieve_recall, "RESUME_BUDGET_MAX", 20000))
+        if minimum <= value <= maximum:
+            return value
+        return "too_long"
 
     def copy_handoff(self):
         text = self._handoff_view.toPlainText()
@@ -12483,6 +12567,11 @@ class MemoryPage(QScrollArea):
         self._diagram_stack.addWidget(self._diagram_view)
         self._diagram_preview = _PreviewPane(self._, title_key=None,
                                              show_buttons=False)
+        # 2.56.0: the figure caption's own save row works here too - it
+        # writes the engine's own SVG bytes (one new .svg; an existing
+        # file is never overwritten; the memory is only read)
+        self._diagram_preview.list_requested.connect(
+            self._diagram_note_row)
         self._diagram_stack.addWidget(self._diagram_preview)
         layout.addWidget(self._diagram_stack, stretch=1)
 
@@ -12543,6 +12632,34 @@ class MemoryPage(QScrollArea):
             self._status.setText(self._("memory_diagram_truncated"))
         else:
             self._status.setText("")
+
+    def _diagram_note_row(self, kind, index):
+        """The preview figure's own note rows (2.56.0): the save row
+        writes the diagram's SVG (the engine's own render_mermaid
+        bytes, one new file); the list row stays out here (this tab
+        carries one figure, the view already shows it)."""
+        if kind != "save":
+            return
+        text = self._diagram_view.toPlainText()
+        if not text:
+            return
+        entity = self._diagram_entity_combo.currentData() or "diagram"
+        path, _filter = QFileDialog.getSaveFileName(
+            self, self._("memory_diagram_save_title"),
+            f"{entity}.svg", "SVG (*.svg);;All files (*)")
+        if not path:
+            return
+        target = Path(path).expanduser()
+        if target.suffix.lower() != ".svg":
+            target = target.with_suffix(".svg")
+        if target.exists():
+            self._status.setText(self._("memory_diagram_exists"))
+            return
+        lang = "en" if self.lang == "en" else "ja"
+        svg = sieve_notes.render_mermaid(text, lang=lang)["svg"]
+        target.write_bytes(svg.encode("utf-8"))
+        self._status.setText(self._("memory_diagram_saved",
+                                    path=str(target)))
 
     def draw_diagram(self):
         """The same text through the engine's own renderer, shown in
@@ -12607,6 +12724,252 @@ class MemoryPage(QScrollArea):
         target.write_bytes(
             ("```mermaid\n" + text + "```" + "\n").encode("utf-8"))
         self._status.setText(self._("memory_diagram_saved",
+                                    path=str(target)))
+
+    # ------------------------------------------------------------------
+    # 2.56.0: the overview tab (one row per project, the engine's own
+    # values; a picked row hands the project to the list and the
+    # handoff)
+    # ------------------------------------------------------------------
+
+    def _build_overview_tab(self):
+        pane = QWidget()
+        layout = QVBoxLayout(pane)
+        desc = QLabel(self._("memory_overview_desc"))
+        desc.setWordWrap(True)
+        layout.addWidget(desc)
+
+        row = QHBoxLayout()
+        self._overview_refresh_btn = QPushButton(
+            self._("memory_overview_refresh"))
+        self._overview_refresh_btn.clicked.connect(self.refresh_overview)
+        row.addWidget(self._overview_refresh_btn)
+        row.addStretch(1)
+        layout.addLayout(row)
+
+        self._overview_table = self._make_table(
+            [self._("memory_overview_col_entity"),
+             self._("memory_overview_col_decisions"),
+             self._("memory_overview_col_proposed"),
+             self._("memory_overview_col_open"),
+             self._("memory_overview_col_label"),
+             self._("memory_overview_col_next")])
+        self._overview_table.itemSelectionChanged.connect(
+            self.hand_overview_row)
+        layout.addWidget(self._overview_table, stretch=1)
+
+        layout.addWidget(self._status)
+        return pane
+
+    def refresh_overview(self):
+        """The engine's own overview into the table (the rows ride the
+        pure layer verbatim).  The memory file's absence names the
+        same word the other tabs answer, and nothing is created."""
+        if not self._require_db():
+            return
+        try:
+            result = sieve_recall.overview_db(self._db_path())
+        except sieve_recall.RecallError as exc:
+            self._show_error(str(exc))
+            return
+        rows = memory_model.overview_rows(result)
+        table = self._overview_table
+        table.setRowCount(len(rows))
+        for r, row in enumerate(rows):
+            values = (row["entity"], row["decisions"], row["proposed"],
+                      row["open_checkpoints"], row["label"],
+                      row["next_action"])
+            for c, value in enumerate(values):
+                table.setItem(r, c, QTableWidgetItem(str(value)))
+        if result.get("truncated"):
+            self._status.setText(self._(
+                "memory_overview_truncated",
+                n=result.get("total") or len(rows)))
+        elif not rows:
+            self._status.setText(self._("memory_overview_none"))
+        else:
+            self._status.setText("")
+
+    def _pick_overview_row(self):
+        """The picked row's project, or None."""
+        row = self._overview_table.currentRow()
+        if row < 0:
+            return None
+        item = self._overview_table.item(row, 0)
+        return item.text() if item is not None else None
+
+    def hand_overview_row(self):
+        """Hand the picked project to the existing lanes: the list's
+        filter and the handoff's project box (the existing parts, one
+        signal each)."""
+        entity = self._pick_overview_row()
+        if not entity:
+            return
+        pos = self._entity_combo.findData(entity)
+        if pos >= 0:
+            self._entity_combo.setCurrentIndex(pos)
+            self.refresh_decisions()
+        pos = self._handoff_entity_combo.findData(entity)
+        if pos >= 0:
+            self._handoff_entity_combo.setCurrentIndex(pos)
+            self._refresh_handoff_sessions()
+        self._status.setText(self._("memory_overview_handed",
+                                    entity=entity))
+
+    # ------------------------------------------------------------------
+    # 2.56.0: the changes tab (the engine's own markdown, byte for
+    # byte, beside the counts line; the copy and the save ride the
+    # diagram tab's own flow)
+    # ------------------------------------------------------------------
+
+    def _build_changes_tab(self):
+        pane = QWidget()
+        layout = QVBoxLayout(pane)
+        desc = QLabel(self._("memory_changes_desc"))
+        desc.setWordWrap(True)
+        layout.addWidget(desc)
+
+        grid = QGridLayout()
+        grid.addWidget(QLabel(self._("memory_changes_entity")), 0, 0)
+        self._changes_entity_combo = QComboBox()
+        self._changes_entity_combo.addItem(
+            self._("memory_changes_entity_all"), userData="")
+        self._changes_entity_combo.currentIndexChanged.connect(
+            self._refresh_changes_checkpoint)
+        grid.addWidget(self._changes_entity_combo, 0, 1)
+        grid.addWidget(QLabel(self._("memory_changes_since")), 0, 2)
+        self._changes_since_date = QDateEdit()
+        self._changes_since_date.setCalendarPopup(True)
+        self._changes_since_date.setDisplayFormat("yyyy-MM-dd")
+        self._changes_since_date.setDate(
+            QtCore.QDate(2026, 1, 1))
+        grid.addWidget(self._changes_since_date, 0, 3)
+        self._changes_since_checkpoint = QComboBox()
+        self._changes_since_checkpoint.addItem(
+            self._("memory_changes_since_checkpoint"), userData=None)
+        grid.addWidget(self._changes_since_checkpoint, 0, 4)
+        grid.addWidget(QLabel(self._("memory_changes_limit")), 0, 5)
+        self._changes_limit_spin = QSpinBox()
+        limit_max = int(getattr(sieve_recall, "CHANGES_LIMIT_MAX", 200))
+        limit_default = int(getattr(sieve_recall, "CHANGES_LIMIT_DEFAULT",
+                                    100))
+        self._changes_limit_spin.setRange(1, limit_max)
+        self._changes_limit_spin.setValue(limit_default)
+        self._changes_limit_spin.setToolTip(
+            self._("memory_changes_limit_tip"))
+        grid.addWidget(self._changes_limit_spin, 0, 6)
+        self._changes_show_btn = QPushButton(
+            self._("memory_changes_show"))
+        self._changes_show_btn.clicked.connect(self.show_changes)
+        grid.addWidget(self._changes_show_btn, 0, 7)
+        layout.addLayout(grid)
+
+        self._changes_view = QTextBrowser()
+        self._changes_view.setReadOnly(True)
+        layout.addWidget(self._changes_view, stretch=1)
+
+        self._changes_counts_label = QLabel("")
+        self._changes_counts_label.setWordWrap(True)
+        layout.addWidget(self._changes_counts_label)
+
+        row = QHBoxLayout()
+        self._changes_copy_btn = QPushButton(
+            self._("memory_changes_copy"))
+        self._changes_copy_btn.clicked.connect(self.copy_changes)
+        self._changes_save_btn = QPushButton(
+            self._("memory_changes_save"))
+        self._changes_save_btn.setToolTip(
+            self._("memory_changes_save_tip"))
+        self._changes_save_btn.clicked.connect(self.save_changes)
+        row.addWidget(self._changes_copy_btn)
+        row.addWidget(self._changes_save_btn)
+        row.addWidget(self._status, stretch=1)
+        layout.addLayout(row)
+        return pane
+
+    def _refresh_changes_checkpoint(self):
+        """The checkpoint box rides the chosen project (the engine's
+        own open and closed checkpoints, newest first)."""
+        combo = self._changes_since_checkpoint
+        combo.blockSignals(True)
+        combo.clear()
+        combo.addItem(self._("memory_changes_since_checkpoint"),
+                      userData=None)
+        entity = self._changes_entity_combo.currentData()
+        if entity and self._memory_ready():
+            try:
+                result = sieve_recall.list_checkpoints(
+                    self._db_path(), entity=entity)
+                for row in result.get("checkpoints") or []:
+                    combo.addItem(
+                        "#%d %s" % (row["id"], row["session_label"]),
+                        userData=row["id"])
+            except sieve_recall.RecallError:
+                pass  # the box stays with the empty choice
+        combo.blockSignals(False)
+
+    def show_changes(self):
+        """The engine's own changes markdown, byte for byte (the pure
+        layer shapes the call; the counts line carries the engine's
+        own numbers)."""
+        if not self._require_db():
+            return
+        entity = self._changes_entity_combo.currentData() or None
+        checkpoint = self._changes_since_checkpoint.currentData()
+        limit = self._changes_limit_spin.value()
+        args = memory_model.changes_args(
+            entity=entity, since_checkpoint=checkpoint, limit=limit)
+        if checkpoint is None:
+            args.pop("since_checkpoint", None)
+            date = self._changes_since_date.date()
+            args["since_date"] = "%04d-%02d-%02d" % (
+                date.year(), date.month(), date.day())
+        try:
+            result = sieve_recall.changes_since(self._db_path(), **args)
+        except sieve_recall.RecallError as exc:
+            self._show_error(str(exc))
+            return
+        text = sieve_recall.render_changes_md(result, self.lang)
+        self._changes_view.setPlainText(text)
+        parts = []
+        for key, value in memory_model.changes_summary(result):
+            if key == "memory_changes_truncated":
+                continue
+            parts.append("%s %s" % (self._(key), value))
+        self._changes_counts_label.setText(" · ".join(parts))
+        if result.get("truncated"):
+            self._status.setText(self._("memory_changes_truncated"))
+        else:
+            self._status.setText("")
+
+    def copy_changes(self):
+        text = self._changes_view.toPlainText()
+        if not text:
+            return
+        QGuiApplication.clipboard().setText(text)
+        self._status.setText(self._("memory_changes_copied"))
+
+    def save_changes(self):
+        """The changes text into one new .md; an existing file is never
+        overwritten and the memory is only read (the diagram tab's own
+        flow)."""
+        text = self._changes_view.toPlainText()
+        if not text:
+            return
+        entity = self._changes_entity_combo.currentData() or "changes"
+        path, _filter = QFileDialog.getSaveFileName(
+            self, self._("memory_changes_save_title"),
+            f"{entity}.md", "Markdown (*.md);;All files (*)")
+        if not path:
+            return
+        target = Path(path).expanduser()
+        if target.suffix.lower() != ".md":
+            target = target.with_suffix(".md")
+        if target.exists():
+            self._status.setText(self._("memory_changes_exists"))
+            return
+        target.write_bytes(text.encode("utf-8"))
+        self._status.setText(self._("memory_changes_saved",
                                     path=str(target)))
 
     # ------------------------------------------------------------------

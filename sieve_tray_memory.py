@@ -38,6 +38,16 @@ house style - an argument at its default stays out), and
 the screen shows on one line (the ``memory_diagram_<part>`` keys, the
 values the engine answered).  The diagram text itself rides the
 engine's ``text`` field untouched - Tray shapes no line of it.
+
+2.56.0 adds the overview and the changes tabs' pieces:
+``overview_rows`` turns the engine's ``overview_db`` answer into the
+table rows (the engine's values verbatim, the latest checkpoint's
+absence riding empty strings), ``changes_args`` shapes one
+``changes_since`` call, and ``changes_summary`` turns the changes
+answer into the count rows (the ``memory_changes_<part>`` keys).  The
+changes text itself rides the engine's ``render_changes_md`` bytes
+untouched, and the handoff text gains the engine's own ``budget``
+length cap handed through (``None`` keeps the 2.55.0 bytes).
 """
 
 from pathlib import Path
@@ -386,7 +396,7 @@ def diagram_summary(result):
 # ---------------------------------------------------------------------
 
 def handoff_text(db, entity, session_label=None, *, root=None,
-                 lang="ja", history=0):
+                 lang="ja", history=0, budget=None):
     """The paste-ready handoff text, the engine's own bytes.
 
     ``resume_session`` answers the open checkpoint and its active
@@ -398,8 +408,80 @@ def handoff_text(db, entity, session_label=None, *, root=None,
     2.54.0 hands the engine the history count too: ``0`` (the default)
     is the engine's own default answer, and a count up to 10 folds
     that many past sessions into the engine's own text - the folding
-    is the engine's, never Tray's.
+    is the engine's, never Tray's.  2.56.0 hands the engine the
+    budget, the text length cap the engine's own ``render_resume_md``
+    answers with (``None`` keeps the uncapped bytes; a cap that the
+    engine's required parts cannot fit raises the engine's own
+    ``too_long``).
     """
     result = sieve_recall.resume_session(
         db, entity, session_label, root=root, history=history)
-    return sieve_recall.render_resume_md(result, lang)
+    if budget is None:
+        return sieve_recall.render_resume_md(result, lang)
+    return sieve_recall.render_resume_md(result, lang, budget=budget)
+
+# ---------------------------------------------------------------------
+# 2.56.0: the overview and the changes tabs' rows and call shapes
+# ---------------------------------------------------------------------
+
+def overview_rows(result):
+    """The overview table's rows, one per project, in the engine's own
+    order.
+
+    Every row is ``{"entity", "decisions", "proposed",
+    "open_checkpoints", "label", "next_action"}`` - the engine's own
+    values verbatim (the counts and the names), with the latest open
+    checkpoint's absence riding empty strings for the label and the
+    next action (the engine answers ``latest_open: null`` there).
+    Nothing is computed here."""
+    rows = []
+    for item in result.get("entities") or []:
+        latest = item.get("latest_open") or {}
+        rows.append(
+            {
+                "entity": item.get("entity"),
+                "decisions": item.get("decisions"),
+                "proposed": item.get("proposed"),
+                "open_checkpoints": item.get("open_checkpoints"),
+                "label": latest.get("session_label", "")
+                if isinstance(latest, dict) else "",
+                "next_action": latest.get("next_action", "")
+                if isinstance(latest, dict) else "",
+            }
+        )
+    return rows
+
+
+def changes_args(entity=None, since_date=None, since_checkpoint=None,
+                 limit=100):
+    """The keyword arguments one ``changes_since`` call carries.
+
+    The house style: an argument at its default stays out, so the
+    plain call is ``{}`` and the engine's own defaults ride (every
+    project, no start point, the cap of 100).  Only the values the
+    screen actually narrows by enter the mapping."""
+    args = {}
+    if entity:
+        args["entity"] = entity
+    if since_date:
+        args["since_date"] = since_date
+    if since_checkpoint is not None:
+        args["since_checkpoint"] = since_checkpoint
+    if limit != 100:
+        args["limit"] = limit
+    return args
+
+
+def changes_summary(result):
+    """The changes' count rows, the engine's values verbatim.
+
+    The order follows the screen's one line: the decisions, the
+    checkpoints, the truncated flag.  The counts ride the engine's own
+    ``counts`` mapping.  Every row is (i18n key, engine value) - the
+    ``memory_changes_<part>`` keys - and no count is computed here."""
+    counts = result.get("counts") or {}
+    return [
+        ("memory_changes_decisions", counts.get("decisions")),
+        ("memory_changes_checkpoints", counts.get("checkpoints")),
+        ("memory_changes_truncated", result.get("truncated")),
+    ]

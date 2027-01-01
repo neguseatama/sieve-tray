@@ -154,9 +154,9 @@ def test_cy_t03_the_insert_bodies_draw_clean():
 
 def test_cy_t04_the_menu_names_ride_the_two_languages():
     assert tr("ja", "editor_menu_insert_kanban") == "かんばん"
-    assert tr("ja", "editor_menu_insert_sankey") == "流れ図"
+    assert tr("ja", "editor_menu_insert_sankey") == "サンキー図"
     assert tr("en", "editor_menu_insert_kanban") == "Kanban"
-    assert tr("en", "editor_menu_insert_sankey") == "Flow (Sankey)"
+    assert tr("en", "editor_menu_insert_sankey") == "Sankey diagram"
 
 
 # ---------------------------------------------------------------------------
@@ -418,8 +418,8 @@ def test_cy_t13_the_wheel_carries_the_module_and_the_floor(
                  if n.endswith(".dist-info/METADATA")][0]
     with zipfile.ZipFile(cy_wheel_path) as z:
         meta = z.read(meta_name).decode("utf-8")
-    assert "sieve-notes>=0.47.0" in meta
-    assert sieve_tray.__version__ == "2.55.0"
+    assert "sieve-notes>=0.48.0" in meta
+    assert sieve_tray.__version__ == "2.56.0"
 
 
 def test_cy_t14_the_installed_wheel_answers_the_values(tmp_path,
@@ -483,7 +483,7 @@ def test_cy_t14_the_installed_wheel_answers_the_values(tmp_path,
     assert lines[2] == "[] []"
     assert lines[3] == "列が 1 つもありません"
     assert lines[4] == "The sankey diagram carries no flow"
-    assert lines[5] == "流れ図"
+    assert lines[5] == "サンキー図"
 
 
 def test_cy_t15_the_install_order_refuses_the_older_engine(tmp_path,

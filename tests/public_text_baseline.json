@@ -45,5 +45,6 @@
   "tests/test_v1_3_engine_updates.py": 10,
   "tests/test_v1_4_scan.py": 9,
   "tools/make_gate_samples.py": 3,
-  "tools/nv_golden_experiment.py": 2
+  "tools/nv_golden_experiment.py": 2,
+  "tests/test_tm_2_56_0.py": 3
 }
