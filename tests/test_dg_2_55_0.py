@@ -162,6 +162,7 @@ def _missing_word_names():
         "JOURNEY": "diagram", "QUADRANT": "diagram", "GIT": "diagram",
         "KANBAN": "diagram", "SANKEY": "diagram", "XYCHART": "diagram",
         "PACKET": "diagram", "BLOCK": "diagram", "RADAR": "diagram",
+            "TREEMAP": "diagram",
         "GRAPH": "notes_graph", "PACK": "pack", "RENAME": "rename",
         "SEARCH": "search", "VIEW": "view", "EXPORT_HTML": "export",
         "EXPORT_SITE": "export_site", "EXPORT_EPUB": "export_epub",
