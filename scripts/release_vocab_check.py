@@ -75,6 +75,12 @@ LANE_PREFIXES = {
     "KANBAN": "diagram", "SANKEY": "diagram", "XYCHART": "diagram",
     "PACKET": "diagram", "BLOCK": "diagram", "RADAR": "diagram",
 }
+# 2.58.0: the treemap family joined in the published 2.57.0's own
+# table; the ishikawa and the tree view families join here, so the
+# walk classifies them wherever the table above carries them
+LANE_PREFIXES.setdefault("TREEMAP", "diagram")
+LANE_PREFIXES.setdefault("ISHIKAWA", "diagram")
+LANE_PREFIXES.setdefault("TREEVIEW", "diagram")
 unclassified = []
 for name in sorted(dir(sn)):
     for suffix, kind in (("_ERROR_WORDS", "error"),

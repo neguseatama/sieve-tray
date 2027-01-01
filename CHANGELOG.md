@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.58.0] - 2027-01-02
+
+### Added
+
+- The 挿入 menu gains ツリーマップ (`Treemap`), 特性要因図 (`Ishikawa diagram`) and ツリー表示 (`Tree view`): the `treemap-beta`, `ishikawa-beta` and `treeView-beta` fences join after the radar fence with the measured clean bodies drawing with no error and no notice in both languages (the treemap at the pinned viewBox `0 0 512 380`, the ishikawa at `0 0 302 208` in Japanese and `0 0 380 208` in English, the tree view at `0 0 164 112` carrying one body for both languages), the editor preview and the exports' figure lanes drawing the three kinds through the same parts.
+- The ishikawa's two new error words carry their names in both languages (`missing_event` for the code without the effect line and `missing_cause` for the code without the category line; the ishikawa's other words and the whole tree view family ride the shared keys, and the treemap family's names joined in the previous release).
+
+### Changed
+
+- The dependency floor moves to `sieve-notes>=0.52.0`, and the vocabulary watch's lane table carries the ishikawa and the tree view families beside the treemap family.
+
 ## [2.57.0] - 2027-01-01
 
 ### Added

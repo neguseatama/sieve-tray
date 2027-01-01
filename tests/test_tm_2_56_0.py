@@ -263,8 +263,11 @@ def test_tm_t11_the_insert_bodies_stay_clean(f_data):
             viewBox = re.search(r'viewBox="([^"]+)"',
                                 answer["svg"]).group(1)
             assert viewBox == boxes[(key, lang)], (lang, key)
-    assert list(DIAGRAM_INSERT_BODIES)[-1] == "radar"
-    assert list(DIAGRAM_INSERT_BODIES)[-4:-1] == ["xychart", "packet", "block"]
+    assert list(DIAGRAM_INSERT_BODIES)[-4] == "radar"
+    assert list(DIAGRAM_INSERT_BODIES)[-3:] == ["treemap", "ishikawa",
+                                                "treeview"]
+    assert list(DIAGRAM_INSERT_BODIES)[-7:-3] == ["xychart", "packet",
+                                                  "block", "radar"]
 
 
 # ---------------------------------------------------------------------------
@@ -530,7 +533,7 @@ def tm_wheel_path(tmp_path_factory):
         capture_output=True, encoding="utf-8", errors="replace")
     if proc.returncode != 0:
         pytest.skip("wheel build unavailable")
-    wheels = sorted(work.glob("sieve_tray-2.57.0-*.whl"))
+    wheels = sorted(work.glob("sieve_tray-2.58.0-*.whl"))
     if not wheels:
         pytest.skip("wheel not produced")
     return wheels[0]
@@ -551,7 +554,7 @@ def tm_wheel_venv(tmp_path_factory, tm_wheel_path):
     env["PIP_DISABLE_PIP_VERSION_CHECK"] = "1"
     proc = subprocess.run(
         [str(py), "-m", "pip", "install", "--quiet",
-         "sieve-notes==0.49.0", "sieve-recall==0.9.0"],
+         "sieve-notes==0.52.0", "sieve-recall==0.9.0"],
         capture_output=True, encoding="utf-8", errors="replace", env=env)
     if proc.returncode != 0:
         pytest.skip("the public engines did not install")
@@ -573,7 +576,7 @@ import sieve_tray
 import sieve_tray_memory as mm
 
 out = {"version": sieve_tray.__version__}
-assert sieve_tray.__version__ == "2.57.0"
+assert sieve_tray.__version__ == "2.58.0"
 
 with tempfile.TemporaryDirectory() as td:
     db = str(Path(td) / "big.db")
@@ -635,9 +638,9 @@ def test_tm_t30_the_wheel_carries_the_module_and_the_floors(
     meta_name = [n for n in names if n.endswith(".dist-info/METADATA")][0]
     with zipfile.ZipFile(tm_wheel_path) as z:
         meta = z.read(meta_name).decode("utf-8")
-    assert "Requires-Dist: sieve-notes>=0.49.0" in meta
+    assert "Requires-Dist: sieve-notes>=0.52.0" in meta
     assert "Requires-Dist: sieve-recall<1,>=0.9.0" in meta
-    assert sieve_tray.__version__ == "2.57.0"
+    assert sieve_tray.__version__ == "2.58.0"
 
 
 def test_tm_t31_the_installed_wheel_answers_the_values(tm_wheel_venv):
@@ -648,7 +651,7 @@ def test_tm_t31_the_installed_wheel_answers_the_values(tm_wheel_venv):
         capture_output=True, encoding="utf-8", errors="replace", env=env)
     assert proc.returncode == 0, proc.stdout[-2000:] + proc.stderr[-2000:]
     data = json.loads(proc.stdout.strip())
-    assert data["version"] == "2.57.0"
+    assert data["version"] == "2.58.0"
     assert data["overview"] == [
         {"entity": "big", "decisions": 10, "proposed": 2,
          "open_checkpoints": 4, "label": "now", "next_action": "検収"}]

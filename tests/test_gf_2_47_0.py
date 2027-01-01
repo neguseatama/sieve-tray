@@ -575,7 +575,7 @@ def test_gf_t14_the_wheel_carries_the_graph_lanes(gf_wheel_path):
         meta_name = [n for n in names
                      if n.endswith(".dist-info/METADATA")][0]
         meta = z.read(meta_name).decode("utf-8")
-    assert "sieve-notes>=0.49.0" in meta
+    assert "sieve-notes>=0.52.0" in meta
 
 
 def test_gf_t15_the_installed_wheel_answers_the_values(tmp_path,

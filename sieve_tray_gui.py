@@ -18905,6 +18905,18 @@ class EditorPage(QScrollArea):
         self._act_insert_radar = add_action(
             insert_menu, "editor_menu_insert_radar",
             handler=self._insert_radar_block)
+        # 2.58.0: the treemap, the ishikawa and the tree view fences
+        # the engines 0.50.0-0.52.0 draw join the menu (the same
+        # one-undo insert)
+        self._act_insert_treemap = add_action(
+            insert_menu, "editor_menu_insert_treemap",
+            handler=self._insert_treemap_block)
+        self._act_insert_ishikawa = add_action(
+            insert_menu, "editor_menu_insert_ishikawa",
+            handler=self._insert_ishikawa_block)
+        self._act_insert_treeview = add_action(
+            insert_menu, "editor_menu_insert_treeview",
+            handler=self._insert_treeview_block)
         insert_menu.addSeparator()
         self._act_insert_canvas = add_action(
             insert_menu, "editor_menu_insert_canvas",
@@ -20295,6 +20307,18 @@ class EditorPage(QScrollArea):
     # (the same one-undo insert)
     def _insert_radar_block(self):
         self._insert_diagram_fence("radar")
+
+    # 2.58.0: the treemap, the ishikawa and the tree view fences the
+    # engines 0.50.0-0.52.0 draw join the menu (the same one-undo
+    # insert)
+    def _insert_treemap_block(self):
+        self._insert_diagram_fence("treemap")
+
+    def _insert_ishikawa_block(self):
+        self._insert_diagram_fence("ishikawa")
+
+    def _insert_treeview_block(self):
+        self._insert_diagram_fence("treeview")
 
     def _insert_canvas_embed(self):
         """The 挿入 menu's canvas embed (2.45.0): the vault's own

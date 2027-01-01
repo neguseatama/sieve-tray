@@ -221,9 +221,9 @@ def test_tx_t01_the_radar_words_carry_their_names():
 
 def test_tx_t02_the_radar_fence_joins_the_insert_bodies():
     keys = list(DIAGRAM_INSERT_BODIES)
-    assert len(keys) == 17
-    assert keys[-1] == "radar"
-    assert keys[-4:] == ["xychart", "packet", "block", "radar"]
+    assert len(keys) == 20
+    assert keys[-4] == "radar"
+    assert keys[-7:-3] == ["xychart", "packet", "block", "radar"]
     assert DIAGRAM_INSERT_BODIES["radar"] == {"ja": RADAR_JA, "en": RADAR_EN}
     assert sieve_tray_editor.diagram_insert_body("radar", "ja") == RADAR_JA
     assert sieve_tray_editor.diagram_insert_body("radar", "en") == RADAR_EN
@@ -642,7 +642,7 @@ def tx_wheel_path(tmp_path_factory):
         capture_output=True, encoding="utf-8", errors="replace")
     if proc.returncode != 0:
         pytest.skip("wheel build unavailable")
-    wheels = sorted(work.glob("sieve_tray-2.57.0-*.whl"))
+    wheels = sorted(work.glob("sieve_tray-2.58.0-*.whl"))
     if not wheels:
         pytest.skip("wheel not produced")
     return wheels[0]
@@ -663,7 +663,7 @@ def tx_wheel_venv(tmp_path_factory, tx_wheel_path):
     env["PIP_DISABLE_PIP_VERSION_CHECK"] = "1"
     proc = subprocess.run(
         [str(py), "-m", "pip", "install", "--quiet",
-         "sieve-notes==0.49.0", "sieve-recall==0.9.0"],
+         "sieve-notes==0.52.0", "sieve-recall==0.9.0"],
         capture_output=True, encoding="utf-8", errors="replace", env=env)
     if proc.returncode != 0:
         pytest.skip("the public engines did not install")
@@ -687,11 +687,11 @@ import sieve_tray_memory as mm
 from sieve_tray_editor import DIAGRAM_INSERT_BODIES
 
 out = {"version": sieve_tray.__version__}
-assert sieve_tray.__version__ == "2.57.0"
+assert sieve_tray.__version__ == "2.58.0"
 
 # the radar fence and its words ride the wheel
 keys = list(DIAGRAM_INSERT_BODIES)
-assert keys[-1] == "radar" and len(keys) == 17
+assert keys[-4] == "radar" and len(keys) == 20
 assert sieve_tray_i18n.tr("ja", "editor_menu_insert_radar") == "レーダー図"
 assert sieve_tray_i18n.tr("en", "editor_menu_insert_radar") == "Radar chart"
 assert sieve_tray_i18n.tr("ja", "diagram_error_bad_range") == \
@@ -776,9 +776,9 @@ def test_tx_t15_the_wheel_carries_the_release(tx_wheel_path):
     meta_name = [n for n in names if n.endswith(".dist-info/METADATA")][0]
     with zipfile.ZipFile(tx_wheel_path) as z:
         meta = z.read(meta_name).decode("utf-8")
-    assert "Requires-Dist: sieve-notes>=0.49.0" in meta
+    assert "Requires-Dist: sieve-notes>=0.52.0" in meta
     assert "Requires-Dist: sieve-recall<1,>=0.9.0" in meta
-    assert sieve_tray.__version__ == "2.57.0"
+    assert sieve_tray.__version__ == "2.58.0"
 
 
 def test_tx_t16_the_installed_wheel_answers_the_values(tx_wheel_venv):
@@ -789,4 +789,4 @@ def test_tx_t16_the_installed_wheel_answers_the_values(tx_wheel_venv):
         capture_output=True, encoding="utf-8", errors="replace", env=env)
     assert proc.returncode == 0, proc.stdout[-2000:] + proc.stderr[-2000:]
     data = json.loads(proc.stdout.strip())
-    assert data["version"] == "2.57.0"
+    assert data["version"] == "2.58.0"

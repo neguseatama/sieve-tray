@@ -129,6 +129,12 @@ LANE_PREFIXES = {
     # 2.57.0: the treemap family the engine 0.50.0 draws joins the
     # diagram table
     "TREEMAP": "diagram",
+    # 2.58.0: the ishikawa and the tree view families the engines
+    # 0.51.0 and 0.52.0 draw join the diagram table (the words ride
+    # the diagram_error_ and diagram_notice_ keys like the other
+    # subsets)
+    "ISHIKAWA": "diagram",
+    "TREEVIEW": "diagram",
 }
 
 
@@ -398,7 +404,8 @@ def test_jq_t07_the_insert_menu_covers_its_lanes():
     # 0.44.0 and 0.45.0 draws join the menu beside it
     # 2.54.0: the XY chart fence joins beside them
     assert menu - lanes == {"chart", "kanban", "sankey",
-                            "xychart", "packet", "block", "radar"}
+                            "xychart", "packet", "block", "radar",
+                            "treemap", "ishikawa", "treeview"}
 
 
 def test_jq_t08_the_known_unsupported_words_stay_refused():
@@ -552,7 +559,7 @@ def test_jq_t10_the_wheel_carries_the_two_lanes(jq_wheel_path):
         meta = z.read(meta_name).decode("utf-8")
     # 2.52.0: the floor follows the suite (the year calendar and the
     # kanban/sankey words ride the engine 0.45.0)
-    assert "sieve-notes>=0.49.0" in meta
+    assert "sieve-notes>=0.52.0" in meta
 
 
 def test_jq_t11_the_installed_wheel_answers_the_values(tmp_path,
