@@ -720,7 +720,7 @@ def test_dg_t20_the_wheel_carries_the_module_and_the_chapters(
         meta = next(n for n in z.namelist()
                     if n.endswith("METADATA"))
         text = z.read(meta).decode("utf-8")
-    assert "sieve-notes>=0.47.0" in text
+    assert "sieve-notes>=0.48.0" in text
 
 
 def test_dg_t21_the_installed_wheel_answers_the_values(tmp_path, \

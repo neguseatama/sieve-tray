@@ -745,7 +745,7 @@ def test_no_t10_drop_and_navigation(tmp_path):
 
 def test_no_t11_release_pack():
     pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert '"sieve-notes>=0.47.0"' in pyproject
+    assert '"sieve-notes>=0.48.0"' in pyproject
     assert '"sieve_tray_notes"' in pyproject
     assert '"sieve_tray_editor"' in pyproject
     assert '"sieve_tray_rename"' in pyproject
@@ -759,12 +759,12 @@ def test_no_t11_release_pack():
     assert '"sieve_tray_attachments"' in pyproject
     registry = (REPO_ROOT / "docs" / "page-registry.md").read_text(
         encoding="utf-8")
-    assert "Sieve Tray 2.55.0" in registry
+    assert "Sieve Tray 2.56.0" in registry
     assert "40 行（ページ 33 + 見出し 7）" in registry
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert "## [2.10.0]" in changelog
     for name in ("README.md", "README.ja.md"):
-        assert "# Sieve Tray v2.55.0" in \
+        assert "# Sieve Tray v2.56.0" in \
             (REPO_ROOT / name).read_text(encoding="utf-8")
 
 
@@ -784,6 +784,10 @@ def test_no_t11_release_pack():
 PLAN_METHODS = ("_build_plan_tab", "run_plan", "_fill_plan")
 ENGINE_CALLS = {"index_vault", "diagnose_vault", "graph_vault",
                 "tags_vault", "plan_vault",
+                # 2.56.0: the tasks tab's draw rides the lane's own
+                # mermaid renderer (the schedule texts ride the engine's
+                # own public functions, named beside the constants)
+                "render_mermaid",
                 # 2.8.0: the editor page touches the engine's own
                 # editor surface from the same module (the pin missed
                 # it; the 2.8.1 fix refreshes the set)
@@ -818,6 +822,13 @@ ENGINE_CALLS = {"index_vault", "diagnose_vault", "graph_vault",
                 # call over from the same module
                 "calendar_year"}
 ENGINE_CONSTANTS = {"FINDING_KINDS", "LINK_STATES", "LINK_TYPES",
+                    # 2.56.0: the tasks schedule's none words ride the
+                    # two diagram families' own constants, and the
+                    # schedule texts ride the engine's own public text
+                    # functions (named on the module, called through
+                    # the handler's own table)
+                    "GANTT_ERROR_WORDS", "TIMELINE_ERROR_WORDS",
+                    "tasks_gantt_text", "tasks_timeline_text",
                     "SKIP_REASONS", "PLAN_STATES", "PLAN_ORDER_KEYS",
                     "GRAPH_VIEWS", "GRAPH_FORMATS",
                     # 2.11.0: the pack pages read the pack choices

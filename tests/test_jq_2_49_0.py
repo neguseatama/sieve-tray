@@ -544,7 +544,7 @@ def test_jq_t10_the_wheel_carries_the_two_lanes(jq_wheel_path):
         meta = z.read(meta_name).decode("utf-8")
     # 2.52.0: the floor follows the suite (the year calendar and the
     # kanban/sankey words ride the engine 0.45.0)
-    assert "sieve-notes>=0.47.0" in meta
+    assert "sieve-notes>=0.48.0" in meta
 
 
 def test_jq_t11_the_installed_wheel_answers_the_values(tmp_path,

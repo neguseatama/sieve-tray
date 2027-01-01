@@ -308,8 +308,8 @@ def test_dg_t20_the_diagram_tab_answers_the_engine_bytes(f_data):
         page = win.memory_page
         _set_memory_db(win, db)
         page.showEvent(_show_event())
-        assert page.tabs.tabText(page.tabs.count() - 1) in ("図",
-                                                            "Diagram")
+        assert page.tabs.tabText(4) in ("図",
+                                            "Diagram")
         page.tabs.setCurrentIndex(page.tabs.count() - 1)
         combo = page._diagram_entity_combo
         assert combo.count() == 2  # app and lib, no empty choice
@@ -527,7 +527,7 @@ def dg_wheel_path(tmp_path_factory):
         capture_output=True, encoding="utf-8", errors="replace")
     if proc.returncode != 0:
         pytest.skip("wheel build unavailable")
-    wheels = sorted(work.glob("sieve_tray-2.55.0-*.whl"))
+    wheels = sorted(work.glob("sieve_tray-2.56.0-*.whl"))
     if not wheels:
         pytest.skip("wheel not produced")
     return wheels[0]
@@ -574,7 +574,7 @@ import sieve_tray_i18n as i18n
 import sieve_tray_memory as mm
 
 out = {"version": sieve_tray.__version__}
-assert sieve_tray.__version__ == "2.55.0"
+assert sieve_tray.__version__ == "2.56.0"
 
 # the two fences ride the menu with their measured bodies
 assert list(ed.DIAGRAM_INSERT_BODIES)[-2:] == ["packet", "block"]
@@ -650,9 +650,9 @@ def test_dg_t26_the_wheel_carries_the_module_and_the_floors(
     meta_name = [n for n in names if n.endswith(".dist-info/METADATA")][0]
     with zipfile.ZipFile(dg_wheel_path) as z:
         meta = z.read(meta_name).decode("utf-8")
-    assert "Requires-Dist: sieve-notes>=0.47.0" in meta
-    assert "Requires-Dist: sieve-recall<1,>=0.6.0" in meta
-    assert sieve_tray.__version__ == "2.55.0"
+    assert "Requires-Dist: sieve-notes>=0.48.0" in meta
+    assert "Requires-Dist: sieve-recall<1,>=0.8.0" in meta
+    assert sieve_tray.__version__ == "2.56.0"
 
 
 def test_dg_t27_the_installed_wheel_answers_the_values(dg_wheel_venv):
@@ -666,7 +666,7 @@ def test_dg_t27_the_installed_wheel_answers_the_values(dg_wheel_venv):
         capture_output=True, encoding="utf-8", errors="replace", env=env)
     assert proc.returncode == 0, proc.stdout[-2000:] + proc.stderr[-2000:]
     data = json.loads(proc.stdout.strip())
-    assert data["version"] == "2.55.0"
+    assert data["version"] == "2.56.0"
     assert data["flow_text"].startswith("flowchart TD\n")
     # the JSON ride turns the tuples into lists
     assert data["flow_summary"] == [

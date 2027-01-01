@@ -433,7 +433,16 @@ requires-python = ">=3.10"
 # packet and the block word families join the named vocabularies, and
 # Tray carries no copy of any of them.  The published 0.47.0 and 0.6.0
 # wheels are the measured start.
-dependencies = ["sieve-lens[pdf,html-css-full]>=0.26.0", "sieve-scope>=1.5.0", "sieve-referee>=1.8.0", "sieve-notes>=0.47.0", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8", "sieve-recall>=0.6.0,<1"]
+# 2.56.0 (the memory's overview and changes, the handoff budget and the
+# tasks schedules): sieve-notes>=0.48.0 and sieve-recall>=0.8.0 - the
+# overview tab reads the 0.7.0 engine's overview_db, the changes tab
+# reads the 0.8.0 engine's changes_since and render_changes_md, the
+# handoff hands the engine's own budget through render_resume_md, the
+# tasks tab reads the 0.48.0 engine's tasks_gantt_text and
+# tasks_timeline_text, the gantt_none/timeline_none words join the
+# named vocabularies, and Tray carries no copy of any of them.  The
+# published 0.48.0 and 0.8.0 wheels are the measured start.
+dependencies = ["sieve-lens[pdf,html-css-full]>=0.26.0", "sieve-scope>=1.5.0", "sieve-referee>=1.8.0", "sieve-notes>=0.48.0", "sieve-probe>=0.6.0,<1", "pypdf>=6.10.0,<8", "sieve-recall>=0.8.0,<1"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",

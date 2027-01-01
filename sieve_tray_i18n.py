@@ -913,6 +913,61 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "memory_diagram_exists": "That file exists; nothing was "
                                  "overwritten.",
         "memory_diagram_saved": "Saved into {path}.",
+        # 2.56.0: the overview and the changes tabs (the engine's own
+        # values and the engine's own markdown, byte for byte)
+        "memory_overview_tab": "Overview",
+        "memory_overview_desc": "One line per project: the decision "
+                                "counts, the open checkpoint and where "
+                                "that session stands. Picking a row "
+                                "narrowed the list and the handoff to "
+                                "that project.",
+        "memory_overview_refresh": "Refresh",
+        "memory_overview_col_entity": "Project",
+        "memory_overview_col_decisions": "Decisions",
+        "memory_overview_col_proposed": "Proposed",
+        "memory_overview_col_open": "Open checkpoints",
+        "memory_overview_col_label": "Latest checkpoint",
+        "memory_overview_col_next": "Next",
+        "memory_overview_truncated": "The project cap cut projects; the "
+                                     "table shows the first {n}.",
+        "memory_overview_none": "The memory carries no project yet.",
+        "memory_overview_handed": "The list and the handoff now follow "
+                                  "{entity}.",
+        "memory_changes_tab": "Changes",
+        "memory_changes_desc": "What moved since a date or a checkpoint: "
+                               "the engine's own markdown, byte for "
+                               "byte. This reads the memory and writes "
+                               "nothing.",
+        "memory_changes_entity": "Project",
+        "memory_changes_entity_all": "All",
+        "memory_changes_since": "Since",
+        "memory_changes_since_date": "Date",
+        "memory_changes_since_checkpoint": "Checkpoint",
+        "memory_changes_limit": "Count cap",
+        "memory_changes_limit_tip": "The changes the answer carries "
+                                    "(1 to 200; the engine's default is "
+                                    "100).",
+        "memory_changes_show": "Show changes",
+        "memory_changes_copy": "Copy",
+        "memory_changes_copied": "The changes text is on the clipboard.",
+        "memory_changes_save": "Save...",
+        "memory_changes_save_tip": "Writes one new .md file; an existing "
+                                   "file is never overwritten.",
+        "memory_changes_save_title": "Where the changes text goes",
+        "memory_changes_exists": "That file exists; nothing was "
+                                 "overwritten.",
+        "memory_changes_saved": "Saved into {path}.",
+        "memory_changes_pick": "Pick a date or a checkpoint first.",
+        "memory_changes_decisions": "Decisions",
+        "memory_changes_checkpoints": "Checkpoints",
+        "memory_changes_truncated": "The count cap cut changes; the "
+                                    "newest ride the answer.",
+        "memory_handoff_budget": "Text cap",
+        "memory_handoff_budget_tip": "The text length the engine keeps "
+                                     "(100 to 20000; empty = no cap).",
+        "memory_handoff_budget_too_long": "The engine's required parts "
+                                          "do not fit the cap; raise "
+                                          "it or clear it.",
         # 2.53.0: the engine's own words, named at run time (the keys
         # spell the word; the values name it in this language).  The
         # completeness test walks the engine's ERROR_WORDS,
@@ -1333,7 +1388,11 @@ STRINGS: Dict[str, Dict[str, str]] = {
         # 2.54.0: the tasks tab's kanban and flow texts (the engine's
         # own public text functions; the display is their bytes)
         "notes_tasks_kanban_btn": "Kanban text",
-        "notes_tasks_flow_btn": "Flow text",
+        "notes_tasks_flow_btn": "Sankey text",
+        # 2.56.0: the schedule texts (the gantt and the
+        # timeline) join beside the board and the flow ones
+        "notes_tasks_gantt_btn": "Schedule (gantt)",
+        "notes_tasks_timeline_btn": "Schedule (timeline)",
         "notes_tasks_text_copy": "Copy",
         "notes_tasks_text_save": "Save...",
         "notes_tasks_text_save_tip": "Saves the text as one new .md, "
@@ -3308,7 +3367,7 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "editor_menu_insert_quadrant": "Quadrant chart",
         "editor_menu_insert_git": "Git graph",
         "editor_menu_insert_kanban": "Kanban",
-        "editor_menu_insert_sankey": "Flow (Sankey)",
+        "editor_menu_insert_sankey": "Sankey diagram",
         "editor_menu_insert_xychart": "XY chart",
         # 2.55.0: the packet and the block fences the engine
         # 0.47.0 draws join the menu
@@ -3485,6 +3544,13 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "diagram_error_bad_meta": "A card's meta tail is not right",
         "diagram_error_sankey_none": "The sankey diagram carries no "
                                      "flow",
+        # 2.56.0: the tasks schedule words the notes 0.48.0
+        # engine adds (the tasks lane names its own none words
+        # beside the board and the flow ones)
+        "diagram_error_gantt_none": "The vault carries no due "
+                                    "task",
+        "diagram_error_timeline_none": "The vault carries no due "
+                                       "task",
         "diagram_error_bad_row": "A flow row's spelling is not right",
         "diagram_error_self_link": "A flow joins a node to itself",
         "diagram_error_cycle": "The flows close a loop",
@@ -4481,6 +4547,59 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "memory_diagram_exists": "そのファイルは既にあります。上書きして"
                                  "いません。",
         "memory_diagram_saved": "{path} に保存しました。",
+        # 2.56.0: 現状と変更のタブ（エンジンの値とエンジンのマークダウンを
+        # バイト一致で見せる。読むだけで書かない）
+        "memory_overview_tab": "現状",
+        "memory_overview_desc": "プロジェクトごとに 1 行ずつ：判断の件数、"
+                                "開いたままの到達点と、そのセッションの"
+                                "行き先。行を選ぶと、一覧と引き継ぎがその"
+                                "プロジェクトに絞り込まれます。",
+        "memory_overview_refresh": "更新",
+        "memory_overview_col_entity": "プロジェクト",
+        "memory_overview_col_decisions": "判断",
+        "memory_overview_col_proposed": "提案中",
+        "memory_overview_col_open": "開いた到達点",
+        "memory_overview_col_label": "最新の到達点",
+        "memory_overview_col_next": "次の作業",
+        "memory_overview_truncated": "プロジェクトの上限を超えたため、"
+                                     "先頭の {n} 件を表示しています。",
+        "memory_overview_none": "記憶にはまだプロジェクトがありません。",
+        "memory_overview_handed": "一覧と引き継ぎを {entity} に"
+                                  "絞り込みました。",
+        "memory_changes_tab": "変更",
+        "memory_changes_desc": "ある日付や到達点から動いたもの：エンジンの"
+                               "マークダウンをそのまま（バイト一致で）"
+                               "表示します。この操作は記憶を読むだけで、"
+                               "書きません。",
+        "memory_changes_entity": "プロジェクト",
+        "memory_changes_entity_all": "すべて",
+        "memory_changes_since": "起点",
+        "memory_changes_since_date": "日付",
+        "memory_changes_since_checkpoint": "到達点",
+        "memory_changes_limit": "件数の上限",
+        "memory_changes_limit_tip": "答えが運ぶ変更の件数（1〜200。初期値は"
+                                    "エンジンの既定 100）。",
+        "memory_changes_show": "変更を見る",
+        "memory_changes_copy": "コピー",
+        "memory_changes_copied": "変更のテキストをコピーしました。",
+        "memory_changes_save": "保存...",
+        "memory_changes_save_tip": "新しい .md ファイル 1 つに保存します。"
+                                   "既存のファイルは上書きしません。",
+        "memory_changes_save_title": "変更のテキストの保存先",
+        "memory_changes_exists": "そのファイルは既にあります。上書きして"
+                                 "いません。",
+        "memory_changes_saved": "{path} に保存しました。",
+        "memory_changes_pick": "先に日付か到達点を選んでください。",
+        "memory_changes_decisions": "判断",
+        "memory_changes_checkpoints": "チェックポイント",
+        "memory_changes_truncated": "件数の上限を超えた変更があり、"
+                                    "新しいほうから表示しています。",
+        "memory_handoff_budget": "文字数の上限",
+        "memory_handoff_budget_tip": "エンジンが保つ文字数（100〜20000。"
+                                     "空 = 上限なし）。",
+        "memory_handoff_budget_too_long": "必須の部分が上限に収まりません。"
+                                          "上限を上げるか、空にして"
+                                          "ください。",
         # 2.53.0: the engine's own words, named at run time (the keys
         # spell the word; the values name it in this language).  The
         # completeness test walks the engine's ERROR_WORDS,
@@ -4875,10 +4994,14 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "notes_tasks_total_due_other": "期限が月内（その他）",
         "notes_tasks_total_bad_due": "読めなかった期限",
         "notes_tasks_col_due": "期限",
-        # 2.54.0: タスクのタブのかんばんと流れ図のテキスト（エンジンの
+        # 2.54.0: タスクのタブのかんばんとサンキー図のテキスト（エンジンの
         # 公開関数が返す文字列を、そのまま表示する）
         "notes_tasks_kanban_btn": "かんばんのテキスト",
-        "notes_tasks_flow_btn": "流れ図のテキスト",
+        "notes_tasks_flow_btn": "サンキー図のテキスト",
+        # 2.56.0: タスクの予定（ガントと年表）のテキストが
+        # 隣に加わる
+        "notes_tasks_gantt_btn": "予定（ガント）",
+        "notes_tasks_timeline_btn": "予定（年表）",
         "notes_tasks_text_copy": "コピー",
         "notes_tasks_text_save": "保存...",
         "notes_tasks_text_save_tip": "```mermaid の囲みで包んで、"
@@ -6636,7 +6759,7 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "editor_menu_insert_quadrant": "4象限図",
         "editor_menu_insert_git": "履歴図",
         "editor_menu_insert_kanban": "かんばん",
-        "editor_menu_insert_sankey": "流れ図",
+        "editor_menu_insert_sankey": "サンキー図",
         "editor_menu_insert_xychart": "XY グラフ",
         # 2.55.0: エンジン 0.47.0 が描くパケット図とブロック図の囲みが
         # メニューに加わる
@@ -6790,6 +6913,12 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "diagram_error_bad_meta": "カードのメタの書き方が"
                                   "正しくありません",
         "diagram_error_sankey_none": "流れが 1 つもありません",
+        # 2.56.0: エンジン 0.48.0 が加えるタスクの予定の語（タスクの
+        # 系の none の語が、かんばんと流れの語の隣に乗る）
+        "diagram_error_gantt_none": "期限つきのタスクが"
+                                    "1 つもありません",
+        "diagram_error_timeline_none": "期限つきのタスクが"
+                                       "1 つもありません",
         "diagram_error_bad_row": "流れの行の書き方が正しくありません",
         "diagram_error_self_link": "自分自身への流れがあります",
         "diagram_error_cycle": "流れが輪になっています",
