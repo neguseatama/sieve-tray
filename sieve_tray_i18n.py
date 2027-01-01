@@ -3649,6 +3649,10 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "diagram_notice_label_wide": "A field's label is wider than "
                                      "its fragment allows (the field "
                                      "still draws)",
+        # engine 0.50.0 treemap words (missing keys only)
+        "diagram_error_missing_node": "The treemap has no nodes",
+        "diagram_error_bad_depth": "The treemap nesting is too deep",
+        "diagram_notice_label_hidden": "Some treemap labels are hidden",
         # the math reasons (the export's code-stayed formulas)
         "math_reason_unsupported_command": "a command without support",
         "math_reason_unsupported_environment": "an environment without "
@@ -7064,6 +7068,10 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                   "大きいです",
         "diagram_notice_label_wide": "欄のラベルが枠より広いため、"
                                      "欄は描かれます",
+        # エンジン 0.50.0 のツリーマップ語（不足分のみ）
+        "diagram_error_missing_node": "ツリーマップのノードがありません",
+        "diagram_error_bad_depth": "階層の深さが上限を超えています",
+        "diagram_notice_label_hidden": "一部のラベルは省略されています",
         "math_reason_unsupported_command": "対応していないコマンド",
         "math_reason_unsupported_environment": "対応していない環境",
         "math_reason_unbalanced": "括弧が閉じていません",

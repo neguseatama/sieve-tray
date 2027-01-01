@@ -126,6 +126,9 @@ LANE_PREFIXES = {
     # diagram table (the words ride the diagram_error_ and
     # diagram_notice_ keys like the other subsets)
     "RADAR": "diagram",
+    # 2.57.0: the treemap family the engine 0.50.0 draws joins the
+    # diagram table
+    "TREEMAP": "diagram",
 }
 
 
