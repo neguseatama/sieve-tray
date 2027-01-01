@@ -4361,13 +4361,15 @@ class NotesPage(QScrollArea):
     # the tab builders
     # ------------------------------------------------------------------
 
-    @staticmethod
-    def _make_pairs_table() -> QTableWidget:
+    def _make_pairs_table(self) -> QTableWidget:
         """The two-column (item / value) table the totals and the
         counts ride.  Sorting stays off: the row order is the engine's
-        own layout."""
+        own layout.  2.57.0 names the two columns (the notes screen's
+        own words) - the columns showed the plain numbers 1 and 2
+        before."""
         table = QTableWidget(0, 2)
-        table.setHorizontalHeaderLabels([])
+        table.setHorizontalHeaderLabels(
+            [self._("notes_col_item"), self._("notes_col_value")])
         table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         table.setEditTriggers(QTableWidget.NoEditTriggers)
         table.setSelectionBehavior(QTableWidget.SelectRows)
@@ -11745,6 +11747,10 @@ class MemoryPage(QScrollArea):
         self._total = 0
         self._entities_loaded = False
         self._prune_trial = None  # 2.54.0: the dry run's own answer
+        # 2.57.0: the note-drift repairs' own dry-run answers (the
+        # apply reads the trial, never a second walk)
+        self._relink_trial = None
+        self._refresh_trial = None
         # 2.55.0: the diagram tab's shown text and its cut flag (the
         # draw names the cut beside the render's own words)
         self._diagram_text = ""
@@ -13227,6 +13233,90 @@ class MemoryPage(QScrollArea):
             self._("memory_prune_col_ids")])
         self._prune_table.setVisible(False)
         layout.addWidget(self._prune_table)
+
+        # 2.57.0: the note-drift repairs - the moved notes' auto rebind
+        # and the edited note's acceptance (the dry run's answer first,
+        # the dialog's Yes then applies; the note root rides the
+        # settings' own value)
+        relink_row = QHBoxLayout()
+        self._relink_run_btn = QPushButton(self._("memory_relink_run"))
+        self._relink_run_btn.clicked.connect(self.run_relink_trial)
+        relink_row.addWidget(self._relink_run_btn)
+        self._relink_apply_btn = QPushButton(self._("memory_relink_apply"))
+        self._relink_apply_btn.setEnabled(False)
+        self._relink_apply_btn.clicked.connect(self.run_relink_apply)
+        relink_row.addWidget(self._relink_apply_btn)
+        relink_row.addStretch(1)
+        layout.addLayout(relink_row)
+        self._relink_caption = QLabel(self._("memory_relink_caption"))
+        self._relink_caption.setVisible(False)
+        layout.addWidget(self._relink_caption)
+        self._relink_moves_caption = QLabel(
+            self._("memory_relink_moves_caption"))
+        self._relink_moves_caption.setVisible(False)
+        layout.addWidget(self._relink_moves_caption)
+        self._relink_moves_table = self._make_table([
+            self._("memory_relink_col_from"),
+            self._("memory_relink_col_to"),
+            self._("memory_relink_col_decisions"),
+            self._("memory_relink_col_checkpoints")])
+        self._relink_moves_table.setVisible(False)
+        layout.addWidget(self._relink_moves_table)
+        self._relink_unmatched_caption = QLabel(
+            self._("memory_relink_unmatched_caption"))
+        self._relink_unmatched_caption.setVisible(False)
+        layout.addWidget(self._relink_unmatched_caption)
+        self._relink_unmatched_table = self._make_table([
+            self._("memory_relink_col_path"),
+            self._("memory_relink_col_candidates"),
+            self._("memory_relink_col_decisions"),
+            self._("memory_relink_col_checkpoints")])
+        self._relink_unmatched_table.setVisible(False)
+        layout.addWidget(self._relink_unmatched_table)
+        self._relink_after_caption = QLabel(
+            self._("memory_relink_after_caption"))
+        self._relink_after_caption.setVisible(False)
+        layout.addWidget(self._relink_after_caption)
+        self._relink_after_table = self._make_table([
+            self._("memory_audit_col_state"),
+            self._("memory_audit_col_count")])
+        self._relink_after_table.setVisible(False)
+        layout.addWidget(self._relink_after_table)
+
+        refresh_row = QHBoxLayout()
+        refresh_row.addWidget(QLabel(self._("memory_refresh_note")))
+        self._refresh_note_edit = QLineEdit()
+        self._refresh_note_edit.setPlaceholderText(
+            self._("memory_refresh_note_placeholder"))
+        refresh_row.addWidget(self._refresh_note_edit)
+        self._refresh_run_btn = QPushButton(self._("memory_refresh_run"))
+        self._refresh_run_btn.clicked.connect(self.run_refresh_trial)
+        refresh_row.addWidget(self._refresh_run_btn)
+        self._refresh_apply_btn = QPushButton(
+            self._("memory_refresh_apply"))
+        self._refresh_apply_btn.setEnabled(False)
+        self._refresh_apply_btn.clicked.connect(self.run_refresh_apply)
+        refresh_row.addWidget(self._refresh_apply_btn)
+        refresh_row.addStretch(1)
+        layout.addLayout(refresh_row)
+        self._refresh_caption = QLabel(self._("memory_refresh_caption"))
+        self._refresh_caption.setVisible(False)
+        layout.addWidget(self._refresh_caption)
+        self._refresh_table = self._make_table([
+            self._("memory_refresh_col_note"),
+            self._("memory_refresh_col_decisions"),
+            self._("memory_refresh_col_checkpoints")])
+        self._refresh_table.setVisible(False)
+        layout.addWidget(self._refresh_table)
+        self._refresh_after_caption = QLabel(
+            self._("memory_refresh_after_caption"))
+        self._refresh_after_caption.setVisible(False)
+        layout.addWidget(self._refresh_after_caption)
+        self._refresh_after_table = self._make_table([
+            self._("memory_audit_col_state"),
+            self._("memory_audit_col_count")])
+        self._refresh_after_table.setVisible(False)
+        layout.addWidget(self._refresh_after_table)
         return pane
 
     def pick_db(self):
@@ -13465,6 +13555,167 @@ class MemoryPage(QScrollArea):
                                c=values["memory_prune_checkpoints"]))
         self._prune_trial = None
         self._prune_apply_btn.setEnabled(False)
+        self.refresh_all()
+
+    # ------------------------------------------------------------------
+    # 2.57.0: the note-drift repairs (the moved notes' auto rebind and
+    # the edited note's acceptance) - the prune flow again: the dry
+    # run's answer first, the dialog's Yes then applies.  The note
+    # root rides the settings' own value, and the engine's error words
+    # keep the memory_error_<word> naming.
+    # ------------------------------------------------------------------
+
+    def _memory_root(self):
+        return self.storage.get_setting("memory_root") or None
+
+    def _fill_after_table(self, table, after):
+        """The five drift states' rows, the audit tab's own shape (the
+        engine's own order, the audit column words)."""
+        table.setRowCount(len(after))
+        for r, (key, value) in enumerate(after):
+            word = QTableWidgetItem(self._(key))
+            count = QTableWidgetItem("" if value is None else str(value))
+            word.setFlags(word.flags() & ~Qt.ItemFlag.ItemIsEditable)
+            count.setFlags(count.flags() & ~Qt.ItemFlag.ItemIsEditable)
+            table.setItem(r, 0, word)
+            table.setItem(r, 1, count)
+
+    def _set_relink_parts(self, shown):
+        for widget in (self._relink_caption,
+                       self._relink_moves_caption,
+                       self._relink_moves_table,
+                       self._relink_unmatched_caption,
+                       self._relink_unmatched_table,
+                       self._relink_after_caption,
+                       self._relink_after_table):
+            widget.setVisible(shown)
+
+    def run_relink_trial(self):
+        if not self._require_db():
+            return
+        try:
+            result = sieve_recall.relink_notes(
+                self._db_path(), root=self._memory_root(), actor="human",
+                auto=True)
+        except sieve_recall.RecallError as exc:
+            self._show_error(str(exc))
+            return
+        self._relink_trial = result
+        summary = memory_model.relink_summary(result)
+        moves = summary["moves"]
+        unresolved = summary["unresolved"]
+        self._set_relink_parts(True)
+        moves_table = self._relink_moves_table
+        moves_table.setRowCount(len(moves))
+        for r, row in enumerate(moves):
+            cells = (row["from"], row["to"],
+                     ", ".join(str(one) for one in row["decisions"]),
+                     ", ".join(str(one) for one in row["checkpoints"]))
+            for c, value in enumerate(cells):
+                moves_table.setItem(r, c, QTableWidgetItem(str(value)))
+        unresolved_table = self._relink_unmatched_table
+        unresolved_table.setRowCount(len(unresolved))
+        for r, row in enumerate(unresolved):
+            cells = (row["path"], str(row["candidates"]),
+                     ", ".join(str(one) for one in row["decisions"]),
+                     ", ".join(str(one) for one in row["checkpoints"]))
+            for c, value in enumerate(cells):
+                unresolved_table.setItem(r, c, QTableWidgetItem(value))
+        self._fill_after_table(self._relink_after_table, summary["after"])
+        empty = not moves
+        self._relink_apply_btn.setEnabled(not empty)
+        self._status.setText(self._("memory_relink_empty") if empty else "")
+
+    def run_relink_apply(self):
+        if not self._require_db():
+            return
+        if self._relink_trial is None:
+            return
+        summary = memory_model.relink_summary(self._relink_trial)
+        if not summary["moves"]:
+            return
+        # the dialog's Yes applies; a No leaves every byte as it was
+        if not self._ask("memory_relink_dialog_title",
+                         self._("memory_relink_dialog_text",
+                                n=len(summary["moves"]))):
+            return
+        try:
+            result = sieve_recall.relink_notes(
+                self._db_path(), root=self._memory_root(), actor="human",
+                auto=True, apply=True)
+        except sieve_recall.RecallError as exc:
+            self._show_error(str(exc))
+            return
+        summary = memory_model.relink_summary(result)
+        self._show_done(self._("memory_relink_done",
+                               n=len(summary["moves"])))
+        self._relink_trial = None
+        self._relink_apply_btn.setEnabled(False)
+        self.refresh_all()
+
+    def _set_refresh_parts(self, shown):
+        for widget in (self._refresh_caption, self._refresh_table,
+                       self._refresh_after_caption,
+                       self._refresh_after_table):
+            widget.setVisible(shown)
+
+    def run_refresh_trial(self):
+        if not self._require_db():
+            return
+        note = self._refresh_note_edit.text().strip()
+        if not note:
+            return
+        try:
+            result = sieve_recall.refresh_note(
+                self._db_path(), root=self._memory_root(), actor="human",
+                note=note)
+        except sieve_recall.RecallError as exc:
+            self._show_error(str(exc))
+            return
+        self._refresh_trial = result
+        summary = memory_model.refresh_summary(result)
+        self._set_refresh_parts(True)
+        table = self._refresh_table
+        table.setRowCount(1)
+        cells = (summary["note"],
+                 ", ".join(str(one) for one in summary["decisions"]),
+                 ", ".join(str(one) for one in summary["checkpoints"]))
+        for c, value in enumerate(cells):
+            table.setItem(0, c, QTableWidgetItem(str(value)))
+        self._fill_after_table(self._refresh_after_table, summary["after"])
+        empty = not summary["decisions"] and not summary["checkpoints"]
+        self._refresh_apply_btn.setEnabled(not empty)
+        self._status.setText(self._("memory_refresh_empty") if empty
+                             else "")
+
+    def run_refresh_apply(self):
+        if not self._require_db():
+            return
+        if self._refresh_trial is None:
+            return
+        summary = memory_model.refresh_summary(self._refresh_trial)
+        if not summary["decisions"] and not summary["checkpoints"]:
+            return
+        # the dialog's Yes applies; a No leaves every byte as it was
+        if not self._ask("memory_refresh_dialog_title",
+                         self._("memory_refresh_dialog_text",
+                                n=summary["note"],
+                                d=len(summary["decisions"]),
+                                c=len(summary["checkpoints"]))):
+            return
+        note = self._refresh_note_edit.text().strip()
+        try:
+            result = sieve_recall.refresh_note(
+                self._db_path(), root=self._memory_root(), actor="human",
+                note=note, apply=True)
+        except sieve_recall.RecallError as exc:
+            self._show_error(str(exc))
+            return
+        self._show_done(self._("memory_refresh_done",
+                               n=memory_model.refresh_summary(result)
+                               ["note"]))
+        self._refresh_trial = None
+        self._refresh_apply_btn.setEnabled(False)
         self.refresh_all()
 
 
@@ -18649,6 +18900,11 @@ class EditorPage(QScrollArea):
         self._act_insert_block = add_action(
             insert_menu, "editor_menu_insert_block",
             handler=self._insert_block_block)
+        # 2.57.0: the radar fence the engine 0.49.0 draws joins the
+        # menu (the same one-undo insert)
+        self._act_insert_radar = add_action(
+            insert_menu, "editor_menu_insert_radar",
+            handler=self._insert_radar_block)
         insert_menu.addSeparator()
         self._act_insert_canvas = add_action(
             insert_menu, "editor_menu_insert_canvas",
@@ -20034,6 +20290,11 @@ class EditorPage(QScrollArea):
 
     def _insert_block_block(self):
         self._insert_diagram_fence("block")
+
+    # 2.57.0: the radar fence the engine 0.49.0 draws joins the menu
+    # (the same one-undo insert)
+    def _insert_radar_block(self):
+        self._insert_diagram_fence("radar")
 
     def _insert_canvas_embed(self):
         """The 挿入 menu's canvas embed (2.45.0): the vault's own

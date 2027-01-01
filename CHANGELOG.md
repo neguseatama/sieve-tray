@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.57.0] - 2027-01-01
+
+### Added
+
+- The 挿入 menu of the note editor gains レーダー図 (`Radar chart`): the `radar-beta` fence joins after the block fence with the measured clean body drawing with no error and no notice in both languages (the title, the axis and the curve lines and the `max` cap riding the engine 0.49.0's own radar renderer), the editor preview and the exports' figure lanes drawing it through the same parts, the radar's four new error words (`missing_axis`, `missing_curve`, `bad_curve`, `bad_option`) and the `value_clipped` notice carrying their names in both languages beside the shared `bad_axis`, `too_large` and `unsupported_syntax`, and the range wording (`bad_range`) changing to one sentence the XY chart and the radar both answer (when the y-axis range does not read and when the radar's maximum does not grow past its minimum).
+- The manage tab of the Session & Memory page gains the moved notes' rebind: the dry run shows the links whose note moved with exactly one candidate (the old and the new path beside the decision and checkpoint ids) and the links without one beside their candidate counts, the five drift states after the planned repair ride the engine's own answer (computed for the dry run too), and the dialog's Yes applies the shown moves at once or nothing.
+- The manage tab gains the edited note's acceptance: the note's root-relative path names the records whose drift word is `modified`, the dry run shows them beside the after-counts, the dialog's Yes takes the note's present content as their new basis, and both repairs ride the settings' own notes folder while the engine's error words (`path_not_allowed`, `target_not_found`, `human_only`, `db_unusable`) keep the `memory_error_<word>` naming.
+
+### Fixed
+
+- The notes screen's tables name their columns again: the findings and the tasks tables show ノート (`Note`) for the note column instead of the key's own spelling, and the totals tables name their two columns (項目 / 値) instead of the plain numbers 1 and 2.
+- Two more screen words that rode keys the tables did not carry show their own sentences again (the note editor's diff dialog close button and the matching status while a run is in flight), and the screens' key watch now checks every key the GUI uses against the tables in both languages, so a missing one cannot show its key's spelling.
+
 ## [2.56.0] - 2027-01-01
 
 ### Added

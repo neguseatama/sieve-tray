@@ -73,7 +73,7 @@ LANE_PREFIXES = {
     "EXPORT_SITE": "export_site", "EXPORT_EPUB": "export_epub",
     "EXPORT_SLIDES": "slides", "CALENDAR": "calendar",
     "KANBAN": "diagram", "SANKEY": "diagram", "XYCHART": "diagram",
-    "PACKET": "diagram", "BLOCK": "diagram",
+    "PACKET": "diagram", "BLOCK": "diagram", "RADAR": "diagram",
 }
 unclassified = []
 for name in sorted(dir(sn)):

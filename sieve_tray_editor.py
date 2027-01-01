@@ -518,6 +518,19 @@ DIAGRAM_INSERT_BODIES = {
               "  a[\"Input\"] b[\"Process\"] c[\"Output\"]\n"
               "  d[\"Store\"]:3\n```",
     },
+    # 2.57.0: the radar fence the engine 0.49.0 draws joins the menu
+    # (the same one-undo insert; the body renders clean in both
+    # languages)
+    "radar": {
+        "ja": "```mermaid\nradar-beta\n  title 能力\n"
+              "  axis a[\"速さ\"], b[\"力\"], c[\"技\"]\n"
+              "  curve x[\"A\"]{3, 4, 5}\n"
+              "  curve y[\"B\"]{5, 3, 2}\n  max 5\n```",
+        "en": "```mermaid\nradar-beta\n  title Skills\n"
+              "  axis a[\"Speed\"], b[\"Power\"], c[\"Skill\"]\n"
+              "  curve x[\"A\"]{3, 4, 5}\n"
+              "  curve y[\"B\"]{5, 3, 2}\n  max 5\n```",
+    },
 }
 
 
@@ -526,12 +539,12 @@ def diagram_insert_body(key, lang):
     state, the chart, the gantt, the ER and the class fence (2.46.0),
     the journey and the quadrant fence (2.49.0), the git fence
     (2.51.0), the kanban and sankey fences (2.52.0), the XY chart
-    fence (2.54.0), and the packet and block fences (2.55.0), the
-    screen's own language inside (the ER, the class, the kanban, the
-    sankey and the XY chart fences carry no language split and ride
-    both languages' bytes).  The buffer's own undo groups the insert -
-    one undo step takes the fence back out.  A key outside the preset
-    raises."""
+    fence (2.54.0), the packet and block fences (2.55.0), and the
+    radar fence (2.57.0), the screen's own language inside (the ER,
+    the class, the kanban, the sankey and the XY chart fences carry
+    no language split and ride both languages' bytes).  The buffer's
+    own undo groups the insert - one undo step takes the fence back
+    out.  A key outside the preset raises."""
     bodies = DIAGRAM_INSERT_BODIES.get(str(key))
     if bodies is None:
         raise ValueError("the insert fence must be one of the preset "
