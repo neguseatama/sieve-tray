@@ -122,6 +122,13 @@ LANE_PREFIXES = {
     # and diagram_notice_ keys like the other subsets)
     "PACKET": "diagram",
     "BLOCK": "diagram",
+    # 2.57.0: the radar family the engine 0.49.0 draws joins the
+    # diagram table (the words ride the diagram_error_ and
+    # diagram_notice_ keys like the other subsets)
+    "RADAR": "diagram",
+    # 2.57.0: the treemap family the engine 0.50.0 draws joins the
+    # diagram table
+    "TREEMAP": "diagram",
 }
 
 
@@ -175,7 +182,8 @@ def test_jq_t03_the_check_falls_when_one_name_leaves():
                for lang in ("ja", "en")}
     del strings["ja"]["diagram_error_bad_axis"]
     missing = missing_word_names(strings)
-    assert missing == [("QUADRANT", "error", "bad_axis", "ja")]
+    assert missing == [("QUADRANT", "error", "bad_axis", "ja"),
+                       ("RADAR", "error", "bad_axis", "ja")]
     assert missing_word_names() == []
     # the unclassified family: a lane the prefix table does not carry
     # names none of its words, so a new vocabulary constant cannot slip
@@ -390,7 +398,7 @@ def test_jq_t07_the_insert_menu_covers_its_lanes():
     # 0.44.0 and 0.45.0 draws join the menu beside it
     # 2.54.0: the XY chart fence joins beside them
     assert menu - lanes == {"chart", "kanban", "sankey",
-                            "xychart", "packet", "block"}
+                            "xychart", "packet", "block", "radar"}
 
 
 def test_jq_t08_the_known_unsupported_words_stay_refused():
@@ -544,7 +552,7 @@ def test_jq_t10_the_wheel_carries_the_two_lanes(jq_wheel_path):
         meta = z.read(meta_name).decode("utf-8")
     # 2.52.0: the floor follows the suite (the year calendar and the
     # kanban/sankey words ride the engine 0.45.0)
-    assert "sieve-notes>=0.48.0" in meta
+    assert "sieve-notes>=0.49.0" in meta
 
 
 def test_jq_t11_the_installed_wheel_answers_the_values(tmp_path,

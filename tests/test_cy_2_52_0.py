@@ -127,11 +127,12 @@ def test_cy_t02_the_vocabulary_watch_answers_no_missing_word():
 def test_cy_t03_the_insert_bodies_draw_clean():
     keys = list(editor.DIAGRAM_INSERT_BODIES.keys())
     # 2.55.0: the packet and the block fences join after the XY chart
-    # fence (16 bodies now; the XY chart's own body rides
-    # test_mg_2_54_0, the two new ones ride test_dg_2_55_0)
-    assert keys[-2:] == ["packet", "block"], keys
-    assert keys[-3] == "xychart", keys
-    assert len(keys) == 16, keys
+    # fence, and 2.57.0 the radar joins last (17 bodies now; the XY
+    # chart's own body rides test_mg_2_54_0, the packet and the block
+    # ride test_dg_2_55_0, the radar rides test_tx_2_57_0)
+    assert keys[-1] == "radar", keys
+    assert keys[-4:-1] == ["xychart", "packet", "block"], keys
+    assert len(keys) == 17, keys
     for key, viewbox in (("kanban", "0 0 724 136"),
                          ("sankey", "0 0 480 164")):
         for lang in ("ja", "en"):
@@ -418,8 +419,8 @@ def test_cy_t13_the_wheel_carries_the_module_and_the_floor(
                  if n.endswith(".dist-info/METADATA")][0]
     with zipfile.ZipFile(cy_wheel_path) as z:
         meta = z.read(meta_name).decode("utf-8")
-    assert "sieve-notes>=0.48.0" in meta
-    assert sieve_tray.__version__ == "2.56.0"
+    assert "sieve-notes>=0.49.0" in meta
+    assert sieve_tray.__version__ == "2.57.0"
 
 
 def test_cy_t14_the_installed_wheel_answers_the_values(tmp_path,

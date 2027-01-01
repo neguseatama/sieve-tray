@@ -48,6 +48,14 @@ answer into the count rows (the ``memory_changes_<part>`` keys).  The
 changes text itself rides the engine's ``render_changes_md`` bytes
 untouched, and the handoff text gains the engine's own ``budget``
 length cap handed through (``None`` keeps the 2.55.0 bytes).
+
+2.57.0 adds the note-drift repairs' summaries: ``relink_summary``
+turns the engine's ``relink_notes`` answer into the moves, the
+unmatched links and the after-counts, and ``refresh_summary`` turns
+the ``refresh_note`` answer into the accepted records and the
+after-counts (both read the audit's own ``memory_drift_<word>`` keys
+in the engine's own state order).  The paths ride verbatim; no note
+body passes through.
 """
 
 from pathlib import Path
@@ -485,3 +493,65 @@ def changes_summary(result):
         ("memory_changes_checkpoints", counts.get("checkpoints")),
         ("memory_changes_truncated", result.get("truncated")),
     ]
+
+
+# ---------------------------------------------------------------------
+# 2.57.0: the note-drift repairs' summaries (the auto rebind and the
+# edited-note acceptance)
+# ---------------------------------------------------------------------
+
+def _after_rows(counts):
+    """The five drift states' rows in the engine's own order, the
+    ``memory_drift_<word>`` keys - the audit tab's own shape, so the
+    repair's after-counts read the same way the audit does."""
+    counts = counts or {}
+    return [
+        (f"memory_drift_{state}", counts.get(state))
+        for state in sieve_recall.DRIFT_STATES
+    ]
+
+
+def relink_summary(result):
+    """The auto rebind's answer, the engine's values verbatim.
+
+    ``moves`` carries the links with exactly one candidate - the old
+    path, the new path and the decision and checkpoint ids ascending;
+    ``unresolved`` carries the links without one (the engine's own
+    answer groups them under its own word), with the candidate
+    count beside them; ``after`` is the audit's five states after the
+    planned repair, computed by the engine for the dry run too.  No
+    path or record body passes through - the screen's rows read these
+    three parts."""
+    counts = result.get("after") or {}
+    return {
+        "moves": [
+            {"from": row.get("from"), "to": row.get("to"),
+             "decisions": list(row.get("decisions") or []),
+             "checkpoints": list(row.get("checkpoints") or [])}
+            for row in result.get("moves") or []
+        ],
+        "unresolved": [
+            {"path": row.get("path"), "candidates": row.get("candidates"),
+             "decisions": list(row.get("decisions") or []),
+             "checkpoints": list(row.get("checkpoints") or [])}
+            for row in result.get("unmatched") or []
+        ],
+        "after": _after_rows(counts),
+    }
+
+
+def refresh_summary(result):
+    """The edited-note acceptance's answer, the engine's values
+    verbatim.
+
+    The note path, the decision and checkpoint ids ascending whose
+    drift word was ``modified``, and the audit's five states after the
+    planned acceptance (the engine computes them for the dry run too,
+    so an empty answer rides the present counts).  No note body
+    passes through."""
+    return {
+        "note": result.get("note"),
+        "decisions": list(result.get("decisions") or []),
+        "checkpoints": list(result.get("checkpoints") or []),
+        "after": _after_rows(result.get("after")),
+    }

@@ -285,6 +285,9 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "crowd_match_external_label": "External table",
         "crowd_match_on_hint": "One match column per line: COLUMN, or "
                                "PUBLIC=EXTERNAL when the names differ.",
+        # 2.57.0: the matching status while a run is in flight (the
+        # label rode a key the table did not carry)
+        "crowd_running": "Running...",
         "crowd_match_run": "Run the matching",
         "crowd_match_item_header": "Item",
         "crowd_match_value_header": "Value",
@@ -875,6 +878,45 @@ STRINGS: Dict[str, Dict[str, str]] = {
                              "checkpoints.",
         "memory_prune_trial_empty": "The dry run found nothing to "
                                     "remove.",
+        # 2.57.0: the note-drift repairs (the auto rebind and the
+        # edited-note acceptance; the dry run's answer first, the
+        # dialog's Yes then applies, the root riding the settings)
+        "memory_relink_run": "Dry run",
+        "memory_relink_apply": "Rebind",
+        "memory_relink_caption": "What the dry run would rebind",
+        "memory_relink_moves_caption": "The links with one candidate",
+        "memory_relink_unmatched_caption": "The links without one "
+                                           "candidate",
+        "memory_relink_col_from": "From",
+        "memory_relink_col_to": "To",
+        "memory_relink_col_path": "Path",
+        "memory_relink_col_candidates": "Candidates",
+        "memory_relink_col_decisions": "Decisions",
+        "memory_relink_col_checkpoints": "Checkpoints",
+        "memory_relink_after_caption": "The five states after the "
+                                       "repair",
+        "memory_relink_empty": "The dry run found nothing to rebind.",
+        "memory_relink_dialog_title": "Rebind the moved notes",
+        "memory_relink_dialog_text": "This applies the {n} rebinds "
+                                     "the dry run found.",
+        "memory_relink_done": "Rebound {n} links.",
+        "memory_refresh_note": "Note path",
+        "memory_refresh_note_placeholder": "b.md",
+        "memory_refresh_run": "Dry run",
+        "memory_refresh_apply": "Accept",
+        "memory_refresh_caption": "What the dry run would accept",
+        "memory_refresh_col_note": "Note",
+        "memory_refresh_col_decisions": "Decisions",
+        "memory_refresh_col_checkpoints": "Checkpoints",
+        "memory_refresh_after_caption": "The five states after the "
+                                        "acceptance",
+        "memory_refresh_empty": "The note carries no edited record.",
+        "memory_refresh_dialog_title": "Accept the edited note",
+        "memory_refresh_dialog_text": "This takes the note {n}'s "
+                                      "present content as the basis "
+                                      "of {d} decisions and {c} "
+                                      "checkpoints.",
+        "memory_refresh_done": "Accepted the note {n}.",
         # 2.55.0: the diagram tab - the engine's own text, byte for
         # byte, the draw through the figures' own preview part, and
         # the copy and the save the handoff tab rides
@@ -984,6 +1026,7 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                        "follow the engine's name rule.",
         "memory_error_invalid_actor": "The actor is neither the person "
                                       "nor the AI client.",
+        "memory_error_invalid_option": "An option is not valid.",
         "memory_error_empty_text": "A required text is empty.",
         "memory_error_too_long": "A text is longer than the engine's "
                                  "limit.",
@@ -1099,6 +1142,7 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "notes_graph_tab": "Link Graph",
         "notes_tags_tab": "Tags",
         "notes_plan_tab": "Tidy Plan",
+        "notes_col_note": "Note",
         "notes_col_item": "Item",
         "notes_col_value": "Value",
         "notes_total": "Notes",
@@ -1637,6 +1681,9 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                   "loading may take a while. Continue?",
         "editor_menu_save": "Save",
         "editor_menu_save_as": "Save As...",
+        # 2.57.0: the diff dialog's own close word (the button rode a
+        # key the table did not carry, so the key showed as it is)
+        "editor_find_close": "Close",
         "editor_menu_close_tab": "Close Tab",
         "editor_menu_undo": "Undo",
         "editor_menu_redo": "Redo",
@@ -3373,6 +3420,9 @@ STRINGS: Dict[str, Dict[str, str]] = {
         # 0.47.0 draws join the menu
         "editor_menu_insert_packet": "Packet diagram",
         "editor_menu_insert_block": "Block diagram",
+        # 2.57.0: the radar fence the engine 0.49.0 draws joins
+        # the menu
+        "editor_menu_insert_radar": "Radar chart",
         "editor_menu_insert_canvas": "Canvas embed",
         "canvas_pick_title": "Pick a canvas",
         "canvas_pick_label": "The vault's .canvas files:",
@@ -3563,9 +3613,21 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                         "line",
         "diagram_error_missing_series": "The chart carries no bar or "
                                         "line",
-        "diagram_error_bad_range": "The y-axis range does not read",
+        # 2.57.0: the range wording serves the XY chart and the radar
+        # both (the radar answers it when the maximum does not grow
+        # past the minimum)
+        "diagram_error_bad_range": "The range is not right",
         "diagram_error_value_out_of_range": "A value is outside the "
                                             "y-axis range",
+        # 2.57.0: the radar family the engine 0.49.0 draws (the names
+        # ride the diagram table's own prefix, so the vocabulary watch
+        # keeps covering the family)
+        "diagram_error_missing_axis": "The radar carries no axis line",
+        "diagram_error_missing_curve": "The radar carries no curve line",
+        "diagram_error_bad_curve": "A curve line's shape does not read",
+        "diagram_error_bad_option": "A setting's value is not right",
+        "diagram_notice_value_clipped": "A value outside the range "
+                                        "draws at the range's edge",
         # 2.55.0: the packet and the block families the engine 0.47.0
         # draws (the names ride the diagram table's own prefix, so the
         # vocabulary watch keeps covering the two families)
@@ -3587,6 +3649,10 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "diagram_notice_label_wide": "A field's label is wider than "
                                      "its fragment allows (the field "
                                      "still draws)",
+        # engine 0.50.0 treemap words (missing keys only)
+        "diagram_error_missing_node": "The treemap has no nodes",
+        "diagram_error_bad_depth": "The treemap nesting is too deep",
+        "diagram_notice_label_hidden": "Some treemap labels are hidden",
         # the math reasons (the export's code-stayed formulas)
         "math_reason_unsupported_command": "a command without support",
         "math_reason_unsupported_environment": "an environment without "
@@ -3937,6 +4003,9 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "crowd_match_external_label": "外部の表",
         "crowd_match_on_hint": "1 行に 1 列: 列名、または名前が違うときは "
                                "公開側=外部側。",
+        # 2.57.0: 突き合わせの実行中の表示（表示の名前が表になく、
+        # 名前の文字がそのまま出ていた）
+        "crowd_running": "実行中…",
         "crowd_match_run": "突き合わせを実行",
         "crowd_match_item_header": "項目",
         "crowd_match_value_header": "値",
@@ -4510,6 +4579,42 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "memory_prune_done": "判断 {d} 件と到達点 {c} 件を整理しました。",
         "memory_prune_trial_empty": "試走が見つけた削除の候補は"
                                     "ありません。",
+        # 2.57.0: ノートのずれを直す 2 つの操作（動いたノートの付け替えと、
+        # 編集したノートの受け入れ。試走の答えを先に見せ、対話の承諾で
+        # 実行する。ノートのフォルダは設定に覚えたものに従う）
+        "memory_relink_run": "試走する",
+        "memory_relink_apply": "実行する",
+        "memory_relink_caption": "試走が見つけた付け替え",
+        "memory_relink_moves_caption": "付け替え先が 1 つに決まったもの",
+        "memory_relink_unmatched_caption": "決まらないもの",
+        "memory_relink_col_from": "元のパス",
+        "memory_relink_col_to": "新しいパス",
+        "memory_relink_col_path": "パス",
+        "memory_relink_col_candidates": "候補の数",
+        "memory_relink_col_decisions": "判断",
+        "memory_relink_col_checkpoints": "到達点",
+        "memory_relink_after_caption": "適用後の 5 つの状態の件数",
+        "memory_relink_empty": "試走が見つけた付け替えはありません。",
+        "memory_relink_dialog_title": "動いたノートを付け替える",
+        "memory_relink_dialog_text": "試走が見つけた付け替え {n} 件を"
+                                     "適用します。",
+        "memory_relink_done": "{n} 件を付け替えました。",
+        "memory_refresh_note": "ノートのパス",
+        "memory_refresh_note_placeholder": "b.md",
+        "memory_refresh_run": "試走する",
+        "memory_refresh_apply": "実行する",
+        "memory_refresh_caption": "試走が見つけた受け入れ",
+        "memory_refresh_col_note": "ノート",
+        "memory_refresh_col_decisions": "判断",
+        "memory_refresh_col_checkpoints": "到達点",
+        "memory_refresh_after_caption": "受け入れ後の 5 つの状態の件数",
+        "memory_refresh_empty": "このノートには受け入れる編集が"
+                                "ありません。",
+        "memory_refresh_dialog_title": "編集したノートを受け入れる",
+        "memory_refresh_dialog_text": "ノート {n} の現在の内容を、"
+                                      "判断 {d} 件と到達点 {c} 件の"
+                                      "新しい基準にします。",
+        "memory_refresh_done": "ノート {n} を受け入れました。",
         # 2.55.0: 図のタブ（エンジンの答えをバイト一致で表示し、描画は
         # 図の表示と同じ部品を使う。コピーと保存は引き継ぎタブの流儀）
         "memory_diagram_tab": "図",
@@ -4616,6 +4721,7 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                        "規則に従っていません。",
         "memory_error_invalid_actor": "操作の主体が、人でも AI の"
                                       "クライアントでもありません。",
+        "memory_error_invalid_option": "指定が正しくありません。",
         "memory_error_empty_text": "必須の文が空です。",
         "memory_error_too_long": "文が、エンジンの上限より長いです。",
         "memory_error_path_not_allowed": "その場所は指定できません"
@@ -4722,6 +4828,7 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "notes_graph_tab": "リンク図",
         "notes_tags_tab": "タグ",
         "notes_plan_tab": "整理の計画",
+        "notes_col_note": "ノート",
         "notes_col_item": "項目",
         "notes_col_value": "値",
         "notes_total": "ノート数",
@@ -5230,6 +5337,9 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                   "時間がかかるかもしれません。続けますか",
         "editor_menu_save": "保存",
         "editor_menu_save_as": "別名で保存...",
+        # 2.57.0: 差分の対話の閉じるボタン（表示の名前が表になく、
+        # 名前の文字がそのまま出ていた）
+        "editor_find_close": "閉じる",
         "editor_menu_close_tab": "タブを閉じる",
         "editor_menu_undo": "元に戻す",
         "editor_menu_redo": "やり直し",
@@ -6765,6 +6875,9 @@ STRINGS: Dict[str, Dict[str, str]] = {
         # メニューに加わる
         "editor_menu_insert_packet": "パケット図",
         "editor_menu_insert_block": "ブロック図",
+        # 2.57.0: エンジン 0.49.0 が描くレーダー図の囲みが
+        # メニューに加わる
+        "editor_menu_insert_radar": "レーダー図",
         "editor_menu_insert_canvas": "キャンバスの埋め込み",
         "canvas_pick_title": "キャンバスを選ぶ",
         "canvas_pick_label": "vault の .canvas:",
@@ -6927,8 +7040,18 @@ STRINGS: Dict[str, Dict[str, str]] = {
         # XY グラフの語彙の全語に名前を持つ）
         "diagram_error_missing_x_axis": "x 軸の行がありません",
         "diagram_error_missing_series": "棒も折れ線もありません",
-        "diagram_error_bad_range": "y 軸の範囲の形が読めません",
+        # 2.57.0: 範囲の語は XY グラフとレーダー図の両方に当てはまる
+        # 文に変わる（レーダー図は最大が最小を超えないときに答える）
+        "diagram_error_bad_range": "範囲の指定が正しくありません",
         "diagram_error_value_out_of_range": "値が y 軸の範囲の外です",
+        # エンジン 0.49.0 の語（レーダー図の系が同じ描画に加わる。画面は
+        # レーダー図の語彙の全語に名前を持つ）
+        "diagram_error_missing_axis": "レーダー図の軸の行がありません",
+        "diagram_error_missing_curve": "レーダー図の曲線の行がありません",
+        "diagram_error_bad_curve": "曲線の行の形が読めません",
+        "diagram_error_bad_option": "設定の値が正しくありません",
+        "diagram_notice_value_clipped": "範囲の外の値は、範囲の端に"
+                                        "合わせて描かれます",
         # エンジン 0.47.0 の語（パケット図とブロック図の系が同じ描画に
         # 加わる。画面は 2 つの系の語彙の全語に名前を持つ）
         "diagram_error_missing_field": "パケットの欄が 1 つもありません",
@@ -6945,6 +7068,10 @@ STRINGS: Dict[str, Dict[str, str]] = {
                                   "大きいです",
         "diagram_notice_label_wide": "欄のラベルが枠より広いため、"
                                      "欄は描かれます",
+        # エンジン 0.50.0 のツリーマップ語（不足分のみ）
+        "diagram_error_missing_node": "ツリーマップのノードがありません",
+        "diagram_error_bad_depth": "階層の深さが上限を超えています",
+        "diagram_notice_label_hidden": "一部のラベルは省略されています",
         "math_reason_unsupported_command": "対応していないコマンド",
         "math_reason_unsupported_environment": "対応していない環境",
         "math_reason_unbalanced": "括弧が閉じていません",
