@@ -531,6 +531,30 @@ DIAGRAM_INSERT_BODIES = {
               "  curve x[\"A\"]{3, 4, 5}\n"
               "  curve y[\"B\"]{5, 3, 2}\n  max 5\n```",
     },
+    # 2.58.0: the treemap, the ishikawa and the tree view fences the
+    # engines 0.50.0-0.52.0 draw join the menu (the same one-undo
+    # insert; the bodies render clean in both languages at the
+    # measured viewBoxes - the tree view carries one body for both)
+    "treemap": {
+        "ja": "```mermaid\ntreemap-beta\n  title 予算\n"
+              "\"開発\"\n  \"画面\": 6\n  \"API\": 4\n\"運用\": 5\n```",
+        "en": "```mermaid\ntreemap-beta\n  title Budget\n"
+              "\"Dev\"\n  \"UI\": 6\n  \"API\": 4\n\"Ops\": 5\n```",
+    },
+    "ishikawa": {
+        "ja": "```mermaid\nishikawa-beta\n  遅い画面\n  通信\n"
+              "    回線が細い\n    再送が多い\n  画面\n"
+              "    画像が大きい\n      未圧縮\n  人\n```",
+        "en": "```mermaid\nishikawa-beta\n  Slow page\n  Network\n"
+              "    Thin line\n    Many resends\n  Page\n"
+              "    Large images\n      Uncompressed\n  People\n```",
+    },
+    "treeview": {
+        "ja": "```mermaid\ntreeView-beta\n  my-project/\n    src/\n"
+              "      index.js\n    \"read me.md\"\n```",
+        "en": "```mermaid\ntreeView-beta\n  my-project/\n    src/\n"
+              "      index.js\n    \"read me.md\"\n```",
+    },
 }
 
 
@@ -539,12 +563,13 @@ def diagram_insert_body(key, lang):
     state, the chart, the gantt, the ER and the class fence (2.46.0),
     the journey and the quadrant fence (2.49.0), the git fence
     (2.51.0), the kanban and sankey fences (2.52.0), the XY chart
-    fence (2.54.0), the packet and block fences (2.55.0), and the
-    radar fence (2.57.0), the screen's own language inside (the ER,
-    the class, the kanban, the sankey and the XY chart fences carry
-    no language split and ride both languages' bytes).  The buffer's
-    own undo groups the insert - one undo step takes the fence back
-    out.  A key outside the preset raises."""
+    fence (2.54.0), the packet and block fences (2.55.0), the
+    radar fence (2.57.0), and the treemap, the ishikawa and the
+    tree view fences (2.58.0), the screen's own language inside (the
+    ER, the class, the kanban, the sankey, the XY chart and the tree
+    view fences carry no language split and ride both languages'
+    bytes).  The buffer's own undo groups the insert - one undo step
+    takes the fence back out.  A key outside the preset raises."""
     bodies = DIAGRAM_INSERT_BODIES.get(str(key))
     if bodies is None:
         raise ValueError("the insert fence must be one of the preset "

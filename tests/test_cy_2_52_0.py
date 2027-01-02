@@ -130,9 +130,10 @@ def test_cy_t03_the_insert_bodies_draw_clean():
     # fence, and 2.57.0 the radar joins last (17 bodies now; the XY
     # chart's own body rides test_mg_2_54_0, the packet and the block
     # ride test_dg_2_55_0, the radar rides test_tx_2_57_0)
-    assert keys[-1] == "radar", keys
-    assert keys[-4:-1] == ["xychart", "packet", "block"], keys
-    assert len(keys) == 17, keys
+    assert keys[-3:] == ["treemap", "ishikawa", "treeview"], keys
+    assert keys[-4] == "radar", keys
+    assert keys[-8] == "sankey", keys
+    assert len(keys) == 20, keys
     for key, viewbox in (("kanban", "0 0 724 136"),
                          ("sankey", "0 0 480 164")):
         for lang in ("ja", "en"):
@@ -419,8 +420,8 @@ def test_cy_t13_the_wheel_carries_the_module_and_the_floor(
                  if n.endswith(".dist-info/METADATA")][0]
     with zipfile.ZipFile(cy_wheel_path) as z:
         meta = z.read(meta_name).decode("utf-8")
-    assert "sieve-notes>=0.49.0" in meta
-    assert sieve_tray.__version__ == "2.57.0"
+    assert "sieve-notes>=0.52.0" in meta
+    assert sieve_tray.__version__ == "2.58.0"
 
 
 def test_cy_t14_the_installed_wheel_answers_the_values(tmp_path,

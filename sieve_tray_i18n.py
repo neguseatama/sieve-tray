@@ -3423,6 +3423,11 @@ STRINGS: Dict[str, Dict[str, str]] = {
         # 2.57.0: the radar fence the engine 0.49.0 draws joins
         # the menu
         "editor_menu_insert_radar": "Radar chart",
+        # 2.58.0: the three fences the engines 0.50.0-0.52.0 draw join
+        # the menu
+        "editor_menu_insert_treemap": "Treemap",
+        "editor_menu_insert_ishikawa": "Ishikawa diagram",
+        "editor_menu_insert_treeview": "Tree view",
         "editor_menu_insert_canvas": "Canvas embed",
         "canvas_pick_title": "Pick a canvas",
         "canvas_pick_label": "The vault's .canvas files:",
@@ -3653,6 +3658,13 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "diagram_error_missing_node": "The treemap has no nodes",
         "diagram_error_bad_depth": "The treemap nesting is too deep",
         "diagram_notice_label_hidden": "Some treemap labels are hidden",
+        # 2.58.0: the ishikawa words the engine 0.51.0 draws (the
+        # missing keys only - the other ishikawa words ride the shared
+        # keys), and the tree view words all ride the shared keys
+        "diagram_error_missing_event": "The ishikawa carries no effect "
+                                       "line",
+        "diagram_error_missing_cause": "The ishikawa carries no "
+                                       "category line",
         # the math reasons (the export's code-stayed formulas)
         "math_reason_unsupported_command": "a command without support",
         "math_reason_unsupported_environment": "an environment without "
@@ -6878,6 +6890,11 @@ STRINGS: Dict[str, Dict[str, str]] = {
         # 2.57.0: エンジン 0.49.0 が描くレーダー図の囲みが
         # メニューに加わる
         "editor_menu_insert_radar": "レーダー図",
+        # 2.58.0: エンジン 0.50.0〜0.52.0 が描く 3 つの囲みが
+        # メニューに加わる
+        "editor_menu_insert_treemap": "ツリーマップ",
+        "editor_menu_insert_ishikawa": "特性要因図",
+        "editor_menu_insert_treeview": "ツリー表示",
         "editor_menu_insert_canvas": "キャンバスの埋め込み",
         "canvas_pick_title": "キャンバスを選ぶ",
         "canvas_pick_label": "vault の .canvas:",
@@ -7072,6 +7089,13 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "diagram_error_missing_node": "ツリーマップのノードがありません",
         "diagram_error_bad_depth": "階層の深さが上限を超えています",
         "diagram_notice_label_hidden": "一部のラベルは省略されています",
+        # 2.58.0: エンジン 0.51.0 が描く特性要因図の語（不足分のみ。
+        # ほかの特性要因図の語と、ツリー表示の語は、すべて既存の
+        # 名前の表に乗る）
+        "diagram_error_missing_event": "特性要因図の結果の行が"
+                                       "ありません",
+        "diagram_error_missing_cause": "特性要因図の分類の行が"
+                                       "ありません",
         "math_reason_unsupported_command": "対応していないコマンド",
         "math_reason_unsupported_environment": "対応していない環境",
         "math_reason_unbalanced": "括弧が閉じていません",

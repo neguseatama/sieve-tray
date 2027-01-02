@@ -543,7 +543,7 @@ def test_cn_t14_the_wheel_carries_the_module_and_the_floor(cn_wheel_path):
         meta = next(n for n in z.namelist()
                     if n.endswith("METADATA"))
         text = z.read(meta).decode("utf-8")
-    assert "sieve-notes>=0.49.0" in text
+    assert "sieve-notes>=0.52.0" in text
 
 
 def test_cn_t15_the_installed_wheel_answers_the_values(tmp_path,

@@ -163,6 +163,9 @@ def _missing_word_names():
         "KANBAN": "diagram", "SANKEY": "diagram", "XYCHART": "diagram",
         "PACKET": "diagram", "BLOCK": "diagram", "RADAR": "diagram",
             "TREEMAP": "diagram",
+        # 2.58.0: the ishikawa and the tree view families the engines
+        # 0.51.0 and 0.52.0 draw join the diagram table
+        "ISHIKAWA": "diagram", "TREEVIEW": "diagram",
         "GRAPH": "notes_graph", "PACK": "pack", "RENAME": "rename",
         "SEARCH": "search", "VIEW": "view", "EXPORT_HTML": "export",
         "EXPORT_SITE": "export_site", "EXPORT_EPUB": "export_epub",
@@ -264,9 +267,11 @@ def test_dg_t12_the_menu_names_ride_both_languages():
 
 def test_dg_t13_the_body_order_keeps_the_xy_last_before_the_two():
     keys = list(DIAGRAM_INSERT_BODIES)
-    assert keys[-1] == "radar"
-    assert keys[-4:-1] == ["xychart", "packet", "block"]
-    assert len(keys) == 17
+    assert keys[-3:] == ["treemap", "ishikawa", "treeview"]
+    assert keys[-4] == "radar"
+    assert keys[-7:-4] == ["sankey", "xychart", "packet", "block"][-3:]
+    assert keys[-8] == "sankey"
+    assert len(keys) == 20
 
 
 # ---------------------------------------------------------------------------
@@ -528,7 +533,7 @@ def dg_wheel_path(tmp_path_factory):
         capture_output=True, encoding="utf-8", errors="replace")
     if proc.returncode != 0:
         pytest.skip("wheel build unavailable")
-    wheels = sorted(work.glob("sieve_tray-2.57.0-*.whl"))
+    wheels = sorted(work.glob("sieve_tray-2.58.0-*.whl"))
     if not wheels:
         pytest.skip("wheel not produced")
     return wheels[0]
@@ -575,12 +580,15 @@ import sieve_tray_i18n as i18n
 import sieve_tray_memory as mm
 
 out = {"version": sieve_tray.__version__}
-assert sieve_tray.__version__ == "2.57.0"
+assert sieve_tray.__version__ == "2.58.0"
 
 # the two fences ride the menu with their measured bodies (the
 # radar joins last in 2.57.0)
-assert list(ed.DIAGRAM_INSERT_BODIES)[-1] == "radar"
-assert list(ed.DIAGRAM_INSERT_BODIES)[-4:-1] == ["xychart", "packet", "block"]
+assert list(ed.DIAGRAM_INSERT_BODIES)[-4] == "radar"
+assert list(ed.DIAGRAM_INSERT_BODIES)[-3:] == ["treemap", "ishikawa",
+                                               "treeview"]
+assert list(ed.DIAGRAM_INSERT_BODIES)[-7:-3] == ["xychart", "packet",
+                                                 "block", "radar"]
 boxes = {("packet", "ja"): "0.0 0.0 572.0 120.0",
          ("packet", "en"): "0.0 0.0 572.0 120.0",
          ("block", "ja"): "0.0 0.0 244.0 136.0",
@@ -653,9 +661,9 @@ def test_dg_t26_the_wheel_carries_the_module_and_the_floors(
     meta_name = [n for n in names if n.endswith(".dist-info/METADATA")][0]
     with zipfile.ZipFile(dg_wheel_path) as z:
         meta = z.read(meta_name).decode("utf-8")
-    assert "Requires-Dist: sieve-notes>=0.49.0" in meta
+    assert "Requires-Dist: sieve-notes>=0.52.0" in meta
     assert "Requires-Dist: sieve-recall<1,>=0.9.0" in meta
-    assert sieve_tray.__version__ == "2.57.0"
+    assert sieve_tray.__version__ == "2.58.0"
 
 
 def test_dg_t27_the_installed_wheel_answers_the_values(dg_wheel_venv):
@@ -669,7 +677,7 @@ def test_dg_t27_the_installed_wheel_answers_the_values(dg_wheel_venv):
         capture_output=True, encoding="utf-8", errors="replace", env=env)
     assert proc.returncode == 0, proc.stdout[-2000:] + proc.stderr[-2000:]
     data = json.loads(proc.stdout.strip())
-    assert data["version"] == "2.57.0"
+    assert data["version"] == "2.58.0"
     assert data["flow_text"].startswith("flowchart TD\n")
     # the JSON ride turns the tuples into lists
     assert data["flow_summary"] == [
